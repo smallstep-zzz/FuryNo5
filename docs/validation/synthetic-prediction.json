@@ -1,0 +1,81 @@
+{
+  "schema": "tplmachine.prediction.v1",
+  "program_hash": "32111e8ec413d13a9156158ecf9adbcafb8b82a44b1df012932d4bc51d881a7b",
+  "profile_hash": "961f5cbbbee5f766fd060e70b9f34170dfdfcf0b25186e8c26813b23b533fc54",
+  "environment": {
+    "device": "synthetic",
+    "compiler": "none",
+    "firmware": "none",
+    "sdk": "none",
+    "profile_version": "1",
+    "scope": "synthetic_kernel_elapsed",
+    "clock_policy": "synthetic"
+  },
+  "target": "synthetic-4bank",
+  "unit": "ns",
+  "strategy": "critical",
+  "backend": "python",
+  "evidence": "synthetic",
+  "hardware_measured": false,
+  "structurally_valid": true,
+  "numerical_correctness": "not_checked",
+  "hardware_safety": "not_certified",
+  "makespan": 40.0,
+  "sensitivity_interval": [
+    30.0,
+    50.0
+  ],
+  "interval_kind": "declared_cost_sensitivity_not_confidence",
+  "dependency_lower_bound": 20.0,
+  "resource_utilization": {
+    "tensor": 0.5,
+    "vector": 0.5,
+    "dma": 0.0,
+    "context:main": 0.5,
+    "context:sub": 0.5,
+    "context:dma": 0.0,
+    "bank:spm.pe0:0": 1.0,
+    "bank:spm.pe0:1": 1.0,
+    "bank:spm.pe0:2": 0.0,
+    "bank:spm.pe0:3": 0.0,
+    "bank:spm.pe1:0": 0.0,
+    "bank:spm.pe1:1": 0.0,
+    "bank:spm.pe1:2": 0.0,
+    "bank:spm.pe1:3": 0.0
+  },
+  "total_work": 32.0,
+  "total_transfer_bytes": 0,
+  "operation_count": 2,
+  "events": [
+    {
+      "index": 0,
+      "start": 0.0,
+      "end": 20.0,
+      "id": "relu_a",
+      "demands": {
+        "tensor": 1,
+        "context:main": 1,
+        "bank:spm.pe0:1": 1,
+        "bank:spm.pe0:0": 1
+      }
+    },
+    {
+      "index": 1,
+      "start": 20.0,
+      "end": 40.0,
+      "id": "relu_b",
+      "demands": {
+        "vector": 1,
+        "context:sub": 1,
+        "bank:spm.pe0:0": 1,
+        "bank:spm.pe0:1": 1
+      }
+    }
+  ],
+  "limitations": [
+    "whole-op resource reservation",
+    "whole-buffer access model",
+    "bank mapping is profile-declared, not inferred RNGD hardware",
+    "not a functional emulator or deployable NPU artifact"
+  ]
+}

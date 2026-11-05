@@ -1,0 +1,118 @@
+# TPLMachine
+
+**배치 인식 개념가상머신 + 독립 정확성 검사 + 실측 보정용 머신러닝.**
+
+NPU 명령을 실제로 실행하는 가상머신이 아닙니다. 명시적인 연산 DAG·메모리 배치·자원 모델을 받아 성능 가설을 평가하고, 합법적인 배치 후보를 탐색하며, 실측과 예측의 차이를 학습하는 오프라인 도구입니다.
+
+> **v0.1 상태:** Python 구현과 테스트가 있는 연구용 기반입니다. 예제의 모든 비용·측정 데이터는 **합성 데이터**입니다. 실제 RNGD 성능 정확도, 실제 TCL/vISA 변환, 최적 TPL 생성, FHA/FXBEX에서의 실운영 통합을 검증한 제품이 아닙니다. 직접 GitHub 게시 여부는 `docs/VALIDATION.md`를 확인하세요.
+
+## 핵심 원칙
+
+- **정확성/안전 검사와 성능 예측을 분리합니다.** 학습기는 오류 판정을 통과시키거나 tolerance를 변경하지 못합니다.
+- **총메모리보다 배치가 중요합니다.** `spm.pe0`와 `spm.pe1` 같은 지역별 용량, 정렬, 접근 가능 영역, 주소 중복과 DAG상의 버퍼 수명을 검사합니다.
+- **모르는 비용은 0이 아닙니다.** 비용·연산·입력 형식이 미지원이면 명시적으로 거부합니다.
+- **예측과 실측을 섞지 않습니다.** `hardware_measured=false`, 근거 종류, profile hash와 환경 지문이 보고서에 포함됩니다.
+- **수정된 배치는 재컴파일과 실측이 필요합니다.** 시뮬레이션 순위가 배포 승인이 되지 않습니다.
+
+## 바로 실행 (NPU·SDK·외부 Python 의존성 불필요)
+
+소스 디렉터리에서:
+
+```bash
+python -m tplmachine validate examples/placement.json \
+  --profile examples/synthetic_profile.json
+
+python -m tplmachine simulate examples/placement.json \
+  --profile examples/synthetic_profile.json -o prediction.json
+
+python -m tplmachine tune examples/placement.json \
+  --profile examples/synthetic_profile.json \
+  --space examples/placement_space.json -o candidates.json
+
+python -m unittest discover -s tests -v
+```
+
+설치해서 사용하려면 `python -m pip install -e .` 후 `tplmachine --help`를 사용합니다. Python 3.10 이상이며, 실행 코어는 표준 라이브러리만 사용합니다. 설치 빌드에는 setuptools가 필요합니다. SDK·드라이버·PyTorch를 설치하거나 변경하지 않습니다.
+
+합성 예제는 동일한 메모리 영역에서 두 연산이 같은 bank를 쓰면 **40 가상 ns**, 겹치지 않는 bank로 배치하면 **20 가상 ns**가 되는 설정입니다. **RNGD에서 2배 빨라졌다는 뜻이 아닙니다.** 구조 검사는 통과해도 숫자 정확성/하드웨어 안전을 인증하지 않습니다.
+
+## 구현된 기능
+
+| 구성 | 언어/파일 | v0.1 범위 |
+|---|---|---|
+| 엄격한 IR·profile | Python `ir.py`, `io.py` | 버전·타입·크기 제한, 결정적 지문, 중복 JSON 키/NaN 거부 |
+| 기계적 검사 | Python `validate.py` | DAG/context 순서, 초기화, RAW/WAR/WAW, 지역 용량·정렬·주소 alias·수명, 일부 연산 shape 규칙 |
+| 성능 예측 | Python `simulate.py` | 결정적 이벤트 스케줄러, 자원 용량, context, 선택적 bank 점유, 독립 스케줄 검증 |
+| 네이티브 경로 | Rust `native/` | 동일 자원 스케줄러를 별도 실행 파일로 구현. Python 결과와 차등 테스트 제공 |
+| 배치 탐색 | Python `search.py` | 동일 영역 내 offset 후보와 source/critical 스케줄 전략, 예산·중복·합법성 검사 |
+| 머신러닝 | Python `calibration.py` | 로그 잔차 Ridge 회귀, 그룹 분리 train/cal/test, 구간 추정, OOD·환경 변경 거부 |
+| 수치 결과 비교 | Python `oracle.py` | caller가 제공한 기준/실제 텐서 비교. 자동 threshold 변경·학습기 override 금지 |
+| 도구 연결 | Python `adapters.py` | 공식 opt 명령 산출물 수집, 명시적 필드 매핑을 통한 timeline 관찰 |
+| FHA 연결 준비 | Python `integrations.py` | ChunkedLinear 후보 설정·연산량·패딩 정보 생성. 외부 모델을 자동 변경하지 않음 |
+| FXBEX 연결 준비 | Python `integrations.py` | 아티팩트 해시와 예측 보고서의 advisory sidecar. 패키지/실행 계획을 수정하지 않음 |
+| 기록 | Python `store.py` | 환경/profile/version별 immutable SQLite 결과 저장 |
+
+## 머신러닝 사용
+
+```bash
+# 합성 자료를 하드웨어 측정으로 오인하지 않도록 명시적으로 허용해야 합니다.
+python -m tplmachine fit examples/synthetic_measurements.json \
+  --allow-synthetic -o calibration.json
+
+python -m tplmachine simulate examples/placement.json \
+  --profile examples/synthetic_profile.json \
+  --calibration calibration.json -o calibrated-prediction.json
+```
+
+예제와 학습 범위가 다르면 `usable_for_ranking=false`가 나올 수 있습니다. 정상 동작입니다. 다른 SDK/profile/unit의 모델은 거부합니다. 실측 데이터 형식과 통계적 한계는 [ML 문서](docs/ML.md)에 있습니다. 딥러닝은 의존성이 아니며, 충분한 독립 실측 데이터가 쌓인 뒤 같은 예측 인터페이스로 비교할 후속 단계입니다.
+
+## Rust 경로 (선택)
+
+```bash
+cargo test --manifest-path native/Cargo.toml
+cargo build --release --manifest-path native/Cargo.toml
+
+python -m tplmachine simulate examples/placement.json \
+  --profile examples/synthetic_profile.json \
+  --native native/target/release/tplmachine-scheduler
+
+TPLMACHINE_NATIVE="$PWD/native/target/release/tplmachine-scheduler" \
+  python -m unittest discover -s tests -v
+```
+
+Rust 부분에는 외부 crate 의존성이 없습니다. 설치되지 않았다면 자동 다운로드하지 않으며 Python 경로를 사용합니다. 이 최초 작성 환경에는 Rust 도구가 없어 네이티브 컴파일/실행은 **미검증**입니다. CI에는 Rust 단위 검사와 Python/Rust 차등 검사를 추가했습니다. CI 설정 파일이 있다는 것과 CI가 실제 통과했다는 것은 다릅니다.
+
+## furiosa-opt 연결
+
+공식 문서의 `--dump-schedule` 및 `--dump-visa`를 사용합니다. 사용자가 이미 준비한 호환 Linux x86-64 toolchain에서만 실행하세요.
+
+```bash
+python -m tplmachine capture \
+  --project /path/to/trusted-kernel-project \
+  --kernel module::kernel --out-dir captures/kernel-001 \
+  --allow-build-scripts
+```
+
+이 명령은 `cargo furiosa-opt compile`을 호출하고 원본 산출물/해시/로그를 보존합니다. 직접 NPU run을 요청하지 않습니다. Cargo의 build.rs 및 proc macro는 호스트 코드를 실행할 수 있으므로 신뢰한 프로젝트만 허용하세요.
+
+**원본 vendor JSON/vISA 문법을 추측해서 파싱하지 않습니다.** v0.1은 완전한 실제 schedule fixture를 확보하지 못했습니다. `inspect-schedule --mapping ...`은 사용자가 지정한 필드의 시간 구간만 관찰하며, 의존성·메모리 의미를 복원하거나 재스케줄하지 않습니다. 합성 예제를 실제 Furiosa fixture라고 표시하지 않습니다.
+
+## FHA / FXBEX 연결 예
+
+```bash
+python -m tplmachine fha-trials --in-features 4096 --out-features 12288 \
+  --tokens 1 --chunks 256 512 1024 -o fha-trials.json
+
+python -m tplmachine fxbex-sidecar prediction.json \
+  --artifact /path/to/model.fxbex -o model.tplmachine.json
+```
+
+FHA의 실제 후보 컴파일·원본과의 수치 비교·NPU 측정은 별도 harness가 담당합니다. FXBEX 코어를 컴파일러나 튜너로 바꾸지 않습니다. [구체적인 통합 계약](docs/INTEGRATION.md)을 참고하세요.
+
+## 아직 구현하지 않은 것
+
+실제 TPL/TCL/vISA 파서/코드 생성, 실제 RNGD cost profile, strided view의 정밀 alias 분석, 실행 중 bank arbitration 및 공유 대역폭 유체 모델, instruction latency와 initiation interval의 분리, 자동 PE 간 재배치/전송 삽입, FP8/BF16 기능 에뮬레이션, 다중 NPU/서빙 모델, GNN/신경망 비용 모델, 자동 배포 승인은 포함하지 않습니다.
+
+[설계](docs/ARCHITECTURE.md) · [검증 결과](docs/VALIDATION.md) · [개발 순서](docs/ROADMAP.md) · [보안](SECURITY.md) · [근거](docs/SOURCES.md)
+
+Apache-2.0. Furiosa 공식 제품이 아니며 SDK·펌웨어·모델 가중치·사유 소스를 재배포하지 않습니다.

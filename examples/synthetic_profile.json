@@ -1,0 +1,77 @@
+{
+  "schema": "tplmachine.profile.v1",
+  "name": "Synthetic four-bank teaching profile",
+  "target": "synthetic-4bank",
+  "unit": "ns",
+  "evidence": "synthetic",
+  "provenance": "Hand-chosen demo values. NOT RNGD measurements or architectural constants.",
+  "environment": {
+    "device": "synthetic",
+    "compiler": "none",
+    "firmware": "none",
+    "sdk": "none",
+    "profile_version": "1",
+    "scope": "synthetic_kernel_elapsed",
+    "clock_policy": "synthetic"
+  },
+  "resources": {
+    "tensor": 1,
+    "vector": 1,
+    "dma": 1
+  },
+  "contexts": [
+    "main",
+    "sub",
+    "dma"
+  ],
+  "memories": {
+    "spm.pe0": {
+      "capacity_bytes": 512,
+      "alignment": 64,
+      "banks": 4,
+      "bank_width": 64,
+      "bank_ports": 1,
+      "model_bank_contention": true
+    },
+    "spm.pe1": {
+      "capacity_bytes": 512,
+      "alignment": 64,
+      "banks": 4,
+      "bank_width": 64,
+      "bank_ports": 1,
+      "model_bank_contention": true
+    }
+  },
+  "costs": {
+    "tensor_relu": {
+      "startup": 4,
+      "work_per_tick": 1,
+      "bytes_per_tick": 16,
+      "resources": {
+        "tensor": 1
+      },
+      "kinds": [
+        "relu"
+      ],
+      "accessible_regions": [
+        "spm.pe0"
+      ],
+      "relative_error": 0.25
+    },
+    "vector_relu": {
+      "startup": 4,
+      "work_per_tick": 1,
+      "bytes_per_tick": 16,
+      "resources": {
+        "vector": 1
+      },
+      "kinds": [
+        "relu"
+      ],
+      "accessible_regions": [
+        "spm.pe0"
+      ],
+      "relative_error": 0.25
+    }
+  }
+}

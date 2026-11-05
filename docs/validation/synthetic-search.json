@@ -1,0 +1,1679 @@
+{
+  "schema": "tplmachine.search.v1",
+  "semantic_hash": "a7c32c95a8ae581ae2526f9fd3c6237e90a7d58281be2d1c82da259bb22c52d9",
+  "profile_hash": "961f5cbbbee5f766fd060e70b9f34170dfdfcf0b25186e8c26813b23b533fc54",
+  "enumerated": 12,
+  "accepted": 8,
+  "rejected_placements": [
+    {
+      "offsets": {
+        "b": 128,
+        "out_b": 64
+      },
+      "issues": [
+        "LIVE_ALIAS"
+      ]
+    },
+    {
+      "offsets": {
+        "b": 256,
+        "out_b": 64
+      },
+      "issues": [
+        "LIVE_ALIAS"
+      ]
+    }
+  ],
+  "score_policy": "declared_sensitivity_upper",
+  "best": {
+    "candidate_id": "4d2edcc060f1aac712b53466dbd3e08d33ad83f53582a47801ca81a945934717",
+    "offsets": {
+      "b": 128,
+      "out_b": 192
+    },
+    "strategy": "source",
+    "score": 25.0,
+    "prediction": {
+      "schema": "tplmachine.prediction.v1",
+      "program_hash": "bf99b659583890783c1fd68a6fc9c6d94c96813d3f79080acf41e93ad0623841",
+      "profile_hash": "961f5cbbbee5f766fd060e70b9f34170dfdfcf0b25186e8c26813b23b533fc54",
+      "environment": {
+        "device": "synthetic",
+        "compiler": "none",
+        "firmware": "none",
+        "sdk": "none",
+        "profile_version": "1",
+        "scope": "synthetic_kernel_elapsed",
+        "clock_policy": "synthetic"
+      },
+      "target": "synthetic-4bank",
+      "unit": "ns",
+      "strategy": "source",
+      "backend": "python",
+      "evidence": "synthetic",
+      "hardware_measured": false,
+      "structurally_valid": true,
+      "numerical_correctness": "not_checked",
+      "hardware_safety": "not_certified",
+      "makespan": 20.0,
+      "sensitivity_interval": [
+        15.0,
+        25.0
+      ],
+      "interval_kind": "declared_cost_sensitivity_not_confidence",
+      "dependency_lower_bound": 20.0,
+      "resource_utilization": {
+        "tensor": 1.0,
+        "vector": 1.0,
+        "dma": 0.0,
+        "context:main": 1.0,
+        "context:sub": 1.0,
+        "context:dma": 0.0,
+        "bank:spm.pe0:0": 1.0,
+        "bank:spm.pe0:1": 1.0,
+        "bank:spm.pe0:2": 1.0,
+        "bank:spm.pe0:3": 1.0,
+        "bank:spm.pe1:0": 0.0,
+        "bank:spm.pe1:1": 0.0,
+        "bank:spm.pe1:2": 0.0,
+        "bank:spm.pe1:3": 0.0
+      },
+      "total_work": 32.0,
+      "total_transfer_bytes": 0,
+      "operation_count": 2,
+      "events": [
+        {
+          "index": 0,
+          "start": 0.0,
+          "end": 20.0,
+          "id": "relu_a",
+          "demands": {
+            "tensor": 1,
+            "context:main": 1,
+            "bank:spm.pe0:1": 1,
+            "bank:spm.pe0:0": 1
+          }
+        },
+        {
+          "index": 1,
+          "start": 0.0,
+          "end": 20.0,
+          "id": "relu_b",
+          "demands": {
+            "vector": 1,
+            "context:sub": 1,
+            "bank:spm.pe0:3": 1,
+            "bank:spm.pe0:2": 1
+          }
+        }
+      ],
+      "limitations": [
+        "whole-op resource reservation",
+        "whole-buffer access model",
+        "bank mapping is profile-declared, not inferred RNGD hardware",
+        "not a functional emulator or deployable NPU artifact"
+      ]
+    },
+    "calibration": null,
+    "program": {
+      "schema": "tplmachine.program.v1",
+      "name": "synthetic-placement-demo",
+      "target": "synthetic-4bank",
+      "buffers": [
+        {
+          "id": "a",
+          "shape": [
+            16
+          ],
+          "dtype": "float32",
+          "region": "spm.pe0",
+          "offset": 0,
+          "allocation_bytes": 64,
+          "initialized": true,
+          "output": false
+        },
+        {
+          "id": "out_a",
+          "shape": [
+            16
+          ],
+          "dtype": "float32",
+          "region": "spm.pe0",
+          "offset": 64,
+          "allocation_bytes": 64,
+          "initialized": false,
+          "output": true
+        },
+        {
+          "id": "b",
+          "shape": [
+            16
+          ],
+          "dtype": "float32",
+          "region": "spm.pe0",
+          "offset": 128,
+          "allocation_bytes": 64,
+          "initialized": true,
+          "output": false
+        },
+        {
+          "id": "out_b",
+          "shape": [
+            16
+          ],
+          "dtype": "float32",
+          "region": "spm.pe0",
+          "offset": 192,
+          "allocation_bytes": 64,
+          "initialized": false,
+          "output": true
+        }
+      ],
+      "operations": [
+        {
+          "id": "relu_a",
+          "kind": "relu",
+          "context": "main",
+          "cost_key": "tensor_relu",
+          "deps": [],
+          "reads": [
+            "a"
+          ],
+          "writes": [
+            "out_a"
+          ],
+          "work": 16.0,
+          "transfer_bytes": 0
+        },
+        {
+          "id": "relu_b",
+          "kind": "relu",
+          "context": "sub",
+          "cost_key": "vector_relu",
+          "deps": [],
+          "reads": [
+            "b"
+          ],
+          "writes": [
+            "out_b"
+          ],
+          "work": 16.0,
+          "transfer_bytes": 0
+        }
+      ],
+      "context_order": true
+    },
+    "compiler_rebuild_required": true,
+    "numerical_validation_required": true,
+    "hardware_validation_required": true,
+    "deployable": false
+  },
+  "candidates": [
+    {
+      "candidate_id": "4d2edcc060f1aac712b53466dbd3e08d33ad83f53582a47801ca81a945934717",
+      "offsets": {
+        "b": 128,
+        "out_b": 192
+      },
+      "strategy": "source",
+      "score": 25.0,
+      "prediction": {
+        "schema": "tplmachine.prediction.v1",
+        "program_hash": "bf99b659583890783c1fd68a6fc9c6d94c96813d3f79080acf41e93ad0623841",
+        "profile_hash": "961f5cbbbee5f766fd060e70b9f34170dfdfcf0b25186e8c26813b23b533fc54",
+        "environment": {
+          "device": "synthetic",
+          "compiler": "none",
+          "firmware": "none",
+          "sdk": "none",
+          "profile_version": "1",
+          "scope": "synthetic_kernel_elapsed",
+          "clock_policy": "synthetic"
+        },
+        "target": "synthetic-4bank",
+        "unit": "ns",
+        "strategy": "source",
+        "backend": "python",
+        "evidence": "synthetic",
+        "hardware_measured": false,
+        "structurally_valid": true,
+        "numerical_correctness": "not_checked",
+        "hardware_safety": "not_certified",
+        "makespan": 20.0,
+        "sensitivity_interval": [
+          15.0,
+          25.0
+        ],
+        "interval_kind": "declared_cost_sensitivity_not_confidence",
+        "dependency_lower_bound": 20.0,
+        "resource_utilization": {
+          "tensor": 1.0,
+          "vector": 1.0,
+          "dma": 0.0,
+          "context:main": 1.0,
+          "context:sub": 1.0,
+          "context:dma": 0.0,
+          "bank:spm.pe0:0": 1.0,
+          "bank:spm.pe0:1": 1.0,
+          "bank:spm.pe0:2": 1.0,
+          "bank:spm.pe0:3": 1.0,
+          "bank:spm.pe1:0": 0.0,
+          "bank:spm.pe1:1": 0.0,
+          "bank:spm.pe1:2": 0.0,
+          "bank:spm.pe1:3": 0.0
+        },
+        "total_work": 32.0,
+        "total_transfer_bytes": 0,
+        "operation_count": 2,
+        "events": [
+          {
+            "index": 0,
+            "start": 0.0,
+            "end": 20.0,
+            "id": "relu_a",
+            "demands": {
+              "tensor": 1,
+              "context:main": 1,
+              "bank:spm.pe0:1": 1,
+              "bank:spm.pe0:0": 1
+            }
+          },
+          {
+            "index": 1,
+            "start": 0.0,
+            "end": 20.0,
+            "id": "relu_b",
+            "demands": {
+              "vector": 1,
+              "context:sub": 1,
+              "bank:spm.pe0:3": 1,
+              "bank:spm.pe0:2": 1
+            }
+          }
+        ],
+        "limitations": [
+          "whole-op resource reservation",
+          "whole-buffer access model",
+          "bank mapping is profile-declared, not inferred RNGD hardware",
+          "not a functional emulator or deployable NPU artifact"
+        ]
+      },
+      "calibration": null,
+      "program": {
+        "schema": "tplmachine.program.v1",
+        "name": "synthetic-placement-demo",
+        "target": "synthetic-4bank",
+        "buffers": [
+          {
+            "id": "a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 0,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 64,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          },
+          {
+            "id": "b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 128,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 192,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          }
+        ],
+        "operations": [
+          {
+            "id": "relu_a",
+            "kind": "relu",
+            "context": "main",
+            "cost_key": "tensor_relu",
+            "deps": [],
+            "reads": [
+              "a"
+            ],
+            "writes": [
+              "out_a"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          },
+          {
+            "id": "relu_b",
+            "kind": "relu",
+            "context": "sub",
+            "cost_key": "vector_relu",
+            "deps": [],
+            "reads": [
+              "b"
+            ],
+            "writes": [
+              "out_b"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          }
+        ],
+        "context_order": true
+      },
+      "compiler_rebuild_required": true,
+      "numerical_validation_required": true,
+      "hardware_validation_required": true,
+      "deployable": false
+    },
+    {
+      "candidate_id": "61303fd9089ba444c85b4ba4531b6367ffcf58b96a6047444967462a6e655ea5",
+      "offsets": {
+        "b": 128,
+        "out_b": 192
+      },
+      "strategy": "critical",
+      "score": 25.0,
+      "prediction": {
+        "schema": "tplmachine.prediction.v1",
+        "program_hash": "bf99b659583890783c1fd68a6fc9c6d94c96813d3f79080acf41e93ad0623841",
+        "profile_hash": "961f5cbbbee5f766fd060e70b9f34170dfdfcf0b25186e8c26813b23b533fc54",
+        "environment": {
+          "device": "synthetic",
+          "compiler": "none",
+          "firmware": "none",
+          "sdk": "none",
+          "profile_version": "1",
+          "scope": "synthetic_kernel_elapsed",
+          "clock_policy": "synthetic"
+        },
+        "target": "synthetic-4bank",
+        "unit": "ns",
+        "strategy": "critical",
+        "backend": "python",
+        "evidence": "synthetic",
+        "hardware_measured": false,
+        "structurally_valid": true,
+        "numerical_correctness": "not_checked",
+        "hardware_safety": "not_certified",
+        "makespan": 20.0,
+        "sensitivity_interval": [
+          15.0,
+          25.0
+        ],
+        "interval_kind": "declared_cost_sensitivity_not_confidence",
+        "dependency_lower_bound": 20.0,
+        "resource_utilization": {
+          "tensor": 1.0,
+          "vector": 1.0,
+          "dma": 0.0,
+          "context:main": 1.0,
+          "context:sub": 1.0,
+          "context:dma": 0.0,
+          "bank:spm.pe0:0": 1.0,
+          "bank:spm.pe0:1": 1.0,
+          "bank:spm.pe0:2": 1.0,
+          "bank:spm.pe0:3": 1.0,
+          "bank:spm.pe1:0": 0.0,
+          "bank:spm.pe1:1": 0.0,
+          "bank:spm.pe1:2": 0.0,
+          "bank:spm.pe1:3": 0.0
+        },
+        "total_work": 32.0,
+        "total_transfer_bytes": 0,
+        "operation_count": 2,
+        "events": [
+          {
+            "index": 0,
+            "start": 0.0,
+            "end": 20.0,
+            "id": "relu_a",
+            "demands": {
+              "tensor": 1,
+              "context:main": 1,
+              "bank:spm.pe0:1": 1,
+              "bank:spm.pe0:0": 1
+            }
+          },
+          {
+            "index": 1,
+            "start": 0.0,
+            "end": 20.0,
+            "id": "relu_b",
+            "demands": {
+              "vector": 1,
+              "context:sub": 1,
+              "bank:spm.pe0:3": 1,
+              "bank:spm.pe0:2": 1
+            }
+          }
+        ],
+        "limitations": [
+          "whole-op resource reservation",
+          "whole-buffer access model",
+          "bank mapping is profile-declared, not inferred RNGD hardware",
+          "not a functional emulator or deployable NPU artifact"
+        ]
+      },
+      "calibration": null,
+      "program": {
+        "schema": "tplmachine.program.v1",
+        "name": "synthetic-placement-demo",
+        "target": "synthetic-4bank",
+        "buffers": [
+          {
+            "id": "a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 0,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 64,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          },
+          {
+            "id": "b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 128,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 192,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          }
+        ],
+        "operations": [
+          {
+            "id": "relu_a",
+            "kind": "relu",
+            "context": "main",
+            "cost_key": "tensor_relu",
+            "deps": [],
+            "reads": [
+              "a"
+            ],
+            "writes": [
+              "out_a"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          },
+          {
+            "id": "relu_b",
+            "kind": "relu",
+            "context": "sub",
+            "cost_key": "vector_relu",
+            "deps": [],
+            "reads": [
+              "b"
+            ],
+            "writes": [
+              "out_b"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          }
+        ],
+        "context_order": true
+      },
+      "compiler_rebuild_required": true,
+      "numerical_validation_required": true,
+      "hardware_validation_required": true,
+      "deployable": false
+    },
+    {
+      "candidate_id": "015e7c03bc3bfc04dda92af1ac597fb41d0c282f08e73230d626c81b5308fbd6",
+      "offsets": {
+        "b": 256,
+        "out_b": 320
+      },
+      "strategy": "source",
+      "score": 50.0,
+      "prediction": {
+        "schema": "tplmachine.prediction.v1",
+        "program_hash": "32111e8ec413d13a9156158ecf9adbcafb8b82a44b1df012932d4bc51d881a7b",
+        "profile_hash": "961f5cbbbee5f766fd060e70b9f34170dfdfcf0b25186e8c26813b23b533fc54",
+        "environment": {
+          "device": "synthetic",
+          "compiler": "none",
+          "firmware": "none",
+          "sdk": "none",
+          "profile_version": "1",
+          "scope": "synthetic_kernel_elapsed",
+          "clock_policy": "synthetic"
+        },
+        "target": "synthetic-4bank",
+        "unit": "ns",
+        "strategy": "source",
+        "backend": "python",
+        "evidence": "synthetic",
+        "hardware_measured": false,
+        "structurally_valid": true,
+        "numerical_correctness": "not_checked",
+        "hardware_safety": "not_certified",
+        "makespan": 40.0,
+        "sensitivity_interval": [
+          30.0,
+          50.0
+        ],
+        "interval_kind": "declared_cost_sensitivity_not_confidence",
+        "dependency_lower_bound": 20.0,
+        "resource_utilization": {
+          "tensor": 0.5,
+          "vector": 0.5,
+          "dma": 0.0,
+          "context:main": 0.5,
+          "context:sub": 0.5,
+          "context:dma": 0.0,
+          "bank:spm.pe0:0": 1.0,
+          "bank:spm.pe0:1": 1.0,
+          "bank:spm.pe0:2": 0.0,
+          "bank:spm.pe0:3": 0.0,
+          "bank:spm.pe1:0": 0.0,
+          "bank:spm.pe1:1": 0.0,
+          "bank:spm.pe1:2": 0.0,
+          "bank:spm.pe1:3": 0.0
+        },
+        "total_work": 32.0,
+        "total_transfer_bytes": 0,
+        "operation_count": 2,
+        "events": [
+          {
+            "index": 0,
+            "start": 0.0,
+            "end": 20.0,
+            "id": "relu_a",
+            "demands": {
+              "tensor": 1,
+              "context:main": 1,
+              "bank:spm.pe0:1": 1,
+              "bank:spm.pe0:0": 1
+            }
+          },
+          {
+            "index": 1,
+            "start": 20.0,
+            "end": 40.0,
+            "id": "relu_b",
+            "demands": {
+              "vector": 1,
+              "context:sub": 1,
+              "bank:spm.pe0:1": 1,
+              "bank:spm.pe0:0": 1
+            }
+          }
+        ],
+        "limitations": [
+          "whole-op resource reservation",
+          "whole-buffer access model",
+          "bank mapping is profile-declared, not inferred RNGD hardware",
+          "not a functional emulator or deployable NPU artifact"
+        ]
+      },
+      "calibration": null,
+      "program": {
+        "schema": "tplmachine.program.v1",
+        "name": "synthetic-placement-demo",
+        "target": "synthetic-4bank",
+        "buffers": [
+          {
+            "id": "a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 0,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 64,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          },
+          {
+            "id": "b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 256,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 320,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          }
+        ],
+        "operations": [
+          {
+            "id": "relu_a",
+            "kind": "relu",
+            "context": "main",
+            "cost_key": "tensor_relu",
+            "deps": [],
+            "reads": [
+              "a"
+            ],
+            "writes": [
+              "out_a"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          },
+          {
+            "id": "relu_b",
+            "kind": "relu",
+            "context": "sub",
+            "cost_key": "vector_relu",
+            "deps": [],
+            "reads": [
+              "b"
+            ],
+            "writes": [
+              "out_b"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          }
+        ],
+        "context_order": true
+      },
+      "compiler_rebuild_required": true,
+      "numerical_validation_required": true,
+      "hardware_validation_required": true,
+      "deployable": false
+    },
+    {
+      "candidate_id": "18bc226b9f478afa2c4a291aa85dbc2e3cff0d606cf3389b4d47a0646e9f9a46",
+      "offsets": {
+        "b": 128,
+        "out_b": 320
+      },
+      "strategy": "critical",
+      "score": 50.0,
+      "prediction": {
+        "schema": "tplmachine.prediction.v1",
+        "program_hash": "6920d929bb868cdd8feff3a14c8ef91c80bd44eed5f056ec119748e58c1830c2",
+        "profile_hash": "961f5cbbbee5f766fd060e70b9f34170dfdfcf0b25186e8c26813b23b533fc54",
+        "environment": {
+          "device": "synthetic",
+          "compiler": "none",
+          "firmware": "none",
+          "sdk": "none",
+          "profile_version": "1",
+          "scope": "synthetic_kernel_elapsed",
+          "clock_policy": "synthetic"
+        },
+        "target": "synthetic-4bank",
+        "unit": "ns",
+        "strategy": "critical",
+        "backend": "python",
+        "evidence": "synthetic",
+        "hardware_measured": false,
+        "structurally_valid": true,
+        "numerical_correctness": "not_checked",
+        "hardware_safety": "not_certified",
+        "makespan": 40.0,
+        "sensitivity_interval": [
+          30.0,
+          50.0
+        ],
+        "interval_kind": "declared_cost_sensitivity_not_confidence",
+        "dependency_lower_bound": 20.0,
+        "resource_utilization": {
+          "tensor": 0.5,
+          "vector": 0.5,
+          "dma": 0.0,
+          "context:main": 0.5,
+          "context:sub": 0.5,
+          "context:dma": 0.0,
+          "bank:spm.pe0:0": 0.5,
+          "bank:spm.pe0:1": 1.0,
+          "bank:spm.pe0:2": 0.5,
+          "bank:spm.pe0:3": 0.0,
+          "bank:spm.pe1:0": 0.0,
+          "bank:spm.pe1:1": 0.0,
+          "bank:spm.pe1:2": 0.0,
+          "bank:spm.pe1:3": 0.0
+        },
+        "total_work": 32.0,
+        "total_transfer_bytes": 0,
+        "operation_count": 2,
+        "events": [
+          {
+            "index": 0,
+            "start": 0.0,
+            "end": 20.0,
+            "id": "relu_a",
+            "demands": {
+              "tensor": 1,
+              "context:main": 1,
+              "bank:spm.pe0:1": 1,
+              "bank:spm.pe0:0": 1
+            }
+          },
+          {
+            "index": 1,
+            "start": 20.0,
+            "end": 40.0,
+            "id": "relu_b",
+            "demands": {
+              "vector": 1,
+              "context:sub": 1,
+              "bank:spm.pe0:1": 1,
+              "bank:spm.pe0:2": 1
+            }
+          }
+        ],
+        "limitations": [
+          "whole-op resource reservation",
+          "whole-buffer access model",
+          "bank mapping is profile-declared, not inferred RNGD hardware",
+          "not a functional emulator or deployable NPU artifact"
+        ]
+      },
+      "calibration": null,
+      "program": {
+        "schema": "tplmachine.program.v1",
+        "name": "synthetic-placement-demo",
+        "target": "synthetic-4bank",
+        "buffers": [
+          {
+            "id": "a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 0,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 64,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          },
+          {
+            "id": "b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 128,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 320,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          }
+        ],
+        "operations": [
+          {
+            "id": "relu_a",
+            "kind": "relu",
+            "context": "main",
+            "cost_key": "tensor_relu",
+            "deps": [],
+            "reads": [
+              "a"
+            ],
+            "writes": [
+              "out_a"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          },
+          {
+            "id": "relu_b",
+            "kind": "relu",
+            "context": "sub",
+            "cost_key": "vector_relu",
+            "deps": [],
+            "reads": [
+              "b"
+            ],
+            "writes": [
+              "out_b"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          }
+        ],
+        "context_order": true
+      },
+      "compiler_rebuild_required": true,
+      "numerical_validation_required": true,
+      "hardware_validation_required": true,
+      "deployable": false
+    },
+    {
+      "candidate_id": "7bb62ae6db3bb61e6b9dabca0597d11faaa3234fdef150aa58d261795082ea88",
+      "offsets": {
+        "b": 256,
+        "out_b": 192
+      },
+      "strategy": "source",
+      "score": 50.0,
+      "prediction": {
+        "schema": "tplmachine.prediction.v1",
+        "program_hash": "1ce6f157dd0f2cb5752683d40d70b4085b52dd35851650a8f8bc2ed92704ad70",
+        "profile_hash": "961f5cbbbee5f766fd060e70b9f34170dfdfcf0b25186e8c26813b23b533fc54",
+        "environment": {
+          "device": "synthetic",
+          "compiler": "none",
+          "firmware": "none",
+          "sdk": "none",
+          "profile_version": "1",
+          "scope": "synthetic_kernel_elapsed",
+          "clock_policy": "synthetic"
+        },
+        "target": "synthetic-4bank",
+        "unit": "ns",
+        "strategy": "source",
+        "backend": "python",
+        "evidence": "synthetic",
+        "hardware_measured": false,
+        "structurally_valid": true,
+        "numerical_correctness": "not_checked",
+        "hardware_safety": "not_certified",
+        "makespan": 40.0,
+        "sensitivity_interval": [
+          30.0,
+          50.0
+        ],
+        "interval_kind": "declared_cost_sensitivity_not_confidence",
+        "dependency_lower_bound": 20.0,
+        "resource_utilization": {
+          "tensor": 0.5,
+          "vector": 0.5,
+          "dma": 0.0,
+          "context:main": 0.5,
+          "context:sub": 0.5,
+          "context:dma": 0.0,
+          "bank:spm.pe0:0": 1.0,
+          "bank:spm.pe0:1": 0.5,
+          "bank:spm.pe0:2": 0.0,
+          "bank:spm.pe0:3": 0.5,
+          "bank:spm.pe1:0": 0.0,
+          "bank:spm.pe1:1": 0.0,
+          "bank:spm.pe1:2": 0.0,
+          "bank:spm.pe1:3": 0.0
+        },
+        "total_work": 32.0,
+        "total_transfer_bytes": 0,
+        "operation_count": 2,
+        "events": [
+          {
+            "index": 0,
+            "start": 0.0,
+            "end": 20.0,
+            "id": "relu_a",
+            "demands": {
+              "tensor": 1,
+              "context:main": 1,
+              "bank:spm.pe0:1": 1,
+              "bank:spm.pe0:0": 1
+            }
+          },
+          {
+            "index": 1,
+            "start": 20.0,
+            "end": 40.0,
+            "id": "relu_b",
+            "demands": {
+              "vector": 1,
+              "context:sub": 1,
+              "bank:spm.pe0:3": 1,
+              "bank:spm.pe0:0": 1
+            }
+          }
+        ],
+        "limitations": [
+          "whole-op resource reservation",
+          "whole-buffer access model",
+          "bank mapping is profile-declared, not inferred RNGD hardware",
+          "not a functional emulator or deployable NPU artifact"
+        ]
+      },
+      "calibration": null,
+      "program": {
+        "schema": "tplmachine.program.v1",
+        "name": "synthetic-placement-demo",
+        "target": "synthetic-4bank",
+        "buffers": [
+          {
+            "id": "a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 0,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 64,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          },
+          {
+            "id": "b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 256,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 192,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          }
+        ],
+        "operations": [
+          {
+            "id": "relu_a",
+            "kind": "relu",
+            "context": "main",
+            "cost_key": "tensor_relu",
+            "deps": [],
+            "reads": [
+              "a"
+            ],
+            "writes": [
+              "out_a"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          },
+          {
+            "id": "relu_b",
+            "kind": "relu",
+            "context": "sub",
+            "cost_key": "vector_relu",
+            "deps": [],
+            "reads": [
+              "b"
+            ],
+            "writes": [
+              "out_b"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          }
+        ],
+        "context_order": true
+      },
+      "compiler_rebuild_required": true,
+      "numerical_validation_required": true,
+      "hardware_validation_required": true,
+      "deployable": false
+    },
+    {
+      "candidate_id": "befed60e99560819caf10a5ef8a7997402815d9db39d1f417ccb3c3e4ea97a59",
+      "offsets": {
+        "b": 256,
+        "out_b": 320
+      },
+      "strategy": "critical",
+      "score": 50.0,
+      "prediction": {
+        "schema": "tplmachine.prediction.v1",
+        "program_hash": "32111e8ec413d13a9156158ecf9adbcafb8b82a44b1df012932d4bc51d881a7b",
+        "profile_hash": "961f5cbbbee5f766fd060e70b9f34170dfdfcf0b25186e8c26813b23b533fc54",
+        "environment": {
+          "device": "synthetic",
+          "compiler": "none",
+          "firmware": "none",
+          "sdk": "none",
+          "profile_version": "1",
+          "scope": "synthetic_kernel_elapsed",
+          "clock_policy": "synthetic"
+        },
+        "target": "synthetic-4bank",
+        "unit": "ns",
+        "strategy": "critical",
+        "backend": "python",
+        "evidence": "synthetic",
+        "hardware_measured": false,
+        "structurally_valid": true,
+        "numerical_correctness": "not_checked",
+        "hardware_safety": "not_certified",
+        "makespan": 40.0,
+        "sensitivity_interval": [
+          30.0,
+          50.0
+        ],
+        "interval_kind": "declared_cost_sensitivity_not_confidence",
+        "dependency_lower_bound": 20.0,
+        "resource_utilization": {
+          "tensor": 0.5,
+          "vector": 0.5,
+          "dma": 0.0,
+          "context:main": 0.5,
+          "context:sub": 0.5,
+          "context:dma": 0.0,
+          "bank:spm.pe0:0": 1.0,
+          "bank:spm.pe0:1": 1.0,
+          "bank:spm.pe0:2": 0.0,
+          "bank:spm.pe0:3": 0.0,
+          "bank:spm.pe1:0": 0.0,
+          "bank:spm.pe1:1": 0.0,
+          "bank:spm.pe1:2": 0.0,
+          "bank:spm.pe1:3": 0.0
+        },
+        "total_work": 32.0,
+        "total_transfer_bytes": 0,
+        "operation_count": 2,
+        "events": [
+          {
+            "index": 0,
+            "start": 0.0,
+            "end": 20.0,
+            "id": "relu_a",
+            "demands": {
+              "tensor": 1,
+              "context:main": 1,
+              "bank:spm.pe0:1": 1,
+              "bank:spm.pe0:0": 1
+            }
+          },
+          {
+            "index": 1,
+            "start": 20.0,
+            "end": 40.0,
+            "id": "relu_b",
+            "demands": {
+              "vector": 1,
+              "context:sub": 1,
+              "bank:spm.pe0:1": 1,
+              "bank:spm.pe0:0": 1
+            }
+          }
+        ],
+        "limitations": [
+          "whole-op resource reservation",
+          "whole-buffer access model",
+          "bank mapping is profile-declared, not inferred RNGD hardware",
+          "not a functional emulator or deployable NPU artifact"
+        ]
+      },
+      "calibration": null,
+      "program": {
+        "schema": "tplmachine.program.v1",
+        "name": "synthetic-placement-demo",
+        "target": "synthetic-4bank",
+        "buffers": [
+          {
+            "id": "a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 0,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 64,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          },
+          {
+            "id": "b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 256,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 320,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          }
+        ],
+        "operations": [
+          {
+            "id": "relu_a",
+            "kind": "relu",
+            "context": "main",
+            "cost_key": "tensor_relu",
+            "deps": [],
+            "reads": [
+              "a"
+            ],
+            "writes": [
+              "out_a"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          },
+          {
+            "id": "relu_b",
+            "kind": "relu",
+            "context": "sub",
+            "cost_key": "vector_relu",
+            "deps": [],
+            "reads": [
+              "b"
+            ],
+            "writes": [
+              "out_b"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          }
+        ],
+        "context_order": true
+      },
+      "compiler_rebuild_required": true,
+      "numerical_validation_required": true,
+      "hardware_validation_required": true,
+      "deployable": false
+    },
+    {
+      "candidate_id": "d9471b5bcb293775756dd2a70bd808d75f5a27b26e0d37562529c11645b71057",
+      "offsets": {
+        "b": 128,
+        "out_b": 320
+      },
+      "strategy": "source",
+      "score": 50.0,
+      "prediction": {
+        "schema": "tplmachine.prediction.v1",
+        "program_hash": "6920d929bb868cdd8feff3a14c8ef91c80bd44eed5f056ec119748e58c1830c2",
+        "profile_hash": "961f5cbbbee5f766fd060e70b9f34170dfdfcf0b25186e8c26813b23b533fc54",
+        "environment": {
+          "device": "synthetic",
+          "compiler": "none",
+          "firmware": "none",
+          "sdk": "none",
+          "profile_version": "1",
+          "scope": "synthetic_kernel_elapsed",
+          "clock_policy": "synthetic"
+        },
+        "target": "synthetic-4bank",
+        "unit": "ns",
+        "strategy": "source",
+        "backend": "python",
+        "evidence": "synthetic",
+        "hardware_measured": false,
+        "structurally_valid": true,
+        "numerical_correctness": "not_checked",
+        "hardware_safety": "not_certified",
+        "makespan": 40.0,
+        "sensitivity_interval": [
+          30.0,
+          50.0
+        ],
+        "interval_kind": "declared_cost_sensitivity_not_confidence",
+        "dependency_lower_bound": 20.0,
+        "resource_utilization": {
+          "tensor": 0.5,
+          "vector": 0.5,
+          "dma": 0.0,
+          "context:main": 0.5,
+          "context:sub": 0.5,
+          "context:dma": 0.0,
+          "bank:spm.pe0:0": 0.5,
+          "bank:spm.pe0:1": 1.0,
+          "bank:spm.pe0:2": 0.5,
+          "bank:spm.pe0:3": 0.0,
+          "bank:spm.pe1:0": 0.0,
+          "bank:spm.pe1:1": 0.0,
+          "bank:spm.pe1:2": 0.0,
+          "bank:spm.pe1:3": 0.0
+        },
+        "total_work": 32.0,
+        "total_transfer_bytes": 0,
+        "operation_count": 2,
+        "events": [
+          {
+            "index": 0,
+            "start": 0.0,
+            "end": 20.0,
+            "id": "relu_a",
+            "demands": {
+              "tensor": 1,
+              "context:main": 1,
+              "bank:spm.pe0:1": 1,
+              "bank:spm.pe0:0": 1
+            }
+          },
+          {
+            "index": 1,
+            "start": 20.0,
+            "end": 40.0,
+            "id": "relu_b",
+            "demands": {
+              "vector": 1,
+              "context:sub": 1,
+              "bank:spm.pe0:1": 1,
+              "bank:spm.pe0:2": 1
+            }
+          }
+        ],
+        "limitations": [
+          "whole-op resource reservation",
+          "whole-buffer access model",
+          "bank mapping is profile-declared, not inferred RNGD hardware",
+          "not a functional emulator or deployable NPU artifact"
+        ]
+      },
+      "calibration": null,
+      "program": {
+        "schema": "tplmachine.program.v1",
+        "name": "synthetic-placement-demo",
+        "target": "synthetic-4bank",
+        "buffers": [
+          {
+            "id": "a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 0,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 64,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          },
+          {
+            "id": "b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 128,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 320,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          }
+        ],
+        "operations": [
+          {
+            "id": "relu_a",
+            "kind": "relu",
+            "context": "main",
+            "cost_key": "tensor_relu",
+            "deps": [],
+            "reads": [
+              "a"
+            ],
+            "writes": [
+              "out_a"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          },
+          {
+            "id": "relu_b",
+            "kind": "relu",
+            "context": "sub",
+            "cost_key": "vector_relu",
+            "deps": [],
+            "reads": [
+              "b"
+            ],
+            "writes": [
+              "out_b"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          }
+        ],
+        "context_order": true
+      },
+      "compiler_rebuild_required": true,
+      "numerical_validation_required": true,
+      "hardware_validation_required": true,
+      "deployable": false
+    },
+    {
+      "candidate_id": "f1dbd361ef6cd6b03e0af4603984b7d9ca4d81eb542f6d6e12d58ea5a2c02d4c",
+      "offsets": {
+        "b": 256,
+        "out_b": 192
+      },
+      "strategy": "critical",
+      "score": 50.0,
+      "prediction": {
+        "schema": "tplmachine.prediction.v1",
+        "program_hash": "1ce6f157dd0f2cb5752683d40d70b4085b52dd35851650a8f8bc2ed92704ad70",
+        "profile_hash": "961f5cbbbee5f766fd060e70b9f34170dfdfcf0b25186e8c26813b23b533fc54",
+        "environment": {
+          "device": "synthetic",
+          "compiler": "none",
+          "firmware": "none",
+          "sdk": "none",
+          "profile_version": "1",
+          "scope": "synthetic_kernel_elapsed",
+          "clock_policy": "synthetic"
+        },
+        "target": "synthetic-4bank",
+        "unit": "ns",
+        "strategy": "critical",
+        "backend": "python",
+        "evidence": "synthetic",
+        "hardware_measured": false,
+        "structurally_valid": true,
+        "numerical_correctness": "not_checked",
+        "hardware_safety": "not_certified",
+        "makespan": 40.0,
+        "sensitivity_interval": [
+          30.0,
+          50.0
+        ],
+        "interval_kind": "declared_cost_sensitivity_not_confidence",
+        "dependency_lower_bound": 20.0,
+        "resource_utilization": {
+          "tensor": 0.5,
+          "vector": 0.5,
+          "dma": 0.0,
+          "context:main": 0.5,
+          "context:sub": 0.5,
+          "context:dma": 0.0,
+          "bank:spm.pe0:0": 1.0,
+          "bank:spm.pe0:1": 0.5,
+          "bank:spm.pe0:2": 0.0,
+          "bank:spm.pe0:3": 0.5,
+          "bank:spm.pe1:0": 0.0,
+          "bank:spm.pe1:1": 0.0,
+          "bank:spm.pe1:2": 0.0,
+          "bank:spm.pe1:3": 0.0
+        },
+        "total_work": 32.0,
+        "total_transfer_bytes": 0,
+        "operation_count": 2,
+        "events": [
+          {
+            "index": 0,
+            "start": 0.0,
+            "end": 20.0,
+            "id": "relu_a",
+            "demands": {
+              "tensor": 1,
+              "context:main": 1,
+              "bank:spm.pe0:1": 1,
+              "bank:spm.pe0:0": 1
+            }
+          },
+          {
+            "index": 1,
+            "start": 20.0,
+            "end": 40.0,
+            "id": "relu_b",
+            "demands": {
+              "vector": 1,
+              "context:sub": 1,
+              "bank:spm.pe0:3": 1,
+              "bank:spm.pe0:0": 1
+            }
+          }
+        ],
+        "limitations": [
+          "whole-op resource reservation",
+          "whole-buffer access model",
+          "bank mapping is profile-declared, not inferred RNGD hardware",
+          "not a functional emulator or deployable NPU artifact"
+        ]
+      },
+      "calibration": null,
+      "program": {
+        "schema": "tplmachine.program.v1",
+        "name": "synthetic-placement-demo",
+        "target": "synthetic-4bank",
+        "buffers": [
+          {
+            "id": "a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 0,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_a",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 64,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          },
+          {
+            "id": "b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 256,
+            "allocation_bytes": 64,
+            "initialized": true,
+            "output": false
+          },
+          {
+            "id": "out_b",
+            "shape": [
+              16
+            ],
+            "dtype": "float32",
+            "region": "spm.pe0",
+            "offset": 192,
+            "allocation_bytes": 64,
+            "initialized": false,
+            "output": true
+          }
+        ],
+        "operations": [
+          {
+            "id": "relu_a",
+            "kind": "relu",
+            "context": "main",
+            "cost_key": "tensor_relu",
+            "deps": [],
+            "reads": [
+              "a"
+            ],
+            "writes": [
+              "out_a"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          },
+          {
+            "id": "relu_b",
+            "kind": "relu",
+            "context": "sub",
+            "cost_key": "vector_relu",
+            "deps": [],
+            "reads": [
+              "b"
+            ],
+            "writes": [
+              "out_b"
+            ],
+            "work": 16.0,
+            "transfer_bytes": 0
+          }
+        ],
+        "context_order": true
+      },
+      "compiler_rebuild_required": true,
+      "numerical_validation_required": true,
+      "hardware_validation_required": true,
+      "deployable": false
+    }
+  ],
+  "hardware_optimality_claim": false,
+  "scope": "bounded same-region offset and list-scheduling search; no deployable code generation"
+}

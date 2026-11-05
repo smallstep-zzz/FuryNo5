@@ -1,0 +1,150 @@
+{
+  "schema": "tplmachine.calibration.v1",
+  "features": [
+    "predicted",
+    "total_work",
+    "total_transfer_bytes",
+    "operation_count"
+  ],
+  "means": [
+    4.48134387521564,
+    4.978374830928974,
+    0.0,
+    1.0986122886681096
+  ],
+  "scales": [
+    0.5626322620493865,
+    0.7127865337201476,
+    1e-06,
+    1e-06
+  ],
+  "coefficients": [
+    0.41251902903654747,
+    0.013070798792446547,
+    0.006480433190571736,
+    0.0,
+    0.0
+  ],
+  "ranges": [
+    [
+      3.1354942159291497,
+      5.187385805840755
+    ],
+    [
+      3.044522437723423,
+      5.808142489980444
+    ],
+    [
+      0.0,
+      0.0
+    ],
+    [
+      1.0986122886681096,
+      1.0986122886681096
+    ]
+  ],
+  "environment_key": "b5158d6b50b5315e988cea34f686e07a171f853aa1bf29665dff5468165ca6bd",
+  "source": "synthetic",
+  "unit": "ns",
+  "coverage": 0.9,
+  "ridge": 1.0,
+  "partition": {
+    "train": [
+      "program-26",
+      "program-70",
+      "program-32",
+      "program-78",
+      "program-37",
+      "program-47",
+      "program-3",
+      "program-76",
+      "program-31",
+      "program-65",
+      "program-59",
+      "program-50",
+      "program-46",
+      "program-42",
+      "program-54",
+      "program-28",
+      "program-66",
+      "program-75",
+      "program-1",
+      "program-33",
+      "program-23",
+      "program-77",
+      "program-5",
+      "program-11",
+      "program-43",
+      "program-41",
+      "program-69",
+      "program-12",
+      "program-4",
+      "program-16",
+      "program-58",
+      "program-8",
+      "program-38",
+      "program-68",
+      "program-62",
+      "program-44",
+      "program-13",
+      "program-79",
+      "program-72",
+      "program-36",
+      "program-39",
+      "program-35",
+      "program-22",
+      "program-21",
+      "program-14",
+      "program-7",
+      "program-56",
+      "program-34"
+    ],
+    "calibration": [
+      "program-51",
+      "program-52",
+      "program-0",
+      "program-17",
+      "program-27",
+      "program-25",
+      "program-57",
+      "program-30",
+      "program-15",
+      "program-49",
+      "program-74",
+      "program-60",
+      "program-55",
+      "program-71",
+      "program-67",
+      "program-73"
+    ],
+    "test": [
+      "program-9",
+      "program-63",
+      "program-18",
+      "program-10",
+      "program-61",
+      "program-20",
+      "program-29",
+      "program-19",
+      "program-53",
+      "program-40",
+      "program-45",
+      "program-2",
+      "program-48",
+      "program-6",
+      "program-24",
+      "program-64"
+    ]
+  },
+  "data_hash": "23c7de9ddcdb0c37ece38b7f2b50815465d230944c720a2b7c214f03b59b4d10",
+  "records": 80,
+  "assumptions": "exchangeable in-domain groups; no coverage guarantee under drift; labels are caller-declared",
+  "log_error_quantile": 0.0212017034018702,
+  "heldout": {
+    "groups": 16,
+    "baseline_mape": 0.3339060859736682,
+    "model_mape": 0.005450161484390009,
+    "interval_coverage": 1
+  },
+  "recommended": true
+}

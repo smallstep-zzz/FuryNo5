@@ -1,0 +1,62 @@
+test_cli_cannot_overwrite_artifact (test_core.BoundariesTests.test_cli_cannot_overwrite_artifact) ... TPLMachine: output must not overwrite an input or source artifact
+ok
+test_cli_end_to_end (test_core.BoundariesTests.test_cli_end_to_end) ... ok
+test_compiler_command_no_shell (test_core.BoundariesTests.test_compiler_command_no_shell) ... ok
+test_fha_trials (test_core.BoundariesTests.test_fha_trials) ... ok
+test_oracle (test_core.BoundariesTests.test_oracle) ... ok
+test_oracle_shape_and_negative_tolerance (test_core.BoundariesTests.test_oracle_shape_and_negative_tolerance) ... ok
+test_sidecar_advisory_only (test_core.BoundariesTests.test_sidecar_advisory_only) ... ok
+test_store_immutable (test_core.BoundariesTests.test_store_immutable) ... ok
+test_timeline_no_rescheduling (test_core.BoundariesTests.test_timeline_no_rescheduling) ... ok
+test_unknown_vendor_format_rejected (test_core.BoundariesTests.test_unknown_vendor_format_rejected) ... ok
+test_bad_target (test_core.CalibrationTests.test_bad_target) ... ok
+test_disjoint_groups (test_core.CalibrationTests.test_disjoint_groups) ... ok
+test_drift_refused (test_core.CalibrationTests.test_drift_refused) ... ok
+test_improves_synthetic_heldout (test_core.CalibrationTests.test_improves_synthetic_heldout) ... ok
+test_malformed_model (test_core.CalibrationTests.test_malformed_model) ... ok
+test_mixed_environment (test_core.CalibrationTests.test_mixed_environment) ... ok
+test_prediction_and_ood (test_core.CalibrationTests.test_prediction_and_ood) ... ok
+test_prediction_not_a_label (test_core.CalibrationTests.test_prediction_not_a_label) ... ok
+test_program_leakage (test_core.CalibrationTests.test_program_leakage) ... ok
+test_synthetic_opt_in (test_core.CalibrationTests.test_synthetic_opt_in) ... ok
+test_bool_is_not_integer (test_core.IRTests.test_bool_is_not_integer) ... ok
+test_duplicate_ids (test_core.IRTests.test_duplicate_ids) ... ok
+test_duplicate_json_keys (test_core.IRTests.test_duplicate_json_keys) ... ok
+test_insufficient_allocation (test_core.IRTests.test_insufficient_allocation) ... ok
+test_nonfinite (test_core.IRTests.test_nonfinite) ... ok
+test_profile_bad_resource (test_core.IRTests.test_profile_bad_resource) ... ok
+test_profile_reserved_namespace (test_core.IRTests.test_profile_reserved_namespace) ... ok
+test_roundtrip (test_core.IRTests.test_roundtrip) ... ok
+test_unknown_field (test_core.IRTests.test_unknown_field) ... ok
+test_unknown_format (test_core.IRTests.test_unknown_format) ... ok
+test_budget (test_core.SearchTests.test_budget) ... ok
+test_search_and_rejections (test_core.SearchTests.test_search_and_rejections) ... ok
+test_unknown_buffer (test_core.SearchTests.test_unknown_buffer) ... ok
+test_banks_wrap_and_cover (test_core.SimulatorTests.test_banks_wrap_and_cover) ... ok
+test_cycle_and_bad_demands (test_core.SimulatorTests.test_cycle_and_bad_demands) ... ok
+test_dag_not_source_order (test_core.SimulatorTests.test_dag_not_source_order) ... ok
+test_independent_overlap (test_core.SimulatorTests.test_independent_overlap) ... ok
+test_native_differential (test_core.SimulatorTests.test_native_differential) ... skipped 'Rust executable not provided in this environment'
+test_random_dags_capacity_and_determinism (test_core.SimulatorTests.test_random_dags_capacity_and_determinism) ... ok
+test_reject_forged_native_schedule (test_core.SimulatorTests.test_reject_forged_native_schedule) ... ok
+test_shared_resource (test_core.SimulatorTests.test_shared_resource) ... ok
+test_synthetic_placement_cost (test_core.SimulatorTests.test_synthetic_placement_cost) ... ok
+test_alignment (test_core.ValidationTests.test_alignment) ... ok
+test_context_order_adds_dependencies (test_core.ValidationTests.test_context_order_adds_dependencies) ... ok
+test_cycle (test_core.ValidationTests.test_cycle) ... ok
+test_dtype_rule (test_core.ValidationTests.test_dtype_rule) ... ok
+test_hazard (test_core.ValidationTests.test_hazard) ... ok
+test_local_capacity_not_global (test_core.ValidationTests.test_local_capacity_not_global) ... ok
+test_output_lifetime_prevents_reuse (test_core.ValidationTests.test_output_lifetime_prevents_reuse) ... ok
+test_overlap_rejected (test_core.ValidationTests.test_overlap_rejected) ... ok
+test_region_access_not_inferred (test_core.ValidationTests.test_region_access_not_inferred) ... ok
+test_safe_temporal_reuse (test_core.ValidationTests.test_safe_temporal_reuse) ... ok
+test_shape_rule (test_core.ValidationTests.test_shape_rule) ... ok
+test_target_mismatch (test_core.ValidationTests.test_target_mismatch) ... ok
+test_uninitialized (test_core.ValidationTests.test_uninitialized) ... ok
+test_unknown_cost_never_free (test_core.ValidationTests.test_unknown_cost_never_free) ... ok
+
+----------------------------------------------------------------------
+Ran 56 tests in 2.111s
+
+OK (skipped=1)

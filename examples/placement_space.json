@@ -1,0 +1,14 @@
+{
+  "schema": "tplmachine.placement-space.v1",
+  "offsets": {
+    "b": [
+      128,
+      256
+    ],
+    "out_b": [
+      64,
+      192,
+      320
+    ]
+  }
+}

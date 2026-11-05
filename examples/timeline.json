@@ -1,0 +1,16 @@
+{
+  "events": [
+    {
+      "name": "load",
+      "start": 0,
+      "duration": 5,
+      "context": "dma"
+    },
+    {
+      "name": "compute",
+      "start": 3,
+      "duration": 9,
+      "context": "main"
+    }
+  ]
+}

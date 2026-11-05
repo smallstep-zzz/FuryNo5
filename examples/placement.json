@@ -1,0 +1,88 @@
+{
+  "schema": "tplmachine.program.v1",
+  "name": "synthetic-placement-demo",
+  "target": "synthetic-4bank",
+  "buffers": [
+    {
+      "id": "a",
+      "shape": [
+        16
+      ],
+      "dtype": "float32",
+      "region": "spm.pe0",
+      "offset": 0,
+      "allocation_bytes": 64,
+      "initialized": true,
+      "output": false
+    },
+    {
+      "id": "out_a",
+      "shape": [
+        16
+      ],
+      "dtype": "float32",
+      "region": "spm.pe0",
+      "offset": 64,
+      "allocation_bytes": 64,
+      "initialized": false,
+      "output": true
+    },
+    {
+      "id": "b",
+      "shape": [
+        16
+      ],
+      "dtype": "float32",
+      "region": "spm.pe0",
+      "offset": 256,
+      "allocation_bytes": 64,
+      "initialized": true,
+      "output": false
+    },
+    {
+      "id": "out_b",
+      "shape": [
+        16
+      ],
+      "dtype": "float32",
+      "region": "spm.pe0",
+      "offset": 320,
+      "allocation_bytes": 64,
+      "initialized": false,
+      "output": true
+    }
+  ],
+  "context_order": true,
+  "operations": [
+    {
+      "id": "relu_a",
+      "kind": "relu",
+      "context": "main",
+      "cost_key": "tensor_relu",
+      "deps": [],
+      "reads": [
+        "a"
+      ],
+      "writes": [
+        "out_a"
+      ],
+      "work": 16,
+      "transfer_bytes": 0
+    },
+    {
+      "id": "relu_b",
+      "kind": "relu",
+      "context": "sub",
+      "cost_key": "vector_relu",
+      "deps": [],
+      "reads": [
+        "b"
+      ],
+      "writes": [
+        "out_b"
+      ],
+      "work": 16,
+      "transfer_bytes": 0
+    }
+  ]
+}

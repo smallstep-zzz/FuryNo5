@@ -1,0 +1,20 @@
+{
+  "schema": "tplmachine.timeline-mapping.v1",
+  "source_revision": "synthetic-example-not-furiosa",
+  "unit": "ns",
+  "events_path": [
+    "events"
+  ],
+  "id_path": [
+    "name"
+  ],
+  "start_path": [
+    "start"
+  ],
+  "duration_path": [
+    "duration"
+  ],
+  "lane_path": [
+    "context"
+  ]
+}

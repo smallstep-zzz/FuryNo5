@@ -1,0 +1,12 @@
+[package]
+name = "tplmachine-scheduler"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+license = "Apache-2.0"
+description = "Dependency-free deterministic capacity scheduler for TPLMachine"
+publish = false
+
+[[bin]]
+name = "tplmachine-scheduler"
+path = "src/main.rs"
