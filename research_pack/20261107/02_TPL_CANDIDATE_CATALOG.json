@@ -1,0 +1,997 @@
+{
+  "schema": "tplmachine.research_catalog.v1",
+  "date": "2026-11-07",
+  "purpose": "source-backed candidate seeds, not an executable or validated registry",
+  "counts": {
+    "candidate_families": 23
+  },
+  "candidates": [
+    {
+      "id": "F01",
+      "title": "RNGD resident Linear: 4종 routing과 측정 기반 타일 후보",
+      "priority": "P0",
+      "kind": "native_seed",
+      "source_ids": [
+        "S01",
+        "S02",
+        "S03"
+      ],
+      "source_symbols": [
+        "MEASURED",
+        "tiling",
+        "Routing",
+        "Config::new"
+      ],
+      "semantic_contract": "BF16 X[rows,in] × W[out,in]^T; 출력·누산·반올림 계약을 고정한다.",
+      "why_promising": "43개 shape/구성 레코드와 일부 listed/derived 시간, Replicated/Transposed/Ring/Chunk routing이 공개돼 있다. 무작정 chunk를 쪼개는 대신 실제 커널의 설계 공간에서 시작할 수 있다.",
+      "proposed_rngd_candidates": [
+        "동일 shape의 listed 설정과 derived 설정",
+        "검증된 제약 내 chunk/block/passes/routing 이웃 후보",
+        "Linear→activation→Linear에서 경계 layout까지 함께 비교"
+      ],
+      "applicability_and_blockers": [
+        "pub(crate) 정책이므로 안정적인 외부 tuning API라고 가정하지 않는다.",
+        "row·shape 제약과 메모리 정책을 코드에서 추출한다.",
+        "SDK/preview 차이 확인. upstream 시간은 실험 우선순위 참고일 뿐 새 환경의 정답이 아니다."
+      ],
+      "required_tests": [
+        "출력 oracle",
+        "partial sum 반올림",
+        "compiler legality",
+        "실제 schedule 차이",
+        "subgraph 전체 latency"
+      ],
+      "scenario_ids": [
+        "R01",
+        "R02",
+        "R03",
+        "R04"
+      ],
+      "estimated_porting_effort": "medium",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": "가장 먼저 적용할 native 후보. 공개 duration 자료가 있지만 모든 명령의 cycle 표는 아니다."
+    },
+    {
+      "id": "F02",
+      "title": "RNGD streaming row projection: HBM행/DM행 경로",
+      "priority": "P0",
+      "kind": "native_seed",
+      "source_ids": [
+        "S01",
+        "S03"
+      ],
+      "source_symbols": [
+        "ROW_TILES",
+        "RowTile",
+        "Linear::forward"
+      ],
+      "semantic_contract": "같은 Linear의 많은 rows를 처리한다. 입력·출력 저장 경로를 명시한다.",
+      "why_promising": "22개 row-tile 레코드와 HBM 행을 block별 처리하는 별도 경로가 있다. 작은 decode와 큰 prefill의 구현을 구분할 근거다.",
+      "proposed_rngd_candidates": [
+        "resident envelope 대 HBM streaming",
+        "허용된 half/parts/kept/passes",
+        "producer와 consumer의 row-block layout 유지 여부"
+      ],
+      "applicability_and_blockers": [
+        "ROW_TILES에는 실측 시간이 기록되지 않았다고 주석에 명시됨.",
+        "반쪽 행수·group·tile 조건은 구현을 통해 검증."
+      ],
+      "required_tests": [
+        "tail rows",
+        "live-row masking",
+        "메모리 peak",
+        "prefill 단위 출력"
+      ],
+      "scenario_ids": [
+        "R01",
+        "R02",
+        "R10"
+      ],
+      "estimated_porting_effort": "medium",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "F03",
+      "title": "RNGD normalization→Linear의 공유 feature 배치",
+      "priority": "P0",
+      "kind": "native_layout_seed",
+      "source_ids": [
+        "S06",
+        "S03"
+      ],
+      "source_symbols": [
+        "Spread",
+        "Chunk",
+        "TileParts",
+        "TileRows"
+      ],
+      "semantic_contract": "LayerNorm/RMSNorm의 의미를 구분하고, 이어지는 projection의 입력을 보존한다.",
+      "why_promising": "norm 출력이 후속 projection과 같은 feature placement를 사용하도록 한 타입·mapping이다. 각각 빠른 커널을 단순 합산하지 않고 연결 비용을 줄일 출발점이다.",
+      "proposed_rngd_candidates": [
+        "norm→HBM→Linear 기준",
+        "norm→호환 DM layout→Linear",
+        "지원되는 row tile별 norm/projection 조합"
+      ],
+      "applicability_and_blockers": [
+        "공개 norm layout을 확인했으나 모든 norm leaf 몸체를 감사한 것은 아니다.",
+        "width가 16의 배수인 등 해당 mapping 조건 적용; 임의 폭은 별도 backend 지원 필요.",
+        "DM을 Python tensor와 공유할 수 있다고 가정하지 않는다."
+      ],
+      "required_tests": [
+        "eps·통계 축",
+        "FP32 accumulation",
+        "BF16 round point",
+        "residual branch 사용 이후 생존"
+      ],
+      "scenario_ids": [
+        "R03",
+        "R05",
+        "R12"
+      ],
+      "estimated_porting_effort": "medium",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "F04",
+      "title": "Furiosa Glu/Mlp 모듈과 oracle의 재사용",
+      "priority": "P0",
+      "kind": "native_composition_seed",
+      "source_ids": [
+        "S04",
+        "S05"
+      ],
+      "source_symbols": [
+        "Glu",
+        "Mlp",
+        "tests::oracle",
+        "tests::projected"
+      ],
+      "semantic_contract": "down(activation(gate(x))*up(x)); 일반 MLP와 gated MLP를 분리한다.",
+      "why_promising": "실제 모듈 조합과 BF16 중간 반올림을 포함한 CPU oracle·device 테스트가 있다. realistic subgraph 기준 구현으로 강하다.",
+      "proposed_rngd_candidates": [
+        "gate/up 개별 projection",
+        "packed gate/up projection을 지원하는 구현",
+        "activation·multiply 결합",
+        "down 입력의 materialization 변경"
+      ],
+      "applicability_and_blockers": [
+        "Glu 타입의 존재가 모든 shape의 고성능 실행 보장은 아님.",
+        "Silu/GELU 교체는 같은 query의 후보가 아니다."
+      ],
+      "required_tests": [
+        "gate/up/down별 중간 출력",
+        "live rows=1/partial/full",
+        "원본 정밀도 정책",
+        "전체 블록의 끝단 출력"
+      ],
+      "scenario_ids": [
+        "R02",
+        "R04",
+        "R05"
+      ],
+      "estimated_porting_effort": "low_to_medium",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "F05",
+      "title": "RNGD bidirectional Flash-style Attention",
+      "priority": "P1",
+      "kind": "native_specialized_seed",
+      "source_ids": [
+        "S07",
+        "S08"
+      ],
+      "source_symbols": [
+        "SpanStep",
+        "KeyRegister",
+        "ValueRegister"
+      ],
+      "semantic_contract": "bidirectional softmax(QK^T*scale)V; 이 소스의 지원 geometry·정밀도에 한정한다.",
+      "why_promising": "키/값 span을 레지스터에 유지하고 query를 흘리며 softmax 통계를 합치는 구체적인 배치가 공개돼 있다.",
+      "proposed_rngd_candidates": [
+        "지원 geometry에서 dense materialized reference 대 specialized path",
+        "키 tail/지원 query tile",
+        "주변 projection과 layout 경계"
+      ],
+      "applicability_and_blockers": [
+        "헤더 기본 Head=128, query tile 4096, span 2048 등 특화 구조.",
+        "causal·arbitrary bias까지 지원한다고 확대하지 말 것.",
+        "S08 generic additive-bias overload는 todo!이므로 선택 금지."
+      ],
+      "required_tests": [
+        "mask 의미",
+        "running max·sum 안정성",
+        "tail key",
+        "큰 값 입력·정밀도",
+        "KV layout"
+      ],
+      "scenario_ids": [
+        "R07",
+        "R08",
+        "R09"
+      ],
+      "estimated_porting_effort": "high",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "F06",
+      "title": "Furiosa Adaptive/Conditioned diffusion 블록",
+      "priority": "P1",
+      "kind": "composition_reference",
+      "source_ids": [
+        "S09"
+      ],
+      "source_symbols": [
+        "Adaptive::forward",
+        "Conditioned::forward",
+        "Sandwich"
+      ],
+      "semantic_contract": "condition modulation→norm→attention/FFN→gated residual; 원래 블록 순서를 고정한다.",
+      "why_promising": "diffusion을 단순 GEMM으로 축약하지 않고 condition·gate·두 residual 경로를 포함하는 현실형 블록으로 수집 가능.",
+      "proposed_rngd_candidates": [
+        "modulation 공통 계산 재사용",
+        "norm+scale+shift+gate 부분 결합",
+        "attention/FFN 경계 분리",
+        "condition 입력 layout 재사용"
+      ],
+      "applicability_and_blockers": [
+        "모듈 조합의 구현이지 모든 leaf가 실행 가능한 완성 diffusion 모델이라는 보장은 아님.",
+        "denoise timestep마다 조건이 달라지면 이전 modulation을 잘못 캐시하지 않는다."
+      ],
+      "required_tests": [
+        "condition batch broadcast",
+        "scale/shift 적용 순서",
+        "residual round point",
+        "여러 timestep 검증"
+      ],
+      "scenario_ids": [
+        "R14",
+        "R15"
+      ],
+      "estimated_porting_effort": "medium_to_high",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "F07",
+      "title": "Furiosa time-major temporal convolution",
+      "priority": "P1",
+      "kind": "native_specialized_seed",
+      "source_ids": [
+        "S10"
+      ],
+      "source_symbols": [
+        "Convolution::forward",
+        "Coefficients",
+        "Strategy"
+      ],
+      "semantic_contract": "time-major frame의 Conv1d/temporal 필터와 bias; 원래 padding·stride·dilation 유지.",
+      "why_promising": "dense/banded/depthwise 전략과 가중치 레지스터 유지, window 재사용을 명시한다. 음성·상태형 블록의 씨앗이다.",
+      "proposed_rngd_candidates": [
+        "dense/banded/depthwise 중 계약상 같은 경우의 구현 선택",
+        "window staging과 input packing",
+        "conv→activation 결합 검토"
+      ],
+      "applicability_and_blockers": [
+        "해당 파일은 channel-first image 경로의 커널 미구현을 경고한다.",
+        "일반 Conv2d 드롭인으로 등록하지 않는다.",
+        "그룹 수·tap·dilation·LEAD 제약을 준수."
+      ],
+      "required_tests": [
+        "temporal padding",
+        "dilation",
+        "chunk boundary",
+        "과거 state 사용",
+        "출력 frame 길이"
+      ],
+      "scenario_ids": [
+        "R17",
+        "R18"
+      ],
+      "estimated_porting_effort": "medium_to_high",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "F08",
+      "title": "공식 BF16 GEMV: 작은 token 수의 대안",
+      "priority": "P0",
+      "kind": "native_template_seed",
+      "source_ids": [
+        "S12"
+      ],
+      "source_symbols": [
+        "gemv_kernel"
+      ],
+      "semantic_contract": "matrix[I,J] @ vector[J] -> [I]; 기본 예제 I=256,J=2048.",
+      "why_promising": "단일 입력을 여러 row로 복제하는 경로와 비교할 native 출발점. vector TRF 적재와 출력 축 slice mapping이 명확하다.",
+      "proposed_rngd_candidates": [
+        "기존 padded Linear 기준",
+        "동일 계산의 GEMV 포팅",
+        "shape별 합법 mapping specialization"
+      ],
+      "applicability_and_blockers": [
+        "고정 예제를 모든 Qwen shape로 즉시 일반화하지 않는다.",
+        "native↔torch 왕복 비용과 ABI를 포함한다.",
+        "코드 복사 전 해당 pinned 저장소/패키지 license 확인."
+      ],
+      "required_tests": [
+        "작은/큰 J",
+        "shape tail",
+        "배포 경로 전송 포함 비용",
+        "정확성"
+      ],
+      "scenario_ids": [
+        "R01",
+        "R06"
+      ],
+      "estimated_porting_effort": "medium",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "A01",
+      "title": "AWS MLP: norm/residual/GLU/down 복합 전략",
+      "priority": "P0",
+      "kind": "strategy_port",
+      "source_ids": [
+        "S13"
+      ],
+      "source_symbols": [
+        "mlp"
+      ],
+      "semantic_contract": "선택적 residual/norm 이후 gate/up→activation×→down. 의미 변경 옵션은 별도 query.",
+      "why_promising": "CTE/TKG 분리, gate/up·down column tiling, weight layout, SBUF 출력 유지가 API에 드러난다.",
+      "proposed_rngd_candidates": [
+        "원래 분리 MLP",
+        "norm+gate/up 부분 결합",
+        "activation× product 결합",
+        "최종 projection과 메모리 절약 경계 비교"
+      ],
+      "applicability_and_blockers": [
+        "NKI는 Trainium용이며 즉시 RNGD 실행 불가.",
+        "SBUF/PSUM을 DM/TRF와 동등하다고 치환하지 않는다.",
+        "quantization/clamp/skip_gate를 단순 성능 옵션으로 바꾸지 않는다."
+      ],
+      "required_tests": [
+        "동일 weights와 activation",
+        "precision pass",
+        "store_output 옵션에 따른 boundary",
+        "prefill/decode 분리"
+      ],
+      "scenario_ids": [
+        "R02",
+        "R03",
+        "R04",
+        "R05"
+      ],
+      "estimated_porting_effort": "high",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "A02",
+      "title": "AWS QKV: residual/norm/RoPE 결합과 layout",
+      "priority": "P1",
+      "kind": "strategy_port",
+      "source_ids": [
+        "S14"
+      ],
+      "source_symbols": [
+        "qkv",
+        "_attach_qk_norm_weights"
+      ],
+      "semantic_contract": "동일 입력의 Q/K/V projection과 정의된 QK norm/RoPE/캐시 쓰기.",
+      "why_promising": "세 projection을 묶는 것에서 나아가 입력 residual·norm, RoPE, output layout, block KV 처리를 명시적으로 분리한다.",
+      "proposed_rngd_candidates": [
+        "Q,K,V 개별",
+        "packed QKV",
+        "norm+QKV",
+        "QKV+정확한 RoPE",
+        "지원되는 cache-write 결합"
+      ],
+      "applicability_and_blockers": [
+        "Q head와 KV head 수가 다른 경우 packing 계약 필수.",
+        "RoPE 전/후 norm은 모델 의미가 다르면 교환 금지.",
+        "NKI SEQLEN_THRESHOLD=96을 RNGD 임계값으로 복사하지 않는다."
+      ],
+      "required_tests": [
+        "QKV 순서",
+        "head layout",
+        "position offset",
+        "cache slot",
+        "mutation·alias"
+      ],
+      "scenario_ids": [
+        "R06",
+        "R07",
+        "R10"
+      ],
+      "estimated_porting_effort": "high",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "A03",
+      "title": "AWS decode Attention: prior KV·새 토큰·mask",
+      "priority": "P1",
+      "kind": "strategy_port",
+      "source_ids": [
+        "S15"
+      ],
+      "source_symbols": [
+        "attention_tkg",
+        "AttnTKGConfig"
+      ],
+      "semantic_contract": "작은 active sequence와 prior KV에 대한 decode attention.",
+      "why_promising": "K-stationary/Q-stationary 조건, block KV·inactive slot·RoPE layout 등을 실험 축으로 분리할 수 있다.",
+      "proposed_rngd_candidates": [
+        "연속 KV 기준",
+        "페이지/블록 KV 접근",
+        "지원되는 Q/K 배치",
+        "단계 분리 대 부분 결합"
+      ],
+      "applicability_and_blockers": [
+        "foreign layout 그대로 사용 불가.",
+        "각 시도는 동일 prior state에서 시작.",
+        "active length와 cache length를 혼동하지 않는다."
+      ],
+      "required_tests": [
+        "cache prefix 보존",
+        "slot mapping",
+        "masked positions",
+        "출력 및 새 cache",
+        "여러 decode step"
+      ],
+      "scenario_ids": [
+        "R10",
+        "R11"
+      ],
+      "estimated_porting_effort": "high",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "A04",
+      "title": "AWS Gated DeltaNet 부분 megakernel + 상태 계약",
+      "priority": "P2",
+      "kind": "experimental_strategy_port",
+      "source_ids": [
+        "S16"
+      ],
+      "source_symbols": [
+        "gdn_block_tkg",
+        "_in_proj_channel_partition"
+      ],
+      "semantic_contract": "in_proj→causal conv/SiLU→GQA repeat→gated delta recurrence; out_proj는 별도.",
+      "why_promising": "상태형 subgraph와 실행 경계의 매우 구체적인 사례. projection·conv·recurrence를 묶되 final projection은 밖에 둔다.",
+      "proposed_rngd_candidates": [
+        "단계별 기준",
+        "projection+conv",
+        "conv+recurrence",
+        "지원되는 부분 megakernel"
+      ],
+      "applicability_and_blockers": [
+        "experimental이며 Qwen3.5 설명 geometry에 제약.",
+        "단일 kernel call에도 HBM 중간 텐서가 남음.",
+        "out_proj/all_reduce 제외.",
+        "conv_state와 recurrent_state를 출력으로 돌려주는 functional 경로."
+      ],
+      "required_tests": [
+        "출력과 두 state 모두",
+        "state reset vs trajectory",
+        "다음 token 결과",
+        "chunk/prefill와 decode 동등성 범위"
+      ],
+      "scenario_ids": [
+        "R18",
+        "R19"
+      ],
+      "estimated_porting_effort": "very_high",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "G01",
+      "title": "Tokamax GLU: fused/unfused weights와 구현 dispatcher",
+      "priority": "P0",
+      "kind": "strategy_port",
+      "source_ids": [
+        "S17"
+      ],
+      "source_symbols": [
+        "gated_linear_unit",
+        "IMPLEMENTATIONS"
+      ],
+      "semantic_contract": "activation(x@w_gate)*(x@w_up); MLP의 down projection 미포함.",
+      "why_promising": "weight packing과 backend별 구현 선택을 공개 API에서 분리한다. 의미 계약을 공유하는 대체 구현 registry 설계에 적합.",
+      "proposed_rngd_candidates": [
+        "두 projection",
+        "fused weights [K,2,N]의 joint projection",
+        "gate activation·product fused 포팅"
+      ],
+      "applicability_and_blockers": [
+        "activation 종류 고정.",
+        "XLA fallback을 RNGD 검증 성공으로 세지 않는다.",
+        "cute backend 의존 조건과 파일 license 별도."
+      ],
+      "required_tests": [
+        "packed weight permutation",
+        "rounding·output dtype",
+        "fallback 차단",
+        "down을 붙인 subgraph"
+      ],
+      "scenario_ids": [
+        "R02",
+        "R04"
+      ],
+      "estimated_porting_effort": "medium_to_high",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "G02",
+      "title": "Tokamax ragged/grouped GEMM + activation",
+      "priority": "P1",
+      "kind": "strategy_port",
+      "source_ids": [
+        "S18"
+      ],
+      "source_symbols": [
+        "ragged_dot",
+        "ragged_dot_general"
+      ],
+      "semantic_contract": "[M,K] 입력을 group_sizes로 나누고 [G,K,N] expert weights와 곱한다.",
+      "why_promising": "불균형 expert 부하, grouped launch, optional activation·gateup fusion을 모델링할 수 있다.",
+      "proposed_rngd_candidates": [
+        "expert별 loop 기준",
+        "grouped/ragged 포팅",
+        "activation epilogue",
+        "지원되는 정렬·packing"
+      ],
+      "applicability_and_blockers": [
+        "group_sizes가 데이터 의존이면 routing 분포를 저장.",
+        "expert 순서·token gather/scatter 비용 포함.",
+        "zero_initialize 의미 보존."
+      ],
+      "required_tests": [
+        "빈 expert",
+        "한 expert 편중",
+        "ragged tail",
+        "routing weights",
+        "최종 scatter 결과"
+      ],
+      "scenario_ids": [
+        "R20",
+        "R21"
+      ],
+      "estimated_porting_effort": "high",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "N01",
+      "title": "CUTLASS GEMM epilogue visitor와 LayerNorm 통계",
+      "priority": "P1",
+      "kind": "strategy_port",
+      "source_ids": [
+        "S19",
+        "S20"
+      ],
+      "source_symbols": [
+        "GemmWithEpilogueVisitor"
+      ],
+      "semantic_contract": "GEMM 결과와 LayerNorm 부분 reduction을 함께 계산하는 구성요소.",
+      "why_promising": "GEMM 완료 후 별도 reduction 대신 epilogue에서 일부 통계를 생성하는 전략. 중간 결과/통계 전달 비용을 비교할 수 있다.",
+      "proposed_rngd_candidates": [
+        "GEMM→독립 norm→GEMM",
+        "GEMM+부분 통계→norm→GEMM",
+        "경계·workspace별 조합"
+      ],
+      "applicability_and_blockers": [
+        "검토 파일은 예제의 일부; 전체 예제 실행 검증 아님.",
+        "partial reduction만 보고 norm 전체가 단일 kernel이라 판단 금지.",
+        "CUDA warp/CTA를 RNGD 단위로 그대로 대응 금지."
+      ],
+      "required_tests": [
+        "통계 병합",
+        "variance 안정성",
+        "전체 norm 축",
+        "precision",
+        "실제 fusion 확인"
+      ],
+      "scenario_ids": [
+        "R03",
+        "R12"
+      ],
+      "estimated_porting_effort": "high",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "N02",
+      "title": "CUTLASS 계층형 타일·staging·pipeline 전략",
+      "priority": "P1",
+      "kind": "documented_strategy",
+      "source_ids": [
+        "S27",
+        "S20"
+      ],
+      "source_symbols": [
+        "hierarchical GEMM loop nest"
+      ],
+      "semantic_contract": "동일 GEMM의 메모리 계층별 tile과 누산.",
+      "why_promising": "타일을 계층화하고 계산과 이동을 조직하는 설계. RNGD에서 지원되는 mapping에 맞춰 cost/후보 생성 규칙을 만들 수 있다.",
+      "proposed_rngd_candidates": [
+        "single-stage staging",
+        "공식 runtime이 표현 가능한 double buffering",
+        "합법 reduction split와 partial merge"
+      ],
+      "applicability_and_blockers": [
+        "CUDA shared-memory/warp 수치를 복사하지 않음.",
+        "runtime synchronization과 SRAM safety 제약을 우회하지 않음."
+      ],
+      "required_tests": [
+        "partial sum 의미",
+        "실제 overlap",
+        "HBM·로컬 공간",
+        "tail 처리"
+      ],
+      "scenario_ids": [
+        "R01",
+        "R02"
+      ],
+      "estimated_porting_effort": "high",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "T01",
+      "title": "Triton blocked GEMM·grouped 방문순서",
+      "priority": "P1",
+      "kind": "tutorial_strategy",
+      "source_ids": [
+        "S21",
+        "S34"
+      ],
+      "source_symbols": [
+        "matmul_kernel"
+      ],
+      "semantic_contract": "C=A@B; tile와 pointer stride 명시.",
+      "why_promising": "재사용을 고려한 tile 방문순서와 masking을 공개된 짧은 코드로 설명한다.",
+      "proposed_rngd_candidates": [
+        "기본 blocked iteration",
+        "합법적인 grouped traversal",
+        "epilogue activation 포함 여부"
+      ],
+      "applicability_and_blockers": [
+        "GPU L2 개선 주장을 RNGD 개선으로 전용 금지.",
+        "Triton binary 직접 호출 불가.",
+        "layout와 boundary correction 포함."
+      ],
+      "required_tests": [
+        "비연속 입력",
+        "M/N/K tail",
+        "mask",
+        "activation 의미"
+      ],
+      "scenario_ids": [
+        "R01",
+        "R02"
+      ],
+      "estimated_porting_effort": "medium_to_high",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "T02",
+      "title": "Triton row-resident fused Softmax",
+      "priority": "P0",
+      "kind": "tutorial_strategy",
+      "source_ids": [
+        "S22",
+        "S34"
+      ],
+      "source_symbols": [
+        "softmax_kernel"
+      ],
+      "semantic_contract": "max 제거→exp→sum→divide의 stable row Softmax.",
+      "why_promising": "전체 reduction 사슬을 로컬에 유지하는 작은 현실형 subgraph로, 단일연산 자료와 fusion 자료의 연결 실험에 적합.",
+      "proposed_rngd_candidates": [
+        "분리 max/exp/sum/div",
+        "지원되는 row-resident fusion",
+        "큰 row를 chunk/merge하는 정확한 대안"
+      ],
+      "applicability_and_blockers": [
+        "row fits 조건 필요.",
+        "GPU의 power-of-two 제약은 그대로 RNGD 요구로 쓰지 않음.",
+        "exp approximation과 all-masked 정책 고정."
+      ],
+      "required_tests": [
+        "큰 magnitude",
+        "길이 1·tail",
+        "negative infinity mask",
+        "합계와 오차",
+        "정규화 축"
+      ],
+      "scenario_ids": [
+        "R07",
+        "R08",
+        "R13"
+      ],
+      "estimated_porting_effort": "medium",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "T03",
+      "title": "Triton FlashAttention-v2의 online softmax 전략",
+      "priority": "P1",
+      "kind": "tutorial_strategy",
+      "source_ids": [
+        "S23",
+        "S34"
+      ],
+      "source_symbols": [
+        "_attn_fwd_inner"
+      ],
+      "semantic_contract": "정의된 mask/scale의 attention, N×N score 전체 materialization을 피하는 방식.",
+      "why_promising": "tile별 max/sum/출력 누적을 유지하는 reference 전략으로 F05와 상호 비교 가능.",
+      "proposed_rngd_candidates": [
+        "QK→softmax→V 기준",
+        "blocked online softmax",
+        "supported fusion boundary"
+      ],
+      "applicability_and_blockers": [
+        "타사 throughput를 RNGD Y로 쓰지 않는다.",
+        "causal/noncausal 분리.",
+        "online merge와 dtype 변환이 수치 영향을 준다."
+      ],
+      "required_tests": [
+        "mask edge",
+        "tail keys",
+        "running max merge",
+        "scale",
+        "query/key 길이 차이"
+      ],
+      "scenario_ids": [
+        "R07",
+        "R08",
+        "R09"
+      ],
+      "estimated_porting_effort": "high",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "I01",
+      "title": "FlashInfer Residual Add + RMSNorm",
+      "priority": "P0",
+      "kind": "documented_strategy",
+      "source_ids": [
+        "S24"
+      ],
+      "source_symbols": [
+        "fused_add_rmsnorm"
+      ],
+      "semantic_contract": "residual ← residual+input; input ← RMSNorm(residual)*weight; 두 입력이 갱신됨.",
+      "why_promising": "짧지만 alias·상태·fusion·메모리 이동이 모두 드러나는 residual block 후보.",
+      "proposed_rngd_candidates": [
+        "add와 norm 분리",
+        "지원 backend로 add+norm 결합",
+        "functional wrapper 대 in-place 경로"
+      ],
+      "applicability_and_blockers": [
+        "in-place API 의미를 순수 출력 함수와 혼동 금지.",
+        "CPU reference에서는 clone/alias 정책을 통일.",
+        "직접 복사 전 해당 코드 license pin 필요."
+      ],
+      "required_tests": [
+        "두 출력/갱신 대상",
+        "alias input",
+        "eps",
+        "누산 dtype",
+        "반복실행 state 초기화"
+      ],
+      "scenario_ids": [
+        "R05",
+        "R12"
+      ],
+      "estimated_porting_effort": "medium",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "P01",
+      "title": "PyTorch eval Conv+BatchNorm folding",
+      "priority": "P0",
+      "kind": "portable_graph_rewrite",
+      "source_ids": [
+        "S25"
+      ],
+      "source_symbols": [
+        "torch.nn.utils.fusion.fuse_conv_bn_eval"
+      ],
+      "semantic_contract": "eval Conv→BN을 변환한 Conv weights/bias로 표현.",
+      "why_promising": "장치 전용 DSL보다 먼저 재사용할 수 있는 현실적인 그래프 변환. CNN 시나리오의 강한 기존 후보로 적합.",
+      "proposed_rngd_candidates": [
+        "Conv→BN→activation",
+        "folded Conv→activation",
+        "지원되는 activation fusion"
+      ],
+      "applicability_and_blockers": [
+        "Conv와 BN 모두 eval, BN running buffers 존재.",
+        "training BN과 입력 의존 통계는 folding 금지.",
+        "weights 변환 provenance·hash 유지."
+      ],
+      "required_tests": [
+        "random/nontrivial running statistics",
+        "bias 유무",
+        "epsilon",
+        "residual 분기",
+        "고정 tolerance"
+      ],
+      "scenario_ids": [
+        "R22",
+        "R23",
+        "R24"
+      ],
+      "estimated_porting_effort": "low",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "D01",
+      "title": "TensorRT식 Conv·pointwise fusion 패턴",
+      "priority": "P1",
+      "kind": "documented_pattern_not_kernel",
+      "source_ids": [
+        "S26"
+      ],
+      "source_symbols": [
+        "Conv+activation",
+        "Conv+ElementWise",
+        "Padding+Conv",
+        "pointwise fusion"
+      ],
+      "semantic_contract": "출처가 확인된 일반 CNN/elementwise 사슬의 의미 보존.",
+      "why_promising": "어떤 경계가 결합 후보가 되는지와 broadcast/padding 같은 금지 조건을 정하는 reference다.",
+      "proposed_rngd_candidates": [
+        "Conv+activation",
+        "Conv+residual add",
+        "pad folding",
+        "서로 인접한 pointwise 사슬"
+      ],
+      "applicability_and_blockers": [
+        "TensorRT builder 구현 소스를 확보했다는 뜻이 아니다.",
+        "NVIDIA에서 되는 fusion을 RNGD 지원으로 표시 금지."
+      ],
+      "required_tests": [
+        "broadcast semantics",
+        "negative padding 제외 규칙",
+        "activation 순서",
+        "compiler-confirmed 경계"
+      ],
+      "scenario_ids": [
+        "R22",
+        "R23",
+        "R24",
+        "R25"
+      ],
+      "estimated_porting_effort": "medium",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    },
+    {
+      "id": "TT01",
+      "title": "TT-NN sharded matmul의 입출력 경계 계약",
+      "priority": "P2",
+      "kind": "documented_strategy",
+      "source_ids": [
+        "S28"
+      ],
+      "source_symbols": [
+        "ttnn.matmul",
+        "memory_config",
+        "program_config",
+        "core_grid"
+      ],
+      "semantic_contract": "같은 matmul을 서로 다른 shard/layout 구성으로 실행.",
+      "why_promising": "앞 레이어의 출력 memory layout과 다음 입력 layout의 비용을 포함하는 시나리오를 설계하는 좋은 사례.",
+      "proposed_rngd_candidates": [
+        "RNGD 지원 topology의 legal placement",
+        "layout 유지 대 변환 삽입",
+        "두 인접 projection의 end-to-end 선택"
+      ],
+      "applicability_and_blockers": [
+        "TT tiled layout·DRAM/L1/sharding 조건은 TT 전용.",
+        "RNGD 공개 API에 해당 조절 기능이 없으면 analysis-only."
+      ],
+      "required_tests": [
+        "전체 두 레이어 시간",
+        "변환/복사 포함",
+        "local capacity",
+        "동일 output boundary"
+      ],
+      "scenario_ids": [
+        "R26"
+      ],
+      "estimated_porting_effort": "high",
+      "estimate_is_author_judgment": true,
+      "state": "source_reviewed_not_rngd_validated",
+      "rngd_validated_by_this_review": false,
+      "benchmark_labels_included": false,
+      "author_note": ""
+    }
+  ]
+}

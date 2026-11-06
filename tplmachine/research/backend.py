@@ -11,7 +11,7 @@ def scope(protocol=None):
  from ..torch_backend import environment
  result=environment();result.pop('family',None)
  result.update(measurement_scope='resident_inputs_to_completed_resident_outputs',measurement_protocol_version=protocol or 'legacy-mean-b7',
-               source_closure={str(p.name):file_digest(p) for p in Path(__file__).parent.glob('*.py') if p.name in ('backend.py','rules.py','features.py','fixtures.py','collection_policy.py')},
+               source_closure={str(p.name):file_digest(p) for p in Path(__file__).parent.glob('*.py') if p.name in ('backend.py','rules.py','features.py','fixtures.py','collection_policy.py','l2_rules.py','l2_runtime.py')},
                isolation='CPU_compile_and_training_idle_window',profiling_enabled=False)
  return result
 
@@ -28,11 +28,16 @@ def compile_job(job):
  root=Path(job['output']);root.mkdir(parents=True,exist_ok=True)
  if (root/'prepare.json').exists():
   meta=read_json(root/'prepare.json')
-  if file_digest(root/'candidate.runnable')==meta['artifact_sha256']:return meta
+  from .l2_runtime import verify
+  if verify(meta):return meta
   raise InputError('prepared artifact hash changed; preserve failed evidence')
  start=time.monotonic();fixture=job['workload'];plan=SchedulePlan(**job['plan'])
  if file_digest(fixture['fixture'])!=fixture['fixture_sha256']:raise InputError('input fixture modified')
- data=__import__('tplmachine.research.fixtures',fromlist=['load_fixture']).load_fixture(fixture['fixture']);args=tuple(data['args']);model=build(fixture['contract'],plan).eval()
+ data=__import__('tplmachine.research.fixtures',fromlist=['load_fixture']).load_fixture(fixture['fixture'])
+ if fixture['contract']['family'] in ('gated_mlp','conv_bn_relu'):
+  from .l2_runtime import compile_job as compile_l2
+  return compile_l2(job,fixture,data,plan,root)
+ args=tuple(data['args']);model=build(fixture['contract'],plan).eval()
  with torch.no_grad():reference=model(*args)
  if not torch.allclose(reference.float(),data['reference'].float(),atol=.02,rtol=.02):raise InputError('candidate CPU semantics failed immutable oracle')
  original=torch.export.export(model,args,strict=False)
@@ -73,21 +78,50 @@ def measure_batch(request_path):
   for meta in request['artifacts']:
    root=Path(meta['output'])
    try:
-    if file_digest(root/'candidate.runnable')!=meta['artifact_sha256'] or file_digest(meta['workload']['fixture'])!=meta['fixture_sha256']:raise InputError('artifact/input hash mismatch')
+    from .l2_runtime import verify
+    if not verify(meta) or file_digest(meta['workload']['fixture'])!=meta['fixture_sha256']:raise InputError('artifact/input hash mismatch')
     load_start=time.monotonic();data=__import__('tplmachine.research.fixtures',fromlist=['load_fixture']).load_fixture(meta['workload']['fixture'])
+    original_data=data
+    if meta.get('runtime_fixture'):
+     if file_digest(meta['runtime_fixture'])!=meta['runtime_fixture_sha256']:raise InputError('runtime binding modified')
+     data=__import__('tplmachine.research.fixtures',fromlist=['load_fixture']).load_fixture(meta['runtime_fixture'])
     h2d_start=time.monotonic();args=[v.to('furiosa:0') for v in data['args']];ft.current_stream(torch.device('furiosa:0')).synchronize();h2d_s=time.monotonic()-h2d_start
-    device_load_start=time.monotonic();runnable=ft.Runnable(ft.ir.Runnable.deserialize((root/'candidate.runnable').read_bytes())).to('furiosa:0')
+    device_load_start=time.monotonic();runnable=None
+    if not meta.get('execution_dag'):runnable=ft.Runnable(ft.ir.Runnable.deserialize((root/'candidate.runnable').read_bytes())).to('furiosa:0')
     stream=ft.current_stream(torch.device('furiosa:0'));sync=getattr(stream,'synchronize',None)
     if not callable(sync):raise InputError('public completion API unavailable')
     sync();device_load_s=time.monotonic()-device_load_start
     def execute(runnable=runnable,args=args,sync=sync):
      value=runnable(*args);sync();return value[0] if isinstance(value,(tuple,list)) else value
+    if meta.get('execution_dag'):
+     from .l2_runtime import load as load_l2
+     runnable,execute=load_l2(meta,ft,args,sync)
+     sync();device_load_s=time.monotonic()-device_load_start
     with replay(root/'replay') as guard:
      trace_path=root/'trace.json'
-     with Profiler(str(trace_path)):
-      device_actual=execute();d2h_start=time.monotonic();actual=device_actual.cpu();d2h_s=time.monotonic()-d2h_start
-     events=read_json(trace_path).get('traceEvents',[]);cov=coverage(events,1);cpu=sum(e.get('name')=='run_by_cpu' for e in events)
-     exact=bool(torch.allclose(actual.float(),data['reference'].float(),atol=.02,rtol=.02))
+     if meta.get('execution_dag'):
+      # SDK task UIDs restart for each independently loaded Runnable. Profile
+      # each stage separately rather than treating UID as globally unique.
+      device_actual=execute(profile_stage=lambda i:Profiler(str(root/f'stage{i}_trace.json')))
+      stage_events=[read_json(root/f'stage{i}_trace.json').get('traceEvents',[]) for i in range(len(meta['execution_dag']))]
+      stage_cov=[coverage(events,1) for events in stage_events]
+      events=[event for group in stage_events for event in group]
+      cov={'method':'separate public profiler per L2 Runnable; local UID scope','stages':stage_cov,
+           **{key:sum(row[key] for row in stage_cov) for key in ('expected_invocations','observed_task_uid_groups','npu_tasks','unknown_graphs','uid_metadata_missing')}}
+      write_json(trace_path,{'traceEvents':events,'stage_coverage':stage_cov})
+     else:
+      with Profiler(str(trace_path)):device_actual=execute()
+      events=read_json(trace_path).get('traceEvents',[]);cov=coverage(events,1)
+     d2h_start=time.monotonic();actual=device_actual.cpu();d2h_s=time.monotonic()-d2h_start
+     cpu=sum(e.get('name')=='run_by_cpu' for e in events)
+     tolerance=meta['workload']['contract'].get('precision',{'atol':.02,'rtol':.02})
+     exact=bool(torch.allclose(actual.float(),original_data['reference'].float(),atol=tolerance['atol'],rtol=tolerance['rtol']))
+     node_checks={}
+     if meta.get('execution_dag') and len(meta['execution_dag'])>1:
+      audited=execute(audit=True)
+      for name,expected in original_data.get('extras',{}).items():
+       if name in audited:node_checks[name]=bool(torch.allclose(audited[name].cpu().float(),expected.float(),atol=tolerance['atol'],rtol=tolerance['rtol']))
+      if not all(node_checks.values()):raise InputError('L2 intermediate numerical check failed')
      if not exact:raise InputError('NPU numerical oracle failed')
      if cov['unknown_graphs'] or cpu:raise InputError('NPU coverage missing or CPU model route observed')
      warm_start=time.monotonic();warm_samples=[];warm_unstable=False
@@ -105,7 +139,7 @@ def measure_batch(request_path):
      pilot_ns=statistics.median(pilot_samples)
      repeats=max(1,min(policy['repeat_max'] if policy else 128,math.ceil((policy['target_block_ns'] if policy else 8_000_000)/max(1,pilot_ns))))
     loaded.append({'meta':meta,'execute':execute,'args':args,'runnable':runnable,'sync':sync,'samples':[],
-          'device_load_s':device_load_s,'d2h_s':d2h_s,'h2d_s':h2d_s,'blocks':[],'warmup_calls':len(warm_samples),'warmup_unstable':warm_unstable,'pilot_samples_ns':pilot_samples,'timing_started_unix':None,'timed_budget_used_s':0,'repeats':repeats,'load_s':warm_start-load_start,'warm_s':time.monotonic()-warm_start,'coverage':cov,'cpu_routes':cpu,'trace_path':trace_path})
+          'device_load_s':device_load_s,'d2h_s':d2h_s,'node_checks':node_checks,'h2d_s':h2d_s,'blocks':[],'warmup_calls':len(warm_samples),'warmup_unstable':warm_unstable,'pilot_samples_ns':pilot_samples,'timing_started_unix':None,'timed_budget_used_s':0,'repeats':repeats,'load_s':warm_start-load_start,'warm_s':time.monotonic()-warm_start,'coverage':cov,'cpu_routes':cpu,'trace_path':trace_path})
    except Exception as exc:
     failure={'status':'failed','stage':'load_accuracy_trace','candidate_id':meta['candidate_id'],'query_id':meta['query_id'],
              'error':type(exc).__name__,'message':str(exc)[:1200],'traceback':traceback.format_exc()[-4000:]}
@@ -145,13 +179,15 @@ def measure_batch(request_path):
    stats=statistics_for(item['blocks']) if item['blocks'] else {}
    insufficient=bool(policy and (len(item['blocks'])<policy['blocks_min'] or any(b['execution_count']!=item['repeats'] for b in item['blocks'])))
    unstable=bool(policy and (item['warmup_unstable'] or stats.get('relative_mean_error_estimate',1)>policy['relative_error_target'] or stats.get('relative_half_drift',1)>policy['drift_threshold']))
-   proof={'candidate.runnable':meta['artifact_sha256'],'prepare.json':file_digest(root/'prepare.json'),'trace.json':file_digest(item['trace_path']),'graph.json':file_digest(root/'graph.json'),'source_graph.py':file_digest(root/'source_graph.py'),'compiler_input_graph.py':file_digest(root/'compiler_input_graph.py')}
+   proof={**meta.get('artifact_files',{'candidate.runnable':meta['artifact_sha256']}),'prepare.json':file_digest(root/'prepare.json'),'trace.json':file_digest(item['trace_path']),'graph.json':file_digest(root/'graph.json'),'source_graph.py':file_digest(root/'source_graph.py'),'compiler_input_graph.py':file_digest(root/'compiler_input_graph.py')}
+   proof.update({name:file_digest(root/name) for name in meta.get('source_files',[])})
+   proof.update({f'stage{i}_trace.json':file_digest(root/f'stage{i}_trace.json') for i in range(len(meta.get('execution_dag',[])))})
    result={'schema':'tplmachine.observation.v2','status':'insufficient_repetitions' if insufficient else ('unstable' if unstable else 'measured'),'source':'hardware','candidate_id':meta['candidate_id'],'query_id':meta['query_id'],'group':meta['query_id'],
     'leakage_group':meta['workload']['leakage_group'],'split':meta['workload']['split'],'model':meta['workload']['model'],
     'contract':{'unit':'ns','clock_domain':'host_monotonic','end_bound':'exact','completion_confirmed':True,'profiling_enabled':False,'statistic':'arithmetic_mean_of_equal_repeat_blocks','includes_host_dispatch_and_completion':True,'excludes':['compile','load','H2D','warmup','profiling','D2H','serialization','cleanup']},
     'expected_environment':request['expected_environment'],'observed_environment':observed,'environment':observed,
     'features':meta['features'],'samples_ns':item['samples'],'duration_ns':stats['duration_mean_ns'],'mean_ns':stats['duration_mean_ns'],'duration_mean_ns':stats['duration_mean_ns'],'median_ns':statistics.median(item['samples']),'stdev_ns':statistics.stdev(item['samples']),'execution_count':stats['main_execution_count'],'measurement_protocol_version':observed['measurement_protocol_version'],'measurement_policy':policy,'blocks':item['blocks'],'timing_statistics':stats,'warmup_calls':item['warmup_calls'],'warmup_unstable':item['warmup_unstable'],'pilot_samples_ns':item['pilot_samples_ns'],'timer_limited':bool(policy and item['repeats']==policy['repeat_max'] and statistics.median(item['pilot_samples_ns'])*item['repeats']<policy['target_block_ns']),
-    'numerical_passed':True,'completion_confirmed':True,'npu_tasks':cov['npu_tasks'],'cpu_routes':item['cpu_routes'],'unknown_graphs':cov['unknown_graphs'],'coverage':cov,
+    'numerical_passed':True,'intermediate_numerical_checks':item.get('node_checks',{}),'program_invocations':len(meta.get('execution_dag',[None])),'completion_confirmed':True,'npu_tasks':cov['npu_tasks'],'cpu_routes':item['cpu_routes'],'unknown_graphs':cov['unknown_graphs'],'coverage':cov,
     'compiler_calls':0,'compiler_call_s':meta['compiler_call_s'],'h2d_s':item['h2d_s'],'preparation_total_s':item['load_s'],'load_s':item['device_load_s'],'d2h_s':item['d2h_s'],'d2h_scope':'one separate numerical-oracle transfer, excluded from timer','warm_s':item['warm_s'],
     'timing_sample_s':sum(b['elapsed_ns'] for b in item['blocks'])/1e9,'batch_steady_s':measurement_s,'device_lease_s':time.monotonic()-lease_start,
     'repeats_per_block':item['repeats'],'source_path':str(root/'source'),'proof_files':proof,'artifact_sha256':meta['artifact_sha256'],

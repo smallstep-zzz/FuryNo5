@@ -1,0 +1,648 @@
+{
+  "schema": "tplmachine.source_evidence.v1",
+  "date": "2026-11-07",
+  "sources": [
+    {
+      "id": "S01",
+      "kind": "source_excerpt_inspected",
+      "repo": "furiosa-ai/furiosa-opt-models",
+      "commit": "ee1ab54e1e23630703c483e97408ef3cc67730d0",
+      "path": "crates/furiosa-opt-models/src/specialize/contraction.rs",
+      "symbols": [
+        "Routing",
+        "MEASURED",
+        "ROW_TILES",
+        "tiling",
+        "widest"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          800
+        ]
+      ],
+      "blob_sha": "7a34ba5596d82779617c25b7a96d38f4f6203171",
+      "url": "https://github.com/furiosa-ai/furiosa-opt-models/blob/ee1ab54e1e23630703c483e97408ef3cc67730d0/crates/furiosa-opt-models/src/specialize/contraction.rs",
+      "license_observed": "Apache-2.0 (repository declaration; S11)",
+      "notes": "All 43 MEASURED and 22 ROW_TILES entries transcribed in file 06. 42 measured-table entries have timing pairs; one is null. ROW_TILES has no recorded timing. Constants are version-specific policies, not universal hardware specifications.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S02",
+      "kind": "source_excerpt_inspected",
+      "repo": "furiosa-ai/furiosa-opt-models",
+      "commit": "ee1ab54e1e23630703c483e97408ef3cc67730d0",
+      "path": "crates/furiosa-opt-models/src/ops/linear/kernel.rs",
+      "symbols": [
+        "Config::new",
+        "Contraction::config",
+        "Input",
+        "Output",
+        "ProjectionSlices"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          180
+        ]
+      ],
+      "blob_sha": "4c1c3b6143a71792b130ffa9c2155000e81213da",
+      "url": "https://github.com/furiosa-ai/furiosa-opt-models/blob/ee1ab54e1e23630703c483e97408ef3cc67730d0/crates/furiosa-opt-models/src/ops/linear/kernel.rs",
+      "license_observed": "Apache-2.0 (repository declaration; S11)",
+      "notes": "",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S03",
+      "kind": "source_excerpt_inspected",
+      "repo": "furiosa-ai/furiosa-opt-models",
+      "commit": "ee1ab54e1e23630703c483e97408ef3cc67730d0",
+      "path": "crates/furiosa-opt-models/src/ops/linear/mod.rs",
+      "symbols": [
+        "Linear",
+        "Linear::new",
+        "Linear::tensor",
+        "Op::forward implementations"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          210
+        ]
+      ],
+      "blob_sha": "ca2a958d6695da559894eb02eebadb9640f7cafa",
+      "url": "https://github.com/furiosa-ai/furiosa-opt-models/blob/ee1ab54e1e23630703c483e97408ef3cc67730d0/crates/furiosa-opt-models/src/ops/linear/mod.rs",
+      "license_observed": "Apache-2.0 (repository declaration; S11)",
+      "notes": "",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S04",
+      "kind": "source_excerpt_inspected",
+      "repo": "furiosa-ai/furiosa-opt-models",
+      "commit": "ee1ab54e1e23630703c483e97408ef3cc67730d0",
+      "path": "crates/furiosa-opt-models/src/modules/feedforward/glu.rs",
+      "symbols": [
+        "Glu",
+        "tests::oracle",
+        "tests::projected",
+        "tests::check"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          210
+        ]
+      ],
+      "blob_sha": "c6e2b47f97ec6ba6c44211b68ce3b3dcae1f0fe1",
+      "url": "https://github.com/furiosa-ai/furiosa-opt-models/blob/ee1ab54e1e23630703c483e97408ef3cc67730d0/crates/furiosa-opt-models/src/modules/feedforward/glu.rs",
+      "license_observed": "Apache-2.0 (repository declaration; S11)",
+      "notes": "Test bodies were inspected, not executed; full test coverage is not asserted.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S05",
+      "kind": "source_excerpt_inspected",
+      "repo": "furiosa-ai/furiosa-opt-models",
+      "commit": "ee1ab54e1e23630703c483e97408ef3cc67730d0",
+      "path": "crates/furiosa-opt-models/src/modules/feedforward/mod.rs",
+      "symbols": [
+        "Mlp",
+        "ExpertMlp",
+        "Routed",
+        "Moe",
+        "Layer"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          200
+        ]
+      ],
+      "blob_sha": "b1ffa1ea67d14ce862595eed88ebb7e006d3766d",
+      "url": "https://github.com/furiosa-ai/furiosa-opt-models/blob/ee1ab54e1e23630703c483e97408ef3cc67730d0/crates/furiosa-opt-models/src/modules/feedforward/mod.rs",
+      "license_observed": "Apache-2.0 (repository declaration; S11)",
+      "notes": "Composition types do not by themselves establish availability of every leaf implementation.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S06",
+      "kind": "source_excerpt_inspected",
+      "repo": "furiosa-ai/furiosa-opt-models",
+      "commit": "ee1ab54e1e23630703c483e97408ef3cc67730d0",
+      "path": "crates/furiosa-opt-models/src/ops/normalization/mod.rs",
+      "symbols": [
+        "Chunk",
+        "Spread",
+        "TileParts",
+        "TileRows",
+        "Tile",
+        "RmsNorm",
+        "LayerNorm",
+        "GroupNorm"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          150
+        ]
+      ],
+      "blob_sha": "d0fcb14bd4cce6e59595003e2ab70fc04fa9f9e5",
+      "url": "https://github.com/furiosa-ai/furiosa-opt-models/blob/ee1ab54e1e23630703c483e97408ef3cc67730d0/crates/furiosa-opt-models/src/ops/normalization/mod.rs",
+      "license_observed": "Apache-2.0 (repository declaration; S11)",
+      "notes": "Layout/interface source inspected; individual norm leaf bodies not fully audited.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S07",
+      "kind": "source_excerpt_inspected",
+      "repo": "furiosa-ai/furiosa-opt-models",
+      "commit": "ee1ab54e1e23630703c483e97408ef3cc67730d0",
+      "path": "crates/furiosa-opt-models/src/ops/attention/flash.rs",
+      "symbols": [
+        "SpanStep",
+        "SpanStep::heads",
+        "Rows",
+        "Span",
+        "Head",
+        "KeyRegister",
+        "ValueRegister"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          150
+        ]
+      ],
+      "blob_sha": "7a8324a52c6824e1b61660bc6edffeeffe41f9d9",
+      "url": "https://github.com/furiosa-ai/furiosa-opt-models/blob/ee1ab54e1e23630703c483e97408ef3cc67730d0/crates/furiosa-opt-models/src/ops/attention/flash.rs",
+      "license_observed": "Apache-2.0 (repository declaration; S11)",
+      "notes": "Specialized bidirectional attention geometry; not blanket support for causal, arbitrary bias, arbitrary head sizes.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S08",
+      "kind": "source_excerpt_inspected",
+      "repo": "furiosa-ai/furiosa-opt-models",
+      "commit": "ee1ab54e1e23630703c483e97408ef3cc67730d0",
+      "path": "crates/furiosa-opt-models/src/ops/attention/mod.rs",
+      "symbols": [
+        "Attention",
+        "generic Rows-based Op::forward"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          160
+        ]
+      ],
+      "blob_sha": "1ff4dcc51bd95b115a5a693ea31d0983b5b066c6",
+      "url": "https://github.com/furiosa-ai/furiosa-opt-models/blob/ee1ab54e1e23630703c483e97408ef3cc67730d0/crates/furiosa-opt-models/src/ops/attention/mod.rs",
+      "license_observed": "Apache-2.0 (repository declaration; S11)",
+      "notes": "The inspected generic HBM/additive-bias overload reaches todo!; do not advertise that overload as implemented.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S09",
+      "kind": "source_excerpt_inspected",
+      "repo": "furiosa-ai/furiosa-opt-models",
+      "commit": "ee1ab54e1e23630703c483e97408ef3cc67730d0",
+      "path": "crates/furiosa-opt-models/src/modules/diffusion/block.rs",
+      "symbols": [
+        "Adaptive",
+        "Adaptive::forward",
+        "Conditioned",
+        "Conditioned::forward",
+        "Sandwich"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          210
+        ]
+      ],
+      "blob_sha": "bde2a583d45881f40eb2ef88d7d1782b96a25d2b",
+      "url": "https://github.com/furiosa-ai/furiosa-opt-models/blob/ee1ab54e1e23630703c483e97408ef3cc67730d0/crates/furiosa-opt-models/src/modules/diffusion/block.rs",
+      "license_observed": "Apache-2.0 (repository declaration; S11)",
+      "notes": "Real composition definitions; full model/leaf execution compatibility not verified.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S10",
+      "kind": "source_excerpt_inspected",
+      "repo": "furiosa-ai/furiosa-opt-models",
+      "commit": "ee1ab54e1e23630703c483e97408ef3cc67730d0",
+      "path": "crates/furiosa-opt-models/src/ops/convolution/mod.rs",
+      "symbols": [
+        "Convolution",
+        "Coefficients",
+        "Bias",
+        "Convolution::forward"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          165
+        ]
+      ],
+      "blob_sha": "7396f1cf781f844e1f8cdd4267460e9fe50aab8e",
+      "url": "https://github.com/furiosa-ai/furiosa-opt-models/blob/ee1ab54e1e23630703c483e97408ef3cc67730d0/crates/furiosa-opt-models/src/ops/convolution/mod.rs",
+      "license_observed": "Apache-2.0 (repository declaration; S11)",
+      "notes": "Time-major frames path has implementations; header explicitly warns channel-first signals/images are not implemented in that path.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S11",
+      "kind": "source_excerpt_inspected",
+      "repo": "furiosa-ai/furiosa-opt-models",
+      "commit": "ee1ab54e1e23630703c483e97408ef3cc67730d0",
+      "path": "README.md",
+      "symbols": [],
+      "inspected_lines": [
+        [
+          1,
+          95
+        ]
+      ],
+      "blob_sha": "2570c6478135cf0ea546f808654e59509b8d07d7",
+      "url": "https://github.com/furiosa-ai/furiosa-opt-models/blob/ee1ab54e1e23630703c483e97408ef3cc67730d0/README.md",
+      "license_observed": "Apache-2.0 declared",
+      "notes": "Experimental; uses furiosa-opt-preview compiler/std features not yet in the latest release. Not proof of torch 2026.4.0 ABI compatibility.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S12",
+      "kind": "source_excerpt_inspected",
+      "repo": "furiosa-ai/furiosa-opt",
+      "commit": "3d43bc9d20f324af60e3006c3f1541938d7f5097",
+      "path": "base-template/src/kernel/gemv_kernel.rs",
+      "symbols": [
+        "gemv_kernel",
+        "Time",
+        "Packet",
+        "Slice"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          170
+        ]
+      ],
+      "blob_sha": "9814629d441a1640e480fa9f5414b0b8dc4614b2",
+      "url": "https://github.com/furiosa-ai/furiosa-opt/blob/3d43bc9d20f324af60e3006c3f1541938d7f5097/base-template/src/kernel/gemv_kernel.rs",
+      "license_observed": "File has no license header in inspected excerpt; check repository package license before copying",
+      "notes": "Historical pinned revision, not claimed latest; dimensions I=256,J=2048 in example; direct torch interop not established.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S13",
+      "kind": "source_excerpt_inspected",
+      "repo": "aws-neuron/nki-library",
+      "commit": "ad2f1b921d8e5949fa3b9a186e5f9130269353dc",
+      "path": "src/nkilib_src/nkilib/core/mlp/mlp.py",
+      "symbols": [
+        "mlp"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          200
+        ]
+      ],
+      "blob_sha": "e1dd9274b73ee6d2d11bbb089ff3392466130f56",
+      "url": "https://github.com/aws-neuron/nki-library/blob/ad2f1b921d8e5949fa3b9a186e5f9130269353dc/src/nkilib_src/nkilib/core/mlp/mlp.py",
+      "license_observed": "Apache-2.0 (file header)",
+      "notes": "Entry signature, documented flow and options inspected. Subkernels are dependencies; not all were inspected.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S14",
+      "kind": "source_excerpt_inspected",
+      "repo": "aws-neuron/nki-library",
+      "commit": "ad2f1b921d8e5949fa3b9a186e5f9130269353dc",
+      "path": "src/nkilib_src/nkilib/core/qkv/qkv.py",
+      "symbols": [
+        "qkv",
+        "_attach_qk_norm_weights"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          140
+        ]
+      ],
+      "blob_sha": "db517e7afbc2a4892869bf95d3658fc795880df9",
+      "url": "https://github.com/aws-neuron/nki-library/blob/ad2f1b921d8e5949fa3b9a186e5f9130269353dc/src/nkilib_src/nkilib/core/qkv/qkv.py",
+      "license_observed": "Apache-2.0 (file header)",
+      "notes": "QKV CTE threshold is upstream policy, not RNGD constant. qkv_cte/qkv_tkg implementation bodies were not fully inspected.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S15",
+      "kind": "source_excerpt_inspected",
+      "repo": "aws-neuron/nki-library",
+      "commit": "ad2f1b921d8e5949fa3b9a186e5f9130269353dc",
+      "path": "src/nkilib_src/nkilib/core/attention/attention_tkg.py",
+      "symbols": [
+        "attention_tkg",
+        "INACTIVE_BLOCK_IDX",
+        "AttnTKGConfig"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          150
+        ]
+      ],
+      "blob_sha": "488142e6cd20fa99d5967b148855e4c94af40832",
+      "url": "https://github.com/aws-neuron/nki-library/blob/ad2f1b921d8e5949fa3b9a186e5f9130269353dc/src/nkilib_src/nkilib/core/attention/attention_tkg.py",
+      "license_observed": "Apache-2.0 (file header)",
+      "notes": "Decode-oriented API and layouts inspected. NKI engine/memory primitives need RNGD translation.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S16",
+      "kind": "source_excerpt_inspected",
+      "repo": "aws-neuron/nki-library",
+      "commit": "ad2f1b921d8e5949fa3b9a186e5f9130269353dc",
+      "path": "src/nkilib_src/nkilib/experimental/gdn/gdn_block_tkg.py",
+      "symbols": [
+        "gdn_block_tkg",
+        "_in_proj_channel_partition",
+        "_in_proj_channel_free",
+        "_in_proj_flat_bh"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          170
+        ]
+      ],
+      "blob_sha": "1bbbab99becd8570ed282253d45ec84b359b6348",
+      "url": "https://github.com/aws-neuron/nki-library/blob/ad2f1b921d8e5949fa3b9a186e5f9130269353dc/src/nkilib_src/nkilib/experimental/gdn/gdn_block_tkg.py",
+      "license_observed": "Apache-2.0 (file header)",
+      "notes": "Partial megakernel, decode only; out_proj/all_reduce excluded. Conv and recurrent states returned functionally. HBM intermediates remain.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S17",
+      "kind": "source_excerpt_inspected",
+      "repo": "openxla/tokamax",
+      "commit": "1dc0149a34b09d7c559c04533029eb550e2c7027",
+      "path": "tokamax/_src/ops/gated_linear_unit/api.py",
+      "symbols": [
+        "gated_linear_unit",
+        "IMPLEMENTATIONS"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          190
+        ]
+      ],
+      "blob_sha": "d40fddd1414f18ed4399ef94bbe4603fbd6bec40",
+      "url": "https://github.com/openxla/tokamax/blob/1dc0149a34b09d7c559c04533029eb550e2c7027/tokamax/_src/ops/gated_linear_unit/api.py",
+      "license_observed": "Apache-2.0 (file header)",
+      "notes": "API dispatcher and semantics inspected; does not include final down projection of full MLP. XLA fallback is not evidence of RNGD execution.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S18",
+      "kind": "source_excerpt_inspected",
+      "repo": "openxla/tokamax",
+      "commit": "1dc0149a34b09d7c559c04533029eb550e2c7027",
+      "path": "tokamax/_src/ops/ragged_dot/api.py",
+      "symbols": [
+        "ragged_dot",
+        "ragged_dot_general",
+        "IMPLEMENTATIONS"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          150
+        ]
+      ],
+      "blob_sha": "030061722dd7b9be9382e541b4e4f6dc24dbafd5",
+      "url": "https://github.com/openxla/tokamax/blob/1dc0149a34b09d7c559c04533029eb550e2c7027/tokamax/_src/ops/ragged_dot/api.py",
+      "license_observed": "Apache-2.0 (file header)",
+      "notes": "Entry API inspected; grouped/ragged semantics and optional activation documented. Not a portable RNGD binary.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S19",
+      "kind": "source_excerpt_inspected",
+      "repo": "NVIDIA/cutlass",
+      "commit": "b2f249acd20392beeb16f5e5a31f4f1a4e38b3bd",
+      "path": "examples/37_gemm_layernorm_gemm_fusion/gemm_with_epilogue_visitor.h",
+      "symbols": [
+        "GemmWithEpilogueVisitor",
+        "Arguments"
+      ],
+      "inspected_lines": [
+        [
+          1,
+          140
+        ]
+      ],
+      "blob_sha": "914365b03491e1dad2bad69f95c3b8d606bff90c",
+      "url": "https://github.com/NVIDIA/cutlass/blob/b2f249acd20392beeb16f5e5a31f4f1a4e38b3bd/examples/37_gemm_layernorm_gemm_fusion/gemm_with_epilogue_visitor.h",
+      "license_observed": "BSD-3-Clause (file header)",
+      "notes": "Inspected epilogue visitor component, not whole example benchmark. Partial layernorm reduction does not mean complete layernorm in one GEMM.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S20",
+      "kind": "source_excerpt_inspected",
+      "repo": "NVIDIA/cutlass",
+      "commit": "b2f249acd20392beeb16f5e5a31f4f1a4e38b3bd",
+      "path": "LICENSE.txt",
+      "symbols": [],
+      "inspected_lines": [
+        [
+          1,
+          55
+        ]
+      ],
+      "blob_sha": "e971c5d22b9dafa2b83deaedff8350ca7e653d26",
+      "url": "https://github.com/NVIDIA/cutlass/blob/b2f249acd20392beeb16f5e5a31f4f1a4e38b3bd/LICENSE.txt",
+      "license_observed": "BSD-3-Clause with python/CuTeDSL EULA exception",
+      "notes": "Do not apply root BSD license indiscriminately to CuTeDSL subtree.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S21",
+      "kind": "official_documentation_inspected",
+      "url": "https://triton-lang.org/main/getting-started/tutorials/03-matrix-multiplication.html",
+      "title": "Triton Matrix Multiplication",
+      "commit": null,
+      "notes": "matmul_kernel: blocked GEMM, stride-aware pointers, grouped program ordering and autotuning; CUDA cache/warp parameters are not RNGD properties.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S22",
+      "kind": "official_documentation_inspected",
+      "url": "https://triton-lang.org/main/getting-started/tutorials/02-fused-softmax.html",
+      "title": "Triton Fused Softmax",
+      "commit": null,
+      "notes": "softmax_kernel; row-resident reduction/exp/normalization, power-of-two masked tile in this backend; GPU SRAM capacity is not RNGD capacity.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S23",
+      "kind": "official_documentation_inspected",
+      "url": "https://triton-lang.org/main/getting-started/tutorials/06-fused-attention.html",
+      "title": "Triton Fused Attention",
+      "commit": null,
+      "notes": "_attn_fwd_inner; FlashAttention-v2 tutorial source embedded in official docs; no GPU timing imported.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S24",
+      "kind": "official_documentation_inspected",
+      "url": "https://docs.flashinfer.ai/generated/flashinfer.norm.fused_add_rmsnorm.html",
+      "title": "FlashInfer fused_add_rmsnorm",
+      "commit": null,
+      "notes": "0.6.18 documentation; updates residual and input in place. Wrapper-level license/source must be checked before vendoring; algorithm/reference port here.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S25",
+      "kind": "official_documentation_inspected",
+      "url": "https://docs.pytorch.org/docs/2.13/generated/torch.nn.utils.fusion.fuse_conv_bn_eval.html",
+      "title": "PyTorch fuse_conv_bn_eval",
+      "commit": null,
+      "notes": "Both modules eval, BatchNorm running statistics required; API use is not a native RNGD kernel.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S26",
+      "kind": "official_documentation_inspected",
+      "url": "https://docs.nvidia.com/deeplearning/tensorrt/11.4.1/performance/fusion-catalog.html",
+      "title": "TensorRT Layer Fusion Catalog",
+      "commit": null,
+      "notes": "Supported-pattern/constraint reference; not source code for proprietary builder fusion.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S27",
+      "kind": "official_documentation_inspected",
+      "url": "https://docs.nvidia.com/cutlass/latest/media/docs/cpp/efficient_gemm.html",
+      "title": "CUTLASS Efficient GEMM",
+      "commit": null,
+      "notes": "Hierarchical blocked computation, memory staging, pipeline; GPU execution assumptions must not be transferred as constants.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S28",
+      "kind": "official_documentation_inspected",
+      "url": "https://docs.tenstorrent.com/tt-metal/latest/ttnn/ttnn/api/ttnn.matmul.html",
+      "title": "TT-NN matmul",
+      "commit": null,
+      "notes": "program_config, memory_config, core_grid, output_tile; backend-specific layout constraints and optional fused activation.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S29",
+      "kind": "official_documentation_inspected",
+      "url": "https://openxla.org/tokamax/autotuning",
+      "title": "Tokamax Autotuning and Heuristics",
+      "commit": null,
+      "notes": "Per-op config enumeration, input binding, results serialization/cache. Does not provide RNGD backend.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S30",
+      "kind": "official_documentation_inspected",
+      "url": "https://docs.netspresso.ai/docs/stage-2-optimization-pipeline",
+      "title": "NetsPresso optimization overview",
+      "commit": null,
+      "notes": "Page warns documentation update; insufficient evidence for a reusable implementation of private optimizer.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S31",
+      "kind": "official_documentation_inspected",
+      "url": "https://blog.nota.ai/insights/netspresso-quantization-graph",
+      "title": "Nota: Quantization to Graph Optimization",
+      "commit": null,
+      "notes": "Vendor description of hardware-aware graph/quantization workflow; not a disclosed downloadable kernel source.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S32",
+      "kind": "official_documentation_inspected",
+      "url": "https://huggingface.co/docs/huggingface_hub/package_reference/cli",
+      "title": "Hugging Face CLI",
+      "commit": null,
+      "notes": "Check installed help; use explicit targets and campaign-owned cache directory rather than assume --all.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S33",
+      "kind": "official_documentation_inspected",
+      "url": "https://docs.pytorch.org/docs/main/utils/benchmark.html",
+      "title": "PyTorch benchmark utilities",
+      "commit": null,
+      "notes": "Warm-up, blocked repetition and synchronization concept; NPU completion API must be explicitly supplied.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S34",
+      "kind": "source_excerpt_inspected",
+      "repo": "triton-lang/triton",
+      "commit": "main",
+      "path": "LICENSE",
+      "symbols": [],
+      "inspected_lines": [
+        [
+          1,
+          40
+        ]
+      ],
+      "blob_sha": "1d0238e86b1b43e123c9eb136eb0b2c0e1658d63",
+      "url": "https://github.com/triton-lang/triton/blob/main/LICENSE",
+      "license_observed": "MIT-style license text",
+      "notes": "License blob inspected; commit pin for tutorial source is required before copying. Official doc tutorial source, not tested on RNGD.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S35",
+      "kind": "official_documentation_inspected",
+      "url": "https://awsdocs-neuron.readthedocs-hosted.com/en/latest/nki/library/api/index.html",
+      "title": "AWS NKI Library supported kernel reference",
+      "commit": null,
+      "notes": "Additional references only; source-inspected entries are S13-S16.",
+      "inspected_on": "2026-11-07"
+    },
+    {
+      "id": "S36",
+      "kind": "prior_conversation_source_review",
+      "repo": "ScalingIntelligence/KernelBench",
+      "commit": null,
+      "path": "README.md",
+      "url": "https://github.com/ScalingIntelligence/KernelBench",
+      "license_observed": "MIT at LICENSE, reviewed in preceding research",
+      "notes": "Reference programs/scenarios, not a catalog of proven RNGD-optimized kernels. Pin a revision before importing; this pack does not bundle source.",
+      "inspected_on": null
+    },
+    {
+      "id": "S37",
+      "kind": "prior_conversation_source_review",
+      "repo": "google-research-datasets/tpu_graphs",
+      "commit": null,
+      "path": "README.md",
+      "url": "https://github.com/google-research-datasets/tpu_graphs",
+      "notes": "Graph+configuration+runtime data design reference. TPU runtime labels must never become RNGD labels. No pretrained model adoption claimed.",
+      "inspected_on": null
+    }
+  ],
+  "repository_pins": {
+    "furiosa-ai/furiosa-opt-models": "ee1ab54e1e23630703c483e97408ef3cc67730d0",
+    "furiosa-ai/furiosa-opt": "3d43bc9d20f324af60e3006c3f1541938d7f5097",
+    "aws-neuron/nki-library": "ad2f1b921d8e5949fa3b9a186e5f9130269353dc",
+    "openxla/tokamax": "1dc0149a34b09d7c559c04533029eb550e2c7027",
+    "NVIDIA/cutlass": "b2f249acd20392beeb16f5e5a31f4f1a4e38b3bd"
+  },
+  "scope": "Reading/source review only. No local NPU execution, foreign-kernel port, or full dependency/license audit was performed."
+}

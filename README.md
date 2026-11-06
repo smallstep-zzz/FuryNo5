@@ -125,3 +125,10 @@ prior checkpoints, uses a shared 100 GB admission budget, validates the 30-block
 resident-output protocol on real RNGD, and does not fit/promote predictors or
 publish models. Runtime traces, exact tensor bindings and source graphs are retained
 for later feature/model research; coverage targets are not success claims.
+
+### Catalog-driven whole-layer experiments
+
+[Catalog L2 runbook](docs/CATALOG_L2_RUNBOOK.md) describes the supplied read-only
+catalog integration, typed gated-MLP and eval Conv/BN/ReLU generators, independent
+numerical oracles, per-program RNGD trace evidence and event-gated detached
+collection. Research/native seed proposals remain separate from measured labels.

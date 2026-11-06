@@ -11,6 +11,9 @@ class SchedulePlan:
     flatten: bool=False
     explicit_pad: bool=False
     decomposition: bool=False
+    pack_gate: bool=False
+    fold_bn: bool=False
+    partitioned: bool=False
     def identity(self):return digest(asdict(self))
 
 RULES={
@@ -22,6 +25,9 @@ RULES={
 }
 
 def propose(contract,max_plans=32):
+    if contract['family'] in ('gated_mlp','conv_bn_relu'):
+        from .l2_rules import propose as l2_propose
+        return l2_propose(contract)
     family=contract['family'];a=contract['attributes'];shape=contract['inputs'][0]['shape']
     possibilities={'split':[1],'separate_bias':[False],'flatten':[False],'explicit_pad':[False],'decomposition':[False]}
     if family in ('linear','conv2d','conv1d','batched_matmul') and (family in ('linear','batched_matmul') or a['groups']==1):possibilities['split']=[1,2,4]

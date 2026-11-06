@@ -25,7 +25,8 @@ def recheck(root,model,accepted,config,stop):
    admit(root,128*1024**2);metas=[]
    for row in rows:
     original=Path(row['source_path']).parent;out=destination/row['candidate_id'];out.mkdir(parents=True,exist_ok=True)
-    for name in ('candidate.runnable','graph.json','source_graph.py','compiler_input_graph.py'):
+    original_meta=read_json(original/'prepare.json')
+    for name in set(['candidate.runnable','graph.json','source_graph.py','compiler_input_graph.py',*original_meta.get('artifact_files',{}),*original_meta.get('source_files',[])]):
      target=out/name
      if not target.exists():os.link(original/name,target)
     if not (out/'replay').exists():shutil.copytree(original/'replay',out/'replay',copy_function=os.link)

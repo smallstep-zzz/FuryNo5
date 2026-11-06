@@ -81,12 +81,12 @@ def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
    import re
    smi_cpu=subprocess.check_output(['furiosa-smi','ps'],text=True)
    if any(re.search(r'\b'+str(m['compile_pid'])+r'\b',smi_cpu) for m in prepared):raise InputError('CPU compile probe unexpectedly owns NPU; do not run it without a device lease')
-   ready_bytes=sum((Path(m['output'])/'candidate.runnable').stat().st_size for m in prepared)
+   ready_bytes=sum(m.get('features',{}).get('artifact_bytes',(Path(m['output'])/'candidate.runnable').stat().st_size) for m in prepared)
    if ready_bytes>config.get('prepared_queue_bytes',512*1024**2):raise InputError('prepared artifact byte budget exceeded')
    # Deduplicate only when both exact serialized code and value/layout bindings match.
    unique={};dedup=[]
    for meta in prepared:
-    key=(meta['artifact_sha256'],meta['input_binding_sha256'])
+    key=(meta['artifact_sha256'],meta.get('runtime_binding_sha256',meta['input_binding_sha256']))
     if key in unique:
      dedup.append({'candidate_id':meta['candidate_id'],'same_as':unique[key]['candidate_id'],'reason':'identical artifact and exact input/output bindings'})
     else:unique[key]=meta

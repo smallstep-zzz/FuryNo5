@@ -42,7 +42,7 @@ def select_plans(plans,limit,query_id,seed=1937):
  'reason':'round-robin active-transform strata; seeded uniform within stratum, no latency/op-count sorting'}
 
 class StopControl:
- def __init__(self,root,interval=300):self.path=Path(root)/'STOP.json';self.interval=interval;self.next=0;self.stopped=False
+ def __init__(self,root,interval=300):self.path=Path(os.environ.get('TPL_COLLECTION_STOP_FILE',str(Path(root)/'STOP.json')));self.interval=interval;self.next=0;self.stopped=False
  def __call__(self):
   if self.stopped:return True
   if time.monotonic()<self.next:return False

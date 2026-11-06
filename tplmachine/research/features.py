@@ -10,6 +10,9 @@ FEATURES=('family_code','m','n','k','batch','input_rank','channels','height','wi
 FAMILY={'linear':1,'conv2d':2,'layer_norm':3,'group_norm':4,'softmax':5,'batch_norm':6,'batched_matmul':7,'layout_materialize':8,'conv1d':9}
 
 def extract(contract,plan):
+    if contract['family'] in ('gated_mlp','conv_bn_relu'):
+        from .l2_rules import features as l2_features
+        return l2_features(contract,plan)
     x=contract['inputs'][0];shape=x['shape'];a=contract['attributes'];family=contract['family'];unit=2 if x['dtype']=='bfloat16' else 4
     size=math.prod(shape);f={k:0 for k in FEATURES};f.update(family_code=FAMILY[family],batch=shape[0],input_rank=len(shape),**{k:int(v) for k,v in asdict(plan).items()})
     f['graph_submission_count']=1;f['logical_read_bytes']=sum(math.prod(v['shape'])*unit for v in contract['inputs']);f['logical_write_bytes']=math.prod(contract['outputs'][0]['shape'])*unit

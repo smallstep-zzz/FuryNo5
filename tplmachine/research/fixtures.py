@@ -11,9 +11,9 @@ def store_tensor(tensor,root):
  if not path.exists():torch.save(value,path)
  return {'path':str(path.resolve()),'sha256':file_digest(path)}
 
-def save_fixture(values,reference,path,root):
+def save_fixture(values,reference,path,root,extras=None):
  import torch
- torch.save({'args_refs':[store_tensor(v,root) for v in values],'reference_ref':store_tensor(reference,root)},path)
+ torch.save({'args_refs':[store_tensor(v,root) for v in values],'reference_ref':store_tensor(reference,root),'extra_refs':{k:store_tensor(v,root) for k,v in (extras or {}).items()}},path)
 
 def load_fixture(path):
  import torch
@@ -23,4 +23,4 @@ def load_fixture(path):
   p=Path(ref['path'])
   if p.is_symlink() or file_digest(p)!=ref['sha256']:raise InputError('fixture tensor integrity failure')
   return torch.load(p,map_location='cpu',weights_only=True)
- return {'args':[load(v) for v in data['args_refs']],'reference':load(data['reference_ref'])}
+ return {'args':[load(v) for v in data['args_refs']],'reference':load(data['reference_ref']),'extras':{k:load(v) for k,v in data.get('extra_refs',{}).items()}}

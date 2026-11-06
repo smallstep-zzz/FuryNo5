@@ -1,0 +1,691 @@
+{
+  "schema": "tplmachine.scenario_catalog.v1",
+  "date": "2026-11-07",
+  "scenarios": [
+    {
+      "id": "R01",
+      "name": "Linear/GEMM 기준과 layout",
+      "canonical_graph": "X→Linear(+bias)→Y",
+      "candidate_ids": [
+        "F01",
+        "F02",
+        "F08",
+        "T01",
+        "N02"
+      ],
+      "domain": "cross_domain",
+      "proposed_axes": {
+        "rows": [
+          1,
+          8,
+          32,
+          128
+        ],
+        "width_policy": "관측된 2~3개 폭 + 합법 tail; 전체 Cartesian product 금지"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "CPU reference",
+        "dtype·stride 계약"
+      ],
+      "priority": "P0",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R02",
+      "name": "Dense MLP",
+      "canonical_graph": "X→Linear→GELU→Linear→Y",
+      "candidate_ids": [
+        "F01",
+        "F02",
+        "F04",
+        "A01",
+        "N02",
+        "T01"
+      ],
+      "domain": "transformer_vision",
+      "proposed_axes": {
+        "expansion": "원본 config",
+        "rows": [
+          1,
+          16,
+          128
+        ]
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "GELU exact/approx 고정",
+        "중간 반올림"
+      ],
+      "priority": "P0",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R03",
+      "name": "Norm→Projection",
+      "canonical_graph": "X→LayerNorm 또는 RMSNorm→Linear→Y",
+      "candidate_ids": [
+        "F03",
+        "F01",
+        "A01",
+        "N01"
+      ],
+      "domain": "cross_domain",
+      "proposed_axes": {
+        "norm": "원본만",
+        "rows": [
+          1,
+          16,
+          128
+        ]
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "축·eps·affine·dtype",
+        "norm 종류를 바꾸지 않음"
+      ],
+      "priority": "P0",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R04",
+      "name": "Gated MLP",
+      "canonical_graph": "X→{GateLinear→SiLU,UpLinear}→Mul→DownLinear",
+      "candidate_ids": [
+        "F04",
+        "G01",
+        "A01"
+      ],
+      "domain": "decoder",
+      "proposed_axes": {
+        "hidden/intermediate": "실제 ratio",
+        "rows": [
+          1,
+          8,
+          64
+        ]
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "gate/up 순서",
+        "down까지 포함"
+      ],
+      "priority": "P0",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R05",
+      "name": "Pre-norm MLP residual",
+      "canonical_graph": "X→Norm→GatedMLP→Add(X)",
+      "candidate_ids": [
+        "F03",
+        "F04",
+        "A01",
+        "I01"
+      ],
+      "domain": "decoder",
+      "proposed_axes": {
+        "residual_dtype": "모델 계약",
+        "rows": [
+          1,
+          16
+        ]
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "residual 반환과 수명",
+        "round point"
+      ],
+      "priority": "P1",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R06",
+      "name": "QKV projection",
+      "canonical_graph": "X→{Q,K,V} projection→reshape",
+      "candidate_ids": [
+        "A02",
+        "F01",
+        "F08"
+      ],
+      "domain": "attention",
+      "proposed_axes": {
+        "q_heads/kv_heads": "config 관계 유지",
+        "tokens": [
+          1,
+          16,
+          128
+        ]
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "QKV weight packing",
+        "GQA shape"
+      ],
+      "priority": "P1",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R07",
+      "name": "QKV+RoPE",
+      "canonical_graph": "X→Norm?→QKV→QK norm?→RoPE",
+      "candidate_ids": [
+        "A02",
+        "F03",
+        "T02",
+        "T03"
+      ],
+      "domain": "attention",
+      "proposed_axes": {
+        "norm_position": "고정",
+        "position_offsets": [
+          0,
+          31,
+          128
+        ]
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "cos/sin·rotary dimension",
+        "position id"
+      ],
+      "priority": "P1",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R08",
+      "name": "Bidirectional attention",
+      "canonical_graph": "QKᵀ→Scale→Softmax→V",
+      "candidate_ids": [
+        "F05",
+        "T02",
+        "T03"
+      ],
+      "domain": "vision_encoder",
+      "proposed_axes": {
+        "tokens": "지원 geometry에서 소·중·대",
+        "mask": "none/padding은 별개 계약"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "all masked 정책",
+        "scale·precision"
+      ],
+      "priority": "P1",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R09",
+      "name": "Cross attention",
+      "canonical_graph": "Q(image)×K(text)ᵀ→Softmax→V(text)",
+      "candidate_ids": [
+        "T03",
+        "F05"
+      ],
+      "domain": "diffusion_multimodal",
+      "proposed_axes": {
+        "q_len/kv_len": "서로 다른 관측 길이",
+        "head": "지원되는 값만"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "F05 허용 범위 밖이면 제외",
+        "mask broadcast"
+      ],
+      "priority": "P2",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R10",
+      "name": "Causal prefill",
+      "canonical_graph": "QKV→causal attention→output projection",
+      "candidate_ids": [
+        "A02",
+        "A03",
+        "F02",
+        "T03"
+      ],
+      "domain": "decoder",
+      "proposed_axes": {
+        "prefix": "0/nonzero",
+        "chunk": "모델·backend 허용 범위"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "단일 처리와 청크 상태 비교",
+        "causal mask"
+      ],
+      "priority": "P2",
+      "state": "attention_kv",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R11",
+      "name": "Decode with KV",
+      "canonical_graph": "new token+prior KV→attention→new output/state",
+      "candidate_ids": [
+        "A03"
+      ],
+      "domain": "decoder",
+      "proposed_axes": {
+        "active": [
+          1,
+          2,
+          4
+        ],
+        "prior_lengths": [
+          32,
+          128,
+          512
+        ]
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "같은 prior snapshot",
+        "cache write 검증",
+        "미래 step"
+      ],
+      "priority": "P1",
+      "state": "attention_kv",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R12",
+      "name": "Add→Norm",
+      "canonical_graph": "branch+residual→RMSNorm/LayerNorm",
+      "candidate_ids": [
+        "I01",
+        "F03",
+        "N01"
+      ],
+      "domain": "cross_domain",
+      "proposed_axes": {
+        "width": "실제 hidden",
+        "alias": "허용된 별도 케이스"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "수정 전후 residual",
+        "functional/in-place 동등 경계"
+      ],
+      "priority": "P0",
+      "state": "mutation_if_inplace",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R13",
+      "name": "Stable softmax chain",
+      "canonical_graph": "Scale/Mask→Max→Exp→Sum→Divide",
+      "candidate_ids": [
+        "T02"
+      ],
+      "domain": "attention_reduction",
+      "proposed_axes": {
+        "length": [
+          63,
+          64,
+          65,
+          256,
+          1024
+        ],
+        "mask": "고정 정책"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "단일 연산 아님 사슬 전체 실측",
+        "overflow·all-mask"
+      ],
+      "priority": "P0",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R14",
+      "name": "Adaptive diffusion transformer",
+      "canonical_graph": "condition→modulation; norm→attention→gated add; norm→MLP→gated add",
+      "candidate_ids": [
+        "F06",
+        "F03",
+        "F04",
+        "G01"
+      ],
+      "domain": "diffusion",
+      "proposed_axes": {
+        "spatial_tokens": "원본 block에서 추출",
+        "conditioning_batch": "broadcast 관계"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "scale/shift/gate",
+        "여러 timestep"
+      ],
+      "priority": "P2",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R15",
+      "name": "Diffusion/VAE local residual",
+      "canonical_graph": "GroupNorm→SiLU→Conv→condition add?→GroupNorm→SiLU→Conv→residual",
+      "candidate_ids": [
+        "F06",
+        "D01"
+      ],
+      "domain": "diffusion_vae",
+      "proposed_axes": {
+        "resolution": [
+          16,
+          32,
+          64
+        ],
+        "channels": "원본 block"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "해당 Conv2d는 torch backend 사용",
+        "image reference와 전체 블록"
+      ],
+      "priority": "P1",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R16",
+      "name": "UNet skip merge",
+      "canonical_graph": "skip,hidden→Concat→Conv→activation",
+      "candidate_ids": [
+        "D01"
+      ],
+      "domain": "diffusion_vision",
+      "proposed_axes": {
+        "channels": "원본 config",
+        "resolution": "허용 범위"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "skip alignment",
+        "채널 순서",
+        "concat 전체 비용"
+      ],
+      "priority": "P1",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R17",
+      "name": "Audio temporal conv block",
+      "canonical_graph": "frame→Conv1d→activation→residual?",
+      "candidate_ids": [
+        "F07"
+      ],
+      "domain": "audio",
+      "proposed_axes": {
+        "tap": "소스 지원 홀수 범위",
+        "dilation": "안전 범위"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "padding/window",
+        "스트림 청크 경계"
+      ],
+      "priority": "P1",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R18",
+      "name": "Causal depthwise convolution state",
+      "canonical_graph": "x,state→depthwise conv→SiLU→new state",
+      "candidate_ids": [
+        "F07",
+        "A04"
+      ],
+      "domain": "recurrent_audio",
+      "proposed_axes": {
+        "active": [
+          1,
+          4,
+          16
+        ],
+        "history": "원래 kernel width"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "conv state",
+        "unrolled reference"
+      ],
+      "priority": "P2",
+      "state": "conv_state",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R19",
+      "name": "Gated DeltaNet decode block",
+      "canonical_graph": "in_proj→conv/SiLU→qk normalization→delta recurrence→gate/norm→out_proj",
+      "candidate_ids": [
+        "A04"
+      ],
+      "domain": "hybrid_decoder",
+      "proposed_axes": {
+        "shape": "source-compatible first",
+        "steps": [
+          1,
+          2,
+          8
+        ]
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "conv+recurrent 두 상태",
+        "out_proj 별도",
+        "장기 drift"
+      ],
+      "priority": "P2",
+      "state": "hybrid_recurrent",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R20",
+      "name": "Expert grouped MLP",
+      "canonical_graph": "routed token batches→grouped gate/up→activation×→down",
+      "candidate_ids": [
+        "G02",
+        "G01",
+        "F04"
+      ],
+      "domain": "moe",
+      "proposed_axes": {
+        "group_load": "balanced/skewed/empty",
+        "expert_count": "관측 config"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "동일 routing 고정",
+        "빈 그룹",
+        "expert output"
+      ],
+      "priority": "P2",
+      "state": "routing_distribution",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R21",
+      "name": "Router+dispatch+experts+combine",
+      "canonical_graph": "router→topk→gather→grouped MLP→weighted scatter",
+      "candidate_ids": [
+        "G02",
+        "A01"
+      ],
+      "domain": "moe",
+      "proposed_axes": {
+        "topk": "원래 모델 고정",
+        "skew": "제어 분포"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "topk tie 정책",
+        "scatter accumulation",
+        "전후 routing 포함"
+      ],
+      "priority": "P2",
+      "state": "routing_distribution",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R22",
+      "name": "Conv-BN-activation",
+      "canonical_graph": "Conv→eval BN→ReLU",
+      "candidate_ids": [
+        "P01",
+        "D01"
+      ],
+      "domain": "cnn",
+      "proposed_axes": {
+        "spatial": [
+          32,
+          64,
+          128
+        ],
+        "channels": "실제 stage"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "BN stats",
+        "folded weights",
+        "연산 순서"
+      ],
+      "priority": "P0",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R23",
+      "name": "CNN residual bottleneck",
+      "canonical_graph": "1x1 Conv→norm/act→3x3 Conv→norm/act→1x1 Conv→norm→residual",
+      "candidate_ids": [
+        "P01",
+        "D01"
+      ],
+      "domain": "cnn",
+      "proposed_axes": {
+        "stride": "원본 stage",
+        "projection_skip": "실제 존재 여부"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "stride/residual 대응",
+        "final activation"
+      ],
+      "priority": "P1",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R24",
+      "name": "Depthwise-pointwise block",
+      "canonical_graph": "expand 1x1→depthwise→project 1x1→residual?",
+      "candidate_ids": [
+        "P01",
+        "D01"
+      ],
+      "domain": "mobile_vision",
+      "proposed_axes": {
+        "groups": "channels에 종속",
+        "expansion": "원본 ratio"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "groups 의미",
+        "BN folding scope",
+        "SE 있으면 따로 보존"
+      ],
+      "priority": "P1",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R25",
+      "name": "Vision patch/elementwise block",
+      "canonical_graph": "patch projection→norm→attention/MLP 또는 pointwise chain",
+      "candidate_ids": [
+        "D01",
+        "F03",
+        "T02",
+        "T03"
+      ],
+      "domain": "vision_transformer",
+      "proposed_axes": {
+        "patch/token": "실제 모델",
+        "window": "실제 원본 관계"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "임의 window/shift 변형 금지",
+        "원본 mask"
+      ],
+      "priority": "P2",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    },
+    {
+      "id": "R26",
+      "name": "인접 블록의 경계 layout",
+      "canonical_graph": "block A→layout boundary→block B",
+      "candidate_ids": [
+        "TT01",
+        "F02",
+        "F03",
+        "A01"
+      ],
+      "domain": "cross_domain",
+      "proposed_axes": {
+        "producer_output": "지원 layout",
+        "consumer_input": "지원 layout"
+      },
+      "axis_values_are_research_proposals": true,
+      "oracle_requirements": [
+        "변환 포함 end-to-end",
+        "resident/host scope 통일",
+        "선택된 A 단독 속도만 보지 않음"
+      ],
+      "priority": "P1",
+      "state": "stateless",
+      "origin": "source_anchored_scenario; instantiate exact attributes from source/HF config",
+      "all_combinations": false
+    }
+  ]
+}
