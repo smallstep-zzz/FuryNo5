@@ -1,0 +1,113 @@
+{
+  "result": {
+    "independent_contracts": 18,
+    "different_candidates": 56,
+    "main_completed_calls": 291960,
+    "accepted": 56,
+    "observed_records": 56,
+    "native_validated": false,
+    "training_performed": false,
+    "catalog_counts": {
+      "research": 86,
+      "seeds": 65,
+      "local_results": 144
+    },
+    "storage": {
+      "root": "/root/.cache/tplmachine-collections",
+      "logical_file_bytes": 11002031882,
+      "files": 60644,
+      "limit_bytes": 100000000000,
+      "reserve_bytes": 2147483648
+    },
+    "status": "queue_exhausted",
+    "registry_writes": 56,
+    "failed_or_unstable": 88
+  },
+  "job": {
+    "status": "completed",
+    "started": 1794000090.5747366,
+    "returncode": 0,
+    "signal": null,
+    "finished": 1794002693.7375226,
+    "wall_s": 2603.162786245346,
+    "job": "/root/.cache/tplmachine-collections/catalog-l2-20261107/jobs/collection-v3"
+  },
+  "failure_groups": [
+    {
+      "category": "load_accuracy_trace: NPU numerical oracle failed",
+      "count": 42,
+      "example": {
+        "query_id": "5e2b8a9261b06d79836631384d0c2b2a0539da7370c21c3f4318a05382370606",
+        "candidate_id": "8ba8df09ea1eb4d93b87e406",
+        "stage": "load_accuracy_trace",
+        "status": "failed"
+      }
+    },
+    {
+      "category": "load_accuracy_trace: L2 intermediate numerical check failed",
+      "count": 23,
+      "example": {
+        "query_id": "5e2b8a9261b06d79836631384d0c2b2a0539da7370c21c3f4318a05382370606",
+        "candidate_id": "837f814c937538e5b35c91d7",
+        "stage": "load_accuracy_trace",
+        "status": "failed"
+      }
+    },
+    {
+      "category": "compile_or_CPU_oracle: other preparation failure",
+      "count": 11,
+      "example": {
+        "query_id": "90f3929cf778a89659090e670c8b24db52e75134f70e71af591a3a51be741184",
+        "candidate_id": "a4ce8c6c3ff28cdcc839f78b",
+        "stage": "compile_or_CPU_oracle",
+        "status": null
+      }
+    },
+    {
+      "category": "compile_or_CPU_oracle: compiler owner mismatch",
+      "count": 5,
+      "example": {
+        "query_id": "7beb2e9f7fe87a546d47c8ba91eb881553e4ed3bc2978c9fa94dc81cebac3552",
+        "candidate_id": "fe93e38aa79485031ba08cbc",
+        "stage": "compile_or_CPU_oracle",
+        "status": null
+      }
+    },
+    {
+      "category": "load_accuracy_trace: NPU coverage missing or CPU model route observed",
+      "count": 5,
+      "example": {
+        "query_id": "cc94f7d505b5087543b59059b57629a9fb87415194af7376fbd7c91a9726b6d0",
+        "candidate_id": "d8f2dbaaa3aa6f7d2bbe3c29",
+        "stage": "load_accuracy_trace",
+        "status": "failed"
+      }
+    },
+    {
+      "category": "load_accuracy_trace: fixture tensor integrity failure",
+      "count": 2,
+      "example": {
+        "query_id": "8a050c42feeb4348d179466aac8498805301f5d328f7090b64be54ed45c6903e",
+        "candidate_id": "974145c13a601c7ffe25c28d",
+        "stage": "load_accuracy_trace",
+        "status": "failed"
+      }
+    }
+  ],
+  "failure_rows": 88,
+  "scope": {
+    "source_snapshot": "catalog-l2-v3",
+    "model_weights": "initialized, not pretrained weights",
+    "hf_downloads": "pinned config.json only",
+    "attempted_queries": 36,
+    "attempted_candidate_plans": 144,
+    "training_performed": false,
+    "native_seed_validation": false
+  },
+  "interpretation": {
+    "queue_exhausted": "finite implemented worklist finished; not all catalog rules implemented",
+    "coverage_errors": "unknown; error combines missing coverage and CPU route, not proof of fallback",
+    "unapproved": "excluded from local latency labels; raw evidence retained",
+    "storage": "global retained storage, not this campaign incremental size"
+  }
+}

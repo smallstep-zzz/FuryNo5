@@ -132,3 +132,7 @@ for later feature/model research; coverage targets are not success claims.
 catalog integration, typed gated-MLP and eval Conv/BN/ReLU generators, independent
 numerical oracles, per-program RNGD trace evidence and event-gated detached
 collection. Research/native seed proposals remain separate from measured labels.
+
+Latest [catalog L2 collection results](docs/CATALOG_L2_RESULT_2026_11_07.md):
+144 plans processed, 56 approved RNGD observations, 88 rejected attempts;
+configuration-derived component tests, not pretrained full-model validation.

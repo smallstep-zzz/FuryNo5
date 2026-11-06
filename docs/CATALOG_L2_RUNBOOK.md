@@ -134,3 +134,8 @@ python -m tplmachine.research.l2_collect run \
 
 Run only when the existing detached collector has exited. The campaign lock
 rejects a duplicate coordinator; changing the cutoff requires a new version.
+
+The main run has now finished normally. See the [final result report](CATALOG_L2_RESULT_2026_11_07.md):
+144 plans processed, 56 approved, 88 rejected; raw evidence is retained. The
+finite queue exhausted at 07:04:53 KST, before the 10:00 cutoff. This supersedes
+the earlier start-only status above; no automatic repeat was started.
