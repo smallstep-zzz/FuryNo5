@@ -72,7 +72,7 @@ def compile_command(project, kernel, out_dir, package=None):
     if not isinstance(kernel, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_:]*", kernel):
         raise InputError("kernel must be one explicit Rust symbol/filter")
     out = Path(out_dir).expanduser().resolve()
-    command = ["cargo", "furiosa-opt", "compile", kernel,
+    command = ["cargo", "furiosa-opt", "compile", "--exact", kernel,
                "--dump-schedule", str(out / "schedule.json"), "--dump-visa", str(out / "kernel.visa")]
     if package is not None:
         if not re.fullmatch(r"[A-Za-z0-9_-]+", package):
@@ -92,6 +92,11 @@ def capture(project, kernel, out_dir, *, package=None, allow_build_scripts=False
     root, out, command = compile_command(project, kernel, out_dir, package)
     out.mkdir(parents=True, exist_ok=False)
     started = time.monotonic()
+    try:
+        version=subprocess.run(['cargo','furiosa-opt','--version'],cwd=root,
+                               capture_output=True,text=True,check=True,timeout=10).stdout.strip()
+    except (OSError,subprocess.SubprocessError) as exc:
+        raise InputError('cannot establish installed compiler identity; no toolchain changes requested') from exc
     with (out / "compiler.log").open("w", encoding="utf-8") as log:
         try:
             process = subprocess.Popen(command, cwd=root, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
@@ -109,6 +114,8 @@ def capture(project, kernel, out_dir, *, package=None, allow_build_scripts=False
         if path.is_file():
             artifacts[filename] = {"sha256": file_digest(path), "bytes": path.stat().st_size}
     report = {"schema": "tplmachine.capture.v1", "command": command, "returncode": code,
+              "compiler_version":version,"parser_version":"raw-capture-v1",
+              "backend":"furiosa_opt_native","measurement_scope":"compile_only",
               "compile_wall_seconds": time.monotonic() - started, "artifacts": artifacts,
               "npu_execution_requested": False, "native_format_parsed": False,
               "success": code == 0 and len(artifacts) == 2}

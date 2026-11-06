@@ -15,3 +15,33 @@ profile/environment와 family를 분리한 holdout에서 순위가 개선되는�
 
 목표 지표는 동일 실측 예산에서의 최종 품질·지연, NPU 호출 수, 컴파일 시간,
 LLM 호출/토큰 수와 총 소요 시간이다. 현재 절감률은 검증하지 않았다.
+# Measured feedback (0.2.1)
+
+`tplmachine.feedback.select_measured(trials, observations, scope)` ranks completed
+feature experiments. Exact scope fingerprints, independent CPU comparison,
+official NPU trace, zero CPU/unknown routes, zero warm compilation and at least
+five finite positive timings are required. Duplicate candidate observations fail
+rather than accidentally counting repeated work twice. The baseline is retained
+unless median latency improves at least 5%; this is a noise guard, not a statistical
+confidence bound. FHA's `tools.tune_padded_linear` owns actual compiler/device
+execution and exact-scope job/result reuse. This API invokes neither LLM nor SDK.
+Results remain nondeployable until independent full-model acceptance. It does not
+fit global chip parameters from two trials or claim to emulate TCL/vISA.
+
+## Durable producer/consumer integration
+
+ExperimentStore atomically claims scope/candidate identities and caches measured
+or failed outcomes. A live owner is never displaced by a short lease; a dead local
+owner can resume its checkpointed queue plan. Evidence hashes are rechecked before
+reuse. FHA's process scheduler prepares bounded CPU fixtures, immediately queues
+ready NPU work and returns completed measurements to CPU feedback through blocking
+callbacks. The search/selection loop uses zero LLM calls. Performance trials are
+isolated from CPU compilation; concurrent correctness tests are not speed labels.
+
+Optional calibration requires explicit analytical predictions and at least 30
+independent groups with disjoint holdouts. Repeated timings and layout variants
+are not new groups. Backend, compiler, unit, clock domain, cluster, completion,
+phase, context, cache and profiling semantics partition labels. Upper bounds and
+incomplete traces cannot become exact training targets. Six current measured
+shapes support lookup only; no trained global cost model is claimed. Fitted
+profiles are saved for review, never activated or deployed automatically.
