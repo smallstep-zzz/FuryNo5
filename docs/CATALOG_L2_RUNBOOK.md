@@ -117,3 +117,20 @@ checks. The event-gated main supervisor PID is 4022969. Its authorized handoff
 receipt was written at 2026-11-07 06:22:28 KST; it then starts configuration
 bootstrap and the 36-query/144-plan bounded main worklist. This is a start receipt,
 not a claim that the full collection has already finished.
+
+The exact non-secret launch environment is saved server-side as
+`/root/.cache/tplmachine-collections/catalog-l2-20261107/campaign.env` (mode 0600).
+Source this before a manual resume to preserve global storage accounting, the
+compiler cache and shared stop path. Do not remove a stop request to resume
+without deciding explicitly that collection should continue.
+
+```bash
+source /root/.cache/tplmachine-collections/catalog-l2-20261107/campaign.env
+cd /root/TPLMachine/source_snapshots/catalog-l2-v3
+python -m tplmachine.research.l2_collect run \
+  /root/.cache/tplmachine-collections/catalog-l2-20261107/main-v3 \
+  --pack "$PWD/research_pack/20261107" --deadline 1794013200
+```
+
+Run only when the existing detached collector has exited. The campaign lock
+rejects a duplicate coordinator; changing the cutoff requires a new version.
