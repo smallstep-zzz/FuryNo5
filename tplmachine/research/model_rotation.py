@@ -55,11 +55,13 @@ def load_model(item,cache):
  return model.eval()
 
 
-def extract(item,root,cache,limit=72):
+def extract(item,root,cache,limit=None):
  import torch
  from torch.overrides import TorchFunctionMode
  root=Path(root);out=root/'dataset/models'/item['repo'].replace('/','--');out.mkdir(parents=True,exist_ok=True)
- model=load_model(item,cache);torch.set_num_threads(4);torch.manual_seed(1937)
+ from .watchdog import cpu_budget
+ limit=limit if limit is not None else item.get('fixture_limit',72)
+ torch.set_num_threads(cpu_budget()['cpu_total']);model=load_model(item,cache);torch.manual_seed(1937)
  modules=list(model.named_modules());positions={name:i for i,(name,m) in enumerate(modules)}
  architecture={k:v for k,v in dict(model.config.to_dict() if hasattr(model.config,'to_dict') else model.config).items() if k not in ('_name_or_path','name_or_path','transformers_version','_commit_hash')}
  provenance={**item,'architecture_signature':digest({'class':type(model).__name__,'config':architecture}),'parameters':sum(p.numel() for p in model.parameters()),'weights_finetuned':False,'library_versions':{name:__import__('importlib.metadata',fromlist=['version']).version(name) for name in ('torch','transformers','diffusers','huggingface_hub')}}
@@ -81,7 +83,8 @@ def extract(item,root,cache,limit=72):
     elif 'decoder' in module_name:current_phase='vae_decode' if phase=='vae_encode_decode' else 'decoder'
     elif 'encoder' in module_name:current_phase='vae_encode' if phase=='vae_encode_decode' else 'encoder'
    index=positions.get(source.get('module',''),0);depth=min(2,index*3//max(1,len(modules)));size=int(math.log2(max(1,y.numel())))//5
-   contract={'family':f,'attributes':a,'inputs':[tensor_spec(v) for v in values],'outputs':[tensor_spec(y)],'alias':'detached independent fixture inputs; fresh output; source aliases not preserved','mutation':'none','state':'stateless primitive observed inside '+phase,'precision':{'atol':.02,'rtol':.02},'objective':'resident_inputs_to_completed_resident_outputs'}
+   whole_l2=f in ('gated_mlp','conv_bn_relu');tol=1e-4 if whole_l2 and values[0].dtype==torch.float32 else .02
+   contract={'family':f,'attributes':a,'inputs':[tensor_spec(v) for v in values],'outputs':[tensor_spec(y)],'alias':'detached independent fixture inputs; fresh output; source aliases not preserved','mutation':'none','state':'stateless primitive observed inside '+phase,'precision':{'atol':tol,'rtol':tol,'allow_reduced_precision':not whole_l2},'objective':'resident_inputs_to_completed_resident_outputs'}
    # Stage is provenance for a pure primitive, not a separate semantic query.
    contract['state']='stateless';qid=digest(contract);key=(f,size,depth,str(values[0].dtype),current_phase)
    observed.append({'query_id':qid,'family':f,'stage':current_phase,'source':source,'depth_bucket':depth,'stratum':str(key)})
@@ -95,7 +98,14 @@ def extract(item,root,cache,limit=72):
    clones=[v.detach().clone(memory_format=torch.preserve_format) for v in values]
    if any(list(v.stride())!=s['stride'] for v,s in zip(clones,contract['inputs'])):
     pending.append({'family':f,'source':source,'stage':phase,'reason':'non-dense source stride not preserved by detached fixture; measurement_missing','inputs':contract['inputs']});return
-   admit(root,sum(v.numel()*v.element_size() for v in clones)+y.numel()*y.element_size());save_fixture(clones,y,path,root/'dataset')
+   extras={}
+   if whole_l2:
+    from .l2_rules import oracle,compare
+    expected,extras=oracle(contract,clones)
+    if not compare(y,expected,contract['precision'])['passed']:
+     pending.append({'family':f,'source':source,'stage':phase,'reason':'whole L2 source endpoint differs from independent oracle'});return
+    y=expected
+   admit(root,sum(v.numel()*v.element_size() for v in clones)+y.numel()*y.element_size()+sum(v.numel()*v.element_size() for v in extras.values()));save_fixture(clones,y,path,root/'dataset',extras=extras)
    row={'query_id':qid,'leakage_group':provenance['architecture_signature'],'model':item['repo'],'split':item['split'],'structure':item['structure'],'contract':contract,
     'fixture':str(path),'fixture_sha256':file_digest(path),'source':{**source,'stage':current_phase,'depth_bucket':depth,'source_alias_pairs':[[i,j] for i,a in enumerate(values) for j,b in enumerate(values) if i<j and a.untyped_storage().data_ptr()==b.untyped_storage().data_ptr()]},'provenance':provenance,
     'input_generation':{'kind':'seeded synthetic observed model activations','seed':1937},'representation':{'inputs':contract['inputs'],'outputs':contract['outputs'],'accumulation_dtype':'unknown unless decomposition explicitly casts'},'sampling_policy':'stratified reservoir across full forwards; early/middle/late, phase, size and dtype'}
@@ -111,7 +121,8 @@ def extract(item,root,cache,limit=72):
     if not args:
      if family(m):pending.append({'source':name,'family':family(m),'reason':'keyword-only invocation not captured; measurement_missing'})
      return
-    result=module_fixture(m,args,y)
+    from .l2_capture import module_fixture as l2_fixture
+    result=l2_fixture(m,args,y,verify=False) or module_fixture(m,args,y)
     if result:save(*result,{'module':name,'class':type(m).__name__,'kind':'observed_module_forward'})
     elif isinstance(m,torch.nn.Conv1d) and m.padding_mode=='zeros':
      attrs={'in_channels':m.in_channels,'out_channels':m.out_channels,'kernel_size':list(m.kernel_size),'stride':list(m.stride),'padding':list(m.padding),'dilation':list(m.dilation),'groups':m.groups,'bias':m.bias is not None}
@@ -120,7 +131,7 @@ def extract(item,root,cache,limit=72):
      pending.append({'family':'normalization','source':name,'class':type(m).__name__,'inputs':[tensor_spec(args[0])],'stage':phase,'reason':'exact RMS normalization implementation needs its own registered semantic translator'})
     elif isinstance(m,(torch.nn.Embedding,torch.nn.GELU,torch.nn.SiLU,torch.nn.ReLU)):
      pending.append({'family':type(m).__name__,'source':name,'stage':phase,'inputs':[tensor_spec(v) for v in args if isinstance(v,torch.Tensor)],'reason':'standalone translator not registered; parameter values require pinned source revision if omitted'})
-    if (isinstance(m,torch.nn.Sequential) and 2<=len(m)<=4 or type(m).__name__ in ('T5DenseActDense','T5DenseGatedActDense','BertIntermediate') or type(m).__name__.lower().endswith('mlp')) and args and isinstance(args[0],torch.Tensor) and isinstance(y,torch.Tensor):
+    if result is None and (isinstance(m,torch.nn.Sequential) and 2<=len(m)<=4 or type(m).__name__ in ('T5DenseActDense','T5DenseGatedActDense','BertIntermediate') or type(m).__name__.lower().endswith('mlp')) and args and isinstance(args[0],torch.Tensor) and isinstance(y,torch.Tensor):
      pending.append({'family':'short_subgraph','source':name,'module_types':[type(c).__name__ for c in m.children()],'inputs':[tensor_spec(args[0])],'outputs':[tensor_spec(y)],'stage':phase,'reason':'measurement_missing; whole sequential graph retained where export succeeds'})
      if sum(p.numel() for p in m.parameters())<4_000_000:
       subgraph_count+=1;slot=len(deferred) if len(deferred)<3 else rng.randrange(subgraph_count)
@@ -146,11 +157,14 @@ def extract(item,root,cache,limit=72):
    elif name=='contiguous' and args and isinstance(args[0],torch.Tensor) and not args[0].is_contiguous():save('layout_materialize',{},[args[0]],result,source)
    return result
  failures=[]
+ vision_size=getattr(model.config,'image_size',224)
+ if isinstance(vision_size,(tuple,list)):vision_size=vision_size[0] if len(set(vision_size))==1 else 0
+ if not isinstance(vision_size,int) or not 32<=vision_size<=384:vision_size=0
  try:
   with torch.inference_mode():
    for dtype in (torch.float32,torch.bfloat16):
     model.to(dtype=dtype);loader=item['loader']
-    for size in ([8,32,128] if loader in ('text','causal','seq2seq') else ([64,128,224] if loader=='vision' and item['structure']=='cnn' else ([224] if loader=='vision' else ([32,64] if loader in ('tiny_vae','vae') else [1600,8000])))):
+    for size in ([8,32,128] if loader in ('text','causal','seq2seq') else ([64,128,224] if loader=='vision' and item['structure']=='cnn' else ([vision_size] if loader=='vision' and vision_size else ([] if loader=='vision' else ([32,64] if loader in ('tiny_vae','vae') else [1600,8000]))))):
      for batch in (1,2):
       phase={'text':'encoder','causal':'prefill','seq2seq':'encoder_decoder','vision':'vision','tiny_vae':'vae_encode_decode','vae':'vae_encode_decode','whisper':'audio_encoder_decoder','audio':'audio_encoder'}[loader]
       if loader in ('text','causal','seq2seq'):

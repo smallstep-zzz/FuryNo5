@@ -136,3 +136,11 @@ collection. Research/native seed proposals remain separate from measured labels.
 Latest [catalog L2 collection results](docs/CATALOG_L2_RESULT_2026_11_07.md):
 144 plans processed, 56 approved RNGD observations, 88 rejected attempts;
 configuration-derived component tests, not pretrained full-model validation.
+[Failure repair evidence and procedure](docs/CATALOG_L2_FAILURE_REPAIR.md) records
+the compiler precision/hint, tensor-store race and folding fixes, with bounded
+representative replays before the original rejected cohort is retried.
+
+[Expanded HF collection](docs/EXPANDED_COLLECTION_RUNBOOK.md): 65 new metadata-
+admitted repositories queued after the repaired-layer regression, with real
+checkpoint extraction, autonomous completion-event handoff and physical disk
+reserve/100 GB protection. Model count is a target, not a support claim.

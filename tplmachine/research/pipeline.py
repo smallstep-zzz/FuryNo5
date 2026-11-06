@@ -11,10 +11,15 @@ from .jobs import wait_process
 from .watchdog import cpu_budget,memory_budget,compile_isolated,device_batch
 
 
-def candidate_jobs(workload,root,limit,version=None):
+def candidate_jobs(workload,root,limit,version=None,selected_plans=None):
  plans=propose(workload['contract']);features=[extract(workload['contract'],p) for p in plans]
  from .collection_policy import select_plans
  selected,selection=select_plans(plans,limit,workload['query_id'])
+ if selected_plans is not None:
+  selected=[i for i,p in enumerate(plans) if asdict(p) in selected_plans]
+  if not selected or any(p not in [asdict(v) for v in plans] for p in selected_plans):raise InputError('reproduction plan is not in the typed candidate space')
+  selection.update(reason='explicit retained failure reproduction; no latency-based selection',selected_indices=selected)
+  for row in selection['space']:row['selected']=row['index'] in selected
  selection_path=Path(root)/'candidate_spaces'/(workload['query_id']+'.json');write_json(selection_path,selection)
  result=[]
  for index in selected:
@@ -34,7 +39,7 @@ def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
  if memory_workers<1:raise InputError('insufficient effective memory for one compile worker plus reserve')
  resources['compile_workers']=min(resources['compile_workers'],memory_workers);resources['memory']=memory
  write_json(root/'resource_budget.json',resources)
- for w in workloads:jobs.extend(candidate_jobs(w,root,config.get('candidates_per_query',4),digest(expected)))
+ for w in workloads:jobs.extend(candidate_jobs(w,root,config.get('candidates_per_query',4),digest(expected),config.get('candidate_plans',{}).get(w['query_id'])))
  pending=[]
  for job in jobs:
   path=Path(job['output'])/'measurement.json'

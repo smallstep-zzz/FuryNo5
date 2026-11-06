@@ -139,3 +139,7 @@ The main run has now finished normally. See the [final result report](CATALOG_L2
 144 plans processed, 56 approved, 88 rejected; raw evidence is retained. The
 finite queue exhausted at 07:04:53 KST, before the 10:00 cutoff. This supersedes
 the earlier start-only status above; no automatic repeat was started.
+
+Failure investigation and versioned repairs are documented separately in
+[the repair report](CATALOG_L2_FAILURE_REPAIR.md). The initial result remains an
+immutable baseline; a later repair run does not rewrite its 56/88 accounting.

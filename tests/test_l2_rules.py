@@ -20,7 +20,7 @@ class L2RulesTests(unittest.TestCase):
    c,args=self.mlp(rows);oracle,nodes=l2_rules.oracle(c,args)
    for p in l2_rules.propose(c):
     actual=l2_rules.validate(c,p,args,oracle)
-    self.assertEqual(len(l2_rules.stages(c,p)),3 if p.partitioned else 1)
+    self.assertEqual(len(l2_rules.stages(c,p)),l2_rules.features(c,p)['graph_submission_count'])
    self.assertEqual(set(nodes),{'g','u','p','y'})
  def test_conv_bn_bias_epsilon_and_input_immutability(self):
   import torch
@@ -66,3 +66,59 @@ class L2LoaderTests(unittest.TestCase):
    p=Path(tmp);(p/'candidate.runnable').write_text('code');files={'candidate.runnable':file_digest(p/'candidate.runnable')};dag=[{'artifact':'candidate.runnable','inputs':['i0'],'outputs':['y']}]
    m={'output':tmp,'artifact_files':files,'execution_dag':dag,'artifact_sha256':digest({'files':files,'dag':dag})}
    self.assertTrue(verify(m));m['execution_dag'][0]['inputs']=['wrong'];self.assertFalse(verify(m))
+
+class ProfileRetryTests(unittest.TestCase):
+ def test_retry_missing_trace_but_never_ignore_cpu(self):
+  import tempfile,contextlib
+  from pathlib import Path
+  from tplmachine.io import write_json
+  from tplmachine.research.l2_runtime import profile_execution
+  for cpu in (False,True):
+   with tempfile.TemporaryDirectory() as d:
+    calls=[]
+    @contextlib.contextmanager
+    def profiler(path):
+     yield
+     events=([{'name':'run_by_cpu'}] if cpu else []) if not calls else [{'name':'npu2::Task','args':{'uid':'0'}}]
+     write_json(path,{'traceEvents':events});calls.append(path)
+    def execute(stage_observer):return stage_observer(0,lambda:'output')
+    if cpu:
+     from tplmachine.io import InputError
+     with self.assertRaisesRegex(InputError,'CPU model route'):profile_execution(execute,Path(d),1,profiler)
+     self.assertEqual(len(calls),1)
+    else:
+     actual,events,cov=profile_execution(execute,Path(d),1,profiler)
+     self.assertEqual(actual,'output');self.assertEqual(len(calls),2);self.assertEqual(cov['unknown_graphs'],0)
+ def test_missing_trace_stays_unknown(self):
+  import tempfile,contextlib
+  from tplmachine.io import write_json
+  from tplmachine.research.l2_runtime import profile_execution
+  with tempfile.TemporaryDirectory() as d:
+   calls=[]
+   @contextlib.contextmanager
+   def profiler(path):
+    yield
+    write_json(path,{'traceEvents':[]});calls.append(path)
+   def execute(stage_observer):return stage_observer(0,lambda:None)
+   _,_,cov=profile_execution(execute,d,1,profiler)
+   self.assertEqual(len(calls),3);self.assertEqual(cov['unknown_graphs'],1)
+
+class NumericalDiagnosticsTests(unittest.TestCase):
+ def test_first_divergence_and_fixed_tolerance(self):
+  import torch
+  c=l2_rules.compare(torch.tensor([1.,2.,3.]),torch.tensor([1.,2.,4.]),{'atol':1e-4,'rtol':1e-4})
+  self.assertFalse(c['passed']);self.assertEqual(c['mismatches'],1);self.assertEqual(c['first_flat_index'],2);self.assertEqual(c['max_abs'],1.)
+
+class StrictConvolutionTests(L2RulesTests):
+ def test_fp32_patch_matmul_matches_grouped_strided_convolution(self):
+  import torch
+  for groups in (1,2):
+   c,args=self.cnn(dtype='float32');args=list(args);c['attributes'].update(groups=groups,stride=2)
+   args[1]=args[1][:,:4//groups].contiguous();c['precision']={'atol':1e-4,'rtol':1e-4}
+   reference,_=l2_rules.oracle(c,args)
+   for p in l2_rules.propose(c):l2_rules.validate(c,p,args,reference)
+ def test_folded_coefficients_keep_fp32_and_output_contract(self):
+  import torch
+  c,args=self.cnn();p=SchedulePlan(fold_bn=True);runtime=l2_rules.runtime_args(c,p,args)
+  self.assertEqual(runtime[0].dtype,torch.bfloat16);self.assertEqual(runtime[1].dtype,torch.float32)
+  reference,_=l2_rules.oracle(c,args);l2_rules.validate(c,p,args,reference)

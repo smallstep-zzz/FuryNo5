@@ -74,18 +74,21 @@ def collect(root,deadline,canary_job=None):
  if canary_job:
   receipt=wait(canary_job)
   if receipt['status']!='completed':raise InputError('new protocol NPU canary failed; no broad collection')
- cache.preflight();manifest=freeze(root);completed=[]
+ cache.preflight();manifest=freeze(root);completed=[];primary_limit=min(20000,max(1,int(manifest.get('primary_measurement_limit',5000))))
  for name in ('failure_index','duplicate_index','session_index'):(root/'reports'/(name+'.jsonl')).touch(exist_ok=True)
  quality_report(root)
  ledger=root/'dataset/canonical_contracts.json';canonical=read_json(ledger) if ledger.exists() else {}
  for item in manifest['models']:
   if item['split']=='final_test':continue
-  if stop() or time.time()>=deadline-180 or sum(o.get('accepted',0) for o in completed)>=5000:break
+  if stop() or time.time()>=deadline-180 or sum(o.get('accepted',0) for o in completed)>=primary_limit:break
   model_root=root/'dataset/models'/item['repo'].replace('/','--');done=model_root/'complete.json'
   if done.exists():completed.append(read_json(done));continue
   if item['admission']!='allowed':
    append(root/'reports/failure_index.jsonl',{'split':item['split'],'model':item['repo'],'stage':'metadata_admission','reason':item.get('error',item['admission']),'details':item});continue
-  admit(root,item['expected_download_bytes']+512*1024**2)
+  admit(root,2*item['expected_download_bytes']+512*1024**2)
+  memory=memory_budget()
+  if memory['available_bytes'] is None or memory['available_bytes']<6*item['expected_download_bytes']+memory['reserve_bytes']:
+   append(root/'reports/failure_index.jsonl',{'model':item['repo'],'stage':'host_memory_admission','reason':'download/load/forward reserve unavailable'});continue
   if shutil.disk_usage(root).free<item['expected_download_bytes']+3*1024**3:raise InputError('disk admission lacks download + dataset reserve')
   with cache.lock() as cache_fd:
    cache.cleanup('pre-model verified readers absent')
@@ -115,7 +118,7 @@ def collect(root,deadline,canary_job=None):
       row['novel_contract']=not bool(previous);new.append(row)
      write_json(ledger,canonical);write_json(model_root/'fixtures.json',new)
      # Keep reuse-only labels separate; no fitting is done in this campaign.
-     config={'max_measurements':max(0,5000-sum(o.get('accepted',0) for o in completed)),'measurement_policy':POLICY,'candidates_per_query':6,'prepared_queue_jobs':4,'prepared_queue_bytes':512*1024**2,
+     config={'max_measurements':max(0,primary_limit-sum(o.get('accepted',0) for o in completed)),'measurement_policy':POLICY,'candidates_per_query':6,'prepared_queue_jobs':4,'prepared_queue_bytes':512*1024**2,
        'window_budget_s':min(1800,max(1,(deadline-time.time()-180)/max(1,sum(m['split']!='final_test' and m['admission']=='allowed' and not (root/'dataset/models'/m['repo'].replace('/','--')/'complete.json').exists() for m in manifest['models'])))),'deadline_unix':deadline,'device_hard_timeout_s':600}
      accepted,failed=run_queries(new,root/'dataset/measurements'/item['repo'].replace('/','--'),config,stop=stop,phase='diverse-collection')
      for failure in failed:append(root/'reports/failure_index.jsonl',{'model':item['repo'],'split':item['split'],**failure})

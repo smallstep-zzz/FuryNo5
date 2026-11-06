@@ -102,28 +102,33 @@ def measure_batch(request_path):
      if meta.get('execution_dag'):
       # SDK task UIDs restart for each independently loaded Runnable. Profile
       # each stage separately rather than treating UID as globally unique.
-      device_actual=execute(profile_stage=lambda i:Profiler(str(root/f'stage{i}_trace.json')))
-      stage_events=[read_json(root/f'stage{i}_trace.json').get('traceEvents',[]) for i in range(len(meta['execution_dag']))]
-      stage_cov=[coverage(events,1) for events in stage_events]
-      events=[event for group in stage_events for event in group]
-      cov={'method':'separate public profiler per L2 Runnable; local UID scope','stages':stage_cov,
-           **{key:sum(row[key] for row in stage_cov) for key in ('expected_invocations','observed_task_uid_groups','npu_tasks','unknown_graphs','uid_metadata_missing')}}
-      write_json(trace_path,{'traceEvents':events,'stage_coverage':stage_cov})
+      from .l2_runtime import profile_execution
+      device_actual,events,cov=profile_execution(execute,root,len(meta['execution_dag']),Profiler)
      else:
       with Profiler(str(trace_path)):device_actual=execute()
       events=read_json(trace_path).get('traceEvents',[]);cov=coverage(events,1)
      d2h_start=time.monotonic();actual=device_actual.cpu();d2h_s=time.monotonic()-d2h_start
      cpu=sum(e.get('name')=='run_by_cpu' for e in events)
      tolerance=meta['workload']['contract'].get('precision',{'atol':.02,'rtol':.02})
-     exact=bool(torch.allclose(actual.float(),original_data['reference'].float(),atol=tolerance['atol'],rtol=tolerance['rtol']))
+     from .l2_rules import compare
+     diagnostics={'final':compare(actual,original_data['reference'],tolerance),'intermediates':{}}
+     exact=diagnostics['final']['passed']
      node_checks={}
      if meta.get('execution_dag') and len(meta['execution_dag'])>1:
       audited=execute(audit=True)
+      if 'v' in audited and 'g' in original_data.get('extras',{}) and 'u' in original_data['extras']:
+       width=original_data['extras']['g'].shape[-1];packed=audited['v'].cpu()
+       audited.update(g=packed[...,:width],u=packed[...,width:])
       for name,expected in original_data.get('extras',{}).items():
-       if name in audited:node_checks[name]=bool(torch.allclose(audited[name].cpu().float(),expected.float(),atol=tolerance['atol'],rtol=tolerance['rtol']))
+       if name in audited:
+        diagnostics['intermediates'][name]=compare(audited[name],expected,tolerance);node_checks[name]=diagnostics['intermediates'][name]['passed']
+      write_json(root/'numerical_diagnostics.json',diagnostics)
       if not all(node_checks.values()):raise InputError('L2 intermediate numerical check failed')
      if not exact:raise InputError('NPU numerical oracle failed')
-     if cov['unknown_graphs'] or cpu:raise InputError('NPU coverage missing or CPU model route observed')
+     write_json(root/'numerical_diagnostics.json',diagnostics)
+     write_json(root/'execution_diagnostics.json',{'coverage':cov,'cpu_routes':cpu,'cpu_fallback_enabled':ft.config.get_cpu_fallback()})
+     if cpu:raise InputError('CPU model route observed')
+     if cov['unknown_graphs']:raise InputError('NPU execution trace incomplete; CPU model route not observed')
      warm_start=time.monotonic();warm_samples=[];warm_unstable=False
      warm_min=policy['warmup_min'] if policy else 1;warm_max=policy['warmup_max'] if policy else 1
      while len(warm_samples)<warm_max:
@@ -182,6 +187,9 @@ def measure_batch(request_path):
    proof={**meta.get('artifact_files',{'candidate.runnable':meta['artifact_sha256']}),'prepare.json':file_digest(root/'prepare.json'),'trace.json':file_digest(item['trace_path']),'graph.json':file_digest(root/'graph.json'),'source_graph.py':file_digest(root/'source_graph.py'),'compiler_input_graph.py':file_digest(root/'compiler_input_graph.py')}
    proof.update({name:file_digest(root/name) for name in meta.get('source_files',[])})
    proof.update({f'stage{i}_trace.json':file_digest(root/f'stage{i}_trace.json') for i in range(len(meta.get('execution_dag',[])))})
+   proof.update({p.name:file_digest(p) for p in root.glob('attempt*_stage*_trace.json')})
+   proof['numerical_diagnostics.json']=file_digest(root/'numerical_diagnostics.json')
+   proof['execution_diagnostics.json']=file_digest(root/'execution_diagnostics.json')
    result={'schema':'tplmachine.observation.v2','status':'insufficient_repetitions' if insufficient else ('unstable' if unstable else 'measured'),'source':'hardware','candidate_id':meta['candidate_id'],'query_id':meta['query_id'],'group':meta['query_id'],
     'leakage_group':meta['workload']['leakage_group'],'split':meta['workload']['split'],'model':meta['workload']['model'],
     'contract':{'unit':'ns','clock_domain':'host_monotonic','end_bound':'exact','completion_confirmed':True,'profiling_enabled':False,'statistic':'arithmetic_mean_of_equal_repeat_blocks','includes_host_dispatch_and_completion':True,'excludes':['compile','load','H2D','warmup','profiling','D2H','serialization','cleanup']},

@@ -5,6 +5,19 @@ from ..io import InputError
 
 FAMILIES={'gated_mlp','conv_bn_relu'}
 
+def compare(actual,expected,tolerance):
+ import torch
+ actual=actual.detach().cpu().float();expected=expected.detach().cpu().float()
+ delta=(actual-expected).abs();bad=~torch.isclose(actual,expected,atol=tolerance['atol'],rtol=tolerance['rtol'])
+ indices=bad.flatten().nonzero().flatten();first=int(indices[0]) if len(indices) else None
+ finite=torch.isfinite(delta);values=delta[finite]
+ return {'passed':not bool(bad.any()),'mismatches':int(bad.sum()),'elements':actual.numel(),
+         'max_abs':float(values.max()) if values.numel() else None,'rms':float(values.square().mean().sqrt()) if values.numel() else None,
+         'nonfinite_errors':int((~finite).sum()),'first_flat_index':first,
+         'first_actual':float(actual.flatten()[first]) if first is not None and bool(torch.isfinite(actual.flatten()[first])) else None,
+         'first_expected':float(expected.flatten()[first]) if first is not None and bool(torch.isfinite(expected.flatten()[first])) else None,
+         'tolerance':tolerance}
+
 def supports(c,p=None):
  a=c['attributes'];f=c['family']
  if f not in FAMILIES:return False,'no typed L2 builder'
@@ -58,13 +71,20 @@ def oracle(c,args):
 
 def runtime_args(c,p,args):
  import torch
- if c['family']=='gated_mlp' and p.pack_gate:
-  x,wg,wu,wd=args;return (x,torch.cat((wg,wu),dim=0),wd)
- if c['family']=='conv_bn_relu' and p.fold_bn:
-  from torch.nn.utils.fusion import fuse_conv_bn_weights
+ if c['family']=='gated_mlp':
+  x,wg,wu,wd=args;head=(x,torch.cat((wg,wu),dim=0)) if p.pack_gate else (x,wg,wu)
+  if p.split>1:return (*head,*wd.split(math.ceil(c['attributes']['hidden']/p.split),dim=0))
+  return (*head,wd)
+ if c['family']=='conv_bn_relu' and (p.fold_bn or c['inputs'][0]['dtype']=='float32'):
   x,w,b,mean,var,gamma,beta=cnn_args(c,args)
-  fw,fb=fuse_conv_bn_weights(w.float(),None if b is None else b.float(),mean.float(),var.float(),c['attributes']['eps'],gamma.float(),beta.float())
-  return (x,fw.detach().to(w.dtype),fb.detach().to(w.dtype))
+  if p.fold_bn:
+   from torch.nn.utils.fusion import fuse_conv_bn_weights
+   w,b=fuse_conv_bn_weights(w.float(),None if b is None else b.float(),mean.float(),var.float(),c['attributes']['eps'],gamma.float(),beta.float())
+  # Static weight packing only; dynamic image patches stay on the NPU.
+  groups=c['attributes']['groups'];cout=w.shape[0]//groups
+  planes=tuple(w[g*cout:(g+1)*cout,:,i,j].detach().float().contiguous() for g in range(groups) for i in range(w.shape[2]) for j in range(w.shape[3]))
+  tail=(() if b is None else (b.detach().float(),))+(() if p.fold_bn else (mean,var,gamma,beta))
+  return (x,*planes,*tail)
  return tuple(args)
 
 
@@ -81,6 +101,16 @@ def stages(c,p):
    return F.linear(x,args[1]),F.linear(x,args[2])
  class Activate(nn.Module):
   def forward(self,g,u):return F.silu(g.float()).to(g.dtype)*u
+ class GatedProduct(nn.Module):
+  def forward(self,x,wg,wu):
+   g,u=Gate()(x,wg,wu);return Activate()(g,u)
+ class PackedGatedProduct(nn.Module):
+  def forward(self,x,w):
+   g,u=Gate()(x,w);return Activate()(g,u)
+ class LinearPart(nn.Module):
+  def forward(self,x,w):return F.linear(x,w)
+ class Join(nn.Module):
+  def forward(self,*parts):return torch.cat(parts,dim=-1)
  class Down(nn.Module):
   def forward(self,x,w):
    if p.split==1:return F.linear(x,w)
@@ -101,8 +131,54 @@ def stages(c,p):
    if f=='gated_mlp':
     g,u=self.gate(*args[:2 if p.pack_gate else 3]);return self.down(self.activate(g,u),args[-1])
    z=self.conv(*args[:3 if p.fold_bn or a['bias'] else 2])
-   if p.fold_bn:return z.relu()
+   if p.fold_bn:return z.to(args[0].dtype).relu()
    return self.bn(z,*args[3 if a['bias'] else 2:])
+ if f=='conv_bn_relu' and (p.fold_bn or c['inputs'][0]['dtype']=='float32'):
+  n,channels,h,width=c['inputs'][0]['shape'];kh=a['kernel'];groups=a['groups'];cin=channels//groups;cout=a['out_channels']//groups
+  oh=(h+2*a['padding']-kh)//a['stride']+1;ow=(width+2*a['padding']-kh)//a['stride']+1;count=groups*kh*kh;has_bias=p.fold_bn or a['bias']
+  class ConvPiece(nn.Module):
+   def __init__(self,group,i,j):super().__init__();self.group=group;self.i=i;self.j=j
+   def forward(self,x):
+    padded=F.pad(x.float(),(a['padding'],)*4)
+    patch=padded[:,self.group*cin:(self.group+1)*cin,self.i:self.i+oh*a['stride']:a['stride'],self.j:self.j+ow*a['stride']:a['stride']].permute(0,2,3,1).reshape(-1,cin)
+    return patch
+  class CastInput(nn.Module):
+   def forward(self,x):return x.float()
+  class SumConv(nn.Module):
+   def forward(self,*args):
+    parts=[]
+    for group in range(groups):
+     value=args[group*kh*kh]
+     for i in range(1,kh*kh):value=value+args[group*kh*kh+i]
+     parts.append(value)
+    joined=parts[0] if groups==1 else torch.cat(parts,dim=-1)
+    if has_bias:joined=joined+args[count]
+    return joined.reshape(n,oh,ow,a['out_channels']).permute(0,3,1,2)
+  class SumBN(nn.Module):
+   def __init__(self):super().__init__();self.sum=SumConv();self.bn=BNRelu()
+   def forward(self,*args):
+    offset=count+int(has_bias);z=self.sum(*args[:offset])
+    if p.fold_bn:return z.to(getattr(torch,c['inputs'][0]['dtype'])).relu()
+    return self.bn(z,*args[offset:])
+  names=[f'c{i}' for i in range(count)];cast_input=c['inputs'][0]['dtype']=='bfloat16'
+  result=[(CastInput(),['i0'],['image_fp32'])] if cast_input else [];image='image_fp32' if cast_input else 'i0'
+  for group in range(groups):
+   for i in range(kh):
+    for j in range(kh):
+     index=group*kh*kh+i*kh+j;patch_name=f'patch{index}'
+     result.extend([(ConvPiece(group,i,j),[image],[patch_name]),(LinearPart(),[patch_name,f'i{index+1}'],[names[index]])])
+  inputs=names+([f'i{count+1}'] if has_bias else []);offset=count+1+int(has_bias)
+  stats=[] if p.fold_bn else [f'i{i}' for i in range(offset,offset+4)]
+  if p.partitioned:return result+[(SumConv(),inputs,['z']),(BNRelu(),['z',*stats],['y'])]
+  return result+[(SumBN(),inputs+stats,['y'])]
+ # Real program boundaries avoid fused output-alias failures. Their full cost
+ # remains in the whole-layer measurement and graph_submission_count feature.
+ if f=='gated_mlp' and p.split>1:
+  if p.pack_gate:
+   result=[(PackedGatedProduct(),['i0','i1'],['p'])];offset=2
+  else:result=[(GatedProduct(),['i0','i1','i2'],['p'])];offset=3
+  count=math.ceil(a['hidden']/math.ceil(a['hidden']/p.split));names=[f'd{i}' for i in range(count)]
+  return result+[(LinearPart(),['p',f'i{offset+i}'],[name]) for i,name in enumerate(names)]+[(Join(),names,['y'])]
  if not p.partitioned:return [(Whole(),[f'i{i}' for i in range(3 if p.fold_bn or f=='gated_mlp' and p.pack_gate else (4 if f=='gated_mlp' else (7 if a['bias'] else 6)))],['y'])]
  if f=='gated_mlp':return [(Gate(),['i0','i1'] if p.pack_gate else ['i0','i1','i2'],['g','u']),
     (Activate(),['g','u'],['p']),(Down(),['p','i2' if p.pack_gate else 'i3'],['y'])]
@@ -118,7 +194,8 @@ def validate(c,p,args,expected):
  for module,inputs,outputs in stages(c,p):
   value=module(*[values[n] for n in inputs]);value=list(value) if isinstance(value,(tuple,list)) else [value];values.update(zip(outputs,value))
  tolerance=c['precision']
- if not torch.allclose(values['y'].float(),expected.float(),atol=tolerance['atol'],rtol=tolerance['rtol']):raise InputError('L2 candidate violates independent oracle')
+ check=compare(values['y'],expected,tolerance)
+ if not check['passed']:raise InputError('L2 candidate violates independent oracle: '+str(check))
  return runtime
 
 
@@ -131,15 +208,22 @@ def features(c,p):
  if c['family']=='gated_mlp':
   m,k,n=a['rows'],a['hidden'],a['intermediate'];f.update(family_code=10,m=m,k=k,n=n,batch=1,useful_flops=6*m*k*n+7*m*n,source_op_count=5+p.split-1,
    graph_submission_count=3 if p.partitioned else 1,materialize_bytes=6*m*n*unit if p.partitioned else 0,concat_bytes=2*m*k*unit if p.split>1 else 0)
+  if p.split>1:
+   f['graph_submission_count']=math.ceil(k/math.ceil(k/p.split))+2
+   f['materialize_bytes']=(2*m*n+2*m*k)*unit
  else:
   out=c['outputs'][0]['shape'];size=math.prod(out);conv=2*size*a['in_channels']*a['kernel']**2//a['groups']
   f.update(family_code=11,m=size//a['out_channels'],n=a['out_channels'],k=a['in_channels']*a['kernel']**2//a['groups'],batch=x['shape'][0],channels=a['in_channels'],height=x['shape'][2],width=x['shape'][3],groups=a['groups'],kernel_h=a['kernel'],kernel_w=a['kernel'],useful_flops=conv+6*size,source_op_count=2 if p.fold_bn else 9,graph_submission_count=2 if p.partitioned else 1,materialize_bytes=2*size*unit if p.partitioned else 0)
- f['scratch_bytes']=f['logical_write_bytes']+f['materialize_bytes']+f['concat_bytes'];return f
+  f['explicit_patch_bytes']=size//a['out_channels']*a['in_channels']*a['kernel']**2*4 if x['dtype']=='float32' or p.fold_bn else 0
+  if x['dtype']=='float32' or p.fold_bn:
+   f['graph_submission_count']=2*a['groups']*a['kernel']**2+1+int(p.partitioned)+int(x['dtype']=='bfloat16')
+   f['materialize_bytes']+=a['kernel']**2*size*4
+ f['scratch_bytes']=f['logical_write_bytes']+f['materialize_bytes']+f['concat_bytes']+f.get('explicit_patch_bytes',0);return f
 
 class RuleBundle:
  """Reusable semantic adapter; shape-specific NPU acceptance remains separate."""
  backend='torch_runnable'
- version='typed-L2-v1'
+ version='typed-L2-v2'
  def __init__(self,family):
   if family not in FAMILIES:raise InputError('No typed RuleBundle for family')
   self.family=family
