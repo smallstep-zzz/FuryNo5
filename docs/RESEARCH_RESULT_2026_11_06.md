@@ -26,3 +26,8 @@ work stop without a demonstrated additional training benefit. The pending VAE ch
 was stopped; no full-model deployment or cross-family improvement is established.
 All private data/checkpoints remain on the remote server under the 30 GB budget.
 Do not start additional collection/training automatically from this checkpoint.
+
+A later explicit user request authorized a **new collection-only** campaign, with
+100 GB shared storage and an end time of Nov 7 10:00 KST. This does not revoke the
+no-further-training decision above. See `DIVERSE_COLLECTION_RUNBOOK.md`; the prior
+checkpoints and measurements remain unchanged.

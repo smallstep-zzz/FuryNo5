@@ -30,14 +30,21 @@ def observe(command,log_path,*,timeout,env=None,pass_fds=()):
  with log_path.open('ab',buffering=0) as log:
   child=subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT,env=env,pass_fds=pass_fds,start_new_session=True)
   write_json(log_path.with_suffix('.running.json'),{'pid':child.pid,'phase':'process_started','started_unix':time.time(),'timeout_s':timeout,'command':command})
-  timed_out=False
-  try:code=wait_process(child,timeout)
-  except TimeoutError:
-   timed_out=True;os.killpg(child.pid,signal.SIGTERM)
-   try:code=wait_process(child,10)
+  timed_out=False;cancelled=False;end=time.monotonic()+timeout
+  while True:
+   try:code=wait_process(child,max(.01,min(300,end-time.monotonic())));break
    except TimeoutError:
-    os.killpg(child.pid,signal.SIGKILL);code=wait_process(child,10)
- receipt={'pid':child.pid,'returncode':code,'status':'timeout' if timed_out else ('crashed' if code<0 else ('passed' if code==0 else 'failed')),
+    stop_file=(env or os.environ).get('TPL_COLLECTION_STOP_FILE')
+    if stop_file and Path(stop_file).exists():
+     try:cancelled=read_json(stop_file).get('stop') is True
+     except (OSError,ValueError):cancelled=True
+    if not cancelled and time.monotonic()<end:continue
+    timed_out=not cancelled;os.killpg(child.pid,signal.SIGTERM)
+    try:code=wait_process(child,10)
+    except TimeoutError:
+     os.killpg(child.pid,signal.SIGKILL);code=wait_process(child,10)
+    break
+ receipt={'pid':child.pid,'returncode':code,'status':'cancelled' if cancelled else ('timeout' if timed_out else ('crashed' if code<0 else ('passed' if code==0 else 'failed'))),
           'signal':signal.Signals(-code).name if code<0 else None,'wall_s':time.monotonic()-start,'log':str(log_path),'command':command,
           'completion':'kernel pidfd','exit_confirmed':True}
  if code:
@@ -85,6 +92,7 @@ def device_batch(path,fd,config,*,depth=0,state=None):
  if receipt['returncode']==0 and receipt['status']=='passed':
   if not health['safe_to_admit_next']:raise InputError('NPU unhealthy or exited worker still mapped; queue halted: '+str(path))
   result=read_json(path.with_suffix('.result.json'));state['consecutive_faults']=0;return result
+ if receipt.get('status')=='cancelled':raise InputError('collection stop requested; no further device admission')
  state['consecutive_faults']+=1
  artifacts=request['artifacts'];event={**receipt,'request':str(path),'candidate_ids':[m['candidate_id'] for m in artifacts],
                                      'attribution':'single candidate' if len(artifacts)==1 else 'batch fault; individual attribution unknown'}

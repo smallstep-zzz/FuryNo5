@@ -116,3 +116,12 @@ python -m tplmachine fxbex-sidecar prediction.json \
 [설계](docs/ARCHITECTURE.md) · [검증 결과](docs/VALIDATION.md) · [개발 순서](docs/ROADMAP.md) · [보안](SECURITY.md) · [근거](docs/SOURCES.md)
 
 Apache-2.0. Furiosa 공식 제품이 아니며 SDK·펌웨어·모델 가중치·사유 소스를 재배포하지 않습니다.
+
+### Bounded diverse data collection (no training)
+
+The Nov 6/7 collection-only workflow and remote stop/status commands are documented
+in [Diverse collection runbook](docs/DIVERSE_COLLECTION_RUNBOOK.md). It preserves
+prior checkpoints, uses a shared 100 GB admission budget, validates the 30-block
+resident-output protocol on real RNGD, and does not fit/promote predictors or
+publish models. Runtime traces, exact tensor bindings and source graphs are retained
+for later feature/model research; coverage targets are not success claims.

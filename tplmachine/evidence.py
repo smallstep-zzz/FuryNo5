@@ -27,6 +27,7 @@ def proof_intact(record):
 def admit(record,expected_environment,*,verify_files=True):
     reasons=[];observed=record.get('observed_environment',record.get('environment'))
     if observed!=expected_environment:reasons.append('environment_mismatch')
+    if record.get('status','measured')!='measured':reasons.append('non_training_measurement_status')
     if record.get('source')!='hardware':reasons.append('not_hardware')
     contract=record.get('contract',{})
     if not (contract.get('unit')=='ns' and contract.get('clock_domain')=='host_monotonic'

@@ -13,10 +13,9 @@ from .watchdog import cpu_budget,memory_budget,compile_isolated,device_batch
 
 def candidate_jobs(workload,root,limit,version=None):
  plans=propose(workload['contract']);features=[extract(workload['contract'],p) for p in plans]
- # Source-space pruning: baseline + diverse nontrivial rule combinations, no target labels.
- selected=list(range(len(plans)))
- if len(selected)>limit:
-  selected=[0]+sorted(range(1,len(plans)),key=lambda i:(features[i]['source_op_count']+features[i]['materialize_bytes']/1e6),reverse=True)[:limit-1]
+ from .collection_policy import select_plans
+ selected,selection=select_plans(plans,limit,workload['query_id'])
+ selection_path=Path(root)/'candidate_spaces'/(workload['query_id']+'.json');write_json(selection_path,selection)
  result=[]
  for index in selected:
   plan=asdict(plans[index]);key=digest({'query':workload['query_id'],'fixture':workload['fixture_sha256'],'plan':plan,'source_version':version or file_digest(Path(__file__).with_name('rules.py'))})[:24]
@@ -26,7 +25,7 @@ def candidate_jobs(workload,root,limit,version=None):
 
 def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
  root=Path(root);root.mkdir(parents=True,exist_ok=True);jobs=[];failures=[];completed=[]
- expected=scope();write_json(root/'expected_environment.json',expected)
+ expected=scope(config.get('measurement_policy',{}).get('protocol_version'));write_json(root/'expected_environment.json',expected)
  import resource
  resource.setrlimit(resource.RLIMIT_CORE,(0,0))
  resources=cpu_budget();memory=memory_budget()
@@ -56,6 +55,7 @@ def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
  try:
   while pending:
    if stop and stop():break
+   if len(completed)>=config.get('max_measurements',5000):break
    if time.monotonic()-started>config.get('window_budget_s',900):break
    import shutil
    from .storage import admit as storage_admit
@@ -63,7 +63,7 @@ def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
    current_memory=memory_budget()
    if current_memory['available_bytes'] is None or current_memory['available_bytes']<current_memory['reserve_bytes']+resources['compile_workers']*current_memory['per_compile_worker_bytes']:raise InputError('effective memory budget exhausted; preserve checkpoint and stop')
    if shutil.disk_usage(root).free<1024**3:raise InputError('disk reserve below 1 GiB; preserving checkpoint and stopping')
-   batch=pending[:config.get('prepared_queue_jobs',4)];pending=pending[len(batch):];prepared=[]
+   batch=pending[:min(config.get('prepared_queue_jobs',4),config.get('max_measurements',5000)-len(completed))];pending=pending[len(batch):];prepared=[]
    for job in batch:
     if config.get('deadline_unix'):job['compile_timeout_s']=max(1,min(3600,config['deadline_unix']-time.time()-30))
     write_json(Path(job['output'])/'job.json',job)
@@ -92,12 +92,12 @@ def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
     else:unique[key]=meta
    prepared=list(unique.values())
    if prepared:
-    path=root/'batches'/f'{phase}-{time.time_ns()}.json';write_json(path,{'artifacts':prepared,'expected_environment':expected})
+    path=root/'batches'/f'{phase}-{time.time_ns()}.json';write_json(path,{'artifacts':prepared,'expected_environment':expected,'measurement_policy':config.get('measurement_policy')})
     from fxbex.settings import lock_path
     lock=lock_path();lock.parent.mkdir(parents=True,exist_ok=True);wait_start=time.monotonic()
     with contextlib.ExitStack() as window:
      fd=window.enter_context(lock.open('a'))
-     fcntl.flock(fd,fcntl.LOCK_EX)
+     fcntl.flock(fd,fcntl.LOCK_EX);lease_wait_s=time.monotonic()-wait_start
      from .isolation import pause_background
      isolation=window.enter_context(pause_background(config.get('pause_job')))
      write_json(root/'progress.json',{'phase':phase,'queue_state':'NPU_execute','request':str(path),'completed_candidates':len(completed),'failures':len(failures),'remaining_candidates':len(pending)})
@@ -112,7 +112,7 @@ def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
       if not check['accepted']:raise InputError('observation evidence rejected: '+str(check['reasons']))
       completed.append(record)
      else:failures.append(record)
-    write_json(path.with_suffix('.accounting.json'),{'compile_window_s':compile_s,'device_window_including_wait_s':time.monotonic()-wait_start,
+    write_json(path.with_suffix('.accounting.json'),{'compile_window_s':compile_s,'lease_wait_s':lease_wait_s,'device_window_including_wait_s':time.monotonic()-wait_start,
       'ready_bytes':ready_bytes,'compiler_tasks_running_during_measurement':0,'learner_tasks_running_during_measurement':0,
       'worker_exit_confirmed':True,'resource_budget':resources,'background_pause':isolation,'duplicate_artifacts':dedup,'isolation':'drained compile window; no trainer admitted'})
    batch_index+=1

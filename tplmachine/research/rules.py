@@ -24,12 +24,12 @@ RULES={
 def propose(contract,max_plans=32):
     family=contract['family'];a=contract['attributes'];shape=contract['inputs'][0]['shape']
     possibilities={'split':[1],'separate_bias':[False],'flatten':[False],'explicit_pad':[False],'decomposition':[False]}
-    if family in ('linear','conv2d','batched_matmul') and (family in ('linear','batched_matmul') or a['groups']==1):possibilities['split']=[1,2,4]
+    if family in ('linear','conv2d','conv1d','batched_matmul') and (family in ('linear','batched_matmul') or a['groups']==1):possibilities['split']=[1,2,4]
     if family=='linear':
         if a.get('bias'):possibilities['separate_bias']=[False,True]
         if len(shape)>2:possibilities['flatten']=[False,True]
     if family=='layout_materialize':possibilities['flatten']=[False,True]
-    if family=='conv2d' and any(a['padding']):possibilities['explicit_pad']=[False,True]
+    if family in ('conv2d','conv1d') and any(a['padding']):possibilities['explicit_pad']=[False,True]
     if family in ('layer_norm','group_norm','batch_norm','softmax'):possibilities['decomposition']=[False,True]
     plans=[];seen=set()
     for values in itertools.product(*possibilities.values()):
@@ -67,6 +67,12 @@ def build(contract,plan):
             if family=='batched_matmul':
                 rhs=args[1];n=rhs.shape[-1];step=math.ceil(n/plan.split)
                 return torch.cat([torch.matmul(x,rhs[...,i:i+step]) for i in range(0,n,step)],dim=-1)
+            if family=='conv1d':
+                w=args[1];bias=args[2] if a['bias'] else None;p=tuple(a['padding'])
+                if plan.explicit_pad:x=F.pad(x,(p[0],p[0]));p=(0,)
+                if plan.split==1:return F.conv1d(x,w,bias,tuple(a['stride']),p,tuple(a['dilation']),a['groups'])
+                step=math.ceil(a['out_channels']/plan.split)
+                return torch.cat([F.conv1d(x,w[i:i+step],None if bias is None else bias[i:i+step],tuple(a['stride']),p,tuple(a['dilation']),1) for i in range(0,a['out_channels'],step)],dim=1)
             if family=='conv2d':
                 w=args[1];bias=args[2] if a['bias'] else None;p=tuple(a['padding'])
                 if plan.explicit_pad:x=F.pad(x,(p[1],p[1],p[0],p[0]));p=(0,0)

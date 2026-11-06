@@ -7,7 +7,7 @@ from ..io import digest
 FEATURES=('family_code','m','n','k','batch','input_rank','channels','height','width','groups','kernel_h','kernel_w',
  'split','separate_bias','flatten','explicit_pad','decomposition','source_op_count','graph_submission_count',
  'useful_flops','logical_read_bytes','logical_write_bytes','concat_bytes','materialize_bytes','scratch_bytes','tail','reduction_size')
-FAMILY={'linear':1,'conv2d':2,'layer_norm':3,'group_norm':4,'softmax':5,'batch_norm':6,'batched_matmul':7,'layout_materialize':8}
+FAMILY={'linear':1,'conv2d':2,'layer_norm':3,'group_norm':4,'softmax':5,'batch_norm':6,'batched_matmul':7,'layout_materialize':8,'conv1d':9}
 
 def extract(contract,plan):
     x=contract['inputs'][0];shape=x['shape'];a=contract['attributes'];family=contract['family'];unit=2 if x['dtype']=='bfloat16' else 4
@@ -17,11 +17,11 @@ def extract(contract,plan):
         m=math.prod(shape[:-1]);n=a['out_features'];k=shape[-1];chunk=math.ceil(n/plan.split);pieces=math.ceil(n/chunk)
         f.update(m=m,n=n,k=k,useful_flops=2*m*n*k,tail=(chunk*pieces-n),source_op_count=pieces+(pieces>1)+(pieces if plan.separate_bias else 0),concat_bytes=2*m*n*unit if pieces>1 else 0)
         f['logical_read_bytes']+=(pieces-1)*m*k*unit
-    elif family=='conv2d':
-        batch,c,h,w=shape;out=contract['outputs'][0]['shape'];n=out[1];positions=math.prod(out)//n;kh,kw=a['kernel_size'];k=c*kh*kw//a['groups'];pieces=plan.split
+    elif family in ('conv2d','conv1d'):
+        batch,c,h,w=shape if family=='conv2d' else (shape[0],shape[1],1,shape[2]);out=contract['outputs'][0]['shape'];n=out[1];positions=math.prod(out)//n;kh,kw=a['kernel_size'] if family=='conv2d' else (1,a['kernel_size'][0]);k=c*kh*kw//a['groups'];pieces=plan.split
         f.update(m=positions,n=n,k=k,channels=c,height=h,width=w,groups=a['groups'],kernel_h=kh,kernel_w=kw,useful_flops=2*positions*n*k,
                  source_op_count=pieces+int(pieces>1)+int(plan.explicit_pad),concat_bytes=2*math.prod(out)*unit if pieces>1 else 0,
-                 materialize_bytes=2*batch*c*(h+2*a['padding'][0])*(w+2*a['padding'][1])*unit if plan.explicit_pad else 0)
+                 materialize_bytes=2*batch*c*((h+2*a['padding'][0])*(w+2*a['padding'][1]) if family=='conv2d' else w+2*a['padding'][0])*unit if plan.explicit_pad else 0)
         f['logical_read_bytes']+=(pieces-1)*size*unit
     elif family=='batched_matmul':
         m,k=shape[-2:];n=contract['inputs'][1]['shape'][-1];batch=math.prod(contract['outputs'][0]['shape'][:-2]);pieces=plan.split
@@ -36,6 +36,19 @@ def extract(contract,plan):
         f.update(m=size//reduction,n=reduction,k=1,reduction_size=reduction,useful_flops=size*(8 if family!='softmax' else 5),source_op_count=10 if plan.decomposition else 1,
                  materialize_bytes=size*4*4 if plan.decomposition else 0)
     f['scratch_bytes']=f['logical_write_bytes']+f['concat_bytes']+f['materialize_bytes']
+    # Additional source features are retained without changing legacy predictor columns.
+    def contiguous(spec):
+        expected=1
+        for size,stride in zip(reversed(spec['shape']),reversed(spec.get('stride',[]))):
+            if size>1 and stride!=expected:return False
+            expected*=size
+        return len(spec.get('stride',[]))==len(spec['shape'])
+    f.update(input_dtype_code={'bfloat16':1,'float32':2}.get(x['dtype'],0),
+      output_dtype_code={'bfloat16':1,'float32':2}.get(contract['outputs'][0]['dtype'],0),
+      operand_count=len(contract['inputs']),noncontiguous_operands=sum(not contiguous(v) for v in contract['inputs']),
+      input_max_stride=max(x.get('stride',[0])),input_storage_offset=x.get('storage_offset',0),
+      last_dim_bytes_mod_16=(shape[-1]*unit)%16,accumulation_dtype_code=2 if plan.decomposition else 0)
+    f['logical_read_bytes']=sum(math.prod(v['shape'])*(2 if v['dtype']=='bfloat16' else 4) for v in contract['inputs'])+max(0,f['logical_read_bytes']-sum(math.prod(v['shape'])*unit for v in contract['inputs']))
     return f
 
 class WorkingSet:
