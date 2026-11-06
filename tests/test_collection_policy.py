@@ -100,3 +100,14 @@ class ExtractorTests(unittest.TestCase):
    self.assertGreater(len(rows),2);self.assertEqual(summary['failures'],0)
    self.assertEqual({r['contract']['inputs'][0]['dtype'] for r in rows},{'float32','bfloat16'})
    self.assertTrue((out/'module_hierarchy.json').exists())
+
+class CacheSymlinkTests(unittest.TestCase):
+ def test_symlink_rejected_before_external_permissions_change(self):
+  import stat
+  from tplmachine.research.collection_cache import ModelCache
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp);external=root/'external';external.mkdir();external.chmod(0o755)
+   campaign=root/'campaign';campaign.mkdir();(campaign/'model_cache').symlink_to(external,target_is_directory=True)
+   before=stat.S_IMODE(external.stat().st_mode)
+   with self.assertRaises(ValueError):ModelCache(campaign)
+   self.assertEqual(stat.S_IMODE(external.stat().st_mode),before)

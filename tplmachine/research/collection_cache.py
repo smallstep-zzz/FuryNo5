@@ -12,7 +12,9 @@ def append(path,row):
 class ModelCache:
  def __init__(self,root):
   self.root=Path(root).resolve();self.base=self.root/'model_cache';self.hub=self.base/'hub';self.xet=self.base/'xet';self.marker=self.base/'OWNER.json'
-  self.base.mkdir(parents=True,exist_ok=True);self.base.chmod(0o700)
+  for p in (self.base,self.hub,self.xet,self.marker):
+   if p.is_symlink():raise InputError('model cache symlink refused before mutation')
+  self.base.mkdir(parents=True,exist_ok=True)
   expected={'owner':'TPLMachine collection-only','campaign':str(self.root)}
   if self.marker.exists():
    if read_json(self.marker)!=expected:raise InputError('model cache ownership differs')
@@ -20,13 +22,15 @@ class ModelCache:
   else:write_json(self.marker,expected)
   for p in (self.base,self.hub,self.xet,self.marker):
    if p.is_symlink():raise InputError('model cache symlink refused')
-  self.hub.mkdir(exist_ok=True);self.xet.mkdir(exist_ok=True)
+  self.base.chmod(0o700);self.hub.mkdir(exist_ok=True);self.xet.mkdir(exist_ok=True)
  def environment(self):
   return {'HF_HUB_CACHE':str(self.hub),'HF_XET_CACHE':str(self.xet),'HF_XET_CHUNK_CACHE_SIZE_BYTES':'0',
           'HF_XET_SHARD_CACHE_SIZE_LIMIT':str(64*1024**2),'HF_HUB_DISABLE_PROGRESS_BARS':'1'}
  @contextmanager
  def lock(self):
-  with (self.base/'lifecycle.lock').open('a') as stream:
+  path=self.base/'lifecycle.lock'
+  if path.is_symlink():raise InputError('cache lock symlink refused')
+  with path.open('a') as stream:
    fcntl.flock(stream,fcntl.LOCK_EX);yield stream.fileno()
  def preflight(self):
   for args,required in [(['hf','cache','rm','--help'],['--cache-dir','--yes']),(['hf','cache','ls','--help'],['--cache-dir','--filter','--quiet'])]:
