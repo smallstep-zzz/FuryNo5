@@ -20,6 +20,9 @@ def output_schema(value,leaves):
 def export_model(model,inputs,root,provenance):
  import torch
  from torch.utils import _pytree
+ from .storage import admit as storage_admit
+ # Export can retain state three times (state_dict, functional export, fixture).
+ storage_admit(root,3*sum(t.numel()*t.element_size() for t in model.state_dict().values())+sum(t.numel()*t.element_size() for t in inputs.values()))
  root=Path(root);root.mkdir(parents=True,exist_ok=False);names=list(inputs)
  model.config.save_pretrained(root/'config') if hasattr(model.config,'save_pretrained') else write_json(root/'model_config.json',dict(model.config))
  torch.save(model.state_dict(),root/'model_state.pt')

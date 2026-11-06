@@ -45,3 +45,13 @@ class WatchdogTests(unittest.TestCase):
     with self.assertRaisesRegex(ValueError,'unhealthy'):device_batch(path,fd,{})
 
 if __name__=='__main__':unittest.main()
+
+class StorageTests(unittest.TestCase):
+ def test_quota_excludes_symlinks_and_refuses_admission(self):
+  from tplmachine.research.storage import usage,admit
+  with tempfile.TemporaryDirectory() as tmp:
+   root=Path(tmp)/'data';root.mkdir();(root/'fixture').write_bytes(b'abc');(root/'alias').symlink_to(root/'fixture')
+   self.assertEqual(usage(root)['logical_file_bytes'],3)
+   with patch('tplmachine.research.storage.LIMIT_BYTES',10),patch('tplmachine.research.storage.RESERVE_BYTES',2):
+    self.assertEqual(admit(root,5)['limit_bytes'],10)
+    with self.assertRaises(ValueError):admit(root,6)

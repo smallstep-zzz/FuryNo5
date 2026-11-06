@@ -109,6 +109,8 @@ def extract_one(item,root,manifest,*,save_full=True):
   seen.add(qid);index=len(fixtures);path=out/f'fixture-{index:04d}.pt'
   cloned=[v.detach().clone(memory_format=torch.preserve_format) for v in values]
   if any(list(v.stride())!=c['stride'] for v,c in zip(cloned,contract['inputs'])):return
+  from .storage import admit as storage_admit
+  storage_admit(root,sum(t.numel()*t.element_size() for t in cloned)+y.numel()*y.element_size())
   torch.save({'args':cloned,'reference':y.detach().clone()},path)
   row={'query_id':qid,'leakage_group':architecture,'model':repo,'split':item['split'],'structure':item['structure'],
        'contract':contract,'fixture':str(path),'fixture_sha256':file_digest(path),'source':location,'provenance':provenance}

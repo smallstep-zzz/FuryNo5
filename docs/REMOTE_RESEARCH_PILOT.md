@@ -92,3 +92,21 @@ fits may share the same CPU/memory reservation; they must not overlap timed NPU
 performance windows. Two 6-thread compiler workers plus one Torch thread each fit
 the current 14-core budget. This is parallel **process** execution, not threaded
 Python compilation.
+
+## 30 GB private-data budget and preprocessing
+
+All campaigns share a 30,000,000,000 byte logical-file budget under
+`/root/TPLMachine/data` (`TPL_DATA_ROOT`). Symlinks are not followed or double-counted.
+Before each collection window and fixture write, admission includes projected new
+bytes and a 2 GiB reserve for in-flight artifacts/logs. Full-model export checks
+three copies of state before saving. Near the limit, stop new work; never remove raw
+training evidence automatically. Core dumps are disabled for compiler/NPU children
+to prevent a native crash from creating a multi-gigabyte dump. This is conservative
+application admission, not an operating-system filesystem quota.
+
+Preprocessing excludes failed trace/hash/environment/numerical/completion gates,
+canonical train/validation overlap, exact artifact + input + environment duplicates,
+and timing groups whose median absolute deviation exceeds 20% of the median.
+Excluded measurements remain on disk with machine-readable reasons in the dataset
+index. No filtering uses which candidate is faster, test-set labels, or model IDs.
+The index records filter policy and retained raw-data hashes for reproducibility.

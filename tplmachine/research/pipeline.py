@@ -27,6 +27,8 @@ def candidate_jobs(workload,root,limit,version=None):
 def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
  root=Path(root);root.mkdir(parents=True,exist_ok=True);jobs=[];failures=[];completed=[]
  expected=scope();write_json(root/'expected_environment.json',expected)
+ import resource
+ resource.setrlimit(resource.RLIMIT_CORE,(0,0))
  resources=cpu_budget();memory=memory_budget()
  if memory['available_bytes'] is None:raise InputError('cannot establish host/container memory budget')
  memory_workers=(memory['available_bytes']-memory['reserve_bytes'])//memory['per_compile_worker_bytes']
@@ -56,6 +58,8 @@ def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
    if stop and stop():break
    if time.monotonic()-started>config.get('window_budget_s',900):break
    import shutil
+   from .storage import admit as storage_admit
+   storage=storage_admit(root,config.get('prepared_queue_bytes',512*1024**2));write_json(root/'storage_budget.json',storage)
    current_memory=memory_budget()
    if current_memory['available_bytes'] is None or current_memory['available_bytes']<current_memory['reserve_bytes']+resources['compile_workers']*current_memory['per_compile_worker_bytes']:raise InputError('effective memory budget exhausted; preserve checkpoint and stop')
    if shutil.disk_usage(root).free<1024**3:raise InputError('disk reserve below 1 GiB; preserving checkpoint and stopping')
