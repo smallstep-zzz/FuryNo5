@@ -100,4 +100,3 @@ def campaign(output,shapes,rows=(16,8,4,1),*,max_jobs=4,timeout=1800,predictions
             'deployable':False,'next_gate':'independent model capture, state/history/numerical/trace and reload acceptance'}
     write_json(output/'campaign.json',result)
     return result
-

@@ -1,5 +1,6 @@
 """Model-independent implementation lookup and resumable, bounded support gaps."""
 from pathlib import Path
+import fcntl
 from .io import InputError,digest,read_json,write_json
 
 GAP_FIELDS={'kind','model','revision','location','operator','attributes','inputs','outputs',
@@ -13,9 +14,12 @@ class Registry:
         required={'id','contract','source_hash','dependencies','compiler','tests','evidence','unsupported'}
         if set(bundle)!=required or not bundle['tests'] or not bundle['source_hash'] or bundle['evidence'].get('numerical_passed') is not True:
             raise InputError('ImplementationBundle needs explicit conditions and passed correctness evidence')
-        entries=self.entries();same=[e for e in entries if e['id']==bundle['id']]
-        if same and same[0]!=bundle:raise InputError('implementation ID is immutable')
-        if not same:entries.append(bundle);write_json(self.path,entries)
+        self.path.parent.mkdir(parents=True,exist_ok=True)
+        with self.path.with_suffix(self.path.suffix+'.lock').open('a') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            entries=self.entries();same=[e for e in entries if e['id']==bundle['id']]
+            if same and same[0]!=bundle:raise InputError('implementation ID is immutable')
+            if not same:entries.append(bundle);write_json(self.path,entries)
         return bundle['id']
     def lookup(self,contract,compiler):
         return [e for e in self.entries() if digest(e['contract'])==digest(contract) and e['compiler']==compiler]
@@ -32,7 +36,7 @@ def resolve_or_request(model,registry,compiler,gap_factory):
         if matches:implemented[node['id']]=matches[0]['id']
         else:gaps.append(support_gap(**gap_factory(node)))
     return {'resume_id':digest(model),'implementations':implemented,'support_gaps':gaps,
-            'status':'ready' if not gaps else 'needs_implementation'}
+            'model_validation':'required','status':'ready' if not gaps else 'needs_implementation'}
 
 def graph_links(exported,implementation,artifact):
     """Keep many-to-many source metadata; trace IDs require explicit backend records."""
@@ -51,8 +55,11 @@ class ModelSpec:
     def __init__(self,nodes,*,source,revision):
         if not nodes or len({n['id'] for n in nodes})!=len(nodes):raise InputError('unique graph nodes required')
         self.nodes,self.source,self.revision=nodes,source,revision
+    def to_dict(self):
+        return {'nodes':[{k:v for k,v in n.items() if k!='registered_implementations'} for n in self.nodes],
+                'source':self.source,'revision':self.revision}
     @property
-    def identity(self):return digest({'nodes':self.nodes,'source':self.source,'revision':self.revision})
+    def identity(self):return digest(self.to_dict())
 
 class WorkloadSpec:
     def __init__(self,inputs,outputs,*,phase='inference',state='stateless',completion='completed_output'):

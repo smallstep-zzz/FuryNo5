@@ -88,4 +88,3 @@ def run(output,shapes,socket,*,request,scope_for,evidence_intact,project,rows=(1
         'wall_s':time.perf_counter()-start,'training':store.train_ready(output/'calibration'),
         'deployable':False,'next_gate':'independent full-model state/history/numerical/trace/reload validation'}
     write_json(output/'campaign.json',result);return result
-

@@ -1,7 +1,7 @@
 """Framework-independent bounded sequential experiment selection. No FHA/LLM imports."""
 import math
 import time
-from .io import InputError,digest,write_json,file_digest
+from .io import InputError,digest,write_json,file_digest,read_json
 from .costmodel import fit_cost,predict,compatible_record,simulate_cost
 
 
@@ -69,7 +69,12 @@ def run(candidates,runner,*,environment,budget,output=None,baseline=None,records
         if result.get('source') not in ('hardware','failed'):raise InputError('hardware runner returned invalid label source')
         spent_compile+=result.get('compile_s',0);spent_npu+=result.get('npu_s',0);records.append(result)
         fit=fit_cost(records,environment,current)
-        if fit['profile'] is not None:current=fit['profile']
+        if fit['profile'] is not None:
+            current=fit['profile']
+            if output:
+                path=__import__('pathlib').Path(output).parent/'profiles'/(current['version']+'.json')
+                if path.exists() and read_json(path)!=current:raise InputError('versioned cost profile was modified')
+                if not path.exists():write_json(path,current)
         history.append({'candidate':candidate['id'],'purpose':purpose,'predicted_ns':prediction,
                         'profile_after':None if current is None else current['version'],'fit_status':fit['status'],
                         'parameter_changes':fit.get('changed_parameters',{}) if fit['status']=='accepted' else {},

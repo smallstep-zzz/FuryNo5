@@ -19,3 +19,11 @@ class Contracts(unittest.TestCase):
    second=resolve_or_request(model,registry,'sdk2026.4',gap)
    self.assertEqual(second['status'],'ready');self.assertEqual(first['resume_id'],second['resume_id'])
    model['nodes'][0]['contract']=dict(contract,stride=[0,1]);self.assertEqual(resolve_or_request(model,registry,'sdk2026.4',gap)['status'],'needs_implementation')
+
+class ModelIdentity(unittest.TestCase):
+ def test_registry_state_does_not_change_model_resume_identity(self):
+  from tplmachine.contracts import ModelSpec
+  node={'id':'op','contract':{'kind':'sum'},'registered_implementations':[]}
+  model=ModelSpec([node],source='generated',revision='same-source')
+  before=model.identity;node['registered_implementations']=['sum-v1']
+  self.assertEqual(before,model.identity)

@@ -4,7 +4,7 @@
 
 | 단계 | 다음 작업 | 승인 조건 |
 |---|---|---|
-| 현재 | Python IR/기계적 검사/이벤트 예측/배치 탐색/Ridge/sidecar | 합성 테스트와 고정 fixture 재현 |
+| 현재0.3 | 의미 기반 GEMM/reduction·단계 모델·유효 비용 학습·적응형 선택·독립 FXBEX | 작은 실제 NPU 구성/독립 재적재 검증; 수치와 한계는 RESEARCH_VALIDATION.json |
 | 1 | Rust compile 및 Python/Rust 차등 테스트 | 두 전략에서 동일 event·resource 제약, malformed 입력 거부 |
 | 2 | 실제 opt schedule/vISA fixture 수집 | compiler 버전·schema·형식 근거 확보, 미지원 필드 fail-closed |
 | 3 | 실제 RNGD profile와 measurement harness | 정확한 측정 scope, 동기화/완료 확인, 안전한 원자 실험과 혼합 실험 |

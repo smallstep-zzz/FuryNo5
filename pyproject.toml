@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tplmachine"
 version = "0.3.0"
-description = "Placement-aware, evidence-aware performance modelling and tuning, without executing NPU instructions"
+description = "Semantic performance models, bounded adaptive tuning and an optional verified RNGD backend"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "Apache-2.0"}

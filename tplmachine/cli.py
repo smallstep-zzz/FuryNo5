@@ -11,7 +11,7 @@ from . import __version__
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="tplmachine", description="Offline performance hypotheses, not NPU execution or safety certification")
+    parser = argparse.ArgumentParser(prog="tplmachine", description="Performance hypotheses and explicit optional hardware tuning; not safety certification")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
     for command in ("validate", "simulate", "tune"):
@@ -61,6 +61,15 @@ def main(argv=None):
     p.add_argument("prediction")
     p.add_argument("--artifact", required=True, help="existing artifact to hash; it is never modified")
     p.add_argument("-o", "--output", required=True)
+    p = sub.add_parser("support-plan", help="Resolve graph implementation contracts or emit resumable FHA requests")
+    p.add_argument("model");p.add_argument("--registry",required=True);p.add_argument("--compiler",required=True);p.add_argument("-o","--output",required=True)
+    p = sub.add_parser("register", help="Register a tested immutable ImplementationBundle")
+    p.add_argument("bundle");p.add_argument("--registry",required=True);p.add_argument("-o","--output")
+    p = sub.add_parser("optimize", help="Explicit public RNGD backend; adaptive supported-family tuning")
+    p.add_argument("spec");p.add_argument("--output",required=True)
+    p.add_argument("--max-trials",type=int,default=6);p.add_argument("--deliver",action="store_true")
+    p.add_argument("--strategy",choices=['adaptive','rule'],default='adaptive')
+    p.add_argument('--profile',help='compatible versioned effective-cost profile, no shape-specific environment key')
     args = parser.parse_args(argv)
     exitcode = 0
     try:
@@ -72,6 +81,20 @@ def main(argv=None):
                     source = Path(source).resolve()
                     if output == source or (output.exists() and source.exists() and output.samefile(source)):
                         raise InputError("output must not overwrite an input or source artifact")
+        if args.command in ('support-plan','register'):
+            from .contracts import Registry,resolve_or_request
+            registry=Registry(args.registry)
+            if args.command=='register':result={'implementation_id':registry.register(read_json(args.bundle))}
+            else:result=resolve_or_request(read_json(args.model),registry,args.compiler,lambda node:node['support_request'])
+            if args.output:write_json(args.output,result)
+            else:print(json.dumps(result))
+            return 0 if result.get('status')!='needs_implementation' else 2
+        if args.command == 'optimize':
+            from .workflow import optimize,deliver
+            result=optimize(read_json(args.spec),args.output,dict(max_trials=args.max_trials,wall_s=3600,compile_s=1800,npu_s=600,host_bytes=512*1024**2,llm_calls=0),strategy=args.strategy,profile=read_json(args.profile) if args.profile else None)
+            if args.deliver:result['delivery']=deliver(result,args.output)
+            print(json.dumps({'trials':len(result['history']),'best_by_group':result['best_by_group'],'delivery':result.get('delivery'),'deployable':result['deployable']}))
+            return 0 if result['best_by_group'] else 2
         if args.command in ("validate", "simulate", "tune"):
             program = Program.parse(read_json(args.program))
             profile = Profile.parse(read_json(args.profile))

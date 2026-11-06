@@ -2,9 +2,9 @@
 
 **배치 인식 개념가상머신 + 독립 정확성 검사 + 실측 보정용 머신러닝.**
 
-NPU 명령을 실제로 실행하는 가상머신이 아닙니다. 명시적인 연산 DAG·메모리 배치·자원 모델을 받아 성능 가설을 평가하고, 합법적인 배치 후보를 탐색하며, 실측과 예측의 차이를 학습하는 오프라인 도구입니다.
+NPU 명령을 실제로 실행하는 가상머신이 아닙니다. 명시적인 연산 DAG·메모리 배치·자원 모델을 받아 성능 가설을 평가하고, 합법적인 배치 후보를 탐색하며, 실측과 예측의 차이를 학습하는 분석 코어와 명시적으로 선택하는 하드웨어 실행 백엔드입니다.
 
-> **v0.2.1 상태:** Python 구현과 테스트가 있는 연구용 기반입니다. 예제의 비용·측정 데이터는 **합성 데이터**입니다. FHA의 작은 실측 시험을 위한 후보 생성·지문별 선택 API를 제공하지만, 실제 RNGD 예측 정확도나 자동 TCL/vISA 변환을 검증한 제품은 아닙니다. 측정 후보 선택은 모델 배포 승인이 아닙니다. `docs/FHA_ADOPTION.md`를 참고하세요.
+> **v0.3.0:** 의미 기반 GEMM/reduction 비용 분석, 단계별 자원 시뮬레이션, 실측으로 갱신하는 비용 프로파일·적응형 선택, 지원 계약/재개, 선택적 RNGD→FXBEX 경로를 제공합니다. 작은 실제 NPU 그래프와 독립 패키지 재적재를 검증했습니다. 범용 TCL/vISA 에뮬레이터나 모든 모델의 자동 이식기는 아닙니다. [구현·검증·한계](docs/RESEARCH_IMPLEMENTATION.md)를 먼저 확인하세요.
 
 ## 핵심 원칙
 
@@ -107,11 +107,11 @@ python -m tplmachine fxbex-sidecar prediction.json \
   --artifact /path/to/model.fxbex -o model.tplmachine.json
 ```
 
-FHA의 실제 후보 컴파일·원본과의 수치 비교·NPU 측정은 별도 harness가 담당합니다. FXBEX 코어를 컴파일러나 튜너로 바꾸지 않습니다. [구체적인 통합 계약](docs/INTEGRATION.md)을 참고하세요.
+0.3에서는 TPLMachine이 실험 선택·결과 소비를 소유하고 공식 SDK 실행 backend에 컴파일·NPU 측정을 위임합니다. FHA는 미지원 구현 보완에 사용하며, FXBEX 코어를 컴파일러나 튜너로 바꾸지 않습니다. [구체적인 통합 계약](docs/INTEGRATION.md)을 참고하세요.
 
 ## 아직 구현하지 않은 것
 
-실제 TPL/TCL/vISA 파서/코드 생성, 실제 RNGD cost profile, strided view의 정밀 alias 분석, 실행 중 bank arbitration 및 공유 대역폭 유체 모델, instruction latency와 initiation interval의 분리, 자동 PE 간 재배치/전송 삽입, FP8/BF16 기능 에뮬레이션, 다중 NPU/서빙 모델, GNN/신경망 비용 모델, 자동 배포 승인은 포함하지 않습니다.
+실제 TPL/TCL/vISA 파서·범용 코드 생성, 물리적 RNGD instruction cost profile, 정밀 strided alias 분석, bank arbitration·공유 대역폭 유체 모델, 검증된 PE 재배치·전송 삽입, FP8/BF16 기능 에뮬레이션, 다중 NPU/서빙 모델, GNN/신경망 비용 모델과 자동 배포 승인은 아직 없습니다. 합성 단계 모델에서 latency/II를 구분하고 작은 실제 그래프의 유효 비용을 학습하지만, 이것을 물리 ISA 모델이라고 부르지 않습니다.
 
 [설계](docs/ARCHITECTURE.md) · [검증 결과](docs/VALIDATION.md) · [개발 순서](docs/ROADMAP.md) · [보안](SECURITY.md) · [근거](docs/SOURCES.md)
 

@@ -1,5 +1,7 @@
 # 구현 구조와 신뢰 경계
 
+0.3의 모델 계약→의미 분석→예측/실측 피드백→BuildBundle 흐름은 [RESEARCH_IMPLEMENTATION.md](RESEARCH_IMPLEMENTATION.md)에 있습니다. 아래 기존 IR v1 구조는 호환성을 위해 유지합니다.
+
 ## 1. 역할
 
 ```

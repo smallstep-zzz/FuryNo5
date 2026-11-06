@@ -86,3 +86,14 @@ class ActionAndNativeTests(unittest.TestCase):
   if not native:self.skipTest('explicit trusted native scheduler executable not configured')
   tasks=[PipelineTask(str(i),10,2,'engine',pipeline_evidence='synthetic fixture',queue_capacity=3) for i in range(10)]
   self.assertEqual(simulate_pipeline(tasks,{'engine':1})['makespan'],simulate_pipeline(tasks,{'engine':1},native=native)['makespan'])
+
+class ProfilePersistenceTests(unittest.TestCase):
+ def test_updated_internal_profiles_are_versioned_and_reusable(self):
+  from pathlib import Path
+  import tempfile
+  cs=[{'id':str(i),'features':record(i)['features'],'legal':True,'implementation_available':True,'group':str(i)} for i in range(1,17)]
+  with tempfile.TemporaryDirectory() as directory:
+   output=Path(directory)/'progress.json'
+   result=run(cs,lambda c:record(int(c['id'])),environment={},budget={'max_trials':12,'wall_s':10,'compile_s':10,'npu_s':10,'host_bytes':1000,'llm_calls':0},output=output,baseline='1')
+   self.assertIsNotNone(result['profile']);self.assertTrue(list((output.parent/'profiles').glob('*.json')))
+   self.assertTrue(any(h['parameter_changes'] for h in result['history']))

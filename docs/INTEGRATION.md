@@ -8,7 +8,7 @@ FHA 0.2.0의 `python -m tools.tplmachine_plan`은 이 라이브러리의 tune AP
 않는다. 메모리 복사 바이트는 논리적 추정이고 실제 전송 대역폭 예측이 아니다.
 실제 NPU 부재 시 후보 탐색까지 진행하고 컴파일/실행은 pending으로 기록한다.
 
-이 저장소는 다른 프로젝트를 수정하지 않습니다. 현재 구현된 것은 TPLMachine의 CLI/API와 sidecar입니다. 아래 외부 작업은 FHA/FXBEX에서 별도로 수행해야 합니다.
+아래 0.2 연결은 호환 경로로 보존합니다. 0.3의 현재 소유권·독립 SDK backend·BuildBundle 경로는 [RESEARCH_IMPLEMENTATION.md](RESEARCH_IMPLEMENTATION.md)를 따릅니다. TPLMachine이 탐색과 실측 소비를 소유하며 FHA 실행 함수는 주입된 adapter입니다.
 
 ## FHA: 실제로 확인한 hook
 
