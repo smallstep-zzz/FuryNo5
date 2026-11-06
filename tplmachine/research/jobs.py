@@ -56,7 +56,7 @@ def worker(root):
     except BrokenPipeError:pass
     finally:os.close(int(ready))
    code=wait_process(child)
-   result.update(status='completed' if code==0 else 'failed',returncode=code)
+   result.update(status='completed' if code==0 else ('crashed' if code<0 else 'failed'),returncode=code,signal=signal.Signals(-code).name if code<0 else None)
  except BaseException as exc:
   result.update(error=type(exc).__name__,message=str(exc)[:1000])
   if child is not None and child.poll() is None:

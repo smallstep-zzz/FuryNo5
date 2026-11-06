@@ -14,7 +14,7 @@ def resume(pid,start):
 
 @contextlib.contextmanager
 def pause_background(job):
- if not job or (Path(job)/'result.json').exists():yield {'paused':False,'reason':'no active background job'};return
+ if not job or not Path(job).exists() or (Path(job)/'result.json').exists():yield {'paused':False,'reason':'no active background job'};return
  meta=read_json(Path(job)/'running.json');supervisor=meta['supervisor_pid'];pid=meta['child_pid']
  if meta['host']!=os.uname().nodename or identity(supervisor)!=meta['proc_start'] or os.getpgid(pid)!=pid:
   raise InputError('background job identity/ownership changed')

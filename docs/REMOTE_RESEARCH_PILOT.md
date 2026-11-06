@@ -23,13 +23,15 @@ automatically started. This is safe to leave running through an SSH disconnectio
 
 ## Resources and retention
 
-CPU compile processes: two, each with up to 24 compiler threads. Learner: eight
-threads after collection. Combined reservations stay below the authorized 80 cores;
-80 is a ceiling, not a requirement to saturate cores with duplicate work. Prepared
-queue: four artifacts, 512 MiB; stop below 1 GiB free disk. Actual NPU measurement
-uses the shared exclusive device lease. Compile preparation drains before latency
-measurement to avoid treating CPU contention as kernel cost. Only our background
-extraction process may be suspended, with an independent resume guardian.
+CPU reservation is 90% of effective affinity, with up to four independent compiler
+processes. In the current 16-core container, two compiler processes use six compiler
+threads plus one Torch thread each (14 total). Small learner fits retain an eight
+thread budget after collection; simultaneous training is not needed for the 0.22 s
+pilot. Prepared queue: four artifacts, 512 MiB; stop below 1 GiB free disk. Memory
+admission also checks container and host headroom. Actual NPU measurement uses the
+shared exclusive device lease. Compiler preparation drains before latency measurement
+to avoid treating CPU contention as kernel cost. Only our background extraction
+process may be suspended, with an independent resume guardian.
 
 Private fixtures, original observations, failure reproducers, raw official traces,
 source snapshots and predictor checkpoints stay under `data/` and are Git-ignored.
@@ -52,3 +54,41 @@ failed its unmodified config loader, leaving eleven successfully extracted model
 This deficit is retained as a failure rather than disguised as six successful
 training models. Full-model deployment, FXBEX packaging and a speedup claim require
 separate complete-pipeline validation; isolated contract results cannot substitute.
+
+## Crash containment and CPU allocation
+
+The guarded runner supervises a fresh process for each compiler job and each NPU
+batch, using pidfd completion events and deadlines. A native compiler crash cannot
+poison a shared Python process pool. Compiler supervisors use threads only to wait
+on actual independent compiler processes. CPU budget is 90% of the **effective CPU
+affinity**, not the host core count. On the current server the container exposes
+16 of 128 host cores, so the effective budget is 14 cores. Enlarging the container
+cpuset is an infrastructure change; adding Python threads cannot bypass it.
+
+Every process has `.running.json`, `.exit.json` and a bounded log excerpt on failure.
+NPU failures additionally append `worker_failures.jsonl`. Failed multi-artifact
+batches are split to isolate a culprit; only a single isolated failure is attributed
+to a candidate and quarantined in its `failure.json`. No failed run is training data.
+The parent retains the shared NPU lease through exit, SMI liveness and stale-process
+mapping checks, and isolation retries. Failed health checks halt the queue; no
+reset/reboot or automatic unbounded retries. Eight consecutive worker failures trip
+a circuit breaker. The next successful test still needs official NPU trace evidence;
+a healthy SMI status is only permission to admit the next test.
+
+A SIGSEGV injection on the remote host confirmed crash logging, process reaping and
+successful execution of a following independent test. This injection is a host
+supervisor test, not an NPU kernel crash experiment. The original follow-up exposed
+public compiler-cache deserialization panics; its own process group was stopped,
+with predictors and all data retained, before guarded real-NPU tests were admitted.
+
+The current container also has an **80 GiB memory limit**, independently of host
+RAM. Admission uses the smaller of MemAvailable and `memory.max - memory.current`,
+reserves 10% (at least 1 GiB), and budgets 2 GiB per isolated compiler process.
+This estimate is a conservative admission heuristic, not a guarantee against a
+compiler's unexpected peak; OOM/native exits are still recorded and quarantined.
+Small pilot XGBoost fitting took 0.22 seconds, so parallelizing those particular
+fits would add scheduling complexity without a measured gain. Larger independent
+fits may share the same CPU/memory reservation; they must not overlap timed NPU
+performance windows. Two 6-thread compiler workers plus one Torch thread each fit
+the current 14-core budget. This is parallel **process** execution, not threaded
+Python compilation.

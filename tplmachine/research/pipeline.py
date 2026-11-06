@@ -8,6 +8,7 @@ from .backend import compile_job,scope
 from .rules import propose
 from .features import extract
 from .jobs import wait_process
+from .watchdog import cpu_budget,memory_budget,compile_isolated,device_batch
 
 
 def candidate_jobs(workload,root,limit,version=None):
@@ -26,6 +27,12 @@ def candidate_jobs(workload,root,limit,version=None):
 def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
  root=Path(root);root.mkdir(parents=True,exist_ok=True);jobs=[];failures=[];completed=[]
  expected=scope();write_json(root/'expected_environment.json',expected)
+ resources=cpu_budget();memory=memory_budget()
+ if memory['available_bytes'] is None:raise InputError('cannot establish host/container memory budget')
+ memory_workers=(memory['available_bytes']-memory['reserve_bytes'])//memory['per_compile_worker_bytes']
+ if memory_workers<1:raise InputError('insufficient effective memory for one compile worker plus reserve')
+ resources['compile_workers']=min(resources['compile_workers'],memory_workers);resources['memory']=memory
+ write_json(root/'resource_budget.json',resources)
  for w in workloads:jobs.extend(candidate_jobs(w,root,config.get('candidates_per_query',4),digest(expected)))
  pending=[]
  for job in jobs:
@@ -38,21 +45,24 @@ def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
   failure=Path(job['output'])/'failure.json'
   if failure.exists() and not config.get('retry_failed',False):
    failures.append(read_json(failure));continue
-  pending.append(job)
+  job.update(threads=resources['compile_threads'],torch_threads=resources['torch_threads']);pending.append(job)
  own=pool is None
  if own:
-  import multiprocessing as mp
-  pool=cf.ProcessPoolExecutor(max_workers=2,mp_context=mp.get_context('spawn'))
- started=time.monotonic();batch_index=0
+  # Threads only supervise independent compiler processes; Python work is not GIL-bound here.
+  pool=cf.ThreadPoolExecutor(max_workers=resources['compile_workers'])
+ started=time.monotonic();batch_index=0;device_state={'consecutive_faults':0}
  try:
   while pending:
    if stop and stop():break
    if time.monotonic()-started>config.get('window_budget_s',900):break
    import shutil
+   current_memory=memory_budget()
+   if current_memory['available_bytes'] is None or current_memory['available_bytes']<current_memory['reserve_bytes']+resources['compile_workers']*current_memory['per_compile_worker_bytes']:raise InputError('effective memory budget exhausted; preserve checkpoint and stop')
    if shutil.disk_usage(root).free<1024**3:raise InputError('disk reserve below 1 GiB; preserving checkpoint and stopping')
    batch=pending[:config.get('prepared_queue_jobs',4)];pending=pending[len(batch):];prepared=[]
    for job in batch:write_json(Path(job['output'])/'job.json',job)
-   compile_start=time.monotonic();futures={pool.submit(compile_job,j):j for j in batch}
+   write_json(root/'progress.json',{'phase':phase,'queue_state':'CPU_compile','running_candidates':[j['candidate_id'] for j in batch],'completed_candidates':len(completed),'failures':len(failures),'remaining_candidates':len(pending),'resource_budget':resources})
+   compile_start=time.monotonic();futures={pool.submit(compile_isolated,j):j for j in batch}
    for future in cf.as_completed(futures):
     job=futures[future]
     try:prepared.append(future.result())
@@ -84,18 +94,8 @@ def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
      fcntl.flock(fd,fcntl.LOCK_EX)
      from .isolation import pause_background
      isolation=window.enter_context(pause_background(config.get('pause_job')))
-     env=dict(os.environ,FXBEX_NPU_LOCK_FD=str(fd.fileno()),FXBEX_NPU_LOCK=str(lock),RAYON_NUM_THREADS='8',OMP_NUM_THREADS='4')
-     with path.with_suffix('.log').open('w') as log:
-      child=subprocess.Popen([sys.executable,'-m','tplmachine.research.backend',str(path)],env=env,pass_fds=(fd.fileno(),),stdout=log,stderr=subprocess.STDOUT)
-      try:code=wait_process(child,config.get('device_hard_timeout_s',600))
-      except TimeoutError:
-       child.terminate();wait_process(child,60);raise InputError('device worker deadline; stopped without automatic card reset')
-     if code in (-11,-6,-7):raise InputError('native device worker fault; campaign stops, no next owner until child exit')
-     if code:raise InputError('device worker failed; inspect '+str(path.with_suffix('.log')))
-     result=read_json(path.with_suffix('.result.json'))
-     smi=subprocess.check_output(['furiosa-smi','ps'],text=True)
-     import re
-     if re.search(r'\b'+str(child.pid)+r'\b',smi):raise InputError('device worker still mapped after process exit')
+     write_json(root/'progress.json',{'phase':phase,'queue_state':'NPU_execute','request':str(path),'completed_candidates':len(completed),'failures':len(failures),'remaining_candidates':len(pending)})
+     result=device_batch(path,fd,config,state=device_state)
     for record in result['records']:
      record['worker_exit_confirmed']=True
      if record.get('status')=='measured':
@@ -106,7 +106,7 @@ def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
      else:failures.append(record)
     write_json(path.with_suffix('.accounting.json'),{'compile_window_s':compile_s,'device_window_including_wait_s':time.monotonic()-wait_start,
       'ready_bytes':ready_bytes,'compiler_tasks_running_during_measurement':0,'learner_tasks_running_during_measurement':0,
-      'worker_exit_confirmed':True,'background_pause':isolation,'duplicate_artifacts':dedup,'isolation':'drained compile window; no trainer admitted'})
+      'worker_exit_confirmed':True,'resource_budget':resources,'background_pause':isolation,'duplicate_artifacts':dedup,'isolation':'drained compile window; no trainer admitted'})
    batch_index+=1
    write_json(root/'progress.json',{'phase':phase,'completed_candidates':len(completed),'remaining_candidates':len(pending),'failures':len(failures),
       'batches':batch_index,'elapsed_s':time.monotonic()-started,'llm_calls':0})
