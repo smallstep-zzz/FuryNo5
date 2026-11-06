@@ -56,7 +56,15 @@ def run(candidates,runner,*,environment,budget,output=None,baseline=None,records
             except Exception as exc:
                 result={'source':'failed','error_type':type(exc).__name__,'error':str(exc)[:300],
                         'compile_s':time.monotonic()-job_start,'npu_s':0,'status':'failed'}
-        result=dict(result,candidate_id=candidate['id'],features=candidate['features'],group=candidate['group'],environment=environment)
+        observed=result.get('observed_environment',result.get('environment'))
+        result=dict(result,candidate_id=candidate['id'],features=candidate['features'],group=candidate['group'],
+                    expected_environment=environment,observed_environment=observed)
+        if result.get('source')=='hardware' and observed!=environment:
+            result.update(source='failed',status='environment_mismatch')
+        if result.get('source')=='hardware':
+            from .evidence import admit
+            result['evidence_admission']=admit(result,environment)
+            if not result['evidence_admission']['accepted']:result.update(source='failed',status='evidence_rejected')
         if key is not None:
             semantics=None
             if result.get('source')=='hardware':

@@ -5,10 +5,19 @@ from tplmachine.costmodel import fit_cost,predict
 from tplmachine.adaptive import choose,run
 from tplmachine.io import InputError
 
+import tempfile,json,hashlib
+from pathlib import Path
+_PROOF=tempfile.TemporaryDirectory()
+_PROOF_ROOT=Path(_PROOF.name)
+(_PROOF_ROOT/'source').mkdir()
+(_PROOF_ROOT/'trace.json').write_text('{}')
+PROOF_SHA=hashlib.sha256(b'{}').hexdigest()
 CONTRACT={'unit':'ns','clock_domain':'host_monotonic','end_bound':'exact','completion_confirmed':True,'profiling_enabled':False}
 def record(i):
  f={'kernel_calls':1,'flops':i*100,'transfer_bytes':i*i*10}
- return {'group':str(i),'candidate_id':str(i),'features':f,'source':'hardware','environment':{},'contract':CONTRACT,
+ return {'group':str(i),'candidate_id':str(i),'features':f,'source':'hardware','environment':{},'contract':CONTRACT,'samples_ns':[10000]*5,'compiler_calls':0,'completion_confirmed':True,
+         'coverage':{'expected_invocations':1,'observed_task_uid_groups':1,'unknown_graphs':0},
+         'source_path':str(_PROOF_ROOT/'source'),'proof_files':{'trace.json':PROOF_SHA},
          'numerical_passed':True,'npu_tasks':1,'cpu_routes':0,'unknown_graphs':0,'duration_ns':100+2*f['flops']+3*f['transfer_bytes']}
 
 class Research(unittest.TestCase):

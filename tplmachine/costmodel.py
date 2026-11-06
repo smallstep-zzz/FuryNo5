@@ -6,14 +6,9 @@ from .io import InputError,digest,file_digest
 FEATURES=('kernel_calls','flops','transfer_bytes')
 
 def compatible_record(record,environment):
-    c=record.get('contract',{})
-    return (record.get('source')=='hardware' and record.get('environment')==environment
-        and c.get('unit')=='ns' and c.get('clock_domain')=='host_monotonic'
-        and c.get('end_bound')=='exact' and c.get('completion_confirmed') is True
-        and c.get('profiling_enabled') is False and record.get('numerical_passed') is True
-        and type(record.get('npu_tasks')) is int and record['npu_tasks']>0
-        and record.get('cpu_routes')==record.get('unknown_graphs')==0
-        and math.isfinite(record.get('duration_ns',float('nan'))) and record['duration_ns']>0)
+    from .evidence import admit
+    return admit(record,environment)['accepted']
+
 
 def predict(profile,features):
     if profile.get('schema')!='tplmachine.effective-cost.v1':raise InputError('unknown cost profile')

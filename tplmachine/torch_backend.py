@@ -63,7 +63,10 @@ def trace(path,callback):
     tasks=[e for e in events if '::Task::' in e.get('name','') or e.get('name','').endswith('::Task')]
     cpu=sum(e.get('name')=='run_by_cpu' for e in events)
     if not tasks or cpu:raise InputError('NPU trace absent or SDK CPU route observed')
-    return value,{'npu_tasks':len(tasks),'cpu_routes':cpu,'unknown_graphs':0,'trace_sha256':file_digest(path),
+    from .evidence import coverage
+    cov=coverage(events,1)
+    if cov['unknown_graphs']:raise InputError('NPU invocation coverage unknown')
+    return value,{'npu_tasks':len(tasks),'cpu_routes':cpu,'unknown_graphs':cov['unknown_graphs'],'coverage':cov,'trace_sha256':file_digest(path),
                   'attribution':'single isolated compiled graph, not per-vISA instruction'}
 
 
@@ -122,13 +125,13 @@ class TorchRunner:
             if stats.compile_calls:raise InputError('runtime compilation forbidden')
         spec=lambda v:{'shape':list(v.shape),'dtype':str(v.dtype).removeprefix('torch.')}
         write_json(source/'execution_plan.json',{'format':'runnable-dag-v1','steps':[{'id':'model','artifact':'model.runnable','inputs':['x',*constants],'outputs':['y']}]})
-        write_json(source/'runtime_config.json',{'inputs':{'x':spec(x)},'outputs':['y'],'tensor_specs':{'y':spec(reference)}})
+        write_json(source/'runtime_config.json',{'inputs':{'x':spec(x)},'outputs':['y'],'tensor_specs':{'y':spec(actual)}})
         write_json(source/'weights_index.json',{'weights':[{'path':'weights.pt','sha256':file_digest(source/'weights.pt'),'tensors':{k:spec(v) for k,v in constants.items()}}]})
         write_json(source/'memory_plan.json',{})
         write_json(source/'manifest.json',{'model':{'name':'semantic-'+family,'task':'predict'},
              'runtime':{'adapter':'runnable_dag'},'compatibility':environment()['packages'],
-             'io_contract':{'method':'predict','inputs':{'x':spec(x)},'outputs':{'y':spec(reference)}},'files':{}})
-        result={'source':'hardware','environment':environment(),'duration_ns':statistics.median(times),'samples_ns':times,
+             'io_contract':{'method':'predict','inputs':{'x':spec(x)},'outputs':{'y':spec(actual)}},'files':{}})
+        result={'source':'hardware','environment':dict(environment(),family=family),'observed_environment':dict(environment(),family=family),'duration_ns':statistics.median(times),'samples_ns':times,
                 'compile_s':compile_s,'npu_s':sum(times)/1e9,'numerical_passed':numerical,'completion_confirmed':True,
                 **evidence,'compiler_calls':stats.compile_calls,'fha_modules_loaded':any(n.startswith(('compiler_engine','forge_fxbex','forge_core')) for n in sys.modules),'source_path':str(source),'candidate_id':candidate['id'],
                 'contract':{'unit':'ns','clock_domain':'host_monotonic','end_bound':'exact','completion_confirmed':True,'profiling_enabled':False},

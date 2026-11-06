@@ -16,3 +16,31 @@ candidates.json
 fha-trials.json
 
 .DS_Store
+
+# Durable local/server research data: never publish raw training/model payloads.
+/data/
+/datasets/
+/checkpoints/
+/runs/
+/artifacts/
+/raw_traces/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.pt
+*.pt2
+*.pth
+*.safetensors
+*.bin
+*.onnx
+*.fxbex
+*.fxb
+*.runnable
+*.edf
+*.npy
+*.npz
+*.parquet
+*.h5
+*.ubj
+*.xgb
+*.log

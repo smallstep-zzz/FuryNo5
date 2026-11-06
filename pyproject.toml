@@ -15,5 +15,5 @@ dependencies = []
 [project.scripts]
 tplmachine = "tplmachine.cli:main"
 
-[tool.setuptools]
-packages = ["tplmachine"]
+[tool.setuptools.packages.find]
+include = ["tplmachine*"]
