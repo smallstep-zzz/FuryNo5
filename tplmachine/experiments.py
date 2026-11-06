@@ -23,7 +23,7 @@ def measurement_contract(value):
         if not isinstance(value[key],str) or not value[key] or len(value[key])>256:
             raise InputError('invalid measurement '+key)
     if (value['unit'] not in ('ns','cycles') or value['end_bound'] not in ('exact','upper_bound')
-            or value['phase'] not in ('feature','prefill','decode')
+            or value['phase'] not in ('feature','prefill','decode','inference','transfer','load')
             or type(value['context_length']) is not int or value['context_length']<0
             or any(type(value[k]) is not bool for k in ('completion_confirmed','profiling_enabled'))
             or value['cluster'] is not None and not isinstance(value['cluster'],str)):

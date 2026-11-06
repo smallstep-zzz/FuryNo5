@@ -1,0 +1,666 @@
+{
+  "LLVM-MCA": {
+    "repository": "llvm/llvm-project",
+    "commit": "85c5c1b2a2ca0cd520ad34bb8ce217f64866b499",
+    "license": "NOASSERTION",
+    "file": "llvm/lib/MCA/HardwareUnits/Scheduler.cpp",
+    "sha256": "55c39e362f5f335b04d5e4188439d824a8073dc1f26503b49db7ba278dc0b5cd",
+    "symbols": [
+      {
+        "line": 70,
+        "text": "void Scheduler::issueInstructionImpl("
+      },
+      {
+        "line": 100,
+        "text": "void Scheduler::issueInstruction("
+      },
+      {
+        "line": 219,
+        "text": "void Scheduler::updateIssuedSet(SmallVectorImpl<InstRef> &Executed) {"
+      }
+    ],
+    "related_paths": [
+      "clang-tools-extra/clang-include-fixer/find-all-symbols/HeaderMapCollector.cpp",
+      "clang-tools-extra/clang-tidy/bugprone/EasilySwappableParametersCheck.cpp",
+      "clang-tools-extra/clang-tidy/bugprone/ReturnConstRefFromParameterCheck.cpp",
+      "clang-tools-extra/clang-tidy/cppcoreguidelines/AvoidReferenceCoroutineParametersCheck.cpp",
+      "clang-tools-extra/clang-tidy/cppcoreguidelines/RvalueReferenceParamNotMovedCheck.cpp",
+      "clang-tools-extra/clang-tidy/misc/UnusedParametersCheck.cpp",
+      "clang-tools-extra/clang-tidy/performance/UnnecessaryValueParamCheck.cpp",
+      "clang-tools-extra/clang-tidy/readability/AvoidConstParamsInDeclsCheck.cpp"
+    ],
+    "source_url": "https://github.com/llvm/llvm-project/blob/85c5c1b2a2ca0cd520ad34bb8ce217f64866b499/llvm/lib/MCA/HardwareUnits/Scheduler.cpp"
+  },
+  "DiffTune": {
+    "repository": "ithemal/DiffTune",
+    "commit": "03bd57de03327f96cdd32a4ee6bbfdbd813cb052",
+    "license": "unknown",
+    "file": "difftune/model.py",
+    "sha256": "830b55cae8b418122e68294cf74440a1404088326ca6b08bf85f03b7efbbaf27",
+    "symbols": [
+      {
+        "line": 7,
+        "text": "class ParamLstm(nn.Module):"
+      },
+      {
+        "line": 8,
+        "text": "def __init__(self, n_tokens, hidden_size, instr_param_size, global_param_size, n_layers, bidirectional=True):"
+      },
+      {
+        "line": 17,
+        "text": "def forward(self, tokens, token_lens, block_lens, instr_params, global_params):"
+      }
+    ],
+    "related_paths": [
+      "difftune/model.py",
+      "exegesis-parametric/file/base/path.cc",
+      "llvm-mca-parametric/llvm/docs/conf.py",
+      "llvm-mca-parametric/llvm/lib/IR/Use.cpp",
+      "llvm-mca-parametric/llvm/utils/gn/gn.py",
+      "llvm-mca-parametric/llvm/utils/wciia.py",
+      "llvm-mca-parametric/llvm/cmake/dummy.cpp",
+      "llvm-mca-parametric/llvm/lib/IR/Core.cpp"
+    ],
+    "source_url": "https://github.com/ithemal/DiffTune/blob/03bd57de03327f96cdd32a4ee6bbfdbd813cb052/difftune/model.py"
+  },
+  "Timeloop": {
+    "repository": "NVlabs/timeloop",
+    "commit": "32370826fdf1aa3c8deb0c93e6b2a2fc7cf053aa",
+    "license": "BSD-3-Clause",
+    "file": "src/model/buffer.cpp",
+    "sha256": "009377038322c9c552e540800eb6a2bb55a91dbcea587451ad9d44c0ce77cf75",
+    "symbols": [
+      {
+        "line": 851,
+        "text": "// by the caller. The more powerful Evaluate() function also"
+      },
+      {
+        "line": 854,
+        "text": "// Nest::ComputeWorkingSets() algorithm. The PreEvaluationCheck()"
+      },
+      {
+        "line": 857,
+        "text": "// FIXME: integrate with Evaluate() and re-factor."
+      },
+      {
+        "line": 944,
+        "text": "BufferLevel::ComputeBankConflictSlowdownPerDataSpace(const layout::Layout layout,"
+      },
+      {
+        "line": 1140,
+        "text": "BufferLevel::ComputeBankConflictSlowdown(const tiling::CompoundTile &tile,"
+      },
+      {
+        "line": 1348,
+        "text": "// Heavyweight Evaluate() function."
+      },
+      {
+        "line": 1352,
+        "text": "BufferLevel::Evaluate(const tiling::CompoundTile &tile,"
+      },
+      {
+        "line": 1383,
+        "text": "// Heavyweight Evaluate() function."
+      },
+      {
+        "line": 1387,
+        "text": "BufferLevel::Evaluate(const tiling::CompoundTile& tile,"
+      },
+      {
+        "line": 1460,
+        "text": "BufferLevel::ComputeMetaDataTileSizeInBits("
+      },
+      {
+        "line": 1477,
+        "text": "BufferLevel::ComputeMetaDataTileSize("
+      },
+      {
+        "line": 1492,
+        "text": "BufferLevel::ComputeTileOccupancyAndConfidence("
+      },
+      {
+        "line": 1732,
+        "text": "BufferLevel::ComputeScalarAccesses("
+      },
+      {
+        "line": 2093,
+        "text": "BufferLevel::ComputeLeaksPerCycle()"
+      },
+      {
+        "line": 2133,
+        "text": "BufferLevel::ComputeVectorAccesses("
+      }
+    ],
+    "related_paths": [
+      "src/model/util.cpp",
+      "src/model/level.cpp",
+      "src/mapping/loop.cpp",
+      "src/mapping/nest.cpp",
+      "src/model/buffer.cpp",
+      "src/model/engine.cpp",
+      "src/model/network.cpp",
+      "src/mapping/parser.cpp"
+    ],
+    "source_url": "https://github.com/NVlabs/timeloop/blob/32370826fdf1aa3c8deb0c93e6b2a2fc7cf053aa/src/model/buffer.cpp"
+  },
+  "MAESTRO": {
+    "repository": "maestro-project/maestro",
+    "commit": "4eb08d17c87caf1ee3f3a351b10eb9b8ef70dd87",
+    "license": "MIT",
+    "file": "cost-model/include/cost-analysis/CA_cost-analysis-engine.hpp",
+    "sha256": "a8283aba24a0de441c7a9474b36b52d46f6b693b4c215ab598aa54ed51b41a5b",
+    "symbols": [],
+    "related_paths": [
+      "cost-model/src/maestro-marvel.cpp",
+      "cost-model/src/BASE_base-objects.cpp",
+      "tools/frontend/mapping_to_modelfile.py",
+      "tools/frontend/modelfile_to_mapping.py",
+      "tools/frontend/keras-example/my_model.py",
+      "tools/frontend/frameworks_to_modelfile_maestro.py"
+    ],
+    "source_url": "https://github.com/maestro-project/maestro/blob/4eb08d17c87caf1ee3f3a351b10eb9b8ef70dd87/cost-model/include/cost-analysis/CA_cost-analysis-engine.hpp"
+  },
+  "ZigZag": {
+    "repository": "KULeuven-MICAS/zigzag",
+    "commit": "7f9188329368ec72c586ce25f4cb55895171794e",
+    "license": "MIT",
+    "file": "zigzag/cost_model/cost_model.py",
+    "sha256": "97b60dd2ecc943a0853720a4374440eff0462824017354d6052482259aeaad3d",
+    "symbols": [
+      {
+        "line": 30,
+        "text": "class MemoryUtilization(TypedDict):"
+      },
+      {
+        "line": 35,
+        "text": "class CostModelEvaluationABC(metaclass=ABCMeta):"
+      },
+      {
+        "line": 39,
+        "text": "def __init__(self) -> None:"
+      },
+      {
+        "line": 63,
+        "text": "def core(self):"
+      },
+      {
+        "line": 66,
+        "text": "def __add__(self, other: \"CostModelEvaluationABC\") -> \"CumulativeCME\":"
+      },
+      {
+        "line": 163,
+        "text": "def __mul__(self, number: int):"
+      },
+      {
+        "line": 207,
+        "text": "def __simplejsonrepr__(self) -> dict[str, float]:"
+      },
+      {
+        "line": 211,
+        "text": "def __jsonrepr__(self):"
+      },
+      {
+        "line": 255,
+        "text": "class CumulativeCME(CostModelEvaluationABC):"
+      },
+      {
+        "line": 258,
+        "text": "def __init__(self):"
+      },
+      {
+        "line": 279,
+        "text": "def __str__(self):"
+      },
+      {
+        "line": 283,
+        "text": "class CostModelEvaluation(CostModelEvaluationABC):"
+      },
+      {
+        "line": 319,
+        "text": "def __init__("
+      },
+      {
+        "line": 375,
+        "text": "def run(self) -> None:"
+      },
+      {
+        "line": 383,
+        "text": "def __get_shared_mem_list("
+      }
+    ],
+    "related_paths": [
+      "zigzag/mapping/utils.py",
+      "zigzag/mapping/mapping.py",
+      "zigzag/mapping/__init__.py",
+      "zigzag/cost_model/__init__.py",
+      "zigzag/stages/mapping/salsa.py",
+      "zigzag/cost_model/cost_model.py",
+      "zigzag/mapping/data_movement.py",
+      "zigzag/parser/mapping_factory.py"
+    ],
+    "source_url": "https://github.com/KULeuven-MICAS/zigzag/blob/7f9188329368ec72c586ce25f4cb55895171794e/zigzag/cost_model/cost_model.py"
+  },
+  "Accelergy": {
+    "repository": "Accelergy-Project/accelergy",
+    "commit": "6911d15686ee7efdceba7d95605102df4472ae3a",
+    "license": "MIT",
+    "file": "accelergy/plug_in_interface/estimator.py",
+    "sha256": "9fa65959c35049968c1e4d7cb666e9724b4438acfd7fd258d79d536c5648459f",
+    "symbols": [
+      {
+        "line": 12,
+        "text": "def actionDynamicEnergy(func: Callable) -> Callable:"
+      },
+      {
+        "line": 21,
+        "text": "class Estimator(ListLoggable, ABC):"
+      },
+      {
+        "line": 31,
+        "text": "def __init__(self, name: str = None):"
+      },
+      {
+        "line": 35,
+        "text": "def get_area(self) -> Union[Number, Estimation]:"
+      },
+      {
+        "line": 40,
+        "text": "def leak(self, global_cycle_seconds: float) -> Union[Number, Estimation]:"
+      },
+      {
+        "line": 46,
+        "text": "def idle(self) -> Union[Number, Estimation]:"
+      },
+      {
+        "line": 51,
+        "text": "def add_estimator_path(path: str, add_full_dir: bool = False):"
+      },
+      {
+        "line": 74,
+        "text": "def remove_estimator_path(path: str, remove_full_dir: bool = False):"
+      }
+    ],
+    "related_paths": [
+      "accelergy/plug_in_interface/estimator.py",
+      "accelergy/plug_in_interface/estimator_wrapper.py",
+      "share/estimation_plug_ins/dummy_tables/dummy_table.py"
+    ],
+    "source_url": "https://github.com/Accelergy-Project/accelergy/blob/6911d15686ee7efdceba7d95605102df4472ae3a/accelergy/plug_in_interface/estimator.py"
+  },
+  "LLMCompass": {
+    "repository": "PrincetonUniversity/LLMCompass",
+    "commit": "2e015fd2ee750e6cad8d7152df52551e5b41ef20",
+    "license": "BSD-3-Clause",
+    "file": "software_model/matmul.py",
+    "sha256": "5e2d7db2385483f1e4bacb8764ebf59cc77f7db6fc9513321433766e0f0e63f6",
+    "symbols": [
+      {
+        "line": 17,
+        "text": "class BatchedMatmul(Operator):"
+      },
+      {
+        "line": 18,
+        "text": "def __init__(self, data_type: DataType):"
+      },
+      {
+        "line": 24,
+        "text": "def __call__(self, input1: Tensor, input2: Tensor) -> Tensor:"
+      },
+      {
+        "line": 40,
+        "text": "def roofline_model(self, pcb_module: Device):"
+      },
+      {
+        "line": 57,
+        "text": "def compile_and_simulate(self, pcb_module: Device, compile_mode: str):"
+      },
+      {
+        "line": 79,
+        "text": "def run_on_gpu("
+      },
+      {
+        "line": 105,
+        "text": "def gpu_kernel_launch_overhead():"
+      },
+      {
+        "line": 122,
+        "text": "class Matmul(Operator):"
+      },
+      {
+        "line": 123,
+        "text": "def __init__(self, data_type: DataType):"
+      },
+      {
+        "line": 131,
+        "text": "def __call__(self, input1: Tensor, input2: Tensor) -> Tensor:"
+      },
+      {
+        "line": 154,
+        "text": "def roofline_model(self, pcb_module: Device):"
+      },
+      {
+        "line": 166,
+        "text": "def print_latency(self):"
+      }
+    ],
+    "related_paths": [
+      "ae/figure10/plot_latency.py",
+      "ae/figure10/test_latency.py",
+      "ae/figure6/test_cost_model.py",
+      "cost_model/__init__.py",
+      "cost_model/cost_examples.py",
+      "cost_model/cost_model.py",
+      "cost_model/regfile_area.py",
+      "hardware_model/__init__.py"
+    ],
+    "source_url": "https://github.com/PrincetonUniversity/LLMCompass/blob/2e015fd2ee750e6cad8d7152df52551e5b41ef20/software_model/matmul.py"
+  },
+  "TVM MetaSchedule": {
+    "repository": "apache/tvm",
+    "commit": "cbb1e12fe0ac5b71747e6edaf66b0be83e140e21",
+    "license": "Apache-2.0",
+    "file": "python/tvm/s_tir/meta_schedule/search_strategy/search_strategy.py",
+    "sha256": "e4d959e2ce45ec20283a50555aa164877fdeebff6796188d1b76011664fa274c",
+    "symbols": [
+      {
+        "line": 47,
+        "text": "class MeasureCandidate(tvm_ffi.Object):"
+      },
+      {
+        "line": 61,
+        "text": "def __init__("
+      },
+      {
+        "line": 83,
+        "text": "class SearchStrategy(tvm_ffi.Object):"
+      },
+      {
+        "line": 95,
+        "text": "def __new__(cls, *args, **kwargs):  # pylint: disable=unused-argument"
+      },
+      {
+        "line": 110,
+        "text": "def _initialize_with_tune_context(self, context: \"TuneContext\") -> None:"
+      },
+      {
+        "line": 122,
+        "text": "def pre_tuning("
+      },
+      {
+        "line": 154,
+        "text": "def post_tuning(self) -> None:"
+      },
+      {
+        "line": 158,
+        "text": "def generate_measure_candidates(self) -> list[MeasureCandidate] | None:"
+      },
+      {
+        "line": 168,
+        "text": "def notify_runner_results("
+      },
+      {
+        "line": 188,
+        "text": "def clone(self) -> \"SearchStrategy\":"
+      },
+      {
+        "line": 199,
+        "text": "def create(  # pylint: disable=keyword-arg-before-vararg"
+      },
+      {
+        "line": 228,
+        "text": "class _PySearchStrategy(SearchStrategy):"
+      },
+      {
+        "line": 236,
+        "text": "def __init__("
+      },
+      {
+        "line": 258,
+        "text": "class PySearchStrategy:"
+      },
+      {
+        "line": 278,
+        "text": "def _initialize_with_tune_context(self, context: \"TuneContext\") -> None:"
+      }
+    ],
+    "related_paths": [
+      "src/runtime/vm/params.cc",
+      "src/s_tir/schedule/trace.cc",
+      "python/tvm/topi/nn/mapping.py",
+      "python/tvm/runtime/vm/param.py",
+      "python/tvm/s_tir/schedule/trace.py",
+      "src/relax/transform/bind_params.cc",
+      "src/s_tir/analysis/estimate_flops.cc",
+      "docs/how_to/tutorials/import_model.py"
+    ],
+    "source_url": "https://github.com/apache/tvm/blob/cbb1e12fe0ac5b71747e6edaf66b0be83e140e21/python/tvm/s_tir/meta_schedule/search_strategy/search_strategy.py"
+  },
+  "Accel-Sim": {
+    "repository": "accel-sim/accel-sim-framework",
+    "commit": "7ba54ded60c4ba0083410c37d22d719166acd6dc",
+    "license": "NOASSERTION",
+    "file": "util/tuner/tuner.py",
+    "sha256": "dee5dc293c8422680963b3506aab9a59c8d8939937387e72021462addf756228",
+    "symbols": [],
+    "related_paths": [
+      "util/tuner/tuner.py",
+      "get-accel-sim-traces.py",
+      "util/plotting/correl_mappings.py",
+      ".github/scripts/compare-traces.py",
+      "util/tracer_nvbit/run_hw_trace.py",
+      "gpu-simulator/trace-driven/trace_driven.cc",
+      "gpu-simulator/trace-parser/trace_parser.cc",
+      "util/tracer_nvbit/others/torch_hook/__init__.py"
+    ],
+    "source_url": "https://github.com/accel-sim/accel-sim-framework/blob/7ba54ded60c4ba0083410c37d22d719166acd6dc/util/tuner/tuner.py"
+  },
+  "FlowSim": {
+    "repository": "microsoft/FlowSim",
+    "commit": "b16ed656ced9a73ba90166cdaf38b070702e99a1",
+    "license": "MIT",
+    "file": "utils/merge_trace.py",
+    "sha256": "e5de41a9a6d1fdd4de945f21bde376c365411b8c63ec67210730b73cf2e19f3c",
+    "symbols": [
+      {
+        "line": 16,
+        "text": "def _is_int(value: Any) -> bool:"
+      },
+      {
+        "line": 20,
+        "text": "def merge_traces(trace_dir: str, output_file: str):"
+      }
+    ],
+    "related_paths": [
+      "schedulers/k8s.py",
+      "schedulers/base.py",
+      "schedulers/local.py",
+      "schedulers/slurm.py",
+      "schedulers/config.py",
+      "utils/merge_trace.py",
+      "schedulers/__init__.py",
+      "scripts/run_simulate.py"
+    ],
+    "source_url": "https://github.com/microsoft/FlowSim/blob/b16ed656ced9a73ba90166cdaf38b070702e99a1/utils/merge_trace.py"
+  },
+  "furiosa-opt": {
+    "repository": "furiosa-ai/furiosa-opt",
+    "commit": "3d43bc9d20f324af60e3006c3f1541938d7f5097",
+    "license": "Apache-2.0",
+    "file": "docs/src/scheduling/schedule.md",
+    "sha256": "2f50769912fed17f384242592bef8c5eb909352b7fdd1f78e8d4f9f5631200cf",
+    "symbols": [
+      {
+        "line": 84,
+        "text": "pub fn forward("
+      }
+    ],
+    "related_paths": [
+      "furiosa-mapping-macro/build.rs",
+      "furiosa-mapping-macro/src/lib.rs",
+      "furiosa-mapping-macro/src/parser/diagnostic.rs",
+      "furiosa-mapping-macro/src/parser/lexer.rs",
+      "furiosa-mapping-macro/src/parser/mod.rs",
+      "furiosa-mapping-types/src/dsl.rs",
+      "furiosa-mapping-types/src/lib.rs",
+      "furiosa-mapping-types/src/sorted_map.rs"
+    ],
+    "source_url": "https://github.com/furiosa-ai/furiosa-opt/blob/3d43bc9d20f324af60e3006c3f1541938d7f5097/docs/src/scheduling/schedule.md"
+  },
+  "furiosa-opt-models": {
+    "repository": "furiosa-ai/furiosa-opt-models",
+    "commit": "ee1ab54e1e23630703c483e97408ef3cc67730d0",
+    "license": "Apache-2.0",
+    "file": "crates/furiosa-opt-models/src/lib.rs",
+    "sha256": "b5325129655fc6b522087e717c1d0746b83af3741fce2e3ae99489618453a7c9",
+    "symbols": [],
+    "related_paths": [
+      "crates/furiosa-opt-models/src/lib.rs",
+      "crates/furiosa-opt-models/src/module.rs",
+      "crates/furiosa-opt-models/src/ops/mod.rs",
+      "crates/furiosa-opt-models/src/load/mod.rs",
+      "crates/furiosa-opt-models/src/load/leaf.rs",
+      "crates/furiosa-opt-python/src/model/mod.rs",
+      "crates/furiosa-opt-models/macros/src/lib.rs",
+      "crates/furiosa-opt-models/src/load/named.rs"
+    ],
+    "source_url": "https://github.com/furiosa-ai/furiosa-opt-models/blob/ee1ab54e1e23630703c483e97408ef3cc67730d0/crates/furiosa-opt-models/src/lib.rs"
+  },
+  "furiosa-schedule-viewer": {
+    "repository": "furiosa-ai/furiosa-schedule-viewer",
+    "commit": "71892ab17c19038dfeaf27a8dd9acf3ce7d1f392",
+    "license": "unknown",
+    "file": "README.md",
+    "sha256": "e6aec15d939a7d5742f634aaeceddfcd5b76dbfa9f7e96909d460c6126963ea3",
+    "symbols": [],
+    "related_paths": [],
+    "source_url": "https://github.com/furiosa-ai/furiosa-schedule-viewer/blob/71892ab17c19038dfeaf27a8dd9acf3ce7d1f392/README.md"
+  },
+  "furiosa-perf": {
+    "repository": "furiosa-ai/furiosa-perf",
+    "commit": "e3ed4ce490a4b40c0641df2d8e545bd1255f070b",
+    "license": "Apache-2.0",
+    "file": "furiosa_perf/benchmark/vllm.py",
+    "sha256": "8c5009ddccfacb1cad74cb2005d1d41b47b388afb61fc4502fe88b8be721d102",
+    "symbols": [
+      {
+        "line": 21,
+        "text": "class VllmPerformanceBenchmark:"
+      },
+      {
+        "line": 90,
+        "text": "def __init__("
+      },
+      {
+        "line": 129,
+        "text": "def log_init(self) -> None:"
+      },
+      {
+        "line": 136,
+        "text": "def _build_setup_commands(self) -> list[tuple[str, list[str]]]:"
+      },
+      {
+        "line": 151,
+        "text": "def start_info(self) -> None:"
+      },
+      {
+        "line": 159,
+        "text": "def setup(self) -> None:"
+      },
+      {
+        "line": 166,
+        "text": "def _execute_setup_commands(self) -> None:"
+      },
+      {
+        "line": 181,
+        "text": "def _scenario_output_tokens(scenario: ScenarioConfig) -> int:"
+      },
+      {
+        "line": 189,
+        "text": "def _scenario_result_name(self, scenario: ScenarioConfig) -> str:"
+      },
+      {
+        "line": 208,
+        "text": "def _get_format_args(self, scenario: ScenarioConfig) -> dict[str, Any]:"
+      },
+      {
+        "line": 223,
+        "text": "def _get_command_for_scenario(self, scenario: ScenarioConfig) -> list[str]:"
+      },
+      {
+        "line": 240,
+        "text": "def run(self) -> None:"
+      }
+    ],
+    "related_paths": [],
+    "source_url": "https://github.com/furiosa-ai/furiosa-perf/blob/e3ed4ce490a4b40c0641df2d8e545bd1255f070b/furiosa_perf/benchmark/vllm.py",
+    "public_source_paths": [
+      "furiosa_perf/__init__.py",
+      "furiosa_perf/benchmark/__init__.py",
+      "furiosa_perf/benchmark/vllm.py",
+      "furiosa_perf/cli/__init__.py",
+      "furiosa_perf/cli/main.py",
+      "furiosa_perf/cli/report.py",
+      "furiosa_perf/cli/run.py",
+      "furiosa_perf/reporting/__init__.py",
+      "furiosa_perf/reporting/charts.py",
+      "furiosa_perf/reporting/schemas.py",
+      "furiosa_perf/reporting/static/custom.css",
+      "furiosa_perf/reporting/static/fonts/ABCFavorit-Medium.otf",
+      "furiosa_perf/reporting/static/fonts/ABCFavorit-Regular.otf",
+      "furiosa_perf/reporting/static/imgs/Group-10127061.svg",
+      "furiosa_perf/reporting/static/imgs/furiosa-logo.webp"
+    ],
+    "source_availability": "source paths require backend-specific interpretation"
+  },
+  "furiosa-metrics-exporter": {
+    "repository": "furiosa-ai/furiosa-metrics-exporter",
+    "commit": "256e8e5d4d8617c6d3e641bc25b0e9825e724441",
+    "license": "Apache-2.0",
+    "file": "internal/collector/cycle.go",
+    "sha256": "69cc8a7608481836f3f14cb44d3a2a8380be7058d0992dc579a597c12e03e3c8",
+    "symbols": [
+      {
+        "line": 27,
+        "text": "func NewCycleCollector(deviceSource DeviceSource, metricFactory MetricFactory, kubeResMapper KubeResourcesMapper) Collector {"
+      },
+      {
+        "line": 35,
+        "text": "func (t *cycleCollector) GetDevices() []*api.Device {"
+      },
+      {
+        "line": 39,
+        "text": "func (t *cycleCollector) GetMetricFactory() MetricFactory {"
+      },
+      {
+        "line": 43,
+        "text": "func (t *cycleCollector) Register() {"
+      },
+      {
+        "line": 70,
+        "text": "func (t *cycleCollector) Collect(metrics map[*api.Device]Metric) error {"
+      },
+      {
+        "line": 108,
+        "text": "func (t *cycleCollector) postProcess(metrics MetricContainer) error {"
+      }
+    ],
+    "related_paths": [
+      "internal/collector/cycle.go",
+      "internal/collector/power.go",
+      "internal/collector/labels.go",
+      "internal/collector/memory.go",
+      "internal/collector/liveness.go",
+      "internal/collector/throttle.go",
+      "internal/collector/collector.go",
+      "internal/collector/frequency.go"
+    ],
+    "source_url": "https://github.com/furiosa-ai/furiosa-metrics-exporter/blob/256e8e5d4d8617c6d3e641bc25b0e9825e724441/internal/collector/cycle.go"
+  },
+  "uops.info": {
+    "source_url": "https://uops.info/background.html",
+    "version": "accessed 2026-11-06",
+    "principle": "measured operand latency, reciprocal throughput and resource use; x86 values not imported",
+    "license": "data/code license must be checked before any direct reuse",
+    "adoption": "principle-only independent implementation"
+  }
+}

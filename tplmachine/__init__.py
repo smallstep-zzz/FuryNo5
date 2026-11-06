@@ -1,2 +1,2 @@
-"""No NPU execution, implicit SDK import, network access, or ML-based safety approval."""
-__version__ = "0.2.1"
+"""No implicit SDK import or ML-based safety approval; explicit optional hardware backends."""
+__version__ = "0.3.0"

@@ -44,12 +44,14 @@ def select_measured(trials, observations, scope, *, baseline='materialized', min
             'reason': 'measured feature only; model correctness, history, replay and packaging gates remain'}
 
 
-def select_configuration(verified, *, min_gain=.05):
+def select_configuration(verified, *, min_gain=.05, baseline_config=None):
     """Rank configurations from already-gated same-workload trials, never model approval."""
     if not 0<=min_gain<1:raise InputError('invalid gain threshold')
     if any(type(r.get('seconds')) not in (int,float) or not math.isfinite(r['seconds']) or r['seconds']<=0 for r in verified):
         raise InputError('configuration timings must be finite positive medians')
-    baseline=next((r for r in verified if r['rows']==16 and r['input_mode']=='materialized'),None)
+    # Legacy wrapper default only; generic callers supply their actual baseline.
+    baseline_config=baseline_config or {'rows':16,'input_mode':'materialized'}
+    baseline=next((r for r in verified if all(r.get(k)==v for k,v in baseline_config.items())),None)
     if baseline is None:return None
     best=min(verified,key=lambda r:r['seconds'])
     if best['seconds']>baseline['seconds']*(1-min_gain):best=baseline
