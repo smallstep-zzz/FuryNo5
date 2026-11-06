@@ -133,7 +133,11 @@ def train(train_rows,valid_rows,output,*,threads=8,smoke=False):
   m.fit(x[indices],y[indices],verbose=False);path='ensemble-'+str(member)+'.ubj';m.save_model(output/path);members.append(path)
  candidates=[n for n in models if records[n].get('mean_top1_regret') is not None]
  selected=min(candidates,key=lambda n:(records[n]['mean_top1_regret'],records[n].get('mean_abs_log_error',float('inf'))))
- report={'schema':'tplmachine.predictors.v1','models':models,'validation':records,'selected':selected,'feature_keys':keys,
+ latency_candidates=[n for n in models if 'mean_abs_log_error' in records[n]]
+ selected_latency=min(latency_candidates,key=lambda n:records[n]['mean_abs_log_error'])
+ report={'schema':'tplmachine.predictors.v1','models':models,'validation':records,'selected':selected,'selected_ranking':selected,'selected_latency':selected_latency,
+   'role_policy':'ranking by validation regret; latency by validation absolute log error; no test labels',
+   'validation_model_count':len({r['model'] for r in valid_rows}) if all('model' in r for r in valid_rows) else None,'feature_keys':keys,
    'train_rows':len(train_rows),'valid_rows':len(valid_rows),'train_queries':len({r['query_id'] for r in train_rows}),
    'training_groups':groups,'validation_groups':sorted({r['leakage_group'] for r in valid_rows}),
    'train_data_hash':digest(train_rows),'valid_data_hash':digest(valid_rows),'ensemble':members,'ensemble_scope':'group bootstrap disagreement, not calibrated confidence',
@@ -146,11 +150,12 @@ def train(train_rows,valid_rows,output,*,threads=8,smoke=False):
  return report
 
 
-def predict(root,rows,name=None):
+def predict(root,rows,name=None,*,role='ranking'):
  import numpy as np
- import xgboost as xgb
- root=Path(root);snapshot=read_json(root/'snapshot.json');name=name or snapshot['selected'];spec=snapshot['models'][name]
+ if role not in ('ranking','latency'):raise InputError('prediction role must be ranking or latency')
+ root=Path(root);snapshot=read_json(root/'snapshot.json');name=name or snapshot.get('selected_'+role,snapshot['selected']);spec=snapshot['models'][name]
  if spec['type']=='analytical':return analytical_predict(read_json(root/spec['path']),rows)
+ import xgboost as xgb
  model=xgb.XGBRanker() if spec['type']=='pairwise_ranker' else xgb.XGBRegressor();model.load_model(root/spec['path']);x,_=vector(rows);score=model.predict(x)
  return score if spec['type']=='pairwise_ranker' else np.exp(score)
 

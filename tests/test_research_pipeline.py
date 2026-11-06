@@ -35,3 +35,15 @@ class ResearchPipelineTests(unittest.TestCase):
   self.assertLessEqual(cache.bytes,10)
 
 if __name__=='__main__':unittest.main()
+
+class PredictorRoleTests(unittest.TestCase):
+ def test_role_selection_and_legacy_snapshot(self):
+  from unittest.mock import patch
+  from tplmachine.research.learning import predict
+  snapshot={'selected':'M0','selected_latency':'M2','models':{'M0':{'type':'analytical','path':'M0.json'},'M2':{'type':'analytical','path':'M2.json'}}}
+  with patch('tplmachine.research.learning.read_json',side_effect=lambda p:snapshot if p.name=='snapshot.json' else {'chosen':p.name}),patch('tplmachine.research.learning.analytical_predict',side_effect=lambda m,r:m['chosen']):
+   self.assertEqual(predict('.',[],role='latency'),'M2.json')
+   self.assertEqual(predict('.',[]),'M0.json')
+   del snapshot['selected_latency']
+   self.assertEqual(predict('.',[],role='latency'),'M0.json')
+   with self.assertRaises(ValueError):predict('.',[],role='bad')
