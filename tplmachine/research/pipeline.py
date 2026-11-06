@@ -64,7 +64,9 @@ def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
    if current_memory['available_bytes'] is None or current_memory['available_bytes']<current_memory['reserve_bytes']+resources['compile_workers']*current_memory['per_compile_worker_bytes']:raise InputError('effective memory budget exhausted; preserve checkpoint and stop')
    if shutil.disk_usage(root).free<1024**3:raise InputError('disk reserve below 1 GiB; preserving checkpoint and stopping')
    batch=pending[:config.get('prepared_queue_jobs',4)];pending=pending[len(batch):];prepared=[]
-   for job in batch:write_json(Path(job['output'])/'job.json',job)
+   for job in batch:
+    if config.get('deadline_unix'):job['compile_timeout_s']=max(1,min(3600,config['deadline_unix']-time.time()-30))
+    write_json(Path(job['output'])/'job.json',job)
    write_json(root/'progress.json',{'phase':phase,'queue_state':'CPU_compile','running_candidates':[j['candidate_id'] for j in batch],'completed_candidates':len(completed),'failures':len(failures),'remaining_candidates':len(pending),'resource_budget':resources})
    compile_start=time.monotonic();futures={pool.submit(compile_isolated,j):j for j in batch}
    for future in cf.as_completed(futures):
@@ -99,7 +101,9 @@ def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
      from .isolation import pause_background
      isolation=window.enter_context(pause_background(config.get('pause_job')))
      write_json(root/'progress.json',{'phase':phase,'queue_state':'NPU_execute','request':str(path),'completed_candidates':len(completed),'failures':len(failures),'remaining_candidates':len(pending)})
-     result=device_batch(path,fd,config,state=device_state)
+     device_config=dict(config)
+     if config.get('deadline_unix'):device_config['device_hard_timeout_s']=max(1,min(600,config['deadline_unix']-time.time()-30))
+     result=device_batch(path,fd,device_config,state=device_state)
     for record in result['records']:
      record['worker_exit_confirmed']=True
      if record.get('status')=='measured':

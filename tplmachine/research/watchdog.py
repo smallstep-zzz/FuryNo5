@@ -72,9 +72,12 @@ def device_health(pid,allowlist=('npu2',)):
 
 
 def device_batch(path,fd,config,*,depth=0,state=None):
+ if config.get('deadline_unix') and time.time()>=config['deadline_unix']-30:raise InputError('campaign deadline reached; no next device admission')
  path=Path(path);request=read_json(path);state=state if state is not None else {'consecutive_faults':0}
  env=dict(os.environ,FXBEX_NPU_LOCK_FD=str(fd.fileno()),FXBEX_NPU_LOCK=str(fd.name),RAYON_NUM_THREADS='8',OMP_NUM_THREADS='4')
- receipt=observe([sys.executable,'-m','tplmachine.research.backend',str(path)],path.with_suffix('.log'),timeout=config.get('device_hard_timeout_s',600),env=env,pass_fds=(fd.fileno(),))
+ timeout=config.get('device_hard_timeout_s',600)
+ if config.get('deadline_unix'):timeout=max(1,min(timeout,config['deadline_unix']-time.time()-20))
+ receipt=observe([sys.executable,'-m','tplmachine.research.backend',str(path)],path.with_suffix('.log'),timeout=timeout,env=env,pass_fds=(fd.fileno(),))
  try:health=device_health(receipt['pid'],config.get('device_allowlist',['npu2']))
  except (OSError,ValueError,subprocess.SubprocessError) as exc:health={'safe_to_admit_next':False,'error':str(exc)[:1000]}
  receipt['health']=health

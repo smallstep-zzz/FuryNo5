@@ -110,3 +110,24 @@ and timing groups whose median absolute deviation exceeds 20% of the median.
 Excluded measurements remain on disk with machine-readable reasons in the dataset
 index. No filtering uses which candidate is faster, test-set labels, or model IDs.
 The index records filter policy and retained raw-data hashes for reproducibility.
+
+## Repeat timing and disconnected evening work
+
+Timing inputs and program state are resident before the measured window. Separate
+official profiling verifies coverage and correctness; it is disabled for latency
+samples. After warmup and pilot calibration, seven blocks execute 1–128 repeats
+with public stream synchronization. Every block begins after draining prior work.
+The primary label is now the arithmetic mean of equal-repeat block averages;
+median, standard deviation, repeat count and total execution count are retained.
+This is completed host-dispatch-to-resident-output latency, including dispatch and
+completion overhead, **not** a claim of profiler-derived pure device kernel time.
+Compile, load, H2D, warmup, profiling, D2H and final cleanup are outside the interval.
+
+`research.until CORPUS OUTPUT --deadline UNIX --after-job JOB` waits for the previous
+job's kernel completion event, gathers unique train/validation contracts within the
+remaining deadline, filters the dataset and performs a short fit/reload if budget
+remains. Final-test contracts do not enter fitting. The Nov 6 evening campaign is
+bounded by 21:00 Asia/Seoul (12:00 UTC). CPU compilation and timed NPU work deliberately
+use separate windows; keeping both busy simultaneously would corrupt latency labels.
+An exhausted useful queue, data cap, unsafe device or circuit breaker stops work
+rather than fabricating useful work by repeating already accepted tests.

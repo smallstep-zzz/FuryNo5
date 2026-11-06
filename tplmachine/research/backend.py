@@ -94,6 +94,7 @@ def measure_batch(request_path):
    for item in loaded if block%2==0 else list(reversed(loaded)):
     root=Path(item['meta']['output'])
     with replay(root/'replay') as guard:
+     item['sync']()
      start=time.perf_counter_ns()
      for _ in range(item['repeats']):value=item['execute']()
      elapsed=time.perf_counter_ns()-start
@@ -105,9 +106,9 @@ def measure_batch(request_path):
    proof={'candidate.runnable':meta['artifact_sha256'],'prepare.json':file_digest(root/'prepare.json'),'trace.json':file_digest(item['trace_path'])}
    result={'schema':'tplmachine.observation.v2','status':'measured','source':'hardware','candidate_id':meta['candidate_id'],'query_id':meta['query_id'],'group':meta['query_id'],
     'leakage_group':meta['workload']['leakage_group'],'split':meta['workload']['split'],'model':meta['workload']['model'],
-    'contract':{'unit':'ns','clock_domain':'host_monotonic','end_bound':'exact','completion_confirmed':True,'profiling_enabled':False},
+    'contract':{'unit':'ns','clock_domain':'host_monotonic','end_bound':'exact','completion_confirmed':True,'profiling_enabled':False,'statistic':'arithmetic_mean_of_equal_repeat_blocks','includes_host_dispatch_and_completion':True,'excludes':['compile','load','H2D','warmup','profiling','D2H','serialization','cleanup']},
     'expected_environment':request['expected_environment'],'observed_environment':observed,'environment':observed,
-    'features':meta['features'],'samples_ns':item['samples'],'duration_ns':statistics.median(item['samples']),
+    'features':meta['features'],'samples_ns':item['samples'],'duration_ns':statistics.fmean(item['samples']),'mean_ns':statistics.fmean(item['samples']),'median_ns':statistics.median(item['samples']),'stdev_ns':statistics.stdev(item['samples']),'execution_count':7*item['repeats'],
     'numerical_passed':True,'completion_confirmed':True,'npu_tasks':cov['npu_tasks'],'cpu_routes':item['cpu_routes'],'unknown_graphs':cov['unknown_graphs'],'coverage':cov,
     'compiler_calls':0,'compiler_call_s':meta['compiler_call_s'],'load_s':item['load_s'],'warm_s':item['warm_s'],
     'timing_sample_s':sum(item['samples'])*item['repeats']/1e9,'batch_steady_s':measurement_s,'device_lease_s':time.monotonic()-lease_start,
