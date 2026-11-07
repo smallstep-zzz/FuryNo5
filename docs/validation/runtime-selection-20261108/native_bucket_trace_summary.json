@@ -1,0 +1,177 @@
+{
+  "scope": "offline replay of retained native task traces; no new execution",
+  "observations": [
+    {
+      "case": "baseline",
+      "runtime_load": "returned",
+      "generation": "returned",
+      "fxb_sha256": "0a95ef147cfa4828fdeb5d125b575fa5ac622c8429892d2e8d832f2d5c95dd38",
+      "result_sha256": "21c8a9dd49fcc3e01d4687b3940733c589276d0cecf1e0f5e49ccc238e31785e",
+      "trace_sha256": "775fd7df527a4935a2c496ab0fe9dc9a5f3cefef4f4fd2b566e92bea0c450f99",
+      "trace_status": "official_profiler_file_present",
+      "request_npu": {
+        "status": "request_window_applied",
+        "tasks": 146,
+        "tokenwise_sizes": {
+          "1": 37,
+          "128": 37
+        },
+        "tokenwise_by_device": [
+          {
+            "input_size": 1,
+            "device_name": "ClusterId(npu2pe0-3)",
+            "tasks": 37
+          },
+          {
+            "input_size": 128,
+            "device_name": "ClusterId(npu2pe0-3)",
+            "tasks": 37
+          }
+        ],
+        "attention_tuples": [
+          {
+            "batch_size": 1,
+            "attention_size": 128,
+            "kv_cache_size": 0,
+            "device_name": "ClusterId(npu2pe0-3)",
+            "tasks": 36
+          },
+          {
+            "batch_size": 1,
+            "attention_size": 1024,
+            "kv_cache_size": 1023,
+            "device_name": "ClusterId(npu2pe0-3)",
+            "tasks": 36
+          }
+        ],
+        "devices": {
+          "ClusterId(npu2pe0-3)": 146
+        },
+        "window_unix_ns": [
+          1794093514747783389,
+          1794093514786407919
+        ],
+        "eligible_device_tasks": 146,
+        "outside_request_tasks": 0,
+        "invalid_device_metadata": 0
+      },
+      "actual_first_tokenwise_bucket": "unknown",
+      "artifact_task_link": "unknown"
+    },
+    {
+      "case": "remove_unused_1024",
+      "runtime_load": "returned",
+      "generation": "returned",
+      "fxb_sha256": "77b82ed1db174c8fa7cd9876f4afff1b4261e8cf784b04129770ce8b4ea1b5d7",
+      "result_sha256": "5a3aa39f677ca24d8d1786e5271624cc8c824ad07bab5258df3986f487aec812",
+      "trace_sha256": "1bf292282e4bb75233cc4657cd28b0b8c640eb8d98f5c364b7bc777543dc1e33",
+      "trace_status": "official_profiler_file_present",
+      "request_npu": {
+        "status": "request_window_applied",
+        "tasks": 146,
+        "tokenwise_sizes": {
+          "1": 37,
+          "128": 37
+        },
+        "tokenwise_by_device": [
+          {
+            "input_size": 1,
+            "device_name": "ClusterId(npu2pe0-3)",
+            "tasks": 37
+          },
+          {
+            "input_size": 128,
+            "device_name": "ClusterId(npu2pe0-3)",
+            "tasks": 37
+          }
+        ],
+        "attention_tuples": [
+          {
+            "batch_size": 1,
+            "attention_size": 128,
+            "kv_cache_size": 0,
+            "device_name": "ClusterId(npu2pe0-3)",
+            "tasks": 36
+          },
+          {
+            "batch_size": 1,
+            "attention_size": 1024,
+            "kv_cache_size": 1023,
+            "device_name": "ClusterId(npu2pe0-3)",
+            "tasks": 36
+          }
+        ],
+        "devices": {
+          "ClusterId(npu2pe0-3)": 146
+        },
+        "window_unix_ns": [
+          1794093524824188340,
+          1794093524862767001
+        ],
+        "eligible_device_tasks": 146,
+        "outside_request_tasks": 0,
+        "invalid_device_metadata": 0
+      },
+      "actual_first_tokenwise_bucket": "unknown",
+      "artifact_task_link": "unknown"
+    },
+    {
+      "case": "remove_requested_1",
+      "runtime_load": "returned",
+      "generation": "returned",
+      "fxb_sha256": "d7a118b34307670595a34963e7c87b274eea220b3e9dd7516355bd0b1f11bdc8",
+      "result_sha256": "f03f5d625b0498feeca457cf33871e1a3982e927774b674c7cab0f9bcd02f108",
+      "trace_sha256": "f961cf5105b2352a151ab08cfa6e3ad4ff2d3cfe3d1db1663bae1d69990219f1",
+      "trace_status": "official_profiler_file_present",
+      "request_npu": {
+        "status": "request_window_applied",
+        "tasks": 146,
+        "tokenwise_sizes": {
+          "2": 37,
+          "128": 37
+        },
+        "tokenwise_by_device": [
+          {
+            "input_size": 2,
+            "device_name": "ClusterId(npu2pe0-3)",
+            "tasks": 37
+          },
+          {
+            "input_size": 128,
+            "device_name": "ClusterId(npu2pe0-3)",
+            "tasks": 37
+          }
+        ],
+        "attention_tuples": [
+          {
+            "batch_size": 1,
+            "attention_size": 128,
+            "kv_cache_size": 0,
+            "device_name": "ClusterId(npu2pe0-3)",
+            "tasks": 36
+          },
+          {
+            "batch_size": 1,
+            "attention_size": 1024,
+            "kv_cache_size": 1023,
+            "device_name": "ClusterId(npu2pe0-3)",
+            "tasks": 36
+          }
+        ],
+        "devices": {
+          "ClusterId(npu2pe0-3)": 146
+        },
+        "window_unix_ns": [
+          1794093535252472349,
+          1794093535292104256
+        ],
+        "eligible_device_tasks": 146,
+        "outside_request_tasks": 0,
+        "invalid_device_metadata": 0
+      },
+      "actual_first_tokenwise_bucket": "unknown",
+      "artifact_task_link": "unknown"
+    }
+  ],
+  "limitation": "Observed tokenwise task bucket sizes do not identify exact EDF files or private ranking."
+}

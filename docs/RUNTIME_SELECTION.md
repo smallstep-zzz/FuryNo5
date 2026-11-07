@@ -21,7 +21,7 @@ to compare every independently generated TCL implementation on each request.
 | FXB contains ahead-of-time compiled programs, with architecture/compiler/runtime compatibility and execution buckets | Documented [official FXB lifecycle](https://developer.furiosa.ai/v2026.4.0/en/furiosa_llm/fxb.html) |
 | Our Torch adapter calls the exact prepared Runnable registered by its custom operator | Local `aten_runtime` implementation; earlier small NPU tests |
 | Adding an FXB manifest kernel reference does not prove the model execution plan calls it | Earlier manifest-C experiment: explicit manifest lookup only; automatic LLM routing untested |
-| Native dispatch likely uses phase/bucket/shape/resource compatibility over prepared choices | Working hypothesis consistent with precompiled buckets; exact search/data structure unverified |
+| Native dispatch can promote to a larger tokenwise bucket when an exact entry is removed | Controlled SDK2026.4 Qwen3-8B manifest ablation and request-window NPU cycle traces; see below |
 | Native runtime chooses the globally fastest arbitrary TCL implementation automatically | **Not established**; do not rely on it |
 | One whole graph / one Runnable means one physically fused NPU kernel | **False inference**; compiler physical schedule remains unknown without evidence |
 | Internal caches, overlap and memory management determine observed speed | Plausible factors to measure, not established explanations for a specific slowdown |
@@ -126,10 +126,124 @@ These are counterfactual choices among existing measurements, **not new achieved
 whole-model speedups**. This uses the labels to pick winners and is not an independent
 test of the learned ranker. Seven groups lacked a baseline; one lacked both topologies.
 
+## Hardware batch validation, 2026-11-08
+
+User authorization resumed small experiments. These supersede the earlier
+offline-only status; historical replay numbers above remain historical replay.
+
+`tests/validate_selected_runtime.py` compiles three alternatives for BF16 gated
+MLP `[1,128]`, intermediate width 256, fusion8, `MeshKind.Single()`, CPU fallback
+disabled. The existing scheduler drains the bounded CPU compilation jobs before
+exclusive NPU measurement. All three alternatives passed the immutable numerical,
+intermediate, trace and statistical admission gates. Preparation plus candidate
+measurement took 20.11s, including compilation, not 20s of inference.
+
+The selected-region mean was 76.43→72.59µs (5.01% reduction, packed gate). We then
+loaded those exact bytes with the new default SDK loader and embedded them into a
+**complete two-block tied-weight synthetic model**, with static weight packing/H2D
+only at preparation. Two different dynamic inputs passed the double-accumulation
+oracle with explicit BF16 boundaries. This is not full pretrained-Qwen validation.
+The baseline, selected and three-program partitioned control each traced every
+stage in both blocks: **5 unique program artifacts, 10 traced invocations, 20 SDK
+task events, 0 uncovered graphs, 0 observed CPU routes within these collectors**.
+There is no 1:1 ATen-to-hardware-kernel mapping or physical fusion assertion.
+
+Final 30-block resident-input/completed-output measurements rotate case order;
+each pilot chooses a fixed repetition count targeting 40ms per block. They exclude
+compile/load/static packing/H2D/profiling/D2H and include Python dispatch and stream
+completion. Every case holds 192KiB of logical static weights; physical HBM is not
+measured by this experiment.
+
+| Complete small model | Mean latency | Timed model calls |
+|---|---:|---:|
+| Baseline |172.19µs|6390|
+| Packed selected plan |164.99µs|7200|
+| Three-program partitioned control |296.76µs|4020|
+
+The final whole-model improvement was 4.18%; a previous longer-block replay was
+3.58%. Both are below the 5% deployment threshold. The runner therefore reports
+**`retain_baseline`**, although numerical and execution checks passed. This is an
+observed mean comparison, not a global optimum or a significance claim. A region
+gain does not automatically authorize a whole-model replacement.
+
+Reproduction, from this checkout using the installed SDK interpreter and a
+compatible FXBEX checkout (the measured server adapter is
+`/root/TPLMachine/current/fxbex`):
+
+```bash
+PYTHONPATH=.:/root/TPLMachine/current python tests/validate_selected_runtime.py \
+  --output /root/TPLMachine/reports/selection-NEW
+# Reuse the exact current-scope prepared files without recompilation:
+PYTHONPATH=.:/root/TPLMachine/current python tests/validate_selected_runtime.py \
+  --prepared-run /root/TPLMachine/reports/selection-NEW/measurements \
+  --output /root/TPLMachine/reports/selection-RECHECK
+```
+
+Use an unoccupied NPU and new output directories. Runtime verifies current SDK and
+source scope; do not fake old scope to bypass stale-measurement rejection. For an
+SSH-independent run, use `python -m tplmachine.research.jobs start JOB -- COMMAND`,
+then `python -m tplmachine.research.jobs wait JOB`: kernel events, not LLM polling.
+Read `summary.json`; inspect only the first failure receipt when necessary.
+
+### Native dispatcher observation
+
+[Native probe](NATIVE_BUCKET_PROBE.md) ran genuine pinned Qwen3-8B weights through
+the official LLM engine with the original FXB and two isolated manifest-only
+ablations. All original EDF bytes were preserved. All three tiny generations
+returned. The official profiler produced 146 NPU task events inside each recorded
+generation window on `ClusterId(npu2pe0-3)` (native bundle's four-PE execution,
+distinct from the Torch fusion8 experiment).
+
+| Native manifest | Request-window Tokenwise task sizes | Result |
+|---|---|---|
+| Original |128×37, 1×37|returned|
+| Remove first_tokenwise size 1024 |128×37, 1×37|returned|
+| Remove first_tokenwise size 1 |128×37, 2×37|returned|
+
+Thus exact-entry-only dispatch is falsified in this configuration: removing size 1
+caused observed device tokenwise size 2. Merely deleting an unused 1024 entry did
+not change this tiny request. The trace fields include positive device cycles,
+NPU category, device ID and absolute span timestamps; host `Stream::launch` alone
+is excluded. All cases also recorded 36 attention tasks for `(1,128,0)` and 36 for
+`(1,1024,1023)`; these mean batch/attention/KV bucket labels, not EDF filenames.
+An 11-token prompt therefore did not simply use the smallest tokenwise size that
+fits its length. Scheduler policy/phase constraints also matter.
+
+**Hypothesis:** a compatible common larger bucket can be composed after the smaller
+one disappears. `FirstFitComposer::compose` is an observed host span name, not
+proof of its implementation. Exact EDF file/hash attribution, general tie-breaking
+and default profile-guided ranking remain unknown. The probe disabled
+profile-guided decode batching to avoid a startup sweep; it did not measure that
+optimizer or prove model-wide absence of CPU operations. Two forced output tokens
+test dispatch, not language quality. Native whole-generation times~38.6–39.6ms
+were profiled one-off observations, not clean latency benchmark labels.
+
+### Evidence and recovered runner failures
+
+- Small-model results: [summary](validation/runtime-selection-20261108/summary.json),
+  [sealed decision](validation/runtime-selection-20261108/decision.json),
+  [unprofiled blocks](validation/runtime-selection-20261108/repeated_blocks.json).
+- Native request-window counts and SHA256s:
+  [trace summary](validation/runtime-selection-20261108/native_bucket_trace_summary.json).
+- Durable remote raw traces, errors and receipts:
+  `/root/TPLMachine/reports/selected-runtime-20261108-{v2,v3,final}` and
+  `/root/TPLMachine/reports/native-bucket-20261108`.
+  Disposable modified FXBs stay under `/root/.cache/TCLMachine/native-bucket-20261108-v2`.
+- Initial import failed because `/root/FXBEX/fxbex/settings.py` on that server
+  lacked `npu_lock`, while the known compatible adapter in
+  `/root/TPLMachine/current/fxbex` supplies it. The test pins that adapter path;
+  this does not establish that the current GitHub FXBEX API lacks the function.
+- Initial ZIP preparation reused `ZipInfo` objects, and destination writes mutated
+  source offsets (`BadZipFile: Bad magic number for file header`). Copying each
+  `ZipInfo` fixes this. A real multi-member ZIP regression check now tests source
+  preservation, both ablations, trace filtering and offline re-summarization.
+
 ## Remaining boundaries
 
-- No new NPU experiments were resumed. New binding/trace integration has offline
-  tests; actual end-to-end selected-plan execution must still be validated on hardware.
+- New binding/trace integration is hardware-validated for the complete small model
+  above, including a multi-program path. Full pretrained-Qwen integration with this
+  selector, multi-turn/state handling and an independently measured deployment win
+  remain separate model-adapter acceptance work.
 - Native Furiosa-LLM automatic EDF/bucket selection has not been intercepted or replaced.
   Exporting a custom plan into its execution engine remains the separate FXB bridge task.
 - General arbitrary-region graph fusion, dynamic bucket routing, KV/state transitions,

@@ -1,0 +1,29 @@
+{
+  "schema": "tplmachine.measured-plan-selection.v1",
+  "query_id": "df1d8526a3751a526b578f657050ff12d469f427899224259040e29cff5c5a92",
+  "model": "local/two-block-gated-mlp",
+  "fixture_sha256": "20c18a569dd534dc8f7ebe87f3d905c34822c27c5a942cb363933ccb0da0da9c",
+  "input_binding_sha256": "c5b6e6fd6ee3cab06e72e6fe1aa6d2e13c5943eabbdec27b7f193124ff84077b",
+  "contract_sha256": "df1d8526a3751a526b578f657050ff12d469f427899224259040e29cff5c5a92",
+  "expected_environment_sha256": "b531d6ba9db6e999486bc81bcfec58fb4fa83ef9160ece737499e23bd12850e7",
+  "baseline_candidate_id": "98fb15cb17cbd72c6c0ab6d2",
+  "baseline_duration_ns": 76425.92599118943,
+  "selected_candidate_id": "3710ab7bdfa3c1ffd1107a87",
+  "selected_duration_ns": 72594.7383908046,
+  "selected_artifact_sha256": "f9a3a1b3b04e866d280090365d4d8e541c1e55eac66bc3182d1f2550fbb51be1",
+  "selected_execution_dag_sha256": "43e3e3d32bc72da5aa2a07ee215806f3d62e73c9dd53e3d29bef44cdf627275a",
+  "selected_metadata_sha256": "8f258a0e32068d209d879f20c390e1f8fd160a830c9ad85df1600c8826082226",
+  "selected_measurement_sha256": "498f105a3a40319b9fcb8efa33b8c705324d82d13209a3fd580cea985121acef",
+  "accepted_measurement_sha256": {
+    "c5fe77d64e432b16b5efc63b": "de375a9b979bd016b68da5219a8b9197fe47a67ea7643bff51b7e44d23472137",
+    "3710ab7bdfa3c1ffd1107a87": "498f105a3a40319b9fcb8efa33b8c705324d82d13209a3fd580cea985121acef",
+    "98fb15cb17cbd72c6c0ab6d2": "70e941d7cb81e3c36aab3625cd93d9c77fd75395c5035b623376214825ae8756"
+  },
+  "relative_latency_reduction": 0.05012942336906068,
+  "min_gain": 0.05,
+  "rejected": [],
+  "objective": "whole_layer_resident_inputs_to_completed_output_mean_ns",
+  "model_validation": "required",
+  "runtime_execution": "not_run",
+  "decision_sha256": "904cfbcbf247491dd67677d67122b9c542ca05bce7d841c1d8d26d9302df0bac"
+}
