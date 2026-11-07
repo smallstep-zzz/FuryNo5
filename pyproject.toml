@@ -16,4 +16,4 @@ dependencies = []
 tplmachine = "tplmachine.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["tplmachine*"]
+include = ["tplmachine*", "tclmachine*"]

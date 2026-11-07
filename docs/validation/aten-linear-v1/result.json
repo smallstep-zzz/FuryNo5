@@ -1,0 +1,51 @@
+{
+  "status": "passed",
+  "coverage": {
+    "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+    "expected_invocations": 1,
+    "observed_task_uid_groups": 1,
+    "npu_tasks": 2,
+    "unknown_graphs": 0,
+    "uid_metadata_missing": 0,
+    "event_uids": [
+      "0"
+    ],
+    "per_operator_mapping": "unavailable; graph-only evidence"
+  },
+  "cpu_routes": 0,
+  "numerical": "passed",
+  "repeats": 10,
+  "prepared": {
+    "schema": "tclmachine.prepared-aten.v1",
+    "nodes": [
+      {
+        "node": "linear",
+        "original_target": "aten.linear.default",
+        "prepared_target": "tclmachine.linear_1facb0e6b8fd4dfba92584fb243453d6.default",
+        "rule_id": "bf16_dense_linear_fused_bias_v1",
+        "shape": [
+          4,
+          6
+        ]
+      }
+    ],
+    "device": "furiosa:0",
+    "cpu_reference_registered": false,
+    "compilation": "completed",
+    "npu_execution": "not_run",
+    "numerical_vs_npu": "not_run",
+    "runtime_compilation": false,
+    "memory_preflight": {
+      "state_bytes": 108,
+      "budget_check": "below_64MiB_threshold"
+    },
+    "host_metadata_guards": [
+      {
+        "node": "_guards_fn",
+        "kind": "torch_export_input_metadata_guard",
+        "execution": "host_metadata_validation"
+      }
+    ],
+    "unique_prepared_contracts": 1
+  }
+}

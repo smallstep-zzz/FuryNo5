@@ -152,6 +152,11 @@ retained; pinned recipes support rebuilding data into a fresh campaign.
 
 Multi-model scheduling and cache policy: [shared queue](docs/SHARED_MODEL_QUEUE.md).
 
+New [ATen→TCL planning and opt-in PyTorch dispatch](docs/ATEN_RULES.md):
+`import tclmachine` exposes explicit `optimize(model, example_inputs=..., target='furiosa:0')`.
+The legacy `tplmachine` API remains available. Static BF16 mm is validated on RNGD;
+other generated candidates are not automatically executable or accepted as training labels.
+
 [2026-11-07 checkpoint and predictor comparison](docs/CHECKPOINT_RESULT_2026_11_07.md):
 collection paused at 38 complete and 4 partial models; 1,804 unique verified
 observations retained. Held-out selection regret decreased from 12.28% to 5.24%.
