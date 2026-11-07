@@ -1,0 +1,1386 @@
+{
+  "counts": {
+    "addmm_import": 2,
+    "numerical_mismatch": 2,
+    "normalization_import_or_capture": 2,
+    "trace_missing": 2
+  },
+  "selected": [
+    {
+      "query_id": "f81673c5a1e5c4d271e7130eb0fbbf7adcac9a127dc7fc0edc352b676e33f63a",
+      "leakage_group": "a4876c04dd0b992bce5adce07e641a76be546896b9539f3fafb4df0a3d87aec5",
+      "model": "EleutherAI/pythia-14m",
+      "split": "validation",
+      "structure": "decoder",
+      "contract": {
+        "family": "linear",
+        "attributes": {
+          "out_features": 128,
+          "bias": true
+        },
+        "inputs": [
+          {
+            "shape": [
+              2,
+              32,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              4096,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              128,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              128,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              2,
+              32,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              4096,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "alias": "detached independent fixture inputs; fresh output; source aliases not preserved",
+        "mutation": "none",
+        "state": "stateless",
+        "precision": {
+          "atol": 0.02,
+          "rtol": 0.02,
+          "allow_reduced_precision": true
+        },
+        "objective": "resident_inputs_to_completed_resident_outputs"
+      },
+      "fixture": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/EleutherAI--pythia-14m/fixture-00296.pt",
+      "fixture_sha256": "a223c66facef60d261aa41fc3714817a5e08ed6ceedcc5731c1f198757a2749b",
+      "source": {
+        "module": "gpt_neox.layers.5.attention.dense",
+        "class": "Linear",
+        "kind": "observed_module_forward",
+        "stage": "prefill",
+        "depth_bucket": 2,
+        "source_alias_pairs": []
+      },
+      "provenance": {
+        "repo": "EleutherAI/pythia-14m",
+        "split": "validation",
+        "structure": "decoder",
+        "loader": "causal",
+        "revision": "cf967c0a9a04383db6f7b1108d86b2962634b4ac",
+        "license": "apache-2.0",
+        "expected_download_bytes": 28143920,
+        "safetensors": true,
+        "backbone": "gpt_neox",
+        "related_checkpoints": "unknown",
+        "admission": "allowed",
+        "fixture_limit": 24,
+        "metadata_parameters": 14067712,
+        "requested_support": "real pretrained CPU activation extraction, then isolated primitive/typed-L2 NPU validation; not whole-model support",
+        "architecture_signature": "a4876c04dd0b992bce5adce07e641a76be546896b9539f3fafb4df0a3d87aec5",
+        "parameters": 14067712,
+        "weights_finetuned": false,
+        "library_versions": {
+          "torch": "2.10.0+cpu",
+          "transformers": "5.20.2",
+          "diffusers": "0.36.0",
+          "huggingface_hub": "1.33.0"
+        }
+      },
+      "input_generation": {
+        "kind": "seeded synthetic observed model activations",
+        "seed": 1937
+      },
+      "representation": {
+        "inputs": [
+          {
+            "shape": [
+              2,
+              32,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              4096,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              128,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              128,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              2,
+              32,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              4096,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "accumulation_dtype": "unknown unless decomposition explicitly casts"
+      },
+      "sampling_policy": "stratified reservoir across full forwards; early/middle/late, phase, size and dtype",
+      "novel_contract": false,
+      "repair_origin": {
+        "cause": "addmm_import",
+        "original_job": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-14m/prepared/0185092ec273a35eef21005c/job.json",
+        "old_failure": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-14m/prepared/0185092ec273a35eef21005c/failure.json"
+      }
+    },
+    {
+      "query_id": "08eaf74929b61e8d99bf530fae5871b286d1e11506d85aa36de263b8ada8a623",
+      "leakage_group": "a4876c04dd0b992bce5adce07e641a76be546896b9539f3fafb4df0a3d87aec5",
+      "model": "EleutherAI/pythia-14m",
+      "split": "validation",
+      "structure": "decoder",
+      "contract": {
+        "family": "linear",
+        "attributes": {
+          "out_features": 512,
+          "bias": true
+        },
+        "inputs": [
+          {
+            "shape": [
+              2,
+              1,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              128,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              512,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              128,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              512
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              2,
+              1,
+              512
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              512,
+              512,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "alias": "detached independent fixture inputs; fresh output; source aliases not preserved",
+        "mutation": "none",
+        "state": "stateless",
+        "precision": {
+          "atol": 0.02,
+          "rtol": 0.02,
+          "allow_reduced_precision": true
+        },
+        "objective": "resident_inputs_to_completed_resident_outputs"
+      },
+      "fixture": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/EleutherAI--pythia-14m/fixture-00329.pt",
+      "fixture_sha256": "d2298e969b973017a8856bf44a7b3752f439b1d9a60916ce360553901275ab0a",
+      "source": {
+        "module": "gpt_neox.layers.1.mlp.dense_h_to_4h",
+        "class": "Linear",
+        "kind": "observed_module_forward",
+        "stage": "decode",
+        "depth_bucket": 0,
+        "source_alias_pairs": []
+      },
+      "provenance": {
+        "repo": "EleutherAI/pythia-14m",
+        "split": "validation",
+        "structure": "decoder",
+        "loader": "causal",
+        "revision": "cf967c0a9a04383db6f7b1108d86b2962634b4ac",
+        "license": "apache-2.0",
+        "expected_download_bytes": 28143920,
+        "safetensors": true,
+        "backbone": "gpt_neox",
+        "related_checkpoints": "unknown",
+        "admission": "allowed",
+        "fixture_limit": 24,
+        "metadata_parameters": 14067712,
+        "requested_support": "real pretrained CPU activation extraction, then isolated primitive/typed-L2 NPU validation; not whole-model support",
+        "architecture_signature": "a4876c04dd0b992bce5adce07e641a76be546896b9539f3fafb4df0a3d87aec5",
+        "parameters": 14067712,
+        "weights_finetuned": false,
+        "library_versions": {
+          "torch": "2.10.0+cpu",
+          "transformers": "5.20.2",
+          "diffusers": "0.36.0",
+          "huggingface_hub": "1.33.0"
+        }
+      },
+      "input_generation": {
+        "kind": "seeded synthetic observed model activations",
+        "seed": 1937
+      },
+      "representation": {
+        "inputs": [
+          {
+            "shape": [
+              2,
+              1,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              128,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              512,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              128,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              512
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              2,
+              1,
+              512
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              512,
+              512,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "accumulation_dtype": "unknown unless decomposition explicitly casts"
+      },
+      "sampling_policy": "stratified reservoir across full forwards; early/middle/late, phase, size and dtype",
+      "novel_contract": true,
+      "repair_origin": {
+        "cause": "addmm_import",
+        "original_job": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-14m/prepared/08dfdc14f516479071878317/job.json",
+        "old_failure": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-14m/prepared/08dfdc14f516479071878317/failure.json"
+      }
+    },
+    {
+      "query_id": "b7ae538da0f6851da3305b72a68c98ec1ca17fc16612d7881a1cf7ddaa8b9132",
+      "leakage_group": "a4876c04dd0b992bce5adce07e641a76be546896b9539f3fafb4df0a3d87aec5",
+      "model": "EleutherAI/pythia-14m",
+      "split": "validation",
+      "structure": "decoder",
+      "contract": {
+        "family": "batched_matmul",
+        "attributes": {},
+        "inputs": [
+          {
+            "shape": [
+              2,
+              4,
+              1,
+              32
+            ],
+            "dtype": "float32",
+            "stride": [
+              128,
+              32,
+              32,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              2,
+              4,
+              32,
+              129
+            ],
+            "dtype": "float32",
+            "stride": [
+              16512,
+              4128,
+              1,
+              32
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              2,
+              4,
+              1,
+              129
+            ],
+            "dtype": "float32",
+            "stride": [
+              516,
+              129,
+              129,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "alias": "detached independent fixture inputs; fresh output; source aliases not preserved",
+        "mutation": "none",
+        "state": "stateless",
+        "precision": {
+          "atol": 0.02,
+          "rtol": 0.02,
+          "allow_reduced_precision": true
+        },
+        "objective": "resident_inputs_to_completed_resident_outputs"
+      },
+      "fixture": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/EleutherAI--pythia-14m/fixture-00196.pt",
+      "fixture_sha256": "95d9a4688d7309206d39730f2523176b0acebb763c6fd95c572e8dc70da9b26e",
+      "source": {
+        "module": "gpt_neox.layers.2.attention",
+        "kind": "observed_functional_matmul",
+        "stage": "decode",
+        "depth_bucket": 1,
+        "source_alias_pairs": []
+      },
+      "provenance": {
+        "repo": "EleutherAI/pythia-14m",
+        "split": "validation",
+        "structure": "decoder",
+        "loader": "causal",
+        "revision": "cf967c0a9a04383db6f7b1108d86b2962634b4ac",
+        "license": "apache-2.0",
+        "expected_download_bytes": 28143920,
+        "safetensors": true,
+        "backbone": "gpt_neox",
+        "related_checkpoints": "unknown",
+        "admission": "allowed",
+        "fixture_limit": 24,
+        "metadata_parameters": 14067712,
+        "requested_support": "real pretrained CPU activation extraction, then isolated primitive/typed-L2 NPU validation; not whole-model support",
+        "architecture_signature": "a4876c04dd0b992bce5adce07e641a76be546896b9539f3fafb4df0a3d87aec5",
+        "parameters": 14067712,
+        "weights_finetuned": false,
+        "library_versions": {
+          "torch": "2.10.0+cpu",
+          "transformers": "5.20.2",
+          "diffusers": "0.36.0",
+          "huggingface_hub": "1.33.0"
+        }
+      },
+      "input_generation": {
+        "kind": "seeded synthetic observed model activations",
+        "seed": 1937
+      },
+      "representation": {
+        "inputs": [
+          {
+            "shape": [
+              2,
+              4,
+              1,
+              32
+            ],
+            "dtype": "float32",
+            "stride": [
+              128,
+              32,
+              32,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              2,
+              4,
+              32,
+              129
+            ],
+            "dtype": "float32",
+            "stride": [
+              16512,
+              4128,
+              1,
+              32
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              2,
+              4,
+              1,
+              129
+            ],
+            "dtype": "float32",
+            "stride": [
+              516,
+              129,
+              129,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "accumulation_dtype": "unknown unless decomposition explicitly casts"
+      },
+      "sampling_policy": "stratified reservoir across full forwards; early/middle/late, phase, size and dtype",
+      "novel_contract": true,
+      "repair_origin": {
+        "cause": "numerical_mismatch",
+        "original_job": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-14m/prepared/107faf135545cce0711c1b87/job.json",
+        "old_failure": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-14m/prepared/107faf135545cce0711c1b87/failure.json"
+      }
+    },
+    {
+      "query_id": "801abeca9f2218ff7ec82cb9f0481e9467da63c5f7431a761e862810b3288cc3",
+      "leakage_group": "a4876c04dd0b992bce5adce07e641a76be546896b9539f3fafb4df0a3d87aec5",
+      "model": "EleutherAI/pythia-14m",
+      "split": "validation",
+      "structure": "decoder",
+      "contract": {
+        "family": "layer_norm",
+        "attributes": {
+          "eps": 1e-05,
+          "affine": true,
+          "normalized_shape": [
+            128
+          ]
+        },
+        "inputs": [
+          {
+            "shape": [
+              1,
+              1,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              128,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              1,
+              1,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              128,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "alias": "detached independent fixture inputs; fresh output; source aliases not preserved",
+        "mutation": "none",
+        "state": "stateless",
+        "precision": {
+          "atol": 0.02,
+          "rtol": 0.02,
+          "allow_reduced_precision": true
+        },
+        "objective": "resident_inputs_to_completed_resident_outputs"
+      },
+      "fixture": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/EleutherAI--pythia-14m/fixture-00277.pt",
+      "fixture_sha256": "202a57ec1bd44785151acae00d63b4db9ca0d833ae40fdbec49e6e35b1048228",
+      "source": {
+        "module": "gpt_neox.layers.2.post_attention_layernorm",
+        "class": "LayerNorm",
+        "kind": "observed_module_forward",
+        "stage": "decode",
+        "depth_bucket": 1,
+        "source_alias_pairs": []
+      },
+      "provenance": {
+        "repo": "EleutherAI/pythia-14m",
+        "split": "validation",
+        "structure": "decoder",
+        "loader": "causal",
+        "revision": "cf967c0a9a04383db6f7b1108d86b2962634b4ac",
+        "license": "apache-2.0",
+        "expected_download_bytes": 28143920,
+        "safetensors": true,
+        "backbone": "gpt_neox",
+        "related_checkpoints": "unknown",
+        "admission": "allowed",
+        "fixture_limit": 24,
+        "metadata_parameters": 14067712,
+        "requested_support": "real pretrained CPU activation extraction, then isolated primitive/typed-L2 NPU validation; not whole-model support",
+        "architecture_signature": "a4876c04dd0b992bce5adce07e641a76be546896b9539f3fafb4df0a3d87aec5",
+        "parameters": 14067712,
+        "weights_finetuned": false,
+        "library_versions": {
+          "torch": "2.10.0+cpu",
+          "transformers": "5.20.2",
+          "diffusers": "0.36.0",
+          "huggingface_hub": "1.33.0"
+        }
+      },
+      "input_generation": {
+        "kind": "seeded synthetic observed model activations",
+        "seed": 1937
+      },
+      "representation": {
+        "inputs": [
+          {
+            "shape": [
+              1,
+              1,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              128,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              1,
+              1,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              128,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "accumulation_dtype": "unknown unless decomposition explicitly casts"
+      },
+      "sampling_policy": "stratified reservoir across full forwards; early/middle/late, phase, size and dtype",
+      "novel_contract": false,
+      "repair_origin": {
+        "cause": "normalization_import_or_capture",
+        "original_job": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-14m/prepared/272a61677b6b27d4b345fb3a/job.json",
+        "old_failure": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-14m/prepared/272a61677b6b27d4b345fb3a/failure.json"
+      }
+    },
+    {
+      "query_id": "276b9a872178fc5270d0dd23bea8bfe27d6d9319d2a75f760ac985ac54772a7c",
+      "leakage_group": "a4876c04dd0b992bce5adce07e641a76be546896b9539f3fafb4df0a3d87aec5",
+      "model": "EleutherAI/pythia-14m",
+      "split": "validation",
+      "structure": "decoder",
+      "contract": {
+        "family": "layer_norm",
+        "attributes": {
+          "eps": 1e-05,
+          "affine": true,
+          "normalized_shape": [
+            128
+          ]
+        },
+        "inputs": [
+          {
+            "shape": [
+              2,
+              1,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              128,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              2,
+              1,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              128,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "alias": "detached independent fixture inputs; fresh output; source aliases not preserved",
+        "mutation": "none",
+        "state": "stateless",
+        "precision": {
+          "atol": 0.02,
+          "rtol": 0.02,
+          "allow_reduced_precision": true
+        },
+        "objective": "resident_inputs_to_completed_resident_outputs"
+      },
+      "fixture": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/EleutherAI--pythia-14m/fixture-00328.pt",
+      "fixture_sha256": "f3785451be47c55e49bb707e455292f27502fef0968374eb3a5bd19b49ce3f92",
+      "source": {
+        "module": "gpt_neox.layers.0.post_attention_layernorm",
+        "class": "LayerNorm",
+        "kind": "observed_module_forward",
+        "stage": "decode",
+        "depth_bucket": 0,
+        "source_alias_pairs": []
+      },
+      "provenance": {
+        "repo": "EleutherAI/pythia-14m",
+        "split": "validation",
+        "structure": "decoder",
+        "loader": "causal",
+        "revision": "cf967c0a9a04383db6f7b1108d86b2962634b4ac",
+        "license": "apache-2.0",
+        "expected_download_bytes": 28143920,
+        "safetensors": true,
+        "backbone": "gpt_neox",
+        "related_checkpoints": "unknown",
+        "admission": "allowed",
+        "fixture_limit": 24,
+        "metadata_parameters": 14067712,
+        "requested_support": "real pretrained CPU activation extraction, then isolated primitive/typed-L2 NPU validation; not whole-model support",
+        "architecture_signature": "a4876c04dd0b992bce5adce07e641a76be546896b9539f3fafb4df0a3d87aec5",
+        "parameters": 14067712,
+        "weights_finetuned": false,
+        "library_versions": {
+          "torch": "2.10.0+cpu",
+          "transformers": "5.20.2",
+          "diffusers": "0.36.0",
+          "huggingface_hub": "1.33.0"
+        }
+      },
+      "input_generation": {
+        "kind": "seeded synthetic observed model activations",
+        "seed": 1937
+      },
+      "representation": {
+        "inputs": [
+          {
+            "shape": [
+              2,
+              1,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              128,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              2,
+              1,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              128,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "accumulation_dtype": "unknown unless decomposition explicitly casts"
+      },
+      "sampling_policy": "stratified reservoir across full forwards; early/middle/late, phase, size and dtype",
+      "novel_contract": true,
+      "repair_origin": {
+        "cause": "normalization_import_or_capture",
+        "original_job": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-14m/prepared/2db5346c7f2d63ab6f7049d7/job.json",
+        "old_failure": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-14m/prepared/2db5346c7f2d63ab6f7049d7/failure.json"
+      }
+    },
+    {
+      "query_id": "6b38116dc2581a2272003cd86e19242468e986972bb6ae59703af2c02c99f562",
+      "leakage_group": "7180577cb7c05edd405eba9139c5c711670948d671c200716af20def2ddbc7cc",
+      "model": "EleutherAI/pythia-160m",
+      "split": "train",
+      "structure": "decoder",
+      "contract": {
+        "family": "batched_matmul",
+        "attributes": {},
+        "inputs": [
+          {
+            "shape": [
+              1,
+              12,
+              128,
+              64
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              98304,
+              8192,
+              64,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              1,
+              12,
+              64,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              98304,
+              8192,
+              1,
+              64
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              1,
+              12,
+              128,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              196608,
+              16384,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "alias": "detached independent fixture inputs; fresh output; source aliases not preserved",
+        "mutation": "none",
+        "state": "stateless",
+        "precision": {
+          "atol": 0.02,
+          "rtol": 0.02,
+          "allow_reduced_precision": true
+        },
+        "objective": "resident_inputs_to_completed_resident_outputs"
+      },
+      "fixture": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/EleutherAI--pythia-160m/fixture-00438.pt",
+      "fixture_sha256": "60c690d28247b54a61ae327d43d5e3fda4fb10c92c2bea45503fd9c0ca14e2f9",
+      "source": {
+        "module": "gpt_neox.layers.11.attention",
+        "kind": "observed_functional_matmul",
+        "stage": "prefill",
+        "depth_bucket": 2,
+        "source_alias_pairs": []
+      },
+      "provenance": {
+        "repo": "EleutherAI/pythia-160m",
+        "split": "train",
+        "structure": "decoder",
+        "loader": "causal",
+        "revision": "50f5173d932e8e61f858120bcb800b97af589f46",
+        "license": "apache-2.0",
+        "expected_download_bytes": 374998696,
+        "safetensors": true,
+        "backbone": "gpt_neox",
+        "related_checkpoints": "unknown",
+        "admission": "allowed",
+        "fixture_limit": 24,
+        "metadata_parameters": 212654688,
+        "requested_support": "real pretrained CPU activation extraction, then isolated primitive/typed-L2 NPU validation; not whole-model support",
+        "architecture_signature": "7180577cb7c05edd405eba9139c5c711670948d671c200716af20def2ddbc7cc",
+        "parameters": 162322944,
+        "weights_finetuned": false,
+        "library_versions": {
+          "torch": "2.10.0+cpu",
+          "transformers": "5.20.2",
+          "diffusers": "0.36.0",
+          "huggingface_hub": "1.33.0"
+        }
+      },
+      "input_generation": {
+        "kind": "seeded synthetic observed model activations",
+        "seed": 1937
+      },
+      "representation": {
+        "inputs": [
+          {
+            "shape": [
+              1,
+              12,
+              128,
+              64
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              98304,
+              8192,
+              64,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              1,
+              12,
+              64,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              98304,
+              8192,
+              1,
+              64
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              1,
+              12,
+              128,
+              128
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              196608,
+              16384,
+              128,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "accumulation_dtype": "unknown unless decomposition explicitly casts"
+      },
+      "sampling_policy": "stratified reservoir across full forwards; early/middle/late, phase, size and dtype",
+      "novel_contract": false,
+      "repair_origin": {
+        "cause": "trace_missing",
+        "original_job": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-160m/prepared/9cadcbc549fe172b675af31c/job.json",
+        "old_failure": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-160m/prepared/9cadcbc549fe172b675af31c/failure.json"
+      }
+    },
+    {
+      "query_id": "079268c0c80429cb601b07e087eb31a27dabbfcd644e12286a0be9e97c7257ad",
+      "leakage_group": "caab217666905eed1829654f31e934414bfb0efcbc44fdde89ade4ecb911b9e5",
+      "model": "EleutherAI/pythia-31m",
+      "split": "train",
+      "structure": "decoder",
+      "contract": {
+        "family": "batched_matmul",
+        "attributes": {},
+        "inputs": [
+          {
+            "shape": [
+              2,
+              8,
+              1,
+              32
+            ],
+            "dtype": "float32",
+            "stride": [
+              256,
+              32,
+              32,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              2,
+              8,
+              32,
+              129
+            ],
+            "dtype": "float32",
+            "stride": [
+              33024,
+              4128,
+              1,
+              32
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              2,
+              8,
+              1,
+              129
+            ],
+            "dtype": "float32",
+            "stride": [
+              1032,
+              129,
+              129,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "alias": "detached independent fixture inputs; fresh output; source aliases not preserved",
+        "mutation": "none",
+        "state": "stateless",
+        "precision": {
+          "atol": 0.02,
+          "rtol": 0.02,
+          "allow_reduced_precision": true
+        },
+        "objective": "resident_inputs_to_completed_resident_outputs"
+      },
+      "fixture": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/EleutherAI--pythia-31m/fixture-00198.pt",
+      "fixture_sha256": "f16e0b28d138ba52578e830e9cd0e8c15010c8d1cdd5613795ad3acc0ca2a242",
+      "source": {
+        "module": "gpt_neox.layers.5.attention",
+        "kind": "observed_functional_matmul",
+        "stage": "decode",
+        "depth_bucket": 2,
+        "source_alias_pairs": []
+      },
+      "provenance": {
+        "repo": "EleutherAI/pythia-31m",
+        "split": "train",
+        "structure": "decoder",
+        "loader": "causal",
+        "revision": "e556ace21b489575e94e9d50b6dad2fcc7419679",
+        "license": "apache-2.0",
+        "expected_download_bytes": 60997960,
+        "safetensors": true,
+        "backbone": "gpt_neox",
+        "related_checkpoints": "unknown",
+        "admission": "allowed",
+        "fixture_limit": 24,
+        "metadata_parameters": 30494720,
+        "requested_support": "real pretrained CPU activation extraction, then isolated primitive/typed-L2 NPU validation; not whole-model support",
+        "architecture_signature": "caab217666905eed1829654f31e934414bfb0efcbc44fdde89ade4ecb911b9e5",
+        "parameters": 30494720,
+        "weights_finetuned": false,
+        "library_versions": {
+          "torch": "2.10.0+cpu",
+          "transformers": "5.20.2",
+          "diffusers": "0.36.0",
+          "huggingface_hub": "1.33.0"
+        }
+      },
+      "input_generation": {
+        "kind": "seeded synthetic observed model activations",
+        "seed": 1937
+      },
+      "representation": {
+        "inputs": [
+          {
+            "shape": [
+              2,
+              8,
+              1,
+              32
+            ],
+            "dtype": "float32",
+            "stride": [
+              256,
+              32,
+              32,
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              2,
+              8,
+              32,
+              129
+            ],
+            "dtype": "float32",
+            "stride": [
+              33024,
+              4128,
+              1,
+              32
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              2,
+              8,
+              1,
+              129
+            ],
+            "dtype": "float32",
+            "stride": [
+              1032,
+              129,
+              129,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "accumulation_dtype": "unknown unless decomposition explicitly casts"
+      },
+      "sampling_policy": "stratified reservoir across full forwards; early/middle/late, phase, size and dtype",
+      "novel_contract": true,
+      "repair_origin": {
+        "cause": "numerical_mismatch",
+        "original_job": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-31m/prepared/1c2e65edabebe7a17e3416a4/job.json",
+        "old_failure": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-31m/prepared/1c2e65edabebe7a17e3416a4/failure.json"
+      }
+    },
+    {
+      "query_id": "d406d7267de0dae4d74c58b4aa937aa6b87e439dd6fef31ce9cc1ae834ee4d8c",
+      "leakage_group": "caab217666905eed1829654f31e934414bfb0efcbc44fdde89ade4ecb911b9e5",
+      "model": "EleutherAI/pythia-31m",
+      "split": "train",
+      "structure": "decoder",
+      "contract": {
+        "family": "layout_materialize",
+        "attributes": {},
+        "inputs": [
+          {
+            "shape": [
+              2,
+              32,
+              8,
+              32
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              8192,
+              32,
+              1024,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              2,
+              32,
+              8,
+              32
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              8192,
+              256,
+              32,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "alias": "detached independent fixture inputs; fresh output; source aliases not preserved",
+        "mutation": "none",
+        "state": "stateless",
+        "precision": {
+          "atol": 0.02,
+          "rtol": 0.02,
+          "allow_reduced_precision": true
+        },
+        "objective": "resident_inputs_to_completed_resident_outputs"
+      },
+      "fixture": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/EleutherAI--pythia-31m/fixture-00289.pt",
+      "fixture_sha256": "3078956e7f35d62afcae3ea2a14d1c7132bde7a4cd90f61901dbdf1ee72a0c44",
+      "source": {
+        "module": "gpt_neox.layers.1.attention",
+        "kind": "observed_functional_contiguous",
+        "stage": "prefill",
+        "depth_bucket": 0,
+        "source_alias_pairs": []
+      },
+      "provenance": {
+        "repo": "EleutherAI/pythia-31m",
+        "split": "train",
+        "structure": "decoder",
+        "loader": "causal",
+        "revision": "e556ace21b489575e94e9d50b6dad2fcc7419679",
+        "license": "apache-2.0",
+        "expected_download_bytes": 60997960,
+        "safetensors": true,
+        "backbone": "gpt_neox",
+        "related_checkpoints": "unknown",
+        "admission": "allowed",
+        "fixture_limit": 24,
+        "metadata_parameters": 30494720,
+        "requested_support": "real pretrained CPU activation extraction, then isolated primitive/typed-L2 NPU validation; not whole-model support",
+        "architecture_signature": "caab217666905eed1829654f31e934414bfb0efcbc44fdde89ade4ecb911b9e5",
+        "parameters": 30494720,
+        "weights_finetuned": false,
+        "library_versions": {
+          "torch": "2.10.0+cpu",
+          "transformers": "5.20.2",
+          "diffusers": "0.36.0",
+          "huggingface_hub": "1.33.0"
+        }
+      },
+      "input_generation": {
+        "kind": "seeded synthetic observed model activations",
+        "seed": 1937
+      },
+      "representation": {
+        "inputs": [
+          {
+            "shape": [
+              2,
+              32,
+              8,
+              32
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              8192,
+              32,
+              1024,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              2,
+              32,
+              8,
+              32
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              8192,
+              256,
+              32,
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "accumulation_dtype": "unknown unless decomposition explicitly casts"
+      },
+      "sampling_policy": "stratified reservoir across full forwards; early/middle/late, phase, size and dtype",
+      "novel_contract": true,
+      "repair_origin": {
+        "cause": "trace_missing",
+        "original_job": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-31m/prepared/25fd49cc91beab3685b3fa17/job.json",
+        "old_failure": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/EleutherAI--pythia-31m/prepared/25fd49cc91beab3685b3fa17/failure.json"
+      }
+    }
+  ],
+  "excluded": [],
+  "policy": "root cause first, distinct family/shape/dtype representatives; no LLM calls"
+}

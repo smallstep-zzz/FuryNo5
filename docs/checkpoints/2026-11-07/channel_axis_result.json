@@ -1,0 +1,23 @@
+{
+  "accepted": 2,
+  "failed": 0,
+  "selected": 2,
+  "npu_tasks": 4,
+  "cpu_routes": 0,
+  "unknown_graphs": 0,
+  "accepted_candidates": [
+    {
+      "model": "facebook/convnext-small-224",
+      "candidate_id": "f13f87786bd08fa1099d0a17",
+      "duration_ns": 63872.12333333334
+    },
+    {
+      "model": "facebook/convnextv2-atto-1k-224",
+      "candidate_id": "b5b63cd2464896c4334424ca",
+      "duration_ns": 72550.62609238453
+    }
+  ],
+  "failures": [],
+  "original_evidence_preserved": true,
+  "training_labels_mixed_with_previous_scope": false
+}

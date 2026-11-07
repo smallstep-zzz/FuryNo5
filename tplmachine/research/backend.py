@@ -7,11 +7,33 @@ from .rules import SchedulePlan,propose,build
 from .features import extract
 
 
+def precision_options(contract,plan,route):
+ strict=(any(v['dtype']=='float32' for v in contract['inputs']) or plan.decomposition
+         or route=='public_fp32_normalization_decomposition_v1')
+ return {'implicit_type_casting':False,'implicit_type_casting_all_activation':False} if strict else {}
+
+
+def profile_graph(execute,root,profiler,max_attempts=3):
+ from ..evidence import coverage
+ import shutil
+ root=Path(root);attempts=[]
+ for attempt in range(max_attempts):
+  path=root/f'attempt{attempt}_single_trace.json'
+  with profiler(str(path)):actual=execute()
+  events=read_json(path).get('traceEvents',[]);cov=coverage(events,1)
+  cpu=sum(e.get('name')=='run_by_cpu' for e in events)
+  attempts.append({'attempt':attempt,'coverage':cov,'cpu_routes':cpu})
+  if cpu or not cov['unknown_graphs']:break
+ shutil.copyfile(path,root/'trace.json')
+ write_json(root/'trace_attempts.json',{'attempts':attempts,'outside_timing':True})
+ return actual,events,cov
+
+
 def scope(protocol=None):
  from ..torch_backend import environment
  result=environment();result.pop('family',None)
  result.update(measurement_scope='resident_inputs_to_completed_resident_outputs',measurement_protocol_version=protocol or 'legacy-mean-b7',
-               source_closure={str(p.name):file_digest(p) for p in Path(__file__).parent.glob('*.py') if p.name in ('backend.py','rules.py','features.py','fixtures.py','collection_policy.py','l2_rules.py','l2_runtime.py')},
+               source_closure={str(p.name):file_digest(p) for p in Path(__file__).parent.glob('*.py') if p.name in ('backend.py','rules.py','features.py','fixtures.py','collection_policy.py','l2_rules.py','l2_runtime.py','lowering.py','tcl_linear.py')},
                isolation='CPU_compile_and_training_idle_window',profiling_enabled=False)
  return result
 
@@ -40,23 +62,26 @@ def compile_job(job):
  args=tuple(data['args']);model=build(fixture['contract'],plan).eval()
  with torch.no_grad():reference=model(*args)
  if not torch.allclose(reference.float(),data['reference'].float(),atol=.02,rtol=.02):raise InputError('candidate CPU semantics failed immutable oracle')
- original=torch.export.export(model,args,strict=False)
+ from .lowering import lower
+ original,exported,route=lower(model,args,fixture['contract'],plan)
  (root/'source_graph.py').write_text(original.graph_module.code)
- exported=original.run_decompositions();checked=normalize_metadata_assertions(exported)
+ checked=normalize_metadata_assertions(exported)
  (root/'compiler_input_graph.py').write_text(exported.graph_module.code)
  write_json(root/'graph.json',{'workload_contract':fixture['contract'],'transform_plan':asdict(plan),'nodes':[{'name':n.name,'op':n.op,'target':str(n.target),'inputs':[v.name for v in n.all_input_nodes],'tensor_meta':str(n.meta.get('val'))[:600]} for n in exported.graph.nodes], 'boundary':'explicit tensor inputs/constants; stateless result','source':fixture['source']})
  torch.export.save(original,root/'source_graph.pt2')
  import contextlib
- cache_dir=os.environ.get('TPL_COMPILER_CACHE')
- with (ft.config.context(cache_dir=cache_dir) if cache_dir else contextlib.nullcontext()),capture(root/'replay'):
-  compiled=ft.compiler.compile(exported,ft.config.CompilerConfig(tactic_hint=ft.config.TacticHintConfig.ForVisionModel))
+ from .bulk_paths import compiler_cache,replay_directory
+ cache_dir=compiler_cache()
+ with (ft.config.context(cache_dir=cache_dir) if cache_dir else contextlib.nullcontext()),capture(replay_directory(root)):
+  options=precision_options(fixture['contract'],plan,route)
+  compiled=ft.compiler.compile(exported,ft.config.CompilerConfig(tactic_hint=ft.config.TacticHintConfig.ForVisionModel,**options))
  (root/'candidate.runnable').write_bytes(bytes(compiled.serialize()));(root/'source').mkdir(exist_ok=True)
  features=extract(fixture['contract'],plan);features.update(export_ir_op_count=sum(n.op=='call_function' for n in exported.graph.nodes),artifact_bytes=(root/'candidate.runnable').stat().st_size)
  meta={'schema':'tplmachine.prepared.v2','candidate_id':job['candidate_id'],'query_id':fixture['query_id'],'workload':fixture,'plan':asdict(plan),
        'features':features,'artifact_sha256':file_digest(root/'candidate.runnable'),'fixture_sha256':fixture['fixture_sha256'],
        'input_binding_sha256':digest({'fixture':fixture['fixture_sha256'],'inputs':fixture['contract']['inputs'],'outputs':fixture['contract']['outputs']}),
        'compiler_call_s':time.monotonic()-start,'compile_pid':os.getpid(),'output':str(root),'checked_metadata':checked,
-       'cpu_oracle_passed':True,'npu_requested':False,'compiled_task_count':None,
+       'cpu_oracle_passed':True,'npu_requested':False,'compiled_task_count':None,'compatibility_route':route,'compiler_options':options,
        'representation':fixture.get('representation',{'inputs':fixture['contract']['inputs'],'outputs':fixture['contract']['outputs']}),'graph_links':graph_links(exported,'rule-composition',file_digest(root/'candidate.runnable'))}
  write_json(root/'prepare.json',meta);return meta
 
@@ -105,13 +130,13 @@ def measure_batch(request_path):
       from .l2_runtime import profile_execution
       device_actual,events,cov=profile_execution(execute,root,len(meta['execution_dag']),Profiler)
      else:
-      with Profiler(str(trace_path)):device_actual=execute()
-      events=read_json(trace_path).get('traceEvents',[]);cov=coverage(events,1)
+      device_actual,events,cov=profile_graph(execute,root,Profiler)
      d2h_start=time.monotonic();actual=device_actual.cpu();d2h_s=time.monotonic()-d2h_start
      cpu=sum(e.get('name')=='run_by_cpu' for e in events)
      tolerance=meta['workload']['contract'].get('precision',{'atol':.02,'rtol':.02})
      from .l2_rules import compare
      diagnostics={'final':compare(actual,original_data['reference'],tolerance),'intermediates':{}}
+     write_json(root/'numerical_diagnostics.json',diagnostics)
      exact=diagnostics['final']['passed']
      node_checks={}
      if meta.get('execution_dag') and len(meta['execution_dag'])>1:
@@ -188,6 +213,8 @@ def measure_batch(request_path):
    proof.update({name:file_digest(root/name) for name in meta.get('source_files',[])})
    proof.update({f'stage{i}_trace.json':file_digest(root/f'stage{i}_trace.json') for i in range(len(meta.get('execution_dag',[])))})
    proof.update({p.name:file_digest(p) for p in root.glob('attempt*_stage*_trace.json')})
+   proof.update({p.name:file_digest(p) for p in root.glob('attempt*_single_trace.json')})
+   if (root/'trace_attempts.json').exists():proof['trace_attempts.json']=file_digest(root/'trace_attempts.json')
    proof['numerical_diagnostics.json']=file_digest(root/'numerical_diagnostics.json')
    proof['execution_diagnostics.json']=file_digest(root/'execution_diagnostics.json')
    result={'schema':'tplmachine.observation.v2','status':'insufficient_repetitions' if insufficient else ('unstable' if unstable else 'measured'),'source':'hardware','candidate_id':meta['candidate_id'],'query_id':meta['query_id'],'group':meta['query_id'],

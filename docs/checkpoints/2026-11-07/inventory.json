@@ -1,0 +1,74 @@
+{
+  "time_unix": 1794061120.5827045,
+  "models_total": 65,
+  "models_completed": 38,
+  "models_remaining": 27,
+  "measured_models": 42,
+  "accepted_unique_records": 1804,
+  "training_scope_records": 1804,
+  "rejected_records": 3,
+  "exact_duplicates": 100,
+  "scope_counts": {
+    "b51d8370f3f74bd359bf8389da49ffd675c7f7d2dfb652a2e9f8ca885867b219": 1804
+  },
+  "failure_groups": {
+    "addmm_import": {
+      "count": 636,
+      "distinct_contract_plans": 370
+    },
+    "numerical_mismatch": {
+      "count": 56,
+      "distinct_contract_plans": 44
+    },
+    "normalization_import_or_capture": {
+      "count": 139,
+      "distinct_contract_plans": 76
+    },
+    "compile_or_CPU_oracle": {
+      "count": 36,
+      "distinct_contract_plans": 31
+    },
+    "tactic_lowering": {
+      "count": 4,
+      "distinct_contract_plans": 4
+    },
+    "trace_missing": {
+      "count": 160,
+      "distinct_contract_plans": 131
+    },
+    "candidate_changes_oracle": {
+      "count": 5,
+      "distinct_contract_plans": 5
+    },
+    "compiler_cache_abi": {
+      "count": 5,
+      "distinct_contract_plans": 3
+    },
+    "normalization_axis_capture": {
+      "count": 14,
+      "distinct_contract_plans": 14
+    }
+  },
+  "rejected": [
+    {
+      "path": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/google--vit-base-patch16-224-in21k/prepared/eca441b544f56a265f653dc6/measurement.json",
+      "reasons": [
+        "non_training_measurement_status"
+      ]
+    },
+    {
+      "path": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/google-bert--bert-base-uncased/prepared/0f208ed36786ae25ff3cc482/measurement.json",
+      "reasons": [
+        "non_training_measurement_status"
+      ]
+    },
+    {
+      "path": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/google-bert--bert-base-uncased/prepared/95891576a0000480974e1080/measurement.json",
+      "reasons": [
+        "non_training_measurement_status"
+      ]
+    }
+  ],
+  "raw_data_deleted": false,
+  "scope": "stateless extracted graph candidates; not whole-model NPU support"
+}

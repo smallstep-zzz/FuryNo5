@@ -144,3 +144,17 @@ representative replays before the original rejected cohort is retried.
 admitted repositories queued after the repaired-layer regression, with real
 checkpoint extraction, autonomous completion-event handoff and physical disk
 reserve/100 GB protection. Model count is a target, not a support claim.
+
+[Storage and regeneration policy](docs/STORAGE_LAYOUT.md): only reproducible bulk
+training tensors and temporary compiler/replay/HF caches use
+`/root/.cache/TCLMachine`. Reports, source snapshots and trained models remain
+retained; pinned recipes support rebuilding data into a fresh campaign.
+
+Multi-model scheduling and cache policy: [shared queue](docs/SHARED_MODEL_QUEUE.md).
+
+[2026-11-07 checkpoint and predictor comparison](docs/CHECKPOINT_RESULT_2026_11_07.md):
+collection paused at 38 complete and 4 partial models; 1,804 unique verified
+observations retained. Held-out selection regret decreased from 12.28% to 5.24%.
+This is predictor quality, not a whole-model throughput claim.
+[Checkpoint/repair/training runbook](docs/CHECKPOINT_TRAINING_RUNBOOK.md) explains
+root-cause deduplication, exact resumption and separate source/evidence scopes.

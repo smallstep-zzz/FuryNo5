@@ -36,3 +36,14 @@ class MultiprocessFixtureTest(unittest.TestCase):
     refs=list(pool.map(write_shared_tensor,[d]*6))
    self.assertEqual(len({r['sha256'] for r in refs}),1)
    self.assertEqual(len({r['path'] for r in refs}),1)
+
+class ImmutableDigestCacheTests(unittest.TestCase):
+ def test_unchanged_store_reuses_hash_but_validation_reads_fresh(self):
+  import torch
+  from unittest.mock import patch
+  from tplmachine.research import fixtures
+  with tempfile.TemporaryDirectory() as d:
+   fixtures.stored_digest.cache_clear();x=torch.ones(1024)
+   with patch.object(fixtures,'file_digest',wraps=fixtures.file_digest) as digest:
+    first=fixtures.store_tensor(x,d);second=fixtures.store_tensor(x,d);self.assertEqual(first,second);self.assertEqual(digest.call_count,1)
+    torch.save(torch.zeros(1024),first['path']);fixtures.store_tensor(x,d);self.assertEqual(digest.call_count,2)

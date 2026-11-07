@@ -23,7 +23,9 @@ def compile_job(job,fixture,data,plan,root):
  cache_root=Path(os.environ.get('TPL_L2_DATASET_ROOT',str(root)))
  save_fixture(runtime,data['reference'],root/'runtime_inputs.pt',cache_root,extras=data.get('extras'))
  values={f'i{i}':v for i,v in enumerate(runtime)};artifacts={};dag=[];sources=[];links=[];nodes=[];compiler_s=0
- with (ft.config.context(cache_dir=os.environ['TPL_COMPILER_CACHE']) if os.environ.get('TPL_COMPILER_CACHE') else contextlib.nullcontext()),capture(root/'replay'):
+ from .bulk_paths import compiler_cache,replay_directory
+ cache_dir=compiler_cache()
+ with (ft.config.context(cache_dir=cache_dir) if cache_dir else contextlib.nullcontext()),capture(replay_directory(root)):
   for index,(module,inputs,outputs) in enumerate(lowered['stages']):
    stage_args=tuple(values[n] for n in inputs)
    with torch.no_grad():out=module(*stage_args)

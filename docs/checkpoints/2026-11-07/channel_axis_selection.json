@@ -1,0 +1,393 @@
+{
+  "counts": {
+    "normalization_axis_capture": 2
+  },
+  "selected": [
+    {
+      "query_id": "2a82c5aeaa8069773988b4652132f080486ebb8f6f4494a65d24838871a3de93",
+      "leakage_group": "06d253f71a73f2db060af6ff4e20ccefe496b688e24514b001817c93efe24b02",
+      "model": "facebook/convnext-small-224",
+      "split": "train",
+      "structure": "cnn",
+      "contract": {
+        "family": "layer_norm",
+        "attributes": {
+          "eps": 1e-06,
+          "affine": true,
+          "normalized_shape": [
+            384
+          ],
+          "channel_axis": 1,
+          "normalized_axes": [
+            1
+          ]
+        },
+        "inputs": [
+          {
+            "shape": [
+              1,
+              384,
+              8,
+              8
+            ],
+            "dtype": "float32",
+            "stride": [
+              24576,
+              1,
+              3072,
+              384
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              384
+            ],
+            "dtype": "float32",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              384
+            ],
+            "dtype": "float32",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              1,
+              384,
+              8,
+              8
+            ],
+            "dtype": "float32",
+            "stride": [
+              24576,
+              1,
+              3072,
+              384
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "alias": "detached independent fixture inputs; fresh output; source aliases not preserved",
+        "mutation": "none",
+        "state": "stateless",
+        "precision": {
+          "atol": 0.02,
+          "rtol": 0.02,
+          "allow_reduced_precision": true
+        },
+        "objective": "resident_inputs_to_completed_resident_outputs"
+      },
+      "fixture": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/facebook--convnext-small-224/fixture-00021.pt",
+      "fixture_sha256": "13059fd89df4833ff41b6e5daaf218c2557b39a15c4272692b1fd6f2b918c107",
+      "source": {
+        "module": "encoder.stages.3.downsampling_layer.0",
+        "class": "ConvNextLayerNorm",
+        "kind": "observed_module_forward",
+        "stage": "vision",
+        "depth_bucket": 2,
+        "source_alias_pairs": []
+      },
+      "provenance": {
+        "repo": "facebook/convnext-small-224",
+        "split": "train",
+        "structure": "cnn",
+        "loader": "vision",
+        "revision": "e0df91dcc78dbc0f56be8fbecff706128aee7c28",
+        "license": "apache-2.0",
+        "expected_download_bytes": 200935760,
+        "safetensors": true,
+        "backbone": "convnext",
+        "related_checkpoints": "unknown",
+        "admission": "allowed",
+        "fixture_limit": 24,
+        "metadata_parameters": 50223688,
+        "requested_support": "real pretrained CPU activation extraction, then isolated primitive/typed-L2 NPU validation; not whole-model support",
+        "cpu_threads": 4,
+        "architecture_signature": "06d253f71a73f2db060af6ff4e20ccefe496b688e24514b001817c93efe24b02",
+        "parameters": 49454688,
+        "weights_finetuned": false,
+        "library_versions": {
+          "torch": "2.10.0+cpu",
+          "transformers": "5.20.2",
+          "diffusers": "0.36.0",
+          "huggingface_hub": "1.33.0"
+        }
+      },
+      "input_generation": {
+        "kind": "seeded synthetic observed model activations",
+        "seed": 1937
+      },
+      "representation": {
+        "inputs": [
+          {
+            "shape": [
+              1,
+              384,
+              8,
+              8
+            ],
+            "dtype": "float32",
+            "stride": [
+              24576,
+              1,
+              3072,
+              384
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              384
+            ],
+            "dtype": "float32",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              384
+            ],
+            "dtype": "float32",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              1,
+              384,
+              8,
+              8
+            ],
+            "dtype": "float32",
+            "stride": [
+              24576,
+              1,
+              3072,
+              384
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "accumulation_dtype": "unknown unless decomposition explicitly casts"
+      },
+      "sampling_policy": "stratified reservoir across full forwards; early/middle/late, phase, size and dtype",
+      "novel_contract": true,
+      "repair_origin": {
+        "cause": "normalization_axis_capture",
+        "original_job": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/facebook--convnext-small-224/prepared/7bdb65dd87ad342e4f234aaa/job.json",
+        "old_failure": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/facebook--convnext-small-224/prepared/7bdb65dd87ad342e4f234aaa/failure.json"
+      }
+    },
+    {
+      "query_id": "ade34d47e81d9d7d40db734d856ca4a0f9044718b3e8b838f22cce9a1af10685",
+      "leakage_group": "15c616963f756b789cc637b395c89855e1dfa59ba65ec0b03641d681b9303c55",
+      "model": "facebook/convnextv2-atto-1k-224",
+      "split": "train",
+      "structure": "cnn",
+      "contract": {
+        "family": "layer_norm",
+        "attributes": {
+          "eps": 1e-06,
+          "affine": true,
+          "normalized_shape": [
+            40
+          ],
+          "channel_axis": 1,
+          "normalized_axes": [
+            1
+          ]
+        },
+        "inputs": [
+          {
+            "shape": [
+              1,
+              40,
+              56,
+              56
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              125440,
+              1,
+              2240,
+              40
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              40
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              40
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              1,
+              40,
+              56,
+              56
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              125440,
+              1,
+              2240,
+              40
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "alias": "detached independent fixture inputs; fresh output; source aliases not preserved",
+        "mutation": "none",
+        "state": "stateless",
+        "precision": {
+          "atol": 0.02,
+          "rtol": 0.02,
+          "allow_reduced_precision": true
+        },
+        "objective": "resident_inputs_to_completed_resident_outputs"
+      },
+      "fixture": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/facebook--convnextv2-atto-1k-224/fixture-00097.pt",
+      "fixture_sha256": "a6d7ec210c127b27f2e590427726ad525521a6dd667940999dec0da7c9324a4e",
+      "source": {
+        "module": "encoder.stages.1.downsampling_layer.0",
+        "class": "ConvNextV2LayerNorm",
+        "kind": "observed_module_forward",
+        "stage": "vision",
+        "depth_bucket": 0,
+        "source_alias_pairs": []
+      },
+      "provenance": {
+        "repo": "facebook/convnextv2-atto-1k-224",
+        "split": "train",
+        "structure": "cnn",
+        "loader": "vision",
+        "revision": "c7eab08296c3bca2631738322afc3d05373acc8f",
+        "license": "apache-2.0",
+        "expected_download_bytes": 14850040,
+        "safetensors": true,
+        "backbone": "convnextv2",
+        "related_checkpoints": "unknown",
+        "admission": "allowed",
+        "fixture_limit": 24,
+        "metadata_parameters": 3708400,
+        "requested_support": "real pretrained CPU activation extraction, then isolated primitive/typed-L2 NPU validation; not whole-model support",
+        "cpu_threads": 4,
+        "architecture_signature": "15c616963f756b789cc637b395c89855e1dfa59ba65ec0b03641d681b9303c55",
+        "parameters": 3387400,
+        "weights_finetuned": false,
+        "library_versions": {
+          "torch": "2.10.0+cpu",
+          "transformers": "5.20.2",
+          "diffusers": "0.36.0",
+          "huggingface_hub": "1.33.0"
+        }
+      },
+      "input_generation": {
+        "kind": "seeded synthetic observed model activations",
+        "seed": 1937
+      },
+      "representation": {
+        "inputs": [
+          {
+            "shape": [
+              1,
+              40,
+              56,
+              56
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              125440,
+              1,
+              2240,
+              40
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              40
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          },
+          {
+            "shape": [
+              40
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "outputs": [
+          {
+            "shape": [
+              1,
+              40,
+              56,
+              56
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              125440,
+              1,
+              2240,
+              40
+            ],
+            "storage_offset": 0
+          }
+        ],
+        "accumulation_dtype": "unknown unless decomposition explicitly casts"
+      },
+      "sampling_policy": "stratified reservoir across full forwards; early/middle/late, phase, size and dtype",
+      "novel_contract": true,
+      "repair_origin": {
+        "cause": "normalization_axis_capture",
+        "original_job": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/facebook--convnextv2-atto-1k-224/prepared/2e68256d10a333337629cdcf/job.json",
+        "old_failure": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/measurements/facebook--convnextv2-atto-1k-224/prepared/2e68256d10a333337629cdcf/failure.json"
+      }
+    }
+  ],
+  "excluded": [],
+  "policy": "root cause first, distinct family/shape/dtype representatives; no LLM calls"
+}

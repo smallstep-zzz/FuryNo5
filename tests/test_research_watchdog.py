@@ -5,10 +5,11 @@ from tplmachine.io import write_json
 from tplmachine.research.watchdog import cpu_budget,memory_budget,device_batch,device_health
 
 class WatchdogTests(unittest.TestCase):
- def test_cpu_reservations_stay_under_ninety_percent(self):
+ def test_user_requested_compiler_limits_respect_worker_affinity(self):
   for cores in (1,8,30,80,128):
    b=cpu_budget(cores)
-   self.assertLessEqual(b['compile_workers']*(b['compile_threads']+b['torch_threads']),max(2,int(cores*.9)))
+   self.assertEqual(b['compile_workers'],min(4,max(1,cores//2)))
+   self.assertEqual(b['compile_threads'],5)
   self.assertEqual(cpu_budget(128)['cpu_total'],115)
  def test_memory_respects_container_limit(self):
   data={'/proc/meminfo':'MemTotal: 16777216 kB\nMemAvailable: 12582912 kB\n','/sys/fs/cgroup/memory.max':str(8*1024**3),'/sys/fs/cgroup/memory.current':str(6*1024**3)}
@@ -52,6 +53,6 @@ class StorageTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp)/'data';root.mkdir();(root/'fixture').write_bytes(b'abc');(root/'alias').symlink_to(root/'fixture')
    self.assertEqual(usage(root)['logical_file_bytes'],3)
-   with patch('tplmachine.research.storage.LIMIT_BYTES',10),patch('tplmachine.research.storage.RESERVE_BYTES',2):
+   with patch('tplmachine.research.storage.LIMIT_BYTES',10),patch('tplmachine.research.storage.RESERVE_BYTES',2),patch('tplmachine.research.storage.subprocess.check_output',side_effect=OSError('test exact scanner fallback')):
     self.assertEqual(admit(root,5)['limit_bytes'],10)
     with self.assertRaises(ValueError):admit(root,6)

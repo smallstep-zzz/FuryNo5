@@ -1,0 +1,601 @@
+{
+  "root": "/root/.cache/tplmachine-collections/expanded-20261107-v2",
+  "models": [
+    {
+      "model": "google-bert/bert-base-uncased",
+      "revision": "86b5e0934494bd15c9632b12f734a8a67f723594",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google-bert--bert-base-uncased"
+    },
+    {
+      "model": "google-bert/bert-base-cased",
+      "revision": "cd5ef92a9fb2f889e972770a36d4ed042daf221e",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google-bert--bert-base-cased"
+    },
+    {
+      "model": "microsoft/deberta-v3-small",
+      "revision": "a36c739020e01763fe789b4b85e2df55d6180012",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/microsoft--deberta-v3-small"
+    },
+    {
+      "model": "albert/albert-large-v2",
+      "revision": "dfed3a5ef4499fb3351c4ebbcf487375d1e942c8",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/albert--albert-large-v2"
+    },
+    {
+      "model": "FacebookAI/xlm-roberta-base",
+      "revision": "e73636d4f797dec63c3081bb6ed5c7b0bb3f2089",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/FacebookAI--xlm-roberta-base"
+    },
+    {
+      "model": "Qwen/Qwen2-0.5B",
+      "revision": "91d2aff3f957f99e4c74c962f2f408dcc88a18d8",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/Qwen--Qwen2-0.5B"
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM-135M",
+      "revision": "1d461723eec654e65efdc40cf49301c89c0c92f4",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/HuggingFaceTB--SmolLM-135M"
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM-360M",
+      "revision": "59f7ef243ee09a72cbc14cb054393a3e3b771d41",
+      "split": "validation",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/HuggingFaceTB--SmolLM-360M"
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM2-360M",
+      "revision": "f8027fd0eaeea54caa13c31d31b9fdc459c38b49",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/HuggingFaceTB--SmolLM2-360M"
+    },
+    {
+      "model": "EleutherAI/pythia-14m",
+      "revision": "cf967c0a9a04383db6f7b1108d86b2962634b4ac",
+      "split": "validation",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/EleutherAI--pythia-14m"
+    },
+    {
+      "model": "EleutherAI/pythia-31m",
+      "revision": "e556ace21b489575e94e9d50b6dad2fcc7419679",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/EleutherAI--pythia-31m"
+    },
+    {
+      "model": "EleutherAI/pythia-160m",
+      "revision": "50f5173d932e8e61f858120bcb800b97af589f46",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/EleutherAI--pythia-160m"
+    },
+    {
+      "model": "google-t5/t5-base",
+      "revision": "a9723ea7f1b39c1eae772870f3b547bf6ef7e6c1",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google-t5--t5-base"
+    },
+    {
+      "model": "google/flan-t5-base",
+      "revision": "7bcac572ce56db69c1ea7c8af255c5d7c9672fc2",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google--flan-t5-base"
+    },
+    {
+      "model": "google/mt5-small",
+      "revision": "73fb5dbe4756edadc8fbe8c769b0a109493acf7a",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google--mt5-small"
+    },
+    {
+      "model": "google/t5-v1_1-small",
+      "revision": "8a88af75516269158a3aa488d1abdfd3d5e4ee49",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google--t5-v1_1-small"
+    },
+    {
+      "model": "google/t5-efficient-tiny",
+      "revision": "3441d7e8bf3f89841f366d39452b95200416e4a9",
+      "split": "validation",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google--t5-efficient-tiny"
+    },
+    {
+      "model": "google/t5-efficient-mini",
+      "revision": "af3816c2dbd386f7786f7757c536f0314084ff8b",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google--t5-efficient-mini"
+    },
+    {
+      "model": "microsoft/resnet-152",
+      "revision": "189229b1590873cc46c03813abc7d0a7cb8f02b2",
+      "split": "validation",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/microsoft--resnet-152"
+    },
+    {
+      "model": "facebook/convnext-small-224",
+      "revision": "e0df91dcc78dbc0f56be8fbecff706128aee7c28",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/facebook--convnext-small-224"
+    },
+    {
+      "model": "facebook/convnext-base-224",
+      "revision": "8550c1da008c99b90c9c42f1d4e1cb650d7a8c05",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/facebook--convnext-base-224"
+    },
+    {
+      "model": "facebook/convnextv2-atto-1k-224",
+      "revision": "c7eab08296c3bca2631738322afc3d05373acc8f",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/facebook--convnextv2-atto-1k-224"
+    },
+    {
+      "model": "facebook/convnextv2-femto-1k-224",
+      "revision": "05179f87f208539e5e3632c5742b06cb99f5fb63",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/facebook--convnextv2-femto-1k-224"
+    },
+    {
+      "model": "google/vit-base-patch16-224-in21k",
+      "revision": "b4569560a39a0f1af58e3ddaf17facf20ab919b0",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google--vit-base-patch16-224-in21k"
+    },
+    {
+      "model": "facebook/deit-small-patch16-224",
+      "revision": "164deee347853469b97442b3817f22eece80c7e3",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/facebook--deit-small-patch16-224"
+    },
+    {
+      "model": "microsoft/swin-small-patch4-window7-224",
+      "revision": "1e8f54cc3d19ded9cda11db863080c79b1096289",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/microsoft--swin-small-patch4-window7-224"
+    },
+    {
+      "model": "microsoft/beit-base-patch16-224",
+      "revision": "f02e8f77db4703e3fbd3766e3375a4619c5a4863",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/microsoft--beit-base-patch16-224"
+    },
+    {
+      "model": "openai/whisper-base",
+      "revision": "e37978b90ca9030d5170a5c07aadb050351a65bb",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/openai--whisper-base"
+    },
+    {
+      "model": "openai/whisper-small",
+      "revision": "973afd24965f72e36ca33b3055d56a652f456b4d",
+      "split": "validation",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/openai--whisper-small"
+    },
+    {
+      "model": "openai/whisper-tiny.en",
+      "revision": "87c7102498dcde7456f24cfd30239ca606ed9063",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/openai--whisper-tiny.en"
+    },
+    {
+      "model": "openai/whisper-base.en",
+      "revision": "911407f4214e0e1d82085af863093ec0b66f9cd6",
+      "split": "validation",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/openai--whisper-base.en"
+    },
+    {
+      "model": "madebyollin/taesdxl",
+      "revision": "b20258aaef75ef61e659c1e0f14f251cf0ad153e",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/madebyollin--taesdxl"
+    },
+    {
+      "model": "madebyollin/taef1",
+      "revision": "b1b2d00e9e440cfbf3dedb34266864da86016ceb",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/madebyollin--taef1"
+    },
+    {
+      "model": "madebyollin/taesd3",
+      "revision": "d58dcaccd2b36fcb7a6b9e93c1cc507acab5a778",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/madebyollin--taesd3"
+    },
+    {
+      "model": "google-bert/bert-base-chinese",
+      "revision": "8f23c25b06e129b6c986331a13d8d025a92cf0ea",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google-bert--bert-base-chinese"
+    },
+    {
+      "model": "google-bert/bert-base-multilingual-cased",
+      "revision": "3f076fdb1ab68d5b2880cb87a0886f315b8146f8",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google-bert--bert-base-multilingual-cased"
+    },
+    {
+      "model": "google-bert/bert-base-multilingual-uncased",
+      "revision": "7cbf9a625e29989f6b9c6c2fa68234c304f7e38f",
+      "split": "validation",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google-bert--bert-base-multilingual-uncased"
+    },
+    {
+      "model": "google-bert/bert-large-uncased",
+      "revision": "6da4b6a26a1877e173fca3225479512db81a5e5b",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google-bert--bert-large-uncased"
+    },
+    {
+      "model": "google-bert/bert-large-cased",
+      "revision": "06fa25dc1b6e034e91607fd67c247051ccaeff65",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google-bert--bert-large-cased"
+    },
+    {
+      "model": "distilbert/distilbert-base-cased",
+      "revision": "6ea81172465e8b0ad3fddeed32b986cdcdcffcf0",
+      "split": "train",
+      "complete": true,
+      "remaining_candidates": 0,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/distilbert--distilbert-base-cased"
+    },
+    {
+      "model": "distilbert/distilbert-base-multilingual-cased",
+      "revision": "45c032ab32cc946ad88a166f7cb282f58c753c2e",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/distilbert--distilbert-base-multilingual-cased"
+    },
+    {
+      "model": "distilbert/distilroberta-base",
+      "revision": "fb53ab8802853c8e4fbdbcd0529f21fc6f459b2b",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": true,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/distilbert--distilroberta-base"
+    },
+    {
+      "model": "FacebookAI/roberta-large",
+      "revision": "722cf37b1afa9454edce342e7895e588b6ff1d59",
+      "split": "validation",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/FacebookAI--roberta-large"
+    },
+    {
+      "model": "google/electra-base-discriminator",
+      "revision": "1ae76a97c7e84a4e640876a07453fccd636f0667",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google--electra-base-discriminator"
+    },
+    {
+      "model": "google/electra-large-discriminator",
+      "revision": "c13c3df7efadc2162f42588bd28eb4e187d602a5",
+      "split": "validation",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google--electra-large-discriminator"
+    },
+    {
+      "model": "google/electra-small-generator",
+      "revision": "0dbbbf928f000ba9d2be7eb769dee35e8d9d6e39",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google--electra-small-generator"
+    },
+    {
+      "model": "microsoft/deberta-base",
+      "revision": "0d1b43ccf21b5acd9f4e5f7b077fa698f05cf195",
+      "split": "validation",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/microsoft--deberta-base"
+    },
+    {
+      "model": "microsoft/deberta-v3-base",
+      "revision": "8ccc9b6f36199bec6961081d44eb72fb3f7353f3",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/microsoft--deberta-v3-base"
+    },
+    {
+      "model": "microsoft/deberta-v3-xsmall",
+      "revision": "4b419818330868dff6a60ad3e6b1c730f8b8c0c6",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/microsoft--deberta-v3-xsmall"
+    },
+    {
+      "model": "albert/albert-xlarge-v2",
+      "revision": "4fd2c2aa9aeb305f87704a7e595be7bfffa3db88",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/albert--albert-xlarge-v2"
+    },
+    {
+      "model": "albert/albert-xxlarge-v2",
+      "revision": "97d3e58863d3a41dc581882f73b34d110b18f1f8",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/albert--albert-xxlarge-v2"
+    },
+    {
+      "model": "google/mobilebert-uncased",
+      "revision": "1f90a6c24c7879273a291d34a849033eba2dbc0f",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google--mobilebert-uncased"
+    },
+    {
+      "model": "allenai/longformer-base-4096",
+      "revision": "301e6a42cb0d9976a6d6a26a079fef81c18aa895",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/allenai--longformer-base-4096"
+    },
+    {
+      "model": "google/bigbird-roberta-base",
+      "revision": "5a145f7852cba9bd431386a58137bf8a29903b90",
+      "split": "validation",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google--bigbird-roberta-base"
+    },
+    {
+      "model": "EleutherAI/pythia-410m",
+      "revision": "9879c9b5f8bea9051dcb0e68dff21493d67e9d4f",
+      "split": "validation",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/EleutherAI--pythia-410m"
+    },
+    {
+      "model": "distilbert/distilgpt2",
+      "revision": "2290a62682d06624634c1f46a6ad5be0f47f38aa",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/distilbert--distilgpt2"
+    },
+    {
+      "model": "facebook/convnext-base-384",
+      "revision": "cce36a3ef598ddd35defaa3df493f38bc3378d9f",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/facebook--convnext-base-384"
+    },
+    {
+      "model": "facebook/convnext-large-224",
+      "revision": "df923d5beb3ec9c0939e094167d0ecb1b7f20e20",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/facebook--convnext-large-224"
+    },
+    {
+      "model": "facebook/convnextv2-pico-1k-224",
+      "revision": "90108c4fef94384bf77e904a4906f72ad6413c86",
+      "split": "validation",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/facebook--convnextv2-pico-1k-224"
+    },
+    {
+      "model": "facebook/convnextv2-nano-1k-224",
+      "revision": "5fd38629f57580835f733e36a7da810d5c8df9ec",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/facebook--convnextv2-nano-1k-224"
+    },
+    {
+      "model": "facebook/convnextv2-tiny-1k-224",
+      "revision": "f4db009e63145e02b3c075aa64d90ce41bcca4b1",
+      "split": "validation",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/facebook--convnextv2-tiny-1k-224"
+    },
+    {
+      "model": "facebook/convnextv2-base-1k-224",
+      "revision": "90fcd1da94cc5ffabf88b0f8aee31b0893b94501",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/facebook--convnextv2-base-1k-224"
+    },
+    {
+      "model": "google/vit-base-patch16-224",
+      "revision": "3f49326eb077187dfe1c2a2bb15fbd74e6ab91e3",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google--vit-base-patch16-224"
+    },
+    {
+      "model": "google/vit-base-patch32-224-in21k",
+      "revision": "98cb6f7099d372694c8547bf7002289b36857dc7",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/google--vit-base-patch32-224-in21k"
+    },
+    {
+      "model": "facebook/deit-base-patch16-224",
+      "revision": "fb2c78a54a5637dec350432794f7b93e31f910c9",
+      "split": "train",
+      "complete": false,
+      "remaining_candidates": null,
+      "extraction_retained": false,
+      "checkpoint": "/root/.cache/tplmachine-collections/expanded-20261107-v2/dataset/models/facebook--deit-base-patch16-224"
+    }
+  ],
+  "resume": [
+    "python",
+    "-m",
+    "tplmachine.research.diverse_collection",
+    "run",
+    "/root/.cache/tplmachine-collections/expanded-20261107-v2",
+    "--no-deadline"
+  ],
+  "requires_explicit_stop_removal": true,
+  "completed_measurements_reused_by_hash": true,
+  "unrelated_followup_stays_stopped": true
+}

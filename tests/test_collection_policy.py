@@ -42,7 +42,7 @@ class FixtureTests(unittest.TestCase):
   from tplmachine.research.collection_cache import ModelCache
   with tempfile.TemporaryDirectory() as tmp:
    c=ModelCache(tmp)
-   with patch('tplmachine.research.collection_cache.subprocess.check_output',return_value='dataset/something\n'):
+   with patch('tplmachine.research.collection_cache.subprocess.check_output',return_value='dataset/something\n'),patch('tplmachine.research.collection_cache.shutil.disk_usage',return_value=type('Disk',(),{'total':100,'used':95,'free':5})()):
     with self.assertRaises(ValueError):c.cleanup('test')
 
 class Conv1dTests(unittest.TestCase):

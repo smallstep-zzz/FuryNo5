@@ -55,13 +55,13 @@ def load_model(item,cache):
  return model.eval()
 
 
-def extract(item,root,cache,limit=None):
+def extract(item,root,cache,limit=None,*,model_override=None,input_builder=None):
  import torch
  from torch.overrides import TorchFunctionMode
  root=Path(root);out=root/'dataset/models'/item['repo'].replace('/','--');out.mkdir(parents=True,exist_ok=True)
  from .watchdog import cpu_budget
  limit=limit if limit is not None else item.get('fixture_limit',72)
- torch.set_num_threads(cpu_budget()['cpu_total']);model=load_model(item,cache);torch.manual_seed(1937)
+ torch.set_num_threads(min(cpu_budget()['cpu_total'],item.get('cpu_threads',cpu_budget()['cpu_total'])));model=load_model(item,cache) if model_override is None else model_override;torch.manual_seed(1937)
  modules=list(model.named_modules());positions={name:i for i,(name,m) in enumerate(modules)}
  architecture={k:v for k,v in dict(model.config.to_dict() if hasattr(model.config,'to_dict') else model.config).items() if k not in ('_name_or_path','name_or_path','transformers_version','_commit_hash')}
  provenance={**item,'architecture_signature':digest({'class':type(model).__name__,'config':architecture}),'parameters':sum(p.numel() for p in model.parameters()),'weights_finetuned':False,'library_versions':{name:__import__('importlib.metadata',fromlist=['version']).version(name) for name in ('torch','transformers','diffusers','huggingface_hub')}}
@@ -109,7 +109,8 @@ def extract(item,root,cache,limit=None):
    row={'query_id':qid,'leakage_group':provenance['architecture_signature'],'model':item['repo'],'split':item['split'],'structure':item['structure'],'contract':contract,
     'fixture':str(path),'fixture_sha256':file_digest(path),'source':{**source,'stage':current_phase,'depth_bucket':depth,'source_alias_pairs':[[i,j] for i,a in enumerate(values) for j,b in enumerate(values) if i<j and a.untyped_storage().data_ptr()==b.untyped_storage().data_ptr()]},'provenance':provenance,
     'input_generation':{'kind':'seeded synthetic observed model activations','seed':1937},'representation':{'inputs':contract['inputs'],'outputs':contract['outputs'],'accumulation_dtype':'unknown unless decomposition explicitly casts'},'sampling_policy':'stratified reservoir across full forwards; early/middle/late, phase, size and dtype'}
-   selected[key]={'path':path,'row':row};write_json(out/'fixtures.json',[v['row'] for v in selected.values()])
+   selected[key]={'path':path,'row':row}
+   if ordinal==1 or ordinal%16==0:write_json(out/'fixtures.json',[v['row'] for v in selected.values()])
   finally:saving=False
  def pre(name):
   def hook(m,args):stack.append(name)
@@ -164,7 +165,7 @@ def extract(item,root,cache,limit=None):
   with torch.inference_mode():
    for dtype in (torch.float32,torch.bfloat16):
     model.to(dtype=dtype);loader=item['loader']
-    for size in ([8,32,128] if loader in ('text','causal','seq2seq') else ([64,128,224] if loader=='vision' and item['structure']=='cnn' else ([vision_size] if loader=='vision' and vision_size else ([] if loader=='vision' else ([32,64] if loader in ('tiny_vae','vae') else [1600,8000]))))):
+    for size in (item.get('input_lengths',[8,32,128]) if loader in ('text','causal','seq2seq') else ([64,128,224] if loader=='vision' and item['structure']=='cnn' else ([vision_size] if loader=='vision' and vision_size else ([] if loader=='vision' else ([32,64] if loader in ('tiny_vae','vae') else [1600,8000]))))):
      for batch in (1,2):
       phase={'text':'encoder','causal':'prefill','seq2seq':'encoder_decoder','vision':'vision','tiny_vae':'vae_encode_decode','vae':'vae_encode_decode','whisper':'audio_encoder_decoder','audio':'audio_encoder'}[loader]
       if loader in ('text','causal','seq2seq'):
@@ -175,6 +176,7 @@ def extract(item,root,cache,limit=None):
       elif loader in ('tiny_vae','vae'):inputs={'sample':torch.randn(batch,3,size,size,dtype=dtype)}
       elif loader=='whisper':inputs={'input_features':torch.randn(batch,model.config.num_mel_bins,3000,dtype=dtype),'decoder_input_ids':torch.zeros(batch,4 if size==1600 else 16,dtype=torch.int64)}
       else:inputs={'input_values':torch.randn(batch,size,dtype=dtype)}
+      if input_builder is not None:inputs=input_builder(dtype,size,batch)
       try:
        with Capture():result=model(**inputs)
        if loader=='causal':

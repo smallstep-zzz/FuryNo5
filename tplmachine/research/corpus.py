@@ -56,6 +56,20 @@ def module_fixture(module,args,output):
  elif f in ('layer_norm','group_norm'):
   a={'eps':module.eps,'affine':module.weight is not None}
   a.update(normalized_shape=list(module.normalized_shape)) if f=='layer_norm' else a.update(num_groups=module.num_groups)
+  if f=='layer_norm' and getattr(module.forward,'__func__',None) is not torch.nn.LayerNorm.forward:
+   # A subclass may normalize channels or change the operation entirely.
+   shape=tuple(module.normalized_shape);matches=[]
+   def matches_output(value):
+    return value.shape==output.shape and value.dtype==output.dtype and torch.equal(value,output)
+   with torch.no_grad():
+    if tuple(x.shape[-len(shape):])==shape:
+     reference=torch.nn.functional.layer_norm(x,shape,module.weight,module.bias,module.eps)
+     if matches_output(reference):matches.append({})
+    if x.ndim>=3 and shape==(x.shape[1],):
+     reference=torch.nn.functional.layer_norm(x.movedim(1,-1),shape,module.weight,module.bias,module.eps).movedim(-1,1)
+     if matches_output(reference):matches.append({'normalized_axes':[1],'channel_axis':1})
+   if len(matches)!=1:return None
+   a.update(matches[0])
   if module.weight is not None:values.extend([module.weight,module.bias])
  else:
   if module.training or module.running_mean is None:return None

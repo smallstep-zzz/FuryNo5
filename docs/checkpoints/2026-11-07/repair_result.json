@@ -1,0 +1,53 @@
+{
+  "accepted": 8,
+  "failed": 0,
+  "selected": 8,
+  "npu_tasks": 16,
+  "cpu_routes": 0,
+  "unknown_graphs": 0,
+  "accepted_candidates": [
+    {
+      "model": "EleutherAI/pythia-14m",
+      "candidate_id": "a0aad90619cdef1c693350a1",
+      "duration_ns": 64977.70211267606
+    },
+    {
+      "model": "EleutherAI/pythia-14m",
+      "candidate_id": "16768890c6d9077ac7754bb3",
+      "duration_ns": 89800.04326241135
+    },
+    {
+      "model": "EleutherAI/pythia-31m",
+      "candidate_id": "1de17e7bbfdce3f59e9d3c7a",
+      "duration_ns": 66687.23797729619
+    },
+    {
+      "model": "EleutherAI/pythia-31m",
+      "candidate_id": "5fb111038c3ae62c68e2a0cd",
+      "duration_ns": 72487.43560864619
+    },
+    {
+      "model": "EleutherAI/pythia-14m",
+      "candidate_id": "e9095ba49b966efa40b88d14",
+      "duration_ns": 77502.06102564103
+    },
+    {
+      "model": "EleutherAI/pythia-14m",
+      "candidate_id": "a39d28e5604f040cc30b625e",
+      "duration_ns": 73578.36014234876
+    },
+    {
+      "model": "EleutherAI/pythia-14m",
+      "candidate_id": "fd25e50962f00ff16ee3af5e",
+      "duration_ns": 66850.14470198675
+    },
+    {
+      "model": "EleutherAI/pythia-160m",
+      "candidate_id": "dbba24796d47827cbe859964",
+      "duration_ns": 80469.45587044534
+    }
+  ],
+  "failures": [],
+  "original_evidence_preserved": true,
+  "training_labels_mixed_with_previous_scope": false
+}

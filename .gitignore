@@ -24,6 +24,9 @@ fha-trials.json
 /runs/
 /artifacts/
 /raw_traces/
+/trained_models/
+/source_snapshots/
+/.cache/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm

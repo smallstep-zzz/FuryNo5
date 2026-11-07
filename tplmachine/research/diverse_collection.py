@@ -40,7 +40,7 @@ def quality_report(root):
  account={'compile_s':sum(read_json(p).get('compiler_call_s',0) for p in (root/'dataset').glob('measurements/*/prepared/*/prepare.json')),
  'load_s':sum(r.get('load_s',0) for r in measurements),'h2d_s':sum(r.get('h2d_s',0) for r in measurements),
  'd2h_s':sum(r.get('d2h_s',0) for r in measurements),'unprofiled_timing_s':sum(r.get('timing_sample_s',0) for r in measurements),
- 'device_wait_s':sum(read_json(p).get('lease_wait_s',0) for p in (root/'dataset').glob('measurements/*/batches/*.accounting.json')),'cleanup_time_s':sum(json.loads(line).get('wall_s',0) for line in (root/'reports/cache_cleanup.jsonl').read_text().splitlines()) if (root/'reports/cache_cleanup.jsonl').exists() else None,'wait_cleanup_note':'known durations summed; legacy ledger rows without timing remain unknown and are not inferred',
+ 'device_wait_s':sum(read_json(p).get('lease_wait_s',0) for p in [*((root/'dataset').glob('measurements/*/batches/*.accounting.json')),*((root/'dataset').glob('shared_queue/*/batches/*.accounting.json'))]),'cleanup_time_s':sum(json.loads(line).get('wall_s',0) for line in (root/'reports/cache_cleanup.jsonl').read_text().splitlines()) if (root/'reports/cache_cleanup.jsonl').exists() else None,'wait_cleanup_note':'known durations summed; legacy ledger rows without timing remain unknown and are not inferred',
  'physical_npu_busy_time':'unknown; timing is host completion latency, not task occupancy','storage':usage(root),'cpu':cpu_budget(),'memory':memory_budget()}
  parent_family=lambda value:'decoder_or_encoder_decoder' if value in ('decoder','encoder_decoder') else value
  structure_by_model={r['model']:r['structure'] for r in fixtures}
@@ -62,7 +62,7 @@ def quality_report(root):
 
 
 def collect(root,deadline,canary_job=None):
- deadline=min(deadline,time.time()+12*3600)
+ if deadline is not None:deadline=min(deadline,time.time()+12*3600)
  root=Path(root).resolve();root.mkdir(parents=True,exist_ok=True);root.chmod(0o700)
  import fcntl
  campaign_lock=(root/'campaign.lock').open('a');fcntl.flock(campaign_lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -70,87 +70,29 @@ def collect(root,deadline,canary_job=None):
   history=root/'reports/previous_results';history.mkdir(parents=True,exist_ok=True);shutil.move(str(root/'result.json'),str(history/(str(time.time_ns())+'.json')))
  stop=StopControl(root);cache=ModelCache(root)
  write_json(root/'reports/launch_environment.json',{'time':time.time(),'host_affinity':sorted(os.sched_getaffinity(0)),'cpu_budget':cpu_budget(),'memory_budget':memory_budget(),'background_jobs':'unknown outside owned campaign','device_allowlist':['npu2'],'driver_version':'unknown unless supplied by official device metadata'})
- write_json(root/'measurement_policy.json',POLICY);write_json(root/'authorization.json',{'new_campaign':True,'max_data_bytes':100_000_000_000,'deadline_unix':deadline,'stop_check_s':300,'no_training':True,'no_publish':True})
+ write_json(root/'measurement_policy.json',POLICY);write_json(root/'authorization.json',{'new_campaign':True,'max_data_bytes':int(os.environ.get('TPL_DATA_LIMIT_BYTES',100_000_000_000)),'project_data_limit_bytes':int(os.environ.get('TPL_PROJECT_DATA_LIMIT_BYTES',100_000_000_000)),'deadline_unix':deadline,'stop_check_s':300,'no_training':True,'no_publish':True})
  if canary_job:
   receipt=wait(canary_job)
   if receipt['status']!='completed':raise InputError('new protocol NPU canary failed; no broad collection')
  cache.preflight();manifest=freeze(root);completed=[];primary_limit=min(20000,max(1,int(manifest.get('primary_measurement_limit',5000))))
  for name in ('failure_index','duplicate_index','session_index'):(root/'reports'/(name+'.jsonl')).touch(exist_ok=True)
  quality_report(root)
- ledger=root/'dataset/canonical_contracts.json';canonical=read_json(ledger) if ledger.exists() else {}
- for item in manifest['models']:
-  if item['split']=='final_test':continue
-  if stop() or time.time()>=deadline-180 or sum(o.get('accepted',0) for o in completed)>=primary_limit:break
-  model_root=root/'dataset/models'/item['repo'].replace('/','--');done=model_root/'complete.json'
-  if done.exists():completed.append(read_json(done));continue
-  if item['admission']!='allowed':
-   append(root/'reports/failure_index.jsonl',{'split':item['split'],'model':item['repo'],'stage':'metadata_admission','reason':item.get('error',item['admission']),'details':item});continue
-  admit(root,2*item['expected_download_bytes']+512*1024**2)
-  memory=memory_budget()
-  if memory['available_bytes'] is None or memory['available_bytes']<6*item['expected_download_bytes']+memory['reserve_bytes']:
-   append(root/'reports/failure_index.jsonl',{'model':item['repo'],'stage':'host_memory_admission','reason':'download/load/forward reserve unavailable'});continue
-  if shutil.disk_usage(root).free<item['expected_download_bytes']+3*1024**3:raise InputError('disk admission lacks download + dataset reserve')
-  with cache.lock() as cache_fd:
-   cache.cleanup('pre-model verified readers absent')
-   env=dict(os.environ,**cache.environment(),TPL_CACHE_LOCK_FD=str(cache_fd))
-   # Process exit is the reader/mmap boundary; parent never loads HF model weights.
-   request=root/'reports'/item['repo'].replace('/','--');write_json(request.with_suffix('.request.json'),item)
-   timeout=max(1,min(900,deadline-time.time()-90))
-   if (model_root/'extraction.json').exists() and (model_root/'fixtures.json').exists():
-    for row in read_json(model_root/'fixtures.json'):
-     if file_digest(row['fixture'])!=row['fixture_sha256']:raise InputError('retained fixture modified; use new campaign')
-    receipt={'returncode':0,'status':'reused_immutable_extraction','readers_exited':True}
-   else:receipt=observe([sys.executable,'-m','tplmachine.research.diverse_collection','extract',str(root),'--item',str(request.with_suffix('.request.json'))],request.with_suffix('.extract.log'),timeout=timeout,env=env,pass_fds=(cache_fd,))
-   outcome={'model':item['repo'],'split':item['split'],'extract':receipt,'status':'extraction_failed','observed_revision':item['revision']}
-   try:
-    if receipt['returncode']!=0:
-     append(root/'reports/failure_index.jsonl',{'model':item['repo'],'split':item['split'],'stage':'CPU_extract','receipt':receipt})
-    else:
-     rows=read_json(model_root/'fixtures.json');new=[]
-     for row in rows:
-      q=row['query_id'];previous=canonical.get(q)
-      if previous and previous['split']!=row['split']:
-       row['split']='reuse_only';append(root/'reports/duplicate_index.jsonl',{'query_id':q,'origin':row['source'],'model':row['model'],'reason':'cross-split identical contract; reuse-only'})
-      elif previous:
-       origin={'model':row['model'],'source':row['source']}
-       if origin not in previous['origins']:previous['origins'].append(origin)
-      else:canonical[q]={'split':row['split'],'origins':[{'model':row['model'],'source':row['source']}]}
-      row['novel_contract']=not bool(previous);new.append(row)
-     write_json(ledger,canonical);write_json(model_root/'fixtures.json',new)
-     # Keep reuse-only labels separate; no fitting is done in this campaign.
-     config={'max_measurements':max(0,primary_limit-sum(o.get('accepted',0) for o in completed)),'measurement_policy':POLICY,'candidates_per_query':6,'prepared_queue_jobs':4,'prepared_queue_bytes':512*1024**2,
-       'window_budget_s':min(1800,max(1,(deadline-time.time()-180)/max(1,sum(m['split']!='final_test' and m['admission']=='allowed' and not (root/'dataset/models'/m['repo'].replace('/','--')/'complete.json').exists() for m in manifest['models'])))),'deadline_unix':deadline,'device_hard_timeout_s':600}
-     accepted,failed=run_queries(new,root/'dataset/measurements'/item['repo'].replace('/','--'),config,stop=stop,phase='diverse-collection')
-     for failure in failed:append(root/'reports/failure_index.jsonl',{'model':item['repo'],'split':item['split'],**failure})
-     gaps=read_json(model_root/'support_gaps.json');write_json(model_root/'support_gaps.json',[dict(g,split=item['split'],status='measurement_missing',reproduce=[sys.executable,'-m','tplmachine.research.diverse_collection','extract',str(root),'--item',str(request.with_suffix('.request.json'))]) for g in gaps])
-     outcome.update(status='processed',selected_contracts=len(new),accepted=len(accepted),failed=len(failed),support_gaps=len(gaps))
-     remaining=read_json(root/'dataset/measurements'/item['repo'].replace('/','--')/'diverse-collection-result.json')['remaining']
-     outcome['remaining_candidates']=remaining
-     write_json(done if not remaining else model_root/'partial.json',outcome)
-   finally:
-    cache.cleanup('model reader and all measurement workers exited')
-   if outcome['status']=='processed':
-    # Cache removal must not break fixture loading. Actual NPU work already consumed these fixtures.
-    for row in new:
-     data=load_fixture(row['fixture'])
-     if len(data['args'])!=len(row['contract']['inputs']):raise InputError('cache-independent fixture reproduction failed')
-    write_json(model_root/'post_cleanup_reproduction.json',{'passed':True,'tested':len(new),'hf_cache_required':False})
-    from .session_recheck import recheck
-    recheck(root,item['repo'].replace('/','--'),accepted,config,stop)
-   completed.append(outcome)
-  quality_report(root);write_json(root/'progress.json',{'phase':'model_complete','models_finished':len(completed),'last_model':item['repo'],'time':time.time(),'stopped':stop()})
+ os.environ['TPL_COLLECTION_STOP_FILE']=str(root/'STOP.json')
+ from .multi_model_queue import collect_legacy
+ outcomes=collect_legacy(root,manifest,deadline,stop,primary_limit)
+ completed=list(outcomes.values())
  coverage,timing=quality_report(root)
- result={'status':'stopped_by_request' if stop() else ('deadline_reached' if time.time()>=deadline-180 else 'queue_exhausted'),'models_processed':len(completed),'coverage':coverage,'timing':timing,'training_performed':False,'raw_data_preserved':True}
+ result={'status':'stopped_by_request' if stop() else ('deadline_reached' if deadline is not None and time.time()>=deadline-180 else 'queue_exhausted'),'models_processed':len(completed),'coverage':coverage,'timing':timing,'training_performed':False,'raw_data_preserved':True}
  write_json(root/'result.json',result);return 0
 
 
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['run','extract','stop','status']);p.add_argument('root');p.add_argument('--item');p.add_argument('--deadline',type=float);p.add_argument('--canary-job');a=p.parse_args()
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['run','extract','stop','status']);p.add_argument('root');p.add_argument('--item');p.add_argument('--deadline',type=float);p.add_argument('--no-deadline',action='store_true',help='No campaign end time; retain stop/resource/per-test safety limits');p.add_argument('--canary-job');a=p.parse_args()
  if a.action=='stop':write_json(Path(a.root)/'STOP.json',{'stop':True,'reason':'user requested','time':time.time()});return 0
  if a.action=='status':
   root=Path(a.root);print(json.dumps(read_json(root/'result.json') if (root/'result.json').exists() else read_json(root/'progress.json')));return 0
  if a.action=='extract':
-  item=read_json(a.item);cache=ModelCache(a.root);os.environ.update(cache.environment())
+  item=read_json(a.item);cache=ModelCache(os.environ.get('TPL_MODEL_CACHE_OWNER',a.root));os.environ.update(cache.environment())
   inherited=os.environ.get('TPL_CACHE_LOCK_FD')
   if inherited:
    fd=int(inherited);st=os.fstat(fd);target=(cache.base/'lifecycle.lock').stat()
@@ -159,7 +101,7 @@ def main():
   else:
    with cache.lock():extract(item,a.root,cache.hub)
   return 0
- try:return collect(a.root,a.deadline,a.canary_job)
+ try:return collect(a.root,None if a.no_deadline else (a.deadline if a.deadline is not None else time.time()+12*3600),a.canary_job)
  except BlockingIOError:
   print('Campaign already running; no state changed',file=sys.stderr);return 3
  except Exception as exc:

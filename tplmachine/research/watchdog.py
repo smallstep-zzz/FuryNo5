@@ -7,22 +7,33 @@ from .jobs import wait_process
 
 def cpu_budget(available=None):
  if available is None:available=len(os.sched_getaffinity(0)) if hasattr(os,'sched_getaffinity') else (os.cpu_count() or 1)
- total=max(1,int(available*.90));workers=min(4,max(1,total//6));torch_threads=1
+ total=max(1,int(available*.90));workers=min(4,max(1,available//2));torch_threads=1
  return {'available_cores':available,'cpu_fraction':.90,'cpu_total':total,'compile_workers':workers,
-         'compile_threads':max(1,total//workers-torch_threads),'torch_threads':torch_threads}
+         'compile_threads':5,'torch_threads':torch_threads}
 
 
-def memory_budget():
- available=None;limit=None;used=None
+def memory_budget(*,proc_root='/proc',cgroup_root='/sys/fs/cgroup'):
+ available=None;limit=None;used=None;raw=None;host_available=None;clean=0;credit=0;pressure=None
  try:
-  info={line.split(':')[0]:int(line.split()[1])*1024 for line in Path('/proc/meminfo').read_text().splitlines() if line.startswith(('MemTotal:','MemAvailable:'))}
-  available=info['MemAvailable'];limit=info['MemTotal']
-  p=Path('/sys/fs/cgroup/memory.max');current=Path('/sys/fs/cgroup/memory.current')
+  info={line.split(':')[0]:int(line.split()[1])*1024 for line in (Path(proc_root)/'meminfo').read_text().splitlines() if line.startswith(('MemTotal:','MemAvailable:'))}
+  host_available=info['MemAvailable'];available=host_available;limit=info['MemTotal'];raw=available
+  base=Path(cgroup_root);p=base/'memory.max'
   if p.exists() and p.read_text().strip()!='max':
-   limit=min(limit,int(p.read_text()));used=int(current.read_text());available=min(available,max(0,limit-used))
+   limit=min(limit,int(p.read_text()));used=int((base/'memory.current').read_text());raw=min(host_available,max(0,limit-used));available=raw
+   try:
+    stats={k:int(v) for k,v in (line.split() for line in (base/'memory.stat').read_text().splitlines())}
+    pressure=max(float(part.split('=',1)[1]) for line in (base/'memory.pressure').read_text().splitlines() for part in line.split() if part.startswith('avg10='))
+    # Only half of cold file cache is credited. Never credit anonymous, active,
+    # mapped, shared or dirty/writeback memory; keep the original reserve too.
+    clean=max(0,stats.get('inactive_file',0)-sum(stats.get(k,0) for k in ('file_dirty','file_writeback','shmem','file_mapped')))
+    if pressure<=.5:credit=clean//2
+    available=min(host_available,max(0,limit-used)+credit)
+   except (OSError,KeyError,ValueError):pass
  except (OSError,KeyError,ValueError):pass
  reserve=max(1024**3,int((limit or 0)*.10))
- return {'effective_limit_bytes':limit,'available_bytes':available,'cgroup_used_bytes':used,'reserve_bytes':reserve,'per_compile_worker_bytes':2*1024**3}
+ return {'effective_limit_bytes':limit,'available_bytes':available,'available_without_reclaim_bytes':raw,'host_available_bytes':host_available,
+         'cgroup_used_bytes':used,'clean_inactive_file_bytes':clean,'reclaim_credit_bytes':credit,'reclaim_fraction':.5,
+         'memory_pressure_avg10':pressure,'reserve_bytes':reserve,'per_compile_worker_bytes':2*1024**3}
 
 
 def observe(command,log_path,*,timeout,env=None,pass_fds=()):

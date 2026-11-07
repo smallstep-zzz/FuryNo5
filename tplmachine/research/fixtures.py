@@ -1,7 +1,12 @@
 """Content-addressed tensors outside model download caches; legacy fixture compatibility."""
 import hashlib,os,tempfile
+from functools import lru_cache
 from pathlib import Path
 from ..io import digest,file_digest,InputError
+
+@lru_cache(maxsize=1024)
+def stored_digest(path,device,inode,size,mtime,ctime):
+ return file_digest(path)
 
 def tensor_digest(value):
  import torch
@@ -24,10 +29,12 @@ def atomic_save(value,path,*,immutable=False):
 def store_tensor(tensor,root):
  import torch
  value=tensor.detach().cpu().clone(memory_format=torch.preserve_format);identity=tensor_digest(value)
- path=Path(root)/'tensors'/identity[:2]/(identity+'.pt');path.parent.mkdir(parents=True,exist_ok=True)
+ from .bulk_paths import bulk_directory
+ path=bulk_directory(root,'tensors')/identity[:2]/(identity+'.pt');path.parent.mkdir(parents=True,exist_ok=True)
  if path.is_symlink():raise InputError('fixture tensor path is a symlink')
  if not path.exists():atomic_save(value,path,immutable=True)
- return {'path':str(path.resolve()),'sha256':file_digest(path),'content_sha256':identity}
+ stat=path.stat();sha=stored_digest(str(path.resolve()),stat.st_dev,stat.st_ino,stat.st_size,stat.st_mtime_ns,stat.st_ctime_ns)
+ return {'path':str(path.resolve()),'sha256':sha,'content_sha256':identity}
 
 def save_fixture(values,reference,path,root,extras=None):
  atomic_save({'args_refs':[store_tensor(v,root) for v in values],'reference_ref':store_tensor(reference,root),'extra_refs':{k:store_tensor(v,root) for k,v in (extras or {}).items()}},path)

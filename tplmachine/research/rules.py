@@ -18,7 +18,7 @@ class SchedulePlan:
 
 RULES={
  'split':{'families':['linear','conv2d'],'precondition':'independent output channels; conv groups=1','effect':'same outputs; slices + concat','backend':'public core ATen'},
- 'bias':{'families':['linear'],'precondition':'bias present','effect':'linear(x,w)+bias','backend':'public core ATen'},
+ 'bias':{'families':['linear'],'precondition':'bias present; no low-precision intermediate rounding','effect':'linear(x,w)+bias','backend':'public core ATen'},
  'flatten':{'families':['linear'],'precondition':'rank>2; contiguous semantic shape','effect':'reshape prefix to M; restore outputs','backend':'public core ATen'},
  'pad':{'families':['conv2d'],'precondition':'zero padding; symmetric integer padding','effect':'explicit constant pad then no conv padding','backend':'public core ATen'},
  'decompose':{'families':['layer_norm','group_norm','softmax'],'precondition':'fixed precision/oracle contract','effect':'public arithmetic decomposition','backend':'public core ATen'},
@@ -32,7 +32,8 @@ def propose(contract,max_plans=32):
     possibilities={'split':[1],'separate_bias':[False],'flatten':[False],'explicit_pad':[False],'decomposition':[False]}
     if family in ('linear','conv2d','conv1d','batched_matmul') and (family in ('linear','batched_matmul') or a['groups']==1):possibilities['split']=[1,2,4]
     if family=='linear':
-        if a.get('bias'):possibilities['separate_bias']=[False,True]
+        # Low-precision matmul rounds before addition, unlike fused linear bias.
+        if a.get('bias') and contract['inputs'][0]['dtype'] not in ('bfloat16','float16'):possibilities['separate_bias']=[False,True]
         if len(shape)>2:possibilities['flatten']=[False,True]
     if family=='layout_materialize':possibilities['flatten']=[False,True]
     if family in ('conv2d','conv1d') and any(a['padding']):possibilities['explicit_pad']=[False,True]
@@ -54,6 +55,8 @@ def build(contract,plan):
     from torch import nn
     import torch.nn.functional as F
     family=contract['family'];a=contract['attributes']
+    if family=='linear' and a['bias'] and plan.separate_bias and contract['inputs'][0]['dtype'] in ('bfloat16','float16'):
+        raise InputError('separate_bias changes low-precision linear rounding before bias addition')
     class Candidate(nn.Module):
         def forward(self,*args):
             x=args[0]
@@ -87,18 +90,29 @@ def build(contract,plan):
                 return torch.cat([F.conv2d(x,w[i:i+step],None if bias is None else bias[i:i+step],tuple(a['stride']),p,tuple(a['dilation']),1) for i in range(0,a['out_channels'],step)],dim=1)
             if family in ('layer_norm','group_norm'):
                 w=args[1] if a.get('affine') else None;b=args[2] if a.get('affine') else None
+                channel_axis=a.get('channel_axis') if family=='layer_norm' else None
                 if not plan.decomposition:
-                    if family=='layer_norm':return F.layer_norm(x,tuple(a['normalized_shape']),w,b,a['eps'])
+                    if family=='layer_norm':
+                        value=x.movedim(channel_axis,-1) if channel_axis is not None else x
+                        value=F.layer_norm(value,tuple(a['normalized_shape']),w,b,a['eps'])
+                        return value.movedim(-1,channel_axis) if channel_axis is not None else value
                     return F.group_norm(x,a['num_groups'],w,b,a['eps'])
-                xf=x.float()
+                # Canonical trailing 2D reduction avoids conflicting SDK axis labels
+                # between NCHW reduction/broadcast branches. Packing remains on NPU.
+                channel_shape=None
+                if channel_axis is not None:
+                    moved=x.movedim(channel_axis,-1);channel_shape=moved.shape
+                    xf=moved.reshape(-1,moved.shape[-1]).float()
+                else:xf=x.float()
                 if family=='group_norm':xf=xf.reshape(x.shape[0],a['num_groups'],-1);dims=(-1,)
-                else:dims=tuple(range(x.ndim-len(a['normalized_shape']),x.ndim))
+                else:dims=(-1,) if channel_axis is not None else tuple(range(x.ndim-len(a['normalized_shape']),x.ndim))
                 mean=xf.mean(dims,keepdim=True);center=xf-mean;var=(center*center).mean(dims,keepdim=True)
                 y=center*torch.rsqrt(var+a['eps'])
                 if family=='group_norm':
                     y=y.reshape(x.shape);affine_shape=(1,x.shape[1],*([1]*(x.ndim-2)))
                     if w is not None:y=y*w.reshape(affine_shape).float()+b.reshape(affine_shape).float()
                 elif w is not None:y=y*w.float()+b.float()
+                if channel_shape is not None:y=y.reshape(channel_shape).movedim(-1,channel_axis)
                 return y.to(x.dtype)
             if family=='batch_norm':
                 mean,var=args[1],args[2];w=args[3] if a['affine'] else None;b=args[4] if a['affine'] else None

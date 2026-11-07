@@ -4,6 +4,16 @@ from pathlib import Path
 from .io import file_digest,digest
 
 
+def candidate_rejection(record, check):
+    """Only known, candidate-local failures may continue; integrity failures halt."""
+    local = {'non_training_measurement_status', 'measurement_contract', 'samples',
+             'cpu_routes', 'unknown_graphs', 'compiler_calls',
+             'correctness_or_completion', 'coverage'}
+    reasons = set(check.get('reasons', []))
+    return (not check.get('accepted') and bool(reasons) and reasons <= local
+            and record.get('status') in ('measured', 'unstable'))
+
+
 def coverage(events,expected_invocations):
     tasks=[e for e in events if '::Task' in e.get('name','')]
     uids={str(e.get('args',{}).get('uid')) for e in tasks if e.get('args',{}).get('uid') is not None}
