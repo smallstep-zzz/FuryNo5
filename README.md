@@ -152,6 +152,12 @@ retained; pinned recipes support rebuilding data into a fresh campaign.
 
 Multi-model scheduling and cache policy: [shared queue](docs/SHARED_MODEL_QUEUE.md).
 
+[Fusion/partition selection and exact runtime binding](docs/RUNTIME_SELECTION.md):
+whole-region measurements now produce a sealed winner consumed by an explicit
+prepared-runtime entrypoint, with invoked-artifact and per-stage trace auditing.
+Retained data includes a four-program variant faster than its one-program baseline;
+no new NPU experiments were resumed for this change.
+
 New [ATen→TCL planning and opt-in PyTorch dispatch](docs/ATEN_RULES.md):
 `import tclmachine` exposes explicit `optimize(model, example_inputs=..., target='furiosa:0')`.
 The legacy `tplmachine` API remains available. Static BF16 mm is validated on RNGD;

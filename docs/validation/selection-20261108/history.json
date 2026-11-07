@@ -1,0 +1,388 @@
+{
+  "scope": "offline replay of retained whole-layer NPU observations; no new NPU/compile/train",
+  "compared_groups": 18,
+  "groups": [
+    {
+      "model": "HuggingFaceTB/SmolLM-135M",
+      "query_id": "dff744262b5345863c4d166256fa73b5967dea33cfc0c89ebc56707067454e45",
+      "candidate_count": 5,
+      "baseline_stages": 1,
+      "chosen_stages": 1,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 92633.43984496123,
+      "selected_ns": 92633.43984496123,
+      "relative_gain": 0.0,
+      "decision_sha256": "3a05ae977e7a7cb36c0c4d9675ab86790acb2fdc31972f89ed19e2f2b7e4735d"
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM-135M",
+      "query_id": "7c9bfeebe8d5b4cd13ebd0efd45272ce61b1a57963c426bafc2f65b6b4c61b74",
+      "candidate_count": 6,
+      "baseline_stages": 1,
+      "chosen_stages": 1,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 86983.74571026723,
+      "selected_ns": 86983.74571026723,
+      "relative_gain": 0.0,
+      "decision_sha256": "f5257c44fd25f4bb20599862c991996c45b3c34391481883318dc83c9383db4d"
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM-135M",
+      "query_id": "216d60aa1c9d98935fd3df063c14619c41f90803f65191a174bb510cea889cc9",
+      "candidate_count": 6,
+      "baseline_stages": 1,
+      "chosen_stages": 1,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": true,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 226775.1474074074,
+      "selected_ns": 111122.88405797101,
+      "relative_gain": 0.5099864983955412,
+      "decision_sha256": "742295556a58c66800e2e1344c8582ad974e39bd2411f1075b83e7fdfcf8bc52"
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM-360M",
+      "query_id": "1f7b22bf0a5083200bb8ac0afa32f4ac072e486a9e60963579691b8606b88dc7",
+      "candidate_count": 6,
+      "baseline_stages": 1,
+      "chosen_stages": 1,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 95091.03003003003,
+      "selected_ns": 95091.03003003003,
+      "relative_gain": 0.0,
+      "decision_sha256": "61a9524764f54cb7268b524433e56bb88df8c2a2268b786634e01737253c3f67"
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM-360M",
+      "query_id": "1f7b22bf0a5083200bb8ac0afa32f4ac072e486a9e60963579691b8606b88dc7",
+      "candidate_count": 4,
+      "baseline_stages": 1,
+      "chosen_stages": 1,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 88983.89294294294,
+      "selected_ns": 88983.89294294294,
+      "relative_gain": 0.0,
+      "decision_sha256": "d6c353fec32aba6c74a2062d0b29af7a3fe9f3dc707abc0aa85f583cc6428740"
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM-360M",
+      "query_id": "1f7b22bf0a5083200bb8ac0afa32f4ac072e486a9e60963579691b8606b88dc7",
+      "candidate_count": 6,
+      "baseline_stages": 1,
+      "chosen_stages": 1,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 97134.58163580247,
+      "selected_ns": 97134.58163580247,
+      "relative_gain": 0.0,
+      "decision_sha256": "97261ccd61c6ede8950ecac4258494b1523395c4c0f0a85a405694c81393961f"
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM-360M",
+      "query_id": "fe7d505362cf28b24df9585841252aa9079837ab7864cad3fa9936c947175f66",
+      "candidate_count": 5,
+      "baseline_stages": 1,
+      "chosen_stages": 1,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 90702.79393939395,
+      "selected_ns": 90702.79393939395,
+      "relative_gain": 0.0,
+      "decision_sha256": "ed216668cf41bdc44280480c0164ff1219acc6b2b357095212f8b2aaa107f787"
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM2-360M",
+      "query_id": "1f7b22bf0a5083200bb8ac0afa32f4ac072e486a9e60963579691b8606b88dc7",
+      "candidate_count": 6,
+      "baseline_stages": 1,
+      "chosen_stages": 1,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 84052.46834030683,
+      "selected_ns": 84052.46834030683,
+      "relative_gain": 0.0,
+      "decision_sha256": "f3d22d8cf0292db334d407dfaf87283114d7b98290e9a9eb4a178defa7b5eec5"
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM2-360M",
+      "query_id": "1f7b22bf0a5083200bb8ac0afa32f4ac072e486a9e60963579691b8606b88dc7",
+      "candidate_count": 6,
+      "baseline_stages": 1,
+      "chosen_stages": 1,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 87771.57603305785,
+      "selected_ns": 87771.57603305785,
+      "relative_gain": 0.0,
+      "decision_sha256": "9d174864dd978f869ad8dbe3dc7013733884ab2a55310ff283891c1e6ebc82c8"
+    },
+    {
+      "model": "HuggingFaceTB/SmolLM2-360M",
+      "query_id": "fe7d505362cf28b24df9585841252aa9079837ab7864cad3fa9936c947175f66",
+      "candidate_count": 6,
+      "baseline_stages": 1,
+      "chosen_stages": 1,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 94745.85606758832,
+      "selected_ns": 94745.85606758832,
+      "relative_gain": 0.0,
+      "decision_sha256": "4e87a82c6699ef06d5f4219e58beb1d2fa93cc7767c13a6be9855fc6f5f31e80"
+    },
+    {
+      "model": "Qwen/Qwen2-0.5B",
+      "query_id": "96b4f4b766a8b058d3d8b51b9e5ecaa72c847e7e3f0ae3f68ef6853965b72f19",
+      "candidate_count": 5,
+      "baseline_stages": 1,
+      "chosen_stages": 1,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 89770.58640915593,
+      "selected_ns": 89770.58640915593,
+      "relative_gain": 0.0,
+      "decision_sha256": "06ac097b0eea6b3e1cf1dde675317e420bfb7e0e9eec8bbd0947e5c545ab577a"
+    },
+    {
+      "model": "Qwen/Qwen2-0.5B",
+      "query_id": "ce6f6cb1205a16703e5195d84dc8cba89b6e8c0710824a175b9aa02f9a2132f6",
+      "candidate_count": 6,
+      "baseline_stages": 1,
+      "chosen_stages": 1,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 156661.51730279898,
+      "selected_ns": 156661.51730279898,
+      "relative_gain": 0.0,
+      "decision_sha256": "cd234b28d3a6a975b29540991c8db8857b7055d7242f7fa7b0ce84228a97cad7"
+    },
+    {
+      "model": "Qwen/Qwen2-0.5B",
+      "query_id": "74a1d031a46501b45f0d8a19a7469d71c7deb38b72bad524a4cde4b252b0154a",
+      "candidate_count": 6,
+      "baseline_stages": 1,
+      "chosen_stages": 4,
+      "selected_plan": {
+        "split": 2,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 318983.1927083333,
+      "selected_ns": 155377.80705596108,
+      "relative_gain": 0.5128965707041722,
+      "decision_sha256": "f733196f78581fa9219303abfb0be35e94e8361f03c91e398884a7200f0a4fbb"
+    },
+    {
+      "model": "microsoft/resnet-152",
+      "query_id": "8b07455386c397160ee5671195c33193d063d4bcbbad36f260730148db1ea83a",
+      "candidate_count": 3,
+      "baseline_stages": 3,
+      "chosen_stages": 3,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": true,
+        "partitioned": false
+      },
+      "baseline_ns": 165742.03813131314,
+      "selected_ns": 127750.42956349206,
+      "relative_gain": 0.22922131884079588,
+      "decision_sha256": "7a230307f8178d0d8151cb7e2a3c965db0ff25e2ea0033e876f899a3f930b356"
+    },
+    {
+      "model": "microsoft/resnet-152",
+      "query_id": "ee683781344ea28e06c0dafa540b9ee3381b349256ab5b9ae4153d1641ecc130",
+      "candidate_count": 3,
+      "baseline_stages": 3,
+      "chosen_stages": 3,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 186268.95892857143,
+      "selected_ns": 186268.95892857143,
+      "relative_gain": 0.0,
+      "decision_sha256": "0844f3ca745ceca265945fce16978ac2c388ae13309cf54d752f057ba14acd6c"
+    },
+    {
+      "model": "microsoft/resnet-152",
+      "query_id": "ee683781344ea28e06c0dafa540b9ee3381b349256ab5b9ae4153d1641ecc130",
+      "candidate_count": 3,
+      "baseline_stages": 3,
+      "chosen_stages": 3,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 201352.11588785046,
+      "selected_ns": 201352.11588785046,
+      "relative_gain": 0.0,
+      "decision_sha256": "19c96d469e0ffec7eb81d1099a170b5e2738cc6e462bc25cf64eabf62f5525cd"
+    },
+    {
+      "model": "microsoft/resnet-152",
+      "query_id": "157d2c6f289f39f543bf96fce84b1ea0d96fe7dca50f0bb99e766a20dc6078af",
+      "candidate_count": 2,
+      "baseline_stages": 1,
+      "chosen_stages": 1,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 100547.18009049774,
+      "selected_ns": 100547.18009049774,
+      "relative_gain": 0.0,
+      "decision_sha256": "d4f77df11e736239fe349613e470cb538a114ea6e8d3cdb51126e539e589f3d5"
+    },
+    {
+      "model": "microsoft/resnet-152",
+      "query_id": "7a09b04f15a040649e1a9b0a43da4c0196799a416b40c9ef0b9744203bd489a5",
+      "candidate_count": 2,
+      "baseline_stages": 1,
+      "chosen_stages": 1,
+      "selected_plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "baseline_ns": 104273.0031986532,
+      "selected_ns": 104273.0031986532,
+      "relative_gain": 0.0,
+      "decision_sha256": "f8e4277510c1c13b34cd6ad8e787f43eb2372e466c96e57c367e4cdbbc8099c1"
+    }
+  ],
+  "skipped": {
+    "baseline_missing": 7,
+    "not_both_whole_and_partitioned": 1
+  }
+}
