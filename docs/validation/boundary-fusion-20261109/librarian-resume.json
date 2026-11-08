@@ -1,0 +1,39 @@
+{
+  "status": "passed",
+  "wave": 57,
+  "model": "microsoft/phi-2",
+  "service_left_running": true,
+  "method": "inotify completion event; no LLM polling",
+  "scope": "configuration-derived representative BF16 mm; not full model inference",
+  "coverage": {
+    "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+    "expected_invocations": 1,
+    "observed_task_uid_groups": 1,
+    "npu_tasks": 2,
+    "unknown_graphs": 0,
+    "uid_metadata_missing": 0,
+    "event_uids": [
+      "0"
+    ],
+    "per_operator_mapping": "unavailable; graph-only evidence"
+  },
+  "numerical": {
+    "passed": true,
+    "mismatches": 0,
+    "elements": 7680,
+    "max_abs": 0.0,
+    "rms": 0.0,
+    "nonfinite_errors": 0,
+    "first_flat_index": null,
+    "first_actual": null,
+    "first_expected": null,
+    "tolerance": {
+      "atol": 0.02,
+      "rtol": 0.02
+    }
+  },
+  "cpu_routes": 0,
+  "cpu_fallback": false,
+  "manager_job": "/root/TPLMachine/reports/continuous-improvement-20261108/resume-jobs/1794152979611135259",
+  "pause_command": "hf-librarian continuous pause /root/TPLMachine/reports/continuous-improvement-20261108/plan.json"
+}
