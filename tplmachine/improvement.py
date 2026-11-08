@@ -211,7 +211,8 @@ def fit_tool_surrogate(data_root, report_root, output, *, threads=4):
     from .official_tools import parse_cycles
     work = Workspace(data_root)
     try:
-        index = read_json(Path(report_root) / 'sample_index.json')
+        from .io import iter_sample_index
+        index = iter_sample_index(Path(report_root) / 'sample_index.json')
         rows = []
         for item in index:
             observation = work.store.get(item['key'])

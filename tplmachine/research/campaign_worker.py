@@ -191,7 +191,8 @@ def train_phase(args, root, result):
                 for context in row['contexts']:
                     contexts[digest(context)] = context
         index = [{'key': key, 'contexts': list(contexts.values())} for key, contexts in sorted(combined.items())]
-        write_json(root / 'sample_index.json', index)
+        from ..io import write_sample_index
+        write_sample_index(root / 'sample_index.json', index)
         # Parent owns the campaign feedback lease across this phase. SQLite still
         # serializes short transactions; fitting never promotes a hardware model.
         proposal = fit_tool_surrogate(args.data_root, root, root / 'models/compiler-estimate')

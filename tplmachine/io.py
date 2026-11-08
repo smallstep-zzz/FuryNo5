@@ -66,3 +66,33 @@ def write_json(path: str | Path, value: Any) -> None:
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
+
+
+def write_sample_index(path, rows, *, shard_bytes=4*1024*1024):
+    """Keep strict input bounds; large generated indexes use bounded shards."""
+    path=Path(path);chunks=[];chunk=[];size=2
+    for row in rows:
+        cost=len(canonical(row).encode('utf-8'))*2+128
+        if cost>shard_bytes:raise InputError('one sample context exceeds shard budget')
+        if chunk and size+cost>shard_bytes:
+            chunks.append(chunk);chunk=[];size=2
+        chunk.append(row);size+=cost
+    if chunk:chunks.append(chunk)
+    if len(chunks)<=1:
+        write_json(path,chunks[0] if chunks else []);return
+    names=[]
+    for i,part in enumerate(chunks):
+        name=f'{path.stem}.part-{i:05d}.json';write_json(path.parent/name,part);names.append(name)
+    write_json(path,{'schema':'tclmachine.sample-index-shards.v1','shards':names})
+
+
+def iter_sample_index(path):
+    path=Path(path);data=read_json(path)
+    if isinstance(data,list):yield from data;return
+    if not isinstance(data,dict) or data.get('schema')!='tclmachine.sample-index-shards.v1':
+        raise InputError('invalid sample index')
+    for name in data['shards']:
+        if not isinstance(name,str) or Path(name).name!=name:raise InputError('invalid shard filename')
+        part=read_json(path.parent/name)
+        if not isinstance(part,list):raise InputError('invalid sample shard')
+        yield from part
