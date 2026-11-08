@@ -59,12 +59,16 @@ def refresh(root):
 
 
 def discover(root,wave):
-    added=[]
-    for p in sorted(Path(wave).glob('models/*/cpu/prepared_probe.json')):
+    added=[];seen=set()
+    pattern='waves/*/models/*/cpu/prepared_probe.json' if (Path(wave)/'waves').is_dir() else 'models/*/cpu/prepared_probe.json'
+    for p in sorted(Path(wave).glob(pattern)):
         prepared=read_json(p);cfg=read_json(prepared['source_config']['path']);c=cfg.get('text_config',cfg)
         if c.get('hidden_act',c.get('hidden_activation'))!='silu':continue
         if c.get('num_hidden_layers',0)<2:continue
-        try:added.append(enqueue(root,[1,c.get('hidden_size'),c.get('intermediate_size')],prepared['model']))
+        shape=(1,c.get('hidden_size'),c.get('intermediate_size'))
+        if shape in seen:continue
+        seen.add(shape)
+        try:added.append(enqueue(root,list(shape),prepared['model']))
         except InputError:continue
     return sorted(set(added))
 

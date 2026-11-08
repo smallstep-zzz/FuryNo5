@@ -61,3 +61,10 @@ Stage6 actual RNGD: shape[1,128,256], all four variants passed numerical/trace g
 whole Torch selected,17.71% faster than deferred-sync split. No custom TCL promotion
 or full-model speedup claimed. Registry exact-match invalidation/dedup tests are
 SDK-free; a later live run validates the queue and current built-in implementations.
+
+When no new corpus shape remains, the idle manager also imports eligible preserved
+config features and drains this queue before its normal event/5-minute input wait.
+Portfolio-only TCL changes do not change the single-mm corpus signature: its prior
+signature is retained as a migration baseline, while generator/mm/collect changes
+still invalidate corpus work. This prevents a new MLP implementation from replaying
+every already collected mm shape. Pause requests skip new comparison admission.
