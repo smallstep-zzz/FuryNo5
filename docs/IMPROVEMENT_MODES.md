@@ -84,6 +84,31 @@ It neither calls the hardware-only trainer with fake labels nor weakens
 `evidence.admit`. A worse proposal keeps the baseline and creates one structural
 issue. Even a better proxy proposal does not activate a production model.
 
+### Official-first cost API with learned fallback
+
+```python
+from tclmachine import CostEstimator
+
+cost = CostEstimator().evaluate("kernel.tc", shape=[1, 1024, 1024],
+                                operator="aten.mm.default", dtype="bfloat16")
+print(cost["estimated_cycles"], cost["value_origin"])
+```
+
+`value_origin` is `official_estimator`, `learned_surrogate`, or `unknown`.
+The official positive finite cycle value passes through unchanged. Only when it
+cannot return a value does the API try our registered, validated compiler-cost
+surrogate. Compiler/target scope, BF16 mm M,K,N contract and model hash must match;
+without a compatible prior the result is explicitly unknown, never zero.
+The fallback includes model version, validation error and the official failure.
+It is a cycle estimate, not measured NPU time or proof of correct execution.
+
+`improve` also writes this view to `costs.json`. Raw tool failures remain failures
+in the database, and predicted values never become training labels. A better
+compiler surrogate may be registered for cost fallback, while deployment/runtime
+acceptance still requires the unchanged hardware evidence gates. Durable priors
+live under `~/.local/share/tclmachine/compiler-priors`, configurable with
+`TCLMACHINE_PRIOR_REGISTRY`; training artifacts never belong in the bulk-data cache.
+
 More repeated observations are not more independent workloads. One architecture
 with four shape groups cannot establish multi-architecture generalization. Prefer
 the directly available official estimator to a surrogate that fails validation;
@@ -129,6 +154,25 @@ Each input needs `stage`, `message`, `context` and `sample_key`; retain `operato
 TCLMachine does not invoke Codex SDK or change TCL on its own. FHA should load one
 packet, reproduce it, match existing rules, and request only that kernel's missing
 implementation. See FHA's `references/tclmachine-feedback.md` for the bounded flow.
+
+## Direct checks and unattended multi-model campaigns
+
+FHA may invoke TCLMachine directly for a known reproducer or focused rule fix.
+hf-librarian is used for category intake, many models and training automation,
+not as a mandatory intermediary. Its detached controller runs CPU worker
+processes at2 →3 after2 successes →5 after5 successes, constrained by effective
+memory. All NPU probes share the existing FXBEX canonical lease; feedback and
+training use a second shared lease. Queue/admission waits are recorded separately
+and excluded from active execution time. Concurrent CPU work is permitted here
+because these correctness probes produce no hardware performance labels.
+
+The controller pins configuration revisions, records per-model coverage and
+merged validation scores, and survives SSH disconnection. FHA returns after
+launch readiness; it queries status once only when the user asks. Failures are
+grouped before a focused repair, with at most3 reason/change/validation attempts.
+The `research.campaign_worker` collect/execute/train/record phases are independently
+callable. They test configuration-derived initialized projections, not downloaded
+model weights or whole-model quality. See hf-librarian's campaign README for plans.
 
 ## Reproducible one-model check
 

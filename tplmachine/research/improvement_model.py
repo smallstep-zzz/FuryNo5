@@ -9,28 +9,48 @@ from ..io import InputError, digest, file_digest, read_json, write_json
 
 def contracts(config, model, rows):
     cfg = config.get('text_config', config)
-    required = ('hidden_size', 'intermediate_size', 'num_hidden_layers', 'num_attention_heads')
+    required = ('hidden_size', 'intermediate_size', 'num_hidden_layers')
     if any(type(cfg.get(k)) is not int or cfg[k] < 1 for k in required):
-        raise InputError('configuration needs positive transformer dimensions; no model-name alias inference')
-    h, n, layers, heads = (cfg[k] for k in required)
-    head = cfg.get('head_dim', h // heads)
-    kv = cfg.get('num_key_value_heads', heads)
-    if type(head) is not int or head < 1 or type(kv) is not int or not 1 <= kv <= heads:
-        raise InputError('invalid attention dimensions')
-    if 'head_dim' not in cfg and h%heads:
-        raise InputError('nonintegral head dimension requires an explicit head_dim')
-    if any(cfg.get(key,1) not in (None,1) for key in ('num_experts','num_local_experts','n_routed_experts')):
+        raise InputError('configuration needs positive projection dimensions; no model-name alias inference')
+    h, n, layers = (cfg[k] for k in required)
+    if any(cfg.get(key, 1) not in (None, 1) for key in ('num_experts', 'num_local_experts', 'n_routed_experts')):
         raise InputError('dense extractor does not cover MoE total-parameter accounting')
-    if type(cfg.get('vocab_size',0)) is not int or cfg.get('vocab_size',0)<0:
+    if type(cfg.get('vocab_size', 0)) is not int or cfg.get('vocab_size', 0) < 0:
         raise InputError('invalid vocabulary dimension')
-    # Conservative metadata bound, including two embedding matrices. Not a weight count.
-    upper = layers * (3*h*n + 2*h*heads*head + 2*h*kv*head + 8*h) + 2*cfg.get('vocab_size', 0)*h
+    model_type = cfg.get('model_type', config.get('model_type'))
+    if model_type == 'mamba':
+        fields = ('state_size', 'expand', 'time_step_rank', 'conv_kernel')
+        if any(type(cfg.get(k)) is not int or cfg[k] < 1 for k in fields):
+            raise InputError('Mamba1 needs explicit positive state_size, expand, time_step_rank and conv_kernel')
+        state, expand, rank, conv = (cfg[k] for k in fields)
+        if n != h * expand:
+            raise InputError('Mamba1 intermediate_size must equal hidden_size * expand')
+        roles = {'in_proj': (h, 2*n), 'x_proj': (n, rank + 2*state),
+                 'dt_proj': (rank, n), 'out_proj': (n, h)}
+        # Includes state, convolution, biases and two embedding matrices conservatively.
+        upper = layers * (sum(k*out for k, out in roles.values()) + n*state + n*conv + 10*n + 8*h)
+    else:
+        if isinstance(model_type, str) and model_type.startswith('mamba'):
+            raise InputError('only documented Mamba1 projections are covered')
+        heads = cfg.get('num_attention_heads')
+        if type(heads) is not int or heads < 1:
+            raise InputError('configuration needs positive num_attention_heads')
+        head = cfg.get('head_dim', h // heads)
+        kv = cfg.get('num_key_value_heads', heads)
+        if type(head) is not int or head < 1 or type(kv) is not int or not 1 <= kv <= heads:
+            raise InputError('invalid attention dimensions')
+        if 'head_dim' not in cfg and h % heads:
+            raise InputError('nonintegral head dimension requires an explicit head_dim')
+        roles = {'up': (h, n), 'down': (n, h), 'q': (h, heads*head),
+                 'k': (h, kv*head), 'v': (h, kv*head), 'o': (heads*head, h)}
+        if model_type != 'phi':
+            roles = {'gate': (h, n), **roles}
+        upper = layers * (sum(k*out for k, out in roles.values()) + 8*h + 4*n)
+    upper += 2 * cfg.get('vocab_size', 0) * h
     if upper > 20_000_000_000:
         raise InputError('configuration upper estimate exceeds20B; large model test not requested')
     if not rows or len(rows) > 32 or any(type(m) is not int or not 1 <= m <= 4096 for m in rows):
         raise InputError('row bucket list must contain1..32 values in1..4096')
-    roles = {'gate': (h,n), 'up': (h,n), 'down': (n,h), 'q': (h,heads*head),
-             'k': (h,kv*head), 'v': (h,kv*head), 'o': (heads*head,h)}
     return [{'model': model, 'role': role, 'operator': 'aten.mm.default', 'dtype': 'bfloat16',
              'accumulator_dtype': 'float32', 'output_dtype': 'bfloat16', 'shape': [m,k,out],
              'origin': 'configuration_derived; no traced model or checkpoint weights',

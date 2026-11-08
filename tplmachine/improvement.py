@@ -118,6 +118,24 @@ class Workspace:
         self.store.close()
 
 
+def cached_evaluation(root,key,source,tool,target,evaluator=None):
+    from .official_tools import evaluate
+    import fcntl
+    root=Path(root);claims=root/'claims';claims.mkdir(exist_ok=True)
+    with (claims/(key+'.lock')).open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        with _initialize(root):cache=ResultStore(root/'improvement.sqlite')
+        with cache:
+            old=cache.get(key)
+            if old is not None:return old,False
+            try:record=(evaluator or evaluate)(source,tool,root/'evaluations'/(key+'-'+str(time.time_ns())),target=target)
+            except Exception as exc:
+                record={'status':'failed','source_kind':'compiler_estimate','estimated_cycles':None,
+                        'message':type(exc).__name__+': '+str(exc)[:1000],
+                        'hardware_measured':False,'selector_label_eligible':False}
+            cache.put(key,record);return record,True
+
+
 def collect(tasks, data_root, report_root, *, workers=4, target='renegade-8pe', tool=None, evaluator=None):
     from .official_tools import capabilities, evaluate
     if not 1 <= workers <= 8 or not 1 <= len(tasks) <= 4096:
@@ -151,29 +169,10 @@ def collect(tasks, data_root, report_root, *, workers=4, target='renegade-8pe', 
                 records[identity] = cached
             else:
                 pending[identity] = source
-        def evaluate_once(key,source):
-            # A separate connection and per-key lease coordinate other model collectors too.
-            import fcntl
-            claims=work.root/'claims';claims.mkdir(exist_ok=True)
-            with (claims/(key+'.lock')).open('a') as lock:
-                fcntl.flock(lock,fcntl.LOCK_EX)
-                with _initialize(work.root):cache=ResultStore(work.root/'improvement.sqlite')
-                with cache:
-                    old=cache.get(key)
-                    if old is not None:return old,False
-                    try:
-                        record=(evaluator or evaluate)(source,tool,
-                            work.root/'evaluations'/(key+'-'+str(time.time_ns())),target=target)
-                    except Exception as exc:
-                        record={'status':'failed','source_kind':'compiler_estimate','estimated_cycles':None,
-                                'message':type(exc).__name__+': '+str(exc)[:1000],
-                                'hardware_measured':False,'selector_label_eligible':False}
-                    cache.put(key,record)
-                    return record,True
         executed=0
         # External processes do CPU work; SQLite serializes short result transactions.
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = {pool.submit(evaluate_once,key,source):key for key,source in pending.items()}
+            futures = {pool.submit(cached_evaluation,work.root,key,source,tool,target,evaluator):key for key,source in pending.items()}
             for future in as_completed(futures):
                 key = futures[future]
                 record,new=future.result();executed+=int(new)
@@ -186,11 +185,18 @@ def collect(tasks, data_root, report_root, *, workers=4, target='renegade-8pe', 
                         'context': task, 'tool_scope': digest(tool),
                         'environment': {'compiler':tool.get('version'),'target':target},
                         'reproduce': record.get('receipt', {}).get('command')})
+        from .cost_provider import CostEstimator
+        provider=CostEstimator(work.root,target=target,tool=tool)
+        costs=[{'key':key,**provider.from_observation(record,shape=contexts[key][0].get('shape'),
+                operator=contexts[key][0].get('operator'),dtype=contexts[key][0].get('dtype'))}
+               for key,record in records.items()]
+        write_json(report_root/'costs.json',costs)
         result = work.report(report_root)
         result.update(status='completed', estimated=sum(r['status'] == 'estimated' for r in records.values()),
                       failed=sum(r['status'] != 'estimated' for r in records.values()),
                       new_tool_calls=executed, reused_evaluations=len(records) - executed,
-                      npu_calls=0, wall_s=time.monotonic() - started, data_root=str(work.root), target=target)
+                      npu_calls=0, wall_s=time.monotonic() - started, data_root=str(work.root), target=target,
+                      downstream_cost_policy='official_first_then_learned_fallback',costs=str(report_root/'costs.json'))
         write_json(report_root / 'sample_index.json', [{'key': key, 'contexts': contexts[key]} for key in records])
         write_json(report_root / 'summary.json', result)
         return result
@@ -254,7 +260,7 @@ def fit_tool_surrogate(data_root, report_root, output, *, threads=4):
         'status': 'proposal_better_than_constant' if metric(prediction) < metric(baseline) else 'retain_constant',
         'target': 'compiler_estimated_cycles', 'unit': 'cycles', 'rows': len(rows),
         'training_shape_groups': len(groups) - len(hold), 'validation_shape_groups': len(hold),
-        'validation_policy': 'K,N disjoint within this model; not independent architecture generalization',
+        'validation_policy': 'K,N disjoint within supplied corpus; not independent architecture generalization',
         'validation_mean_abs_log_error': metric(prediction), 'baseline_mean_abs_log_error': metric(baseline),
         'data_sha256': digest(rows), 'scope_sha256': rows[0]['scope'],
         'features': ['log2_M', 'log2_K', 'log2_N'], 'model_sha256': file_digest(output / 'compiler-surrogate.ubj'),
@@ -268,3 +274,34 @@ def fit_tool_surrogate(data_root, report_root, output, *, threads=4):
                 'tool_scope':result['scope_sha256']})
         finally:work.close()
     return result
+
+
+def register_compiler_prior(model_directory,registry,models=()):
+    """Publish an improvement-only prior, never a hardware-runtime decision."""
+    import fcntl
+    source=Path(model_directory);registry=Path(registry).resolve()
+    if registry.is_relative_to(Path.home()/'.cache'):
+        raise InputError('trained priors require a durable registry outside cache')
+    metadata=read_json(source/'model.json')
+    if (metadata.get('schema')!='tclmachine.compiler-surrogate.v1'
+            or metadata.get('target')!='compiler_estimated_cycles'
+            or metadata.get('automatic_activation') is not False):
+        raise InputError('not an improvement-only compiler surrogate')
+    if metadata.get('status')!='proposal_better_than_constant':
+        return {'status':'retained_previous','reason':'proposal failed objective gate'}
+    if file_digest(source/'compiler-surrogate.ubj')!=metadata['model_sha256']:
+        raise InputError('trained prior hash mismatch')
+    registry.mkdir(parents=True,exist_ok=True)
+    with (registry/'update.lock').open('a') as lock:
+        before=time.monotonic();fcntl.flock(lock,fcntl.LOCK_EX);wait_s=time.monotonic()-before
+        version=digest({'metadata':metadata,'models':sorted(models)})
+        destination=registry/'versions'/version;destination.mkdir(parents=True,exist_ok=True)
+        target=destination/'compiler-surrogate.ubj'
+        if not target.exists():shutil.copyfile(source/'compiler-surrogate.ubj',target)
+        if file_digest(target)!=metadata['model_sha256']:raise InputError('registry artifact conflict')
+        record={'schema':'tclmachine.registered-compiler-prior.v1','version':version,'model':str(target),
+            'metadata':metadata,'models':sorted(models),'runtime_eligible':False,
+            'improvement_only':True}
+        write_json(destination/'manifest.json',record);write_json(registry/'latest.json',record)
+        return {'status':'registered_for_improvement','version':version,'registry':str(registry),
+                'runtime_eligible':False,'registration_wait_s':wait_s}

@@ -1,5 +1,6 @@
 """New public name; legacy tplmachine imports remain supported."""
 from tplmachine import __version__
+from tplmachine.cost_provider import CostEstimator
 
 
 def optimize(model, *, example_inputs, target='furiosa:0', fallback='error'):
