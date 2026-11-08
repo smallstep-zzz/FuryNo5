@@ -1,0 +1,171 @@
+{
+  "status": "passed",
+  "scope": "one static BF16 two-block gated MLP; not full Qwen",
+  "llm_calls": 0,
+  "saturation": {
+    "version": "bounded-mlp-egraph-v1",
+    "elapsed_ns": 466744,
+    "e_nodes": 13,
+    "e_classes": 9,
+    "root_class": 8,
+    "saturated": true,
+    "stop_reason": null,
+    "rules": [
+      {
+        "rule": "pack_projections",
+        "attributes": []
+      },
+      {
+        "rule": "partition_region",
+        "attributes": []
+      },
+      {
+        "rule": "split_output_rows",
+        "attributes": [
+          2
+        ]
+      },
+      {
+        "rule": "split_output_rows",
+        "attributes": [
+          4
+        ]
+      }
+    ],
+    "candidate_count": 8,
+    "selected_count": 8,
+    "extraction_cost": "structural submission/op/concat heuristic; not device latency",
+    "numeric_equivalence": "fixed logical rounding boundaries; device tolerance validation required",
+    "plans": [
+      {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": true,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": true
+      },
+      {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": true,
+        "fold_bn": false,
+        "partitioned": true
+      },
+      {
+        "split": 2,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": true,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      {
+        "split": 2,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      {
+        "split": 4,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": true,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      {
+        "split": 4,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      }
+    ],
+    "runtime_promotion": false
+  },
+  "search": {
+    "legacy": {
+      "mean_ns": 79514.838,
+      "median_ns": 79172.0,
+      "p95_ns": 83433,
+      "runs": 1000
+    },
+    "egraph": {
+      "mean_ns": 312349.821,
+      "median_ns": 311379.0,
+      "p95_ns": 320909,
+      "runs": 1000
+    }
+  },
+  "preparation_measurement_s": 35.285510254092515,
+  "retained_candidates": 3,
+  "admitted_candidates": 8,
+  "failures": [],
+  "candidate_counts": {
+    "legacy_budget3": 3,
+    "egraph_budget3": 3,
+    "legacy_all": 6,
+    "egraph_all": 8
+  },
+  "winner_ids": {
+    "legacy_budget3": "3710ab7bdfa3c1ffd1107a87",
+    "egraph_budget3": "3710ab7bdfa3c1ffd1107a87",
+    "legacy_all": "3710ab7bdfa3c1ffd1107a87",
+    "egraph_all": "3710ab7bdfa3c1ffd1107a87"
+  },
+  "winner_region_mean_ns": {
+    "legacy_budget3": 72594.7383908046,
+    "egraph_budget3": 72594.7383908046,
+    "legacy_all": 72594.7383908046,
+    "egraph_all": 72594.7383908046
+  },
+  "same_full_search_winner": true,
+  "fresh_comparison": "/root/TPLMachine/reports/mlp-egraph-20261108/fresh-comparison",
+  "fresh_latency_reduction": -0.0015283083971708855,
+  "fresh_deployment_gate": {
+    "min_whole_model_gain": 0.05,
+    "stable_measurements": true,
+    "recommendation": "retain_baseline",
+    "applied_automatically": false
+  },
+  "adopt_for_tested_contract": false,
+  "default_search_changed": false,
+  "reason": "no new winning implementation"
+}

@@ -14,7 +14,7 @@ import traceback
 from tplmachine.io import read_json, write_json, file_digest, InputError
 
 
-def validate(root, prepared_run=None, semantic_policy=False):
+def validate(root, prepared_run=None, semantic_policy=False, comparison=None):
     from tplmachine.torch_backend import setup
     from tplmachine.research.collection_policy import POLICY, statistics_for
     from tplmachine.research.l2_collect import make_query
@@ -67,8 +67,11 @@ def validate(root, prepared_run=None, semantic_policy=False):
     report['block_input_shape'] = query['contract']['inputs'][0]['shape']
     expected = read_json(measurement_root / 'expected_environment.json')
     metas = [read_json(p) for p in (measurement_root / 'prepared').glob('*/prepare.json')]
-    baseline = next(m for m in metas if m['plan'] == asdict(SchedulePlan()))
-    decision = select_measured_plan(metas, good, expected, baseline_id=baseline['candidate_id'])
+    baseline = next(m for m in metas if (m['candidate_id'] == comparison['baseline_id']
+                    if comparison else m['plan'] == asdict(SchedulePlan())))
+    choice_metas = [m for m in metas if not comparison or m['candidate_id'] in comparison['candidate_ids']]
+    choice_rows = [r for r in good if not comparison or r['candidate_id'] in comparison['candidate_ids']]
+    decision = select_measured_plan(choice_metas, choice_rows, expected, baseline_id=baseline['candidate_id'])
     if semantic_policy:
         from tplmachine.contracts import Registry
         from tplmachine.io import digest

@@ -1,0 +1,7 @@
+{
+  "paused": true,
+  "pid": 3322045,
+  "acknowledgement": "kernel stopped state",
+  "drained_wave": "/root/TPLMachine/reports/continuous-improvement-20261108/waves/25",
+  "background_resumes_after_exit": true
+}

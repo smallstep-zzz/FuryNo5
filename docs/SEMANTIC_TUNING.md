@@ -13,7 +13,7 @@ and boundaries to hand to that compiler**. No-change is a valid winning choice.
 | TVM MetaSchedule | ADOPT bounded candidates, cost shortlist, independent runner/evidence feedback; no TVM dependency or duplicate tile scheduler |
 | TensorRT timing cache | ADOPT environment-bound retained measurements; never trust a prediction as runtime acceptance |
 | Existing measured selector / prepared runtime | KEEP numerical+trace admission, exact artifact/weight/fixture binding, minimum gain, frozen serving |
-| Equality saturation | DEFER full e-graph; use finite typed local alternatives. BF16 reassociation, alias/mutation and state are not automatically equivalent |
+| Equality saturation | KEEP legacy default. A bounded MLP e-graph experiment found no extra gain; full e-graphs remain deferred. See [comparison](BOUNDED_EGRAPH.md). BF16 reassociation, alias/mutation and state are not automatically equivalent |
 | New kernel registration | ADOPT affected-contract retune requests, preserving old evidence and deployed choices |
 
 Furiosa [2026.3 release notes](https://developer.furiosa.ai/v2026.5.0b0/en/whatsnew/release-2026.3.0.html)
