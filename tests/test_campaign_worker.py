@@ -52,6 +52,10 @@ class CampaignWorkerTests(unittest.TestCase):
         write_json(path, audit)
         return path
 
+    def test_gpt2_config_aliases_preserve_fused_qkv_contract(self):
+        tasks=contracts({'model_type':'gpt2','n_embd':768,'n_layer':12,'n_head':12,'n_inner':None,'vocab_size':50257},'gpt2',[1])
+        self.assertEqual({t['role']:t['shape'] for t in tasks},{'qkv':[1,768,2304],'up':[1,768,3072],'down':[1,3072,768],'o':[1,768,768]})
+
     def test_mamba1_documented_projection_roles_without_attention(self):
         cfg = dict(model_type='mamba', hidden_size=768, intermediate_size=1536,
                    num_hidden_layers=24, state_size=16, expand=2, time_step_rank=48, conv_kernel=4)
@@ -176,6 +180,7 @@ class CampaignWorkerTests(unittest.TestCase):
         self.check_execute_timing(None)
 
     def check_execute_timing(self, inherited_fd):
+        import tplmachine.research.l2_rules # retain module identity across mocked sys.modules scopes
         prepared = self.prepared()
         clock = [0]
         def monotonic():
@@ -192,7 +197,7 @@ class CampaignWorkerTests(unittest.TestCase):
         @contextmanager
         def profile(path):
             yield
-            events = [] if len(traces) < 2 else [{'name': 'Runtime::Task', 'args': {'uid': 1}}]
+            events = [{'name':'host_prepare'}] if len(traces) < 2 else [{'name': 'Runtime::Task', 'args': {'uid': 1}}]
             traces.append(path)
             write_json(path, {'traceEvents': events})
         profiler.Profiler = profile

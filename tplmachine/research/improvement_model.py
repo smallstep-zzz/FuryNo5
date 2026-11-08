@@ -9,6 +9,9 @@ from ..io import InputError, digest, file_digest, read_json, write_json
 
 def contracts(config, model, rows):
     cfg = config.get('text_config', config)
+    if cfg.get('model_type')=='gpt2':
+        cfg=dict(cfg,hidden_size=cfg.get('n_embd'),intermediate_size=cfg.get('n_inner') or 4*cfg.get('n_embd',0),
+                 num_hidden_layers=cfg.get('n_layer'),num_attention_heads=cfg.get('n_head'))
     required = ('hidden_size', 'intermediate_size', 'num_hidden_layers')
     if any(type(cfg.get(k)) is not int or cfg[k] < 1 for k in required):
         raise InputError('configuration needs positive projection dimensions; no model-name alias inference')
@@ -43,7 +46,9 @@ def contracts(config, model, rows):
             raise InputError('nonintegral head dimension requires an explicit head_dim')
         roles = {'up': (h, n), 'down': (n, h), 'q': (h, heads*head),
                  'k': (h, kv*head), 'v': (h, kv*head), 'o': (heads*head, h)}
-        if model_type != 'phi':
+        if model_type=='gpt2':
+            roles={'qkv':(h,3*h),'up':(h,n),'down':(n,h),'o':(h,h)}
+        elif model_type != 'phi':
             roles = {'gate': (h, n), **roles}
         upper = layers * (sum(k*out for k, out in roles.values()) + 8*h + 4*n)
     upper += 2 * cfg.get('vocab_size', 0) * h

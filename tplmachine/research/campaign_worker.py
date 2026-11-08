@@ -148,7 +148,8 @@ def execute_phase(args, root, result):
                         events = read_json(trace)['traceEvents']
                     else:
                         events = []
-                if events:
+                # Host-only events do not establish device execution.
+                if not coverage(events,1)['unknown_graphs']:
                     break
             result['profiled_call_s'] = sum(result['profiled_calls_s'])
             with stage('numerical'):
