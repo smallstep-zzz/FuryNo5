@@ -1,0 +1,600 @@
+{
+  "scope": "finite ATen candidate source + NPU correctness; not all ATen or model support",
+  "cases": [
+    {
+      "name": "fp32",
+      "target": "aten.mm.default",
+      "expected_rejection": "DTYPE_UNSUPPORTED",
+      "status": "correctly_rejected",
+      "actual_code": "DTYPE_UNSUPPORTED"
+    },
+    {
+      "name": "transpose",
+      "target": "aten.mm.default",
+      "expected_rejection": "NONCONTIGUOUS",
+      "status": "correctly_rejected",
+      "actual_code": "NONCONTIGUOUS"
+    },
+    {
+      "name": "mismatch",
+      "target": "aten.mm.default",
+      "expected_rejection": "DIM_MISMATCH",
+      "status": "correctly_rejected",
+      "actual_code": "DIM_MISMATCH"
+    },
+    {
+      "name": "vector",
+      "target": "aten.matmul.default",
+      "expected_rejection": "RANK_UNSUPPORTED",
+      "status": "correctly_rejected",
+      "actual_code": "RANK_UNSUPPORTED"
+    },
+    {
+      "name": "broadcast",
+      "target": "aten.matmul.default",
+      "expected_rejection": "DIM_MISMATCH",
+      "status": "correctly_rejected",
+      "actual_code": "DIM_MISMATCH"
+    },
+    {
+      "name": "empty",
+      "target": "aten.mm.default",
+      "expected_rejection": "DYNAMIC_SHAPE",
+      "status": "correctly_rejected",
+      "actual_code": "DYNAMIC_SHAPE"
+    },
+    {
+      "name": "bias_shape",
+      "target": "aten.linear.default",
+      "expected_rejection": "DIM_MISMATCH",
+      "status": "correctly_rejected",
+      "actual_code": "DIM_MISMATCH"
+    },
+    {
+      "name": "mm_square",
+      "target": "aten.mm.default",
+      "status": "passed",
+      "kind": "mm",
+      "shape": [
+        8,
+        8
+      ],
+      "runtime_adapter": true,
+      "source_sha256": "77c1fe14f29162c398d6625e4e0bbe0165fd101557b0f05e0b89e07d33a91a14",
+      "compile_s": 0.412876094924286,
+      "numerical_passed": true,
+      "max_abs": 0.0,
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 2,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108/mm_square-trace-0.json",
+      "evidence_reused": true
+    },
+    {
+      "name": "mm_rect",
+      "target": "aten.mm.default",
+      "status": "passed",
+      "kind": "mm",
+      "shape": [
+        3,
+        5
+      ],
+      "runtime_adapter": true,
+      "source_sha256": "d94f540a4431b14b99724fbaf69f494f6e51d4fb03b4c97072238c47cbda6640",
+      "compile_s": 0.40986697608605027,
+      "numerical_passed": true,
+      "max_abs": 0.0,
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 2,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108/mm_rect-trace-0.json",
+      "evidence_reused": true
+    },
+    {
+      "name": "mm_reduce1",
+      "target": "aten.mm.default",
+      "status": "passed",
+      "kind": "mm",
+      "shape": [
+        2,
+        3
+      ],
+      "runtime_adapter": true,
+      "source_sha256": "3ab985813a318cd65d6fa999b28de055a41c95b6d7d2c4011a00c5ebe1bf2812",
+      "compile_s": 0.28100175806321204,
+      "numerical_passed": true,
+      "max_abs": 0.0,
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 2,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108/mm_reduce1-trace-0.json",
+      "evidence_reused": true
+    },
+    {
+      "name": "matmul_2d",
+      "target": "aten.matmul.default",
+      "status": "passed",
+      "kind": "mm",
+      "shape": [
+        4,
+        6
+      ],
+      "runtime_adapter": false,
+      "source_sha256": "8dd0ff92ffca969950d2dc423807ffe6b50c2711924517a8513d4223d41dbc95",
+      "compile_s": 0.37122553400695324,
+      "numerical_passed": true,
+      "max_abs": 0.0,
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 2,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108/matmul_2d-trace-0.json",
+      "evidence_reused": true
+    },
+    {
+      "name": "matmul_3d",
+      "target": "aten.matmul.default",
+      "status": "passed",
+      "kind": "bmm",
+      "shape": [
+        2,
+        3,
+        5
+      ],
+      "runtime_adapter": false,
+      "source_sha256": "524320334c3d12ab363f934075e25611268a45ecad7444f1922a315666ad377c",
+      "compile_s": 0.4087403640151024,
+      "numerical_passed": true,
+      "max_abs": 0.0,
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 2,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108/matmul_3d-trace-0.json",
+      "evidence_reused": true
+    },
+    {
+      "name": "bmm_rect",
+      "target": "aten.bmm.default",
+      "status": "passed",
+      "kind": "bmm",
+      "shape": [
+        2,
+        3,
+        5
+      ],
+      "runtime_adapter": false,
+      "source_sha256": "c2c545e5f9312db9acae372b588d79cef109f2409b043884b177083abf5412a9",
+      "compile_s": 0.4032919069286436,
+      "numerical_passed": true,
+      "max_abs": 0.0,
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 2,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108/bmm_rect-trace-0.json",
+      "evidence_reused": true
+    },
+    {
+      "name": "linear_2d_no_bias",
+      "target": "aten.linear.default",
+      "status": "passed",
+      "kind": "linear",
+      "shape": [
+        3,
+        5
+      ],
+      "runtime_adapter": false,
+      "source_sha256": "cc125673bffc4f3d444bd5b5d08fd20569a604a40291414caf59238a5991054a",
+      "compile_s": 0.42310540191829205,
+      "numerical_passed": true,
+      "max_abs": 0.0,
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 2,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108/linear_2d_no_bias-trace-0.json",
+      "evidence_reused": true
+    },
+    {
+      "name": "linear_2d_none_bias",
+      "target": "aten.linear.default",
+      "status": "passed",
+      "kind": "linear",
+      "shape": [
+        3,
+        5
+      ],
+      "runtime_adapter": false,
+      "source_sha256": "6abc1cd2d12dfd86714c9c25ecfd4c759c5173b13c99365efdf53963dc66f221",
+      "compile_s": 0.43656299402937293,
+      "numerical_passed": true,
+      "max_abs": 0.0,
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 2,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108/linear_2d_none_bias-trace-0.json",
+      "evidence_reused": true
+    },
+    {
+      "name": "linear_2d_bias",
+      "target": "aten.linear.default",
+      "status": "passed",
+      "kind": "linear",
+      "shape": [
+        3,
+        5
+      ],
+      "runtime_adapter": true,
+      "source_sha256": "ab374e8d4eeb0d7a03c860e2a021ee2ee3693bcb3f86d6d56f4b24fc0fceef5c",
+      "compile_s": 0.5439890041016042,
+      "numerical_passed": true,
+      "max_abs": 0.0,
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 2,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108/linear_2d_bias-trace-0.json",
+      "evidence_reused": true
+    },
+    {
+      "name": "linear_3d_no_bias",
+      "target": "aten.linear.default",
+      "status": "passed",
+      "kind": "batch_linear",
+      "shape": [
+        2,
+        3,
+        5
+      ],
+      "runtime_adapter": false,
+      "source_sha256": "6ec7249bcf213636412ab5139daf92ead3ff32160fe2ed154708eadddfcf374e",
+      "compile_s": 0.36979574407450855,
+      "numerical_passed": true,
+      "max_abs": 0.0,
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 2,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108/linear_3d_no_bias-trace-0.json",
+      "evidence_reused": true
+    },
+    {
+      "name": "linear_3d_bias",
+      "target": "aten.linear.default",
+      "status": "passed",
+      "kind": "batch_linear",
+      "shape": [
+        2,
+        3,
+        5
+      ],
+      "runtime_adapter": false,
+      "source_sha256": "5ff04f93de48c0ee913695431ca7f680051d0302bee4a9970a5281ae0c5e7c42",
+      "compile_s": 0.42711286898702383,
+      "numerical_passed": true,
+      "max_abs": 0.0,
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 2,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108/linear_3d_bias-trace-0.json",
+      "evidence_reused": true
+    },
+    {
+      "name": "linear_bias_rounding",
+      "target": "aten.linear.default",
+      "status": "passed",
+      "kind": "linear",
+      "shape": [
+        2,
+        3
+      ],
+      "runtime_adapter": true,
+      "source_sha256": "70c5080dc7e884e1dba0ad5f1f938d418496c2138ab4ead9623ff7e5068cfbcc",
+      "compile_s": 0.3480231110006571,
+      "numerical_passed": true,
+      "max_abs": 0.0,
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 2,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108/linear_bias_rounding-trace-0.json",
+      "expected_distinguishing_value": 0.0625,
+      "observed_value": 0.0625,
+      "evidence_reused": true
+    },
+    {
+      "name": "batch_linear_bias_rounding",
+      "target": "aten.linear.default",
+      "status": "passed",
+      "kind": "batch_linear",
+      "shape": [
+        2,
+        2,
+        3
+      ],
+      "runtime_adapter": false,
+      "source_sha256": "ad7d7d55cdd90bb21ee3159482a38daab8a96153db7707658c53e812e66ff229",
+      "compile_s": 0.36518264398910105,
+      "numerical_passed": true,
+      "max_abs": 0.0,
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 2,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108/batch_linear_bias_rounding-trace-0.json",
+      "expected_distinguishing_value": 0.0625,
+      "observed_value": 0.0625,
+      "evidence_reused": true
+    }
+  ],
+  "cpu_fallback": false,
+  "performance_label": false,
+  "llm_calls": 0,
+  "phase": "finished",
+  "unimplemented_targets": [
+    {
+      "target": "aten.add.Tensor",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.mul.Tensor",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.relu.default",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.gelu.default",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.conv2d.default",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.convolution.default",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.layer_norm.default",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.native_layer_norm.default",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten._softmax.default",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.embedding.default",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.slice.Tensor",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.view.default",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.permute.default",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.cat.default",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.sum.dim_IntList",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.scaled_dot_product_attention.default",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.max_pool2d.default",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.upsample_nearest2d.default",
+      "code": "NO_TCL_RULE"
+    },
+    {
+      "target": "aten.where.self",
+      "code": "NO_TCL_RULE"
+    }
+  ],
+  "reuse_matrix": {
+    "path": "/root/TPLMachine/reports/aten-translation-evaluation-20261108/summary.json",
+    "sha256": "983c6b1b74e786f1dc775b9be48175f1b85505093ebdb7f0a494137bac9c5e7a"
+  },
+  "lease_wait_s": 1.3029901310801506e-05,
+  "integration": {
+    "status": "passed",
+    "numerical_passed": true,
+    "method": "one isolated trace per prepared graph invocation",
+    "uid_scope": "program-local; UID values need not differ across programs",
+    "confirmed_graph_calls": 2,
+    "expected_graph_calls": 2,
+    "cpu_routes": 0,
+    "graphs": [
+      {
+        "node": "linear",
+        "target": "tclmachine.linear_b753c6e6aa64466b84bd78713bb75a0e.default",
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 2,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "cpu_routes": 0,
+        "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108-v2/integration-linear-0.json",
+        "trace_sha256": "bcc6bac35ba50abe23b022d5019b73123f792833724aef941c3b1a83382c06ed"
+      },
+      {
+        "node": "linear_1",
+        "target": "tclmachine.linear_e9f12842b9b545a88f3c87e94317b26f.default",
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 2,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "cpu_routes": 0,
+        "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108-v2/integration-linear_1-0.json",
+        "trace_sha256": "348c449120e9c94390406cd78b558b17cd08682cacf1b4b5291567e8dc373846"
+      }
+    ],
+    "shape": [
+      3,
+      4
+    ]
+  },
+  "supported_targets": 4,
+  "selected_unimplemented_targets": 19,
+  "positive_passed": 13,
+  "positive_total": 13,
+  "rejection_passed": 7,
+  "rejection_total": 7,
+  "status": "passed"
+}

@@ -15,6 +15,12 @@ def candidate_rejection(record, check):
 
 
 def coverage(events,expected_invocations):
+    """Conservative UID check for an exclusive single-artifact trace scope.
+
+    UID values can be reused by different prepared programs. This function cannot
+    count graph calls across multiple artifacts; isolate their trace boundaries
+    instead of treating program-local UIDs as globally unique identifiers.
+    """
     tasks=[e for e in events if '::Task' in e.get('name','')]
     uids={str(e.get('args',{}).get('uid')) for e in tasks if e.get('args',{}).get('uid') is not None}
     missing_uid=sum(e.get('args',{}).get('uid') is None for e in tasks)

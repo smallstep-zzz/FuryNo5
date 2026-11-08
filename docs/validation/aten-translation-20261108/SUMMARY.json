@@ -1,0 +1,99 @@
+{
+  "positive_passed": 13,
+  "positive_total": 13,
+  "rejection_passed": 7,
+  "rejection_total": 7,
+  "runtime_supported_cases": [
+    "mm_square",
+    "mm_rect",
+    "mm_reduce1",
+    "linear_2d_bias",
+    "linear_bias_rounding"
+  ],
+  "runtime_unwired_cases": [
+    "matmul_2d",
+    "matmul_3d",
+    "bmm_rect",
+    "linear_2d_no_bias",
+    "linear_2d_none_bias",
+    "linear_3d_no_bias",
+    "linear_3d_bias",
+    "batch_linear_bias_rounding"
+  ],
+  "selected_targets_without_direct_tcl_rule": [
+    "aten.add.Tensor",
+    "aten.mul.Tensor",
+    "aten.relu.default",
+    "aten.gelu.default",
+    "aten.conv2d.default",
+    "aten.convolution.default",
+    "aten.layer_norm.default",
+    "aten.native_layer_norm.default",
+    "aten._softmax.default",
+    "aten.embedding.default",
+    "aten.slice.Tensor",
+    "aten.view.default",
+    "aten.permute.default",
+    "aten.cat.default",
+    "aten.sum.dim_IntList",
+    "aten.scaled_dot_product_attention.default",
+    "aten.max_pool2d.default",
+    "aten.upsample_nearest2d.default",
+    "aten.where.self"
+  ],
+  "integration": {
+    "status": "passed",
+    "numerical_passed": true,
+    "method": "one isolated trace per prepared graph invocation",
+    "uid_scope": "program-local; UID values need not differ across programs",
+    "confirmed_graph_calls": 2,
+    "expected_graph_calls": 2,
+    "cpu_routes": 0,
+    "graphs": [
+      {
+        "node": "linear",
+        "target": "tclmachine.linear_b753c6e6aa64466b84bd78713bb75a0e.default",
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 2,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "cpu_routes": 0,
+        "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108-v2/integration-linear-0.json",
+        "trace_sha256": "bcc6bac35ba50abe23b022d5019b73123f792833724aef941c3b1a83382c06ed"
+      },
+      {
+        "node": "linear_1",
+        "target": "tclmachine.linear_e9f12842b9b545a88f3c87e94317b26f.default",
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 2,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "cpu_routes": 0,
+        "trace": "/root/TPLMachine/reports/aten-translation-evaluation-20261108-v2/integration-linear_1-0.json",
+        "trace_sha256": "348c449120e9c94390406cd78b558b17cd08682cacf1b4b5291567e8dc373846"
+      }
+    ],
+    "shape": [
+      3,
+      4
+    ]
+  },
+  "cpu_fallback": false,
+  "performance_label": false
+}
