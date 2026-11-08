@@ -88,6 +88,6 @@ python tests/validate_mlp_egraph.py --output NEW_REPORT \
 ```
 
 Remote evidence: `/root/TPLMachine/reports/mlp-egraph-20261108`.
-Small retained files: [SUMMARY.json](SUMMARY.json), [CANDIDATES.json](CANDIDATES.json),
+Small retained files: [SUMMARY.json](SUMMARY.json), [CANDIDATE_RESULTS.json](CANDIDATE_RESULTS.json),
 [FRESH.json](FRESH.json), [choices.json](choices.json), [isolation.json](isolation.json).
 Raw traces/compiled artifacts stay remote. See [design and limits](../../BOUNDED_EGRAPH.md).
