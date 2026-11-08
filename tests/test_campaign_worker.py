@@ -179,9 +179,15 @@ class CampaignWorkerTests(unittest.TestCase):
     def test_execute_direct_lease_wait_excluded_from_active_timing(self):
         self.check_execute_timing(None)
 
-    def check_execute_timing(self, inherited_fd):
+    def test_execute_accepts_bounded_multirow_probe(self):
+        self.check_execute_timing(None, rows=3)
+
+    def check_execute_timing(self, inherited_fd, rows=1):
         import tplmachine.research.l2_rules # retain module identity across mocked sys.modules scopes
         prepared = self.prepared()
+        manifest = read_json(prepared)
+        manifest['task']['shape'][0] = rows
+        write_json(prepared, manifest)
         clock = [0]
         def monotonic():
             clock[0] += 1

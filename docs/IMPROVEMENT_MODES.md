@@ -194,3 +194,26 @@ The native child uses the matching installed `--native-python`; use a compatible
 FXBEX scheduler-lease adapter on `PYTHONPATH`. This explicit test uses the NPU;
 ordinary `improve` does not. Read the compact
 [validated result](validation/improvement-20261108/RESULTS.md), not raw traces.
+
+## Official graph decomposition before new TCL
+
+`from tclmachine import inference_decompositions` returns the installed PyTorch
+standard inference decompositions plus the validated flatten/index_select embedding
+lookup. Use it explicitly with `ExportedProgram.run_decompositions(...)` and the
+public Furiosa compiler. It does not silently change `tclmachine.optimize`, install
+an ATen override or claim all graphs are supported. FHA owns model-specific input
+packing and numerical/trace/independent-package acceptance. The common rules live
+in TCLMachine rather than being copied for every model.
+
+`bind_exported` resolves nonpersistent BUFFER inputs from the public `constants`
+map; persistent parameters/buffers still require `state_dict`. Missing mappings,
+mutations and unknown constants remain errors. The BERT integration verified
+whole-model NPU execution at batch1/sequence16/BF16 and a standalone FXBEX reload.
+
+Campaign collection accepts bounded `--rows` values (1..4096). The representative
+NPU probe uses the minimum requested row size, and retains memory/trace/numerical
+gates. The former m=1-only admission constraint was removed after an actual
+[3,128,128] probe passed with zero numerical mismatches and official NPU trace.
+The hf-librarian continuous manager can fill new row contracts, merge earlier
+teacher indexes and refit only when unique teacher keys change. Its CPU-overlapped
+NPU checks are correctness evidence, not isolated hardware performance labels.

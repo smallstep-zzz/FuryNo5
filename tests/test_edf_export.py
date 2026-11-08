@@ -72,6 +72,23 @@ class EDFExportTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 result.write(path)
 
+    def test_nonpersistent_buffer_uses_exported_constants_without_guessing(self):
+        class Model(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.register_buffer('positions', torch.ones(2, 4), persistent=False)
+            def forward(self, x):
+                return x + self.positions
+        args = (torch.randn(2, 4),)
+        exported = torch.export.export(Model(), args, strict=False)
+        plan = bind_exported(exported, args)
+        self.assertIs(plan.runtime_args[0], exported.constants['positions'])
+        self.assertEqual(plan.contract['inputs'][0]['kind'], 'buffer')
+        exported.constants.clear()
+        with self.assertRaises(EDFExportError) as caught:
+            bind_exported(exported, args)
+        self.assertEqual(caught.exception.code, 'STATE_BINDING_MISSING')
+
     def test_multigraph_non_edf_and_abi_arity_are_not_guessed(self):
         exported, args = self.fixture()
         for options, code in [({'graphs': 2}, 'SINGLE_EDF_REQUIRED'),

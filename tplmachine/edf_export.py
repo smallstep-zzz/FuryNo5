@@ -65,9 +65,12 @@ def bind_exported(exported, user_inputs: tuple) -> BindingPlan:
         if not isinstance(spec.arg, TensorArgument) or node.name != spec.arg.name:
             raise EDFExportError('BINDING_UNSUPPORTED', 'only explicitly named tensor arguments are supported')
         if spec.kind in (InputKind.PARAMETER, InputKind.BUFFER):
-            if spec.target not in exported.state_dict:
+            state = exported.state_dict
+            if spec.kind == InputKind.BUFFER and spec.persistent is False:
+                state = exported.constants
+            if spec.target not in state:
                 raise EDFExportError('STATE_BINDING_MISSING', f'missing external checkpoint binding: {spec.target}')
-            value = exported.state_dict[spec.target]
+            value = state[spec.target]
             binding = {'kind': 'parameter' if spec.kind == InputKind.PARAMETER else 'buffer', 'target': spec.target}
         elif spec.kind == InputKind.USER_INPUT:
             if user_index >= len(user_inputs):

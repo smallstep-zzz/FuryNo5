@@ -48,13 +48,14 @@ def collect_phase(args, root, result):
     from .improvement_model import run, generate
     from .watchdog import observe
     collection = root / 'collection'
+    rows = getattr(args, 'rows', ROWS)
     with stage('workload_generation'):
         summary = run(args.config, args.model, args.data_root, collection,
-                      rows=ROWS, workers=args.workers, train=False)
+                      rows=rows, workers=args.workers, train=False)
     with stage('compile'):
         result.update(summary=str(collection / 'summary.json'),
                       sample_index=str(collection / 'sample_index.json'), collection=summary)
-        task = min(generate(args.config, args.model, args.data_root, [1]),
+        task = min(generate(args.config, args.model, args.data_root, [min(rows)]),
                    key=lambda task: task['shape'][1] * task['shape'][2])
         write_json(root / 'probe_task.json', task)
         edf = root / 'probe.edf'
@@ -87,8 +88,8 @@ def execute_phase(args, root, result):
         verify_files([prepared['source'], prepared['edf'], prepared['source_config'], prepared['template']])
         task = prepared['task']
         m, k, n = task['shape']
-        if any(type(v) is not int or v < 1 for v in (m, k, n)) or m != 1:
-            raise InputError('prepared probe must be a positive m=1 mm')
+        if any(type(v) is not int or v < 1 for v in (m, k, n)) or m > 4096:
+            raise InputError('prepared probe needs positive mm dimensions and m<=4096')
         from .watchdog import memory_budget
         budget = memory_budget()
         available = budget.get('available_bytes')
@@ -281,6 +282,7 @@ def main(argv=None):
     for flag in ('config', 'model', 'data-root', 'output'):
         collect.add_argument('--' + flag, required=True)
     collect.add_argument('--workers', type=int, default=4)
+    collect.add_argument('--rows', type=int, nargs='+', default=ROWS)
     execute = sub.add_parser('execute')
     execute.add_argument('--prepared', required=True)
     execute.add_argument('--output', required=True)
