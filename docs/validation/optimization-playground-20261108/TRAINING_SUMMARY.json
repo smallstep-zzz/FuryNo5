@@ -1,0 +1,37 @@
+{
+  "schema": "optimization-playground.fit.v1",
+  "dataset_sha256": "9923b0179b962137460f29ba779e2103a4e1553ff8e2e4daff8a2e92067ebecf",
+  "partitions": {
+    "train": [
+      "baa400d293a2535970a2246fc54588cb44701936f5a54894816b34c2fd1baeab",
+      "77d76ae641f99f40376a1ecaaf2cbac1ddedc31a67fadaf06d1e4a765775fdfe",
+      "f0b3a52d28e62082532f923227656ab9da2991135f4b5e069b910562179ef54c",
+      "735d226afefc90cfbacb791658a5915c6666894c70b57ec8a141560ed20e5ad0"
+    ],
+    "validation": [
+      "43b2d8adbb3e9d436c3781bcac5181c61facf085319458afbef5ba8b3a3eb99d",
+      "f7da91825080380ff6f251a5f12c9f34c4dae2a57dd4b0b5bf0e739fd708e778"
+    ],
+    "test": [
+      "bf842c691bb8134466184e5d478bfee71b32ea68c0bdcf4299a1010f84014e47",
+      "df1d8526a3751a526b578f657050ff12d469f427899224259040e29cff5c5a92"
+    ]
+  },
+  "budget": 3,
+  "wall_s": 0.5965868979692459,
+  "model_fit_count": 11,
+  "strategy_configurations": 14,
+  "config_budget_pairs": 42,
+  "method_budgets": {
+    "learned": 2,
+    "nearest": 2,
+    "rbf": 2,
+    "hybrid": 2,
+    "legacy": 3,
+    "egraph": 2,
+    "extraction": 2
+  },
+  "validation_selected_method": "extraction",
+  "test_used_for_training": false,
+  "runtime_promotion": false
+}

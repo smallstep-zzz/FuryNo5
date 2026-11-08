@@ -1,0 +1,74 @@
+{
+  "status": "training_cohort_ready",
+  "complete_graphs": 8,
+  "attempted_graphs": 13,
+  "blocked_graphs": 5,
+  "queries": [
+    {
+      "query": 0,
+      "accepted": 4,
+      "failure_count": 4
+    },
+    {
+      "query": 1,
+      "accepted": 2,
+      "failure_count": 6
+    },
+    {
+      "query": 2,
+      "accepted": 0,
+      "failure_count": 8
+    },
+    {
+      "query": 3,
+      "accepted": 4,
+      "failure_count": 4
+    },
+    {
+      "query": 4,
+      "accepted": 4,
+      "failure_count": 4
+    },
+    {
+      "query": 5,
+      "accepted": 8,
+      "failure_count": 0
+    },
+    {
+      "query": 6,
+      "accepted": 8,
+      "failure_count": 0
+    },
+    {
+      "query": 7,
+      "accepted": 8,
+      "failure_count": 0
+    },
+    {
+      "query": 8,
+      "accepted": 8,
+      "failure_count": 0
+    },
+    {
+      "query": 9,
+      "accepted": 8,
+      "failure_count": 0
+    },
+    {
+      "query": 10,
+      "accepted": 8,
+      "failure_count": 0
+    },
+    {
+      "query": 11,
+      "accepted": 8,
+      "failure_count": 0
+    },
+    {
+      "query": 12,
+      "accepted": 8,
+      "failure_count": 0
+    }
+  ],
+  "runtime_promotion": false
+}

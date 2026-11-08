@@ -1,0 +1,138 @@
+{
+  "status": "report_ready",
+  "queries": [
+    {
+      "query": "query-0",
+      "accepted": 4,
+      "failed": 4
+    },
+    {
+      "query": "query-1",
+      "accepted": 2,
+      "failed": 6
+    },
+    {
+      "query": "query-10",
+      "accepted": 8,
+      "failed": 0
+    },
+    {
+      "query": "query-11",
+      "accepted": 8,
+      "failed": 0
+    },
+    {
+      "query": "query-12",
+      "accepted": 8,
+      "failed": 0
+    },
+    {
+      "query": "query-2",
+      "accepted": 0,
+      "failed": 8
+    },
+    {
+      "query": "query-3",
+      "accepted": 4,
+      "failed": 4
+    },
+    {
+      "query": "query-4",
+      "accepted": 4,
+      "failed": 4
+    },
+    {
+      "query": "query-5",
+      "accepted": 8,
+      "failed": 0
+    },
+    {
+      "query": "query-6",
+      "accepted": 8,
+      "failed": 0
+    },
+    {
+      "query": "query-7",
+      "accepted": 8,
+      "failed": 0
+    },
+    {
+      "query": "query-8",
+      "accepted": 8,
+      "failed": 0
+    },
+    {
+      "query": "query-9",
+      "accepted": 8,
+      "failed": 0
+    }
+  ],
+  "failure_groups": {
+    "compiler_no_tactic": {
+      "occurrences": 19,
+      "queries": [
+        "query-0",
+        "query-1",
+        "query-2",
+        "query-3",
+        "query-4"
+      ],
+      "examples": [
+        {
+          "failure": "/root/.cache/TCLMachine/optimization-playground/pilot-20261108/measurements/query-0/prepared/4d8f80a7815ee7d375549481/failure.json",
+          "log": "/root/.cache/TCLMachine/optimization-playground/pilot-20261108/measurements/query-0/prepared/4d8f80a7815ee7d375549481/compile.log",
+          "last_error": "ype: f32          |\n      +----------+---------------------------------------------+\n      |          | shape: [0_1=64], element_type: bf16         |\n      +----------+---------------------------------------------+\n\n      Tactic failure summary:\n\n      Set the environment variable `ENABLE_POPULATOR_RECORD=1` to log the detailed tactic populator record to tmp/snapshot/runtime\n\nLocation:\n    /usr/local/cargo/git/checkouts/npu-tools-dec42ebd45bb55cf/fc43f6a7/crates/global-compiler/src/lib.rs:65:30\n"
+        },
+        {
+          "failure": "/root/.cache/TCLMachine/optimization-playground/pilot-20261108/measurements/query-0/prepared/980701838e4ad3df271dc3ae/failure.json",
+          "log": "/root/.cache/TCLMachine/optimization-playground/pilot-20261108/measurements/query-0/prepared/980701838e4ad3df271dc3ae/compile.log",
+          "last_error": "ype: f32          |\n      +----------+---------------------------------------------+\n      |          | shape: [0_1=64], element_type: bf16         |\n      +----------+---------------------------------------------+\n\n      Tactic failure summary:\n\n      Set the environment variable `ENABLE_POPULATOR_RECORD=1` to log the detailed tactic populator record to tmp/snapshot/runtime\n\nLocation:\n    /usr/local/cargo/git/checkouts/npu-tools-dec42ebd45bb55cf/fc43f6a7/crates/global-compiler/src/lib.rs:65:30\n"
+        }
+      ]
+    },
+    "compiler_cache_serialization": {
+      "occurrences": 12,
+      "queries": [
+        "query-0",
+        "query-1",
+        "query-2",
+        "query-3",
+        "query-4"
+      ],
+      "examples": [
+        {
+          "failure": "/root/.cache/TCLMachine/optimization-playground/pilot-20261108/measurements/query-0/prepared/fc5e0aa30e9ff82f9375d30b/failure.json",
+          "log": "/root/.cache/TCLMachine/optimization-playground/pilot-20261108/measurements/query-0/prepared/fc5e0aa30e9ff82f9375d30b/compile.log",
+          "last_error": "            tplmachine/research/l2_rules.py:103      def forward(self,g,u):return F.silu(g.float()).to(g.dtype)*u\n    _to_copy_1           tplmachine/research/l2_rules.py:103      def forward(self,g,u):return F.silu(g.float()).to(g.dtype)*u\n    mul_1                tplmachine/research/l2_rules.py:103      def forward(self,g,u):return F.silu(g.float()).to(g.dtype)*u\ncompile error:\nFailed to deserialize cached output: Custom(\"invalid value: integer `268435456`, expected variant index 0 <= i < 7\")\n"
+        },
+        {
+          "failure": "/root/.cache/TCLMachine/optimization-playground/pilot-20261108/measurements/query-1/prepared/927a3ca4001e49b95f456863/failure.json",
+          "log": "/root/.cache/TCLMachine/optimization-playground/pilot-20261108/measurements/query-1/prepared/927a3ca4001e49b95f456863/compile.log",
+          "last_error": "gs = (%w, [1, 0]), kwargs = {})\n    %mm : [num_users=1] = call_function[target=torch.ops.aten.mm.default](args = (%x, %permute), kwargs = {})\n    return (mm,)\nsource:\n    permute              tplmachine/research/l2_rules.py:116      if p.split==1:return F.linear(x,w)\n    mm                   tplmachine/research/l2_rules.py:116      if p.split==1:return F.linear(x,w)\ncompile error:\nFailed to deserialize cached output: Custom(\"invalid value: integer `16777216`, expected variant index 0 <= i < 7\")\n"
+        }
+      ]
+    },
+    "measurement_unstable": {
+      "occurrences": 1,
+      "queries": [
+        "query-0"
+      ],
+      "examples": [
+        {
+          "measurement": "/root/.cache/TCLMachine/optimization-playground/pilot-20261108/measurements/query-0/rejected_attempts/be1396dc73dd19065da5be68__1794133641010537247/measurement.json",
+          "action": "retain compiled artifact; retry measurement once, never loosen admission"
+        }
+      ]
+    }
+  },
+  "failure_group_count": 3,
+  "unique_failure_occurrences": 32,
+  "facts_vs_hypotheses": "signatures classify reported errors, not proven root causes",
+  "next_actions": {
+    "compiler_cache_serialization": "one retry with isolated SDK-scoped cache; never delete unrelated cache",
+    "compiler_no_tactic": "record shape/plan as unavailable; preserve minimal repro; do not train on failed or fabricated labels",
+    "measurement_unstable": "re-measure once with existing verified artifact; exclude if stability gate still fails",
+    "ranking_miss": "inspect worst graph groups only; choose improvements on validation, not on held-out test"
+  },
+  "ranking_issues": []
+}

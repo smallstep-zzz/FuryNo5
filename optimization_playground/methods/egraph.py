@@ -8,9 +8,9 @@ from dataclasses import asdict
 from itertools import product
 import time
 
-from ..io import InputError, digest
-from .rules import SchedulePlan
-from .features import extract
+from tplmachine.io import InputError, digest
+from tplmachine.research.rules import SchedulePlan
+from tplmachine.research.features import extract
 
 
 class EGraph:
@@ -58,7 +58,7 @@ class EGraph:
 def propose(contract, *, limit=8, max_nodes=64, max_iterations=4, budget_ms=20):
     """Extract finite alternatives; preserve the unchanged baseline at index zero."""
     start = time.monotonic_ns()
-    from .l2_rules import supports
+    from tplmachine.research.l2_rules import supports
     ok, why = supports(contract)
     if not ok or contract['family'] != 'gated_mlp':
         raise InputError(why or 'e-graph supports gated MLP only')
@@ -130,3 +130,12 @@ def propose(contract, *, limit=8, max_nodes=64, max_iterations=4, budget_ms=20):
         'extraction_cost': 'structural submission/op/concat heuristic; not device latency',
         'numeric_equivalence': 'fixed logical rounding boundaries; device tolerance validation required',
         'plans': [asdict(p) for p in selected], 'runtime_promotion': False}
+
+
+def fit(rows, **kwargs): return {'trained': False}
+
+
+def rank(rows, model, budget):
+    plans, _ = propose(rows[0]['contract'], limit=8)
+    available = {r['candidate'] for r in rows}
+    return [digest(asdict(p)) for p in plans if digest(asdict(p)) in available][:budget]

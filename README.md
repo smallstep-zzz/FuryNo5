@@ -184,3 +184,7 @@ observations retained. Held-out selection regret decreased from 12.28% to 5.24%.
 This is predictor quality, not a whole-model throughput claim.
 [Checkpoint/repair/training runbook](docs/CHECKPOINT_TRAINING_RUNBOOK.md) explains
 root-cause deduplication, exact resumption and separate source/evidence scopes.
+
+Optimizer experiments are isolated in [Optimization Playground](optimization_playground/README.md),
+outside the installed TCLMachine package. Convert verified observations, train
+rankers and compare strategies there; results never auto-update serving.

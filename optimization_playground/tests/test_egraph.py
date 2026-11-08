@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from tplmachine.io import InputError, digest
-from tplmachine.research.mlp_egraph import EGraph, propose
+from optimization_playground.methods.egraph import EGraph, propose
 from tplmachine.research.rules import SchedulePlan
 
 
@@ -64,20 +64,13 @@ class MlpEGraphTests(unittest.TestCase):
         self.assertFalse(report['saturated'])
         self.assertEqual(report['stop_reason'], 'iteration_budget')
 
-    def test_pipeline_is_opt_in_and_serving_stays_forbidden(self):
-        from tplmachine.research.pipeline import candidate_jobs
-        c = contract(); q = {'query_id': digest(c), 'contract': c, 'fixture_sha256': 'fixture'}
-        with tempfile.TemporaryDirectory() as d:
-            legacy = candidate_jobs(q, d, 8, 'version')
-            expanded = candidate_jobs(q, d, 8, 'version', search='mlp_egraph')
-            self.assertEqual(len(legacy), 6)
-            self.assertEqual(len(expanded), 8)
-            self.assertEqual({j['candidate_id'] for j in legacy},
-                             {j['candidate_id'] for j in expanded if j['plan']['split'] != 4})
-            with self.assertRaises(InputError): candidate_jobs(q, d, 8, search='bad')
+    def test_core_does_not_import_playground(self):
+        source = Path('tplmachine/research/pipeline.py').read_text()
+        self.assertNotIn('mlp_egraph', source)
+        self.assertNotIn('optimization_playground', source)
 
     def test_timing_noise_cannot_promote_the_same_implementation(self):
-        from tests.validate_mlp_egraph import adoption
+        from optimization_playground.compare_npu import adoption
         fresh = {'status': 'passed', 'deployment_gate': {'stable_measurements': True},
                  'whole_model_latency_reduction': .20,
                  'cases': [{'name': 'selected', 'candidate_id': 'old'}]}
@@ -88,7 +81,7 @@ class MlpEGraphTests(unittest.TestCase):
         self.assertFalse(adoption('old', 'new', fresh, ['failed_validation']))
 
     def test_cli_drains_owned_work_and_resumes_even_on_failure(self):
-        from tests.validate_mlp_egraph import main
+        from optimization_playground.compare_npu import main
         for fail in (False, True):
             with self.subTest(fail=fail), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory); state = root/'state.json'
@@ -107,6 +100,6 @@ class MlpEGraphTests(unittest.TestCase):
                         '--background-job', str(root/'job'), '--background-state', str(state)]
                 with patch('sys.argv', argv), patch('tplmachine.research.isolation.pause_background', pause), \
                      patch('tplmachine.research.jobs.wait', side_effect=lambda _: events.append('drain')), \
-                     patch('tests.validate_mlp_egraph.run', execute), contextlib.redirect_stdout(io.StringIO()):
+                     patch('optimization_playground.compare_npu.run', execute), contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(main(), 1 if fail else 0)
                 self.assertEqual(events, ['pause', 'drain', 'resume'])

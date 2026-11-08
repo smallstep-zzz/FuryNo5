@@ -12,17 +12,10 @@ from .jobs import wait_process
 from .watchdog import cpu_budget,memory_budget,compile_isolated,device_batch
 
 
-def candidate_jobs(workload,root,limit,version=None,selected_plans=None,estimates=None,search='legacy'):
- if search not in ('legacy','mlp_egraph'):raise InputError('unknown candidate search')
+def candidate_jobs(workload,root,limit,version=None,selected_plans=None,estimates=None):
  plans=propose(workload['contract']);features=[extract(workload['contract'],p) for p in plans]
  from .collection_policy import select_plans
  selected,selection=select_plans(plans,limit,workload['query_id'])
- if search=='mlp_egraph':
-  from .mlp_egraph import propose as egraph_propose
-  plans,report=egraph_propose(workload['contract'],limit=limit)
-  selected=list(range(len(plans)))
-  selection={'version':'bounded-mlp-egraph-v1','reason':'opt-in structural extraction; not measured promotion','egraph':report,
-    'space':[{'index':i,'plan':asdict(p),'selected':True} for i,p in enumerate(plans)]}
  if estimates is not None:
   if selected_plans is not None:raise InputError('choose reproduction plans or estimate shortlist, not both')
   from .tuning import shortlist
@@ -52,6 +45,7 @@ def fair_model_order(jobs):
 
 
 def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
+ if config.get('candidate_search','legacy')!='legacy':raise InputError('Experimental search is external; use Optimization Playground')
  if config.get('mode','improvement')!='improvement':raise InputError('candidate compilation/measurement is improvement-only; serving uses load_plan')
  root=Path(root);root.mkdir(parents=True,exist_ok=True);jobs=[];failures=[];completed=[]
  expected=scope(config.get('measurement_policy',{}).get('protocol_version'));write_json(root/'expected_environment.json',expected)
@@ -69,7 +63,7 @@ def run_queries(workloads,root,config,*,pool=None,stop=None,phase='pilot'):
   destination=Path(model_roots.get(w.get('model'),root))
   destination.mkdir(parents=True,exist_ok=True)
   write_json(destination/'expected_environment.json',expected)
-  jobs.extend(candidate_jobs(w,destination,config.get('candidates_per_query',4),digest(expected),config.get('candidate_plans',{}).get(w['query_id']),config.get('candidate_estimates',{}).get(w['query_id']),config.get('candidate_search','legacy')))
+  jobs.extend(candidate_jobs(w,destination,config.get('candidates_per_query',4),digest(expected),config.get('candidate_plans',{}).get(w['query_id']),config.get('candidate_estimates',{}).get(w['query_id'])))
  jobs=fair_model_order(jobs)
 
  pending=[]

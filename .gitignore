@@ -49,3 +49,10 @@ fha-trials.json
 *.ubj
 *.xgb
 *.log
+
+# Optimizer playground: code/recipes stay in git, observations and fitted weights do not.
+optimization_playground/data/
+optimization_playground/runs/
+optimization_playground/models/
+/playground_models/
+/playground_data/

@@ -81,7 +81,7 @@ then use its completion event/receipt. The optional background arguments safely
 pause/drain owned collection and resume even when validation raises.
 
 ```
-python tests/validate_mlp_egraph.py --output NEW_REPORT \
+python -m optimization_playground.compare_npu --output NEW_REPORT \
   --retained /root/TPLMachine/reports/selected-runtime-20261108-v2/measurements \
   --background-job /root/TPLMachine/reports/continuous-improvement-20261108/job-v3 \
   --background-state /root/TPLMachine/reports/continuous-improvement-20261108/state.json
@@ -91,3 +91,7 @@ Remote evidence: `/root/TPLMachine/reports/mlp-egraph-20261108`.
 Small retained files: [SUMMARY.json](SUMMARY.json), [CANDIDATE_RESULTS.json](CANDIDATE_RESULTS.json),
 [FRESH.json](FRESH.json), [choices.json](choices.json), [isolation.json](isolation.json).
 Raw traces/compiled artifacts stay remote. See [design and limits](../../BOUNDED_EGRAPH.md).
+
+Relocation note: the code now lives in `optimization_playground/`, outside the
+TCLMachine package. The core e-graph hook was removed; the historical measurements
+and adoption decision above are unchanged.

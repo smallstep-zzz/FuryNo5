@@ -18,10 +18,10 @@ def adoption(old_id, new_id, fresh, failures):
 
 
 def run(output, retained):
-    from tplmachine.research.mlp_egraph import propose as egraph
+    from optimization_playground.methods.egraph import propose as egraph
     from tplmachine.research.rules import propose as legacy
     from tplmachine.research.collection_policy import select_plans, POLICY
-    from tplmachine.research.pipeline import run_queries
+    from optimization_playground.collect import collect_query
     from tplmachine.research.selection import select_measured_plan
     from tplmachine.research.backend import scope
     from tests.validate_selected_runtime import validate
@@ -59,11 +59,10 @@ def run(output, retained):
             (prepared/path.name).symlink_to(path, target_is_directory=True)
     policy = dict(POLICY, protocol_version='resident-whole-L2-mean-v1-b30')
     before = time.monotonic()
-    good, bad = run_queries([query], measurement, {'mode': 'improvement',
-        'candidate_search': 'mlp_egraph', 'candidates_per_query': 8,
+    good, bad = collect_query(query, new_plans, measurement, {'mode': 'improvement',
         'measurement_policy': policy, 'prepared_queue_jobs': 8, 'device_batch_jobs': 1,
         'prepared_queue_bytes': 512*1024**2, 'window_budget_s': 1800,
-        'device_hard_timeout_s': 300}, phase='bounded-egraph-validation')
+        'device_hard_timeout_s': 300})
     elapsed = time.monotonic()-before
     expected = read_json(measurement/'expected_environment.json')
     if expected != scope(policy['protocol_version']): raise InputError('environment changed')
@@ -113,15 +112,10 @@ def main():
         parser.error('background-job and background-state must be supplied together')
     try:
         if args.background_job:
-            from tplmachine.research.isolation import pause_background
-            from tplmachine.research.jobs import wait
-            with pause_background(args.background_job) as paused:
-                active = read_json(args.background_state).get('active')
-                if not active: raise InputError('no owned active campaign to drain')
-                wait(Path(active)/'job')
+            from optimization_playground.runtime import owned_window
+            with owned_window(args.background_job,args.background_state) as paused:
                 result = run(args.output, args.retained)
-                write_json(Path(args.output)/'isolation.json', dict(paused, drained_wave=active,
-                    background_resumes_after_exit=True))
+                write_json(Path(args.output)/'isolation.json', paused)
         else:
             result = run(args.output, args.retained)
     except Exception as exc:

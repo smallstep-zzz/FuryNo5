@@ -1,0 +1,56 @@
+[
+  {
+    "status": "failed",
+    "started": 1794131560.2205536,
+    "returncode": 1,
+    "signal": null,
+    "finished": 1794132043.7554982,
+    "wall_s": 483.53494477272034,
+    "job": "/root/TPLMachine/reports/optimization-playground-pilot-20261108-job"
+  },
+  {
+    "status": "failed",
+    "started": 1794132190.3857362,
+    "returncode": 1,
+    "signal": null,
+    "finished": 1794132784.4413075,
+    "wall_s": 594.0555720329285,
+    "job": "/root/TPLMachine/reports/optimization-playground-pilot-20261108-job-v2"
+  },
+  {
+    "status": "failed",
+    "started": 1794132759.6931393,
+    "returncode": 1,
+    "signal": null,
+    "finished": 1794132784.5573263,
+    "wall_s": 24.864187479019165,
+    "job": "/root/TPLMachine/reports/optimization-playground-pilot-20261108-job-v3"
+  },
+  {
+    "status": "completed",
+    "started": 1794133199.7570767,
+    "returncode": 0,
+    "signal": null,
+    "finished": 1794133933.424947,
+    "wall_s": 733.6678705215454,
+    "job": "/root/TPLMachine/reports/optimization-playground-pilot-20261108-job-v4"
+  },
+  {
+    "status": "completed",
+    "started": 1794133671.9344087,
+    "returncode": 0,
+    "signal": null,
+    "finished": 1794133934.8664074,
+    "wall_s": 262.93199920654297,
+    "job": "/root/TPLMachine/reports/optimization-playground-pilot-20261108-job-v5"
+  },
+  {
+    "status": "completed",
+    "started": 1794134041.1863377,
+    "returncode": 0,
+    "signal": null,
+    "finished": 1794134042.7566051,
+    "wall_s": 1.570267915725708,
+    "job": "/root/TPLMachine/reports/optimization-playground-pilot-20261108-job-v6"
+  }
+]

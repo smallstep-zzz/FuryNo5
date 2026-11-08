@@ -1,0 +1,295 @@
+{
+  "schema": "optimization-playground.comparison.v1",
+  "status": "passed",
+  "dataset_rows": 64,
+  "graph_groups": 8,
+  "split_counts": {
+    "train": 4,
+    "validation": 2,
+    "test": 2
+  },
+  "candidate_budget": 3,
+  "scores": {
+    "legacy": {
+      "status": "passed",
+      "groups": 2,
+      "mean_regret": 0.0,
+      "oracle_hit_rate": 1.0,
+      "mean_search_median_ns": 129517.0,
+      "results": [
+        {
+          "group": "bf842c691bb8134466184e5d478bfee71b32ea68c0bdcf4299a1010f84014e47",
+          "selected_candidates": [
+            "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+            "4b384b990b5d531826a477f9c9c4e767975ff1e68917b35339b7d737034dc8bc",
+            "05c9cc08b793d0e4c671658e69730098e34ba526a5115b6150a6d3c3383cd406"
+          ],
+          "best_observed_ns": 81101.63619456366,
+          "oracle_ns": 81101.63619456366,
+          "regret": 0.0,
+          "search_median_ns": 130117.0
+        },
+        {
+          "group": "df1d8526a3751a526b578f657050ff12d469f427899224259040e29cff5c5a92",
+          "selected_candidates": [
+            "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+            "279ce0f5ecada1ed73eba5bed0b2e96effacac0802869f0af2717b8dee5fc8ad",
+            "fd766c6df78d8eb328cb4a9ac9638323b748b980c1b5e0bcd1e17761dec5d184"
+          ],
+          "best_observed_ns": 72594.7383908046,
+          "oracle_ns": 72594.7383908046,
+          "regret": 0.0,
+          "search_median_ns": 128917.0
+        }
+      ],
+      "scope": "offline replay of admitted labels, not fresh inference latency"
+    },
+    "egraph": {
+      "status": "passed",
+      "groups": 2,
+      "mean_regret": 0.0,
+      "oracle_hit_rate": 1.0,
+      "mean_search_median_ns": 479905.0,
+      "results": [
+        {
+          "group": "bf842c691bb8134466184e5d478bfee71b32ea68c0bdcf4299a1010f84014e47",
+          "selected_candidates": [
+            "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+            "fd766c6df78d8eb328cb4a9ac9638323b748b980c1b5e0bcd1e17761dec5d184",
+            "4b384b990b5d531826a477f9c9c4e767975ff1e68917b35339b7d737034dc8bc"
+          ],
+          "best_observed_ns": 81101.63619456366,
+          "oracle_ns": 81101.63619456366,
+          "regret": 0.0,
+          "search_median_ns": 479847.0
+        },
+        {
+          "group": "df1d8526a3751a526b578f657050ff12d469f427899224259040e29cff5c5a92",
+          "selected_candidates": [
+            "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+            "fd766c6df78d8eb328cb4a9ac9638323b748b980c1b5e0bcd1e17761dec5d184",
+            "4b384b990b5d531826a477f9c9c4e767975ff1e68917b35339b7d737034dc8bc"
+          ],
+          "best_observed_ns": 72594.7383908046,
+          "oracle_ns": 72594.7383908046,
+          "regret": 0.0,
+          "search_median_ns": 479963.0
+        }
+      ],
+      "scope": "offline replay of admitted labels, not fresh inference latency"
+    },
+    "learned": {
+      "status": "passed",
+      "groups": 2,
+      "mean_regret": 0.0,
+      "oracle_hit_rate": 1.0,
+      "mean_search_median_ns": 9327.5,
+      "results": [
+        {
+          "group": "bf842c691bb8134466184e5d478bfee71b32ea68c0bdcf4299a1010f84014e47",
+          "selected_candidates": [
+            "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+            "fd766c6df78d8eb328cb4a9ac9638323b748b980c1b5e0bcd1e17761dec5d184",
+            "b49961f040d8caf57a8ed136d1cf30acf3ece160e1315cc6028f954aa438000e"
+          ],
+          "best_observed_ns": 81101.63619456366,
+          "oracle_ns": 81101.63619456366,
+          "regret": 0.0,
+          "search_median_ns": 9355.0
+        },
+        {
+          "group": "df1d8526a3751a526b578f657050ff12d469f427899224259040e29cff5c5a92",
+          "selected_candidates": [
+            "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+            "fd766c6df78d8eb328cb4a9ac9638323b748b980c1b5e0bcd1e17761dec5d184",
+            "b49961f040d8caf57a8ed136d1cf30acf3ece160e1315cc6028f954aa438000e"
+          ],
+          "best_observed_ns": 72594.7383908046,
+          "oracle_ns": 72594.7383908046,
+          "regret": 0.0,
+          "search_median_ns": 9300.0
+        }
+      ],
+      "scope": "offline replay of admitted labels, not fresh inference latency"
+    },
+    "nearest": {
+      "status": "passed",
+      "groups": 2,
+      "mean_regret": 0.0,
+      "oracle_hit_rate": 1.0,
+      "mean_search_median_ns": 7690.0,
+      "results": [
+        {
+          "group": "bf842c691bb8134466184e5d478bfee71b32ea68c0bdcf4299a1010f84014e47",
+          "selected_candidates": [
+            "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+            "fd766c6df78d8eb328cb4a9ac9638323b748b980c1b5e0bcd1e17761dec5d184",
+            "b49961f040d8caf57a8ed136d1cf30acf3ece160e1315cc6028f954aa438000e"
+          ],
+          "best_observed_ns": 81101.63619456366,
+          "oracle_ns": 81101.63619456366,
+          "regret": 0.0,
+          "search_median_ns": 7720.0
+        },
+        {
+          "group": "df1d8526a3751a526b578f657050ff12d469f427899224259040e29cff5c5a92",
+          "selected_candidates": [
+            "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+            "fd766c6df78d8eb328cb4a9ac9638323b748b980c1b5e0bcd1e17761dec5d184",
+            "b49961f040d8caf57a8ed136d1cf30acf3ece160e1315cc6028f954aa438000e"
+          ],
+          "best_observed_ns": 72594.7383908046,
+          "oracle_ns": 72594.7383908046,
+          "regret": 0.0,
+          "search_median_ns": 7660.0
+        }
+      ],
+      "scope": "offline replay of admitted labels, not fresh inference latency"
+    },
+    "rbf": {
+      "status": "passed",
+      "groups": 2,
+      "mean_regret": 0.0,
+      "oracle_hit_rate": 1.0,
+      "mean_search_median_ns": 45068.0,
+      "results": [
+        {
+          "group": "bf842c691bb8134466184e5d478bfee71b32ea68c0bdcf4299a1010f84014e47",
+          "selected_candidates": [
+            "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+            "fd766c6df78d8eb328cb4a9ac9638323b748b980c1b5e0bcd1e17761dec5d184",
+            "b49961f040d8caf57a8ed136d1cf30acf3ece160e1315cc6028f954aa438000e"
+          ],
+          "best_observed_ns": 81101.63619456366,
+          "oracle_ns": 81101.63619456366,
+          "regret": 0.0,
+          "search_median_ns": 45275.5
+        },
+        {
+          "group": "df1d8526a3751a526b578f657050ff12d469f427899224259040e29cff5c5a92",
+          "selected_candidates": [
+            "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+            "fd766c6df78d8eb328cb4a9ac9638323b748b980c1b5e0bcd1e17761dec5d184",
+            "b49961f040d8caf57a8ed136d1cf30acf3ece160e1315cc6028f954aa438000e"
+          ],
+          "best_observed_ns": 72594.7383908046,
+          "oracle_ns": 72594.7383908046,
+          "regret": 0.0,
+          "search_median_ns": 44860.5
+        }
+      ],
+      "scope": "offline replay of admitted labels, not fresh inference latency"
+    },
+    "hybrid": {
+      "status": "passed",
+      "groups": 2,
+      "mean_regret": 0.0,
+      "oracle_hit_rate": 1.0,
+      "mean_search_median_ns": 129947.25,
+      "results": [
+        {
+          "group": "bf842c691bb8134466184e5d478bfee71b32ea68c0bdcf4299a1010f84014e47",
+          "selected_candidates": [
+            "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+            "fd766c6df78d8eb328cb4a9ac9638323b748b980c1b5e0bcd1e17761dec5d184",
+            "4b384b990b5d531826a477f9c9c4e767975ff1e68917b35339b7d737034dc8bc"
+          ],
+          "best_observed_ns": 81101.63619456366,
+          "oracle_ns": 81101.63619456366,
+          "regret": 0.0,
+          "search_median_ns": 130212.0
+        },
+        {
+          "group": "df1d8526a3751a526b578f657050ff12d469f427899224259040e29cff5c5a92",
+          "selected_candidates": [
+            "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+            "fd766c6df78d8eb328cb4a9ac9638323b748b980c1b5e0bcd1e17761dec5d184",
+            "4b384b990b5d531826a477f9c9c4e767975ff1e68917b35339b7d737034dc8bc"
+          ],
+          "best_observed_ns": 72594.7383908046,
+          "oracle_ns": 72594.7383908046,
+          "regret": 0.0,
+          "search_median_ns": 129682.5
+        }
+      ],
+      "scope": "offline replay of admitted labels, not fresh inference latency"
+    },
+    "extraction": {
+      "status": "passed",
+      "groups": 2,
+      "mean_regret": 0.0,
+      "oracle_hit_rate": 1.0,
+      "mean_search_median_ns": 83513.75,
+      "results": [
+        {
+          "group": "bf842c691bb8134466184e5d478bfee71b32ea68c0bdcf4299a1010f84014e47",
+          "selected_candidates": [
+            "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+            "fd766c6df78d8eb328cb4a9ac9638323b748b980c1b5e0bcd1e17761dec5d184",
+            "4b384b990b5d531826a477f9c9c4e767975ff1e68917b35339b7d737034dc8bc"
+          ],
+          "best_observed_ns": 81101.63619456366,
+          "oracle_ns": 81101.63619456366,
+          "regret": 0.0,
+          "search_median_ns": 83516.0
+        },
+        {
+          "group": "df1d8526a3751a526b578f657050ff12d469f427899224259040e29cff5c5a92",
+          "selected_candidates": [
+            "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+            "fd766c6df78d8eb328cb4a9ac9638323b748b980c1b5e0bcd1e17761dec5d184",
+            "4b384b990b5d531826a477f9c9c4e767975ff1e68917b35339b7d737034dc8bc"
+          ],
+          "best_observed_ns": 72594.7383908046,
+          "oracle_ns": 72594.7383908046,
+          "regret": 0.0,
+          "search_median_ns": 83511.5
+        }
+      ],
+      "scope": "offline replay of admitted labels, not fresh inference latency"
+    }
+  },
+  "best_replay_method": "nearest",
+  "validation_selected_method": "extraction",
+  "adaptive_candidate_budget": 2,
+  "adaptive_policy_score": {
+    "groups": 2,
+    "mean_regret": 0.0,
+    "oracle_hit_rate": 1.0,
+    "mean_search_median_ns": 865.0,
+    "results": [
+      {
+        "group": "bf842c691bb8134466184e5d478bfee71b32ea68c0bdcf4299a1010f84014e47",
+        "selected_candidates": [
+          "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+          "fd766c6df78d8eb328cb4a9ac9638323b748b980c1b5e0bcd1e17761dec5d184"
+        ],
+        "best_observed_ns": 81101.63619456366,
+        "oracle_ns": 81101.63619456366,
+        "regret": 0.0,
+        "search_median_ns": 870.0
+      },
+      {
+        "group": "df1d8526a3751a526b578f657050ff12d469f427899224259040e29cff5c5a92",
+        "selected_candidates": [
+          "131b9623afe54d745991b41ebe4622352ebcd4d3ac0a357babdde887326e5121",
+          "fd766c6df78d8eb328cb4a9ac9638323b748b980c1b5e0bcd1e17761dec5d184"
+        ],
+        "best_observed_ns": 72594.7383908046,
+        "oracle_ns": 72594.7383908046,
+        "regret": 0.0,
+        "search_median_ns": 860.0
+      }
+    ],
+    "scope": "offline replay of admitted labels, not fresh inference latency"
+  },
+  "candidate_trial_reduction_vs_fixed": 0.33333333333333337,
+  "runtime_promotion": false,
+  "tclmachine_modified": false,
+  "recommendation": "retain current implementation; a proposed replacement needs fresh paired NPU/model validation",
+  "generalization_limit": "small pilot graph cohort; no universal optimizer claim",
+  "hard_cases": [],
+  "suggested_next_step": "hard_cases are validation misses only; keep held-out test frozen",
+  "hard_case_source": "validation_only",
+  "wall_s": 0.15500927506946027
+}
