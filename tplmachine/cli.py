@@ -70,6 +70,18 @@ def main(argv=None):
     p.add_argument("--max-trials",type=int,default=6);p.add_argument("--deliver",action="store_true")
     p.add_argument("--strategy",choices=['adaptive','rule'],default='adaptive')
     p.add_argument('--profile',help='compatible versioned effective-cost profile, no shape-specific environment key')
+    p = sub.add_parser('improve', help='Explicit tool-first data/feedback mode; never deploys or repairs a kernel')
+    p.add_argument('--config', required=True, help='Existing model config.json; weights are not opened')
+    p.add_argument('--model', required=True)
+    p.add_argument('--data-root', default=str(Path.home()/'.cache/TCLMachine/improvement'))
+    p.add_argument('--rows', type=int, nargs='+', default=[1,2,4,8,16,32,64,128,256,512,1024,2048])
+    p.add_argument('--workers', type=int, default=4)
+    p.add_argument('--train-surrogate', action='store_true', help='Optional compiler-cost prior, not hardware predictor')
+    p.add_argument('-o','--output', required=True, help='New durable report directory; keep trained models here')
+    p = sub.add_parser('improvement-report', help='Deduplicated issue summary and minimal owner-routed packets')
+    p.add_argument('--data-root', required=True)
+    p.add_argument('--failures', help='Optional JSON list of structured failures from compiler/NPU workers')
+    p.add_argument('-o','--output', required=True)
     args = parser.parse_args(argv)
     exitcode = 0
     try:
@@ -81,6 +93,26 @@ def main(argv=None):
                     source = Path(source).resolve()
                     if output == source or (output.exists() and source.exists() and output.samefile(source)):
                         raise InputError("output must not overwrite an input or source artifact")
+        if args.command == 'improve':
+            from .research.improvement_model import run
+            result = run(args.config, args.model, args.data_root, args.output,
+                         rows=args.rows, workers=args.workers, train=args.train_surrogate)
+            print(json.dumps(result));return 0
+        if args.command == 'improvement-report':
+            from .improvement import Workspace
+            output=Path(args.output);output.mkdir(parents=True,exist_ok=False)
+            work=Workspace(args.data_root)
+            try:
+                if args.failures:
+                    rows=read_json(args.failures)
+                    if not isinstance(rows,list) or len(rows)>10000:raise InputError('failures must be a bounded JSON list')
+                    for row in rows:
+                        if not isinstance(row,dict) or not all(k in row for k in ('stage','message','context','sample_key')):
+                            raise InputError('failure requires stage/message/context/sample_key')
+                        work.issue(row)
+                result=work.report(output)
+            finally:work.close()
+            print(json.dumps(result));return 0
         if args.command in ('support-plan','register'):
             from .contracts import Registry,resolve_or_request
             registry=Registry(args.registry)

@@ -1,0 +1,74 @@
+[
+  {
+    "schema": "tclmachine.improvement-report.v1",
+    "mode": "improvement",
+    "unique_evaluations": 52,
+    "logical_requests": 91,
+    "hardware_profile_files": 1,
+    "unique_issue_groups": 1,
+    "issue_occurrences": 1,
+    "groups": [
+      {
+        "group_id": "fae4829e631948cd3e62b7deb2b142d8ad861f7cb49530ce7bf7365f89258532",
+        "occurrences": 1,
+        "cause": "surrogate_shape_generalization_gap",
+        "owner": "TCLMachine",
+        "stage": "surrogate_validation",
+        "packet": "/root/TPLMachine/reports/improvement-mode-20261108-parallel-A/issues/fae4829e631948cd3e62b7deb2b142d8ad861f7cb49530ce7bf7365f89258532.json"
+      }
+    ],
+    "all_groups": "/root/TPLMachine/reports/improvement-mode-20261108-parallel-A/issue_index.json",
+    "automatic_repair": false,
+    "automatic_deployment": false,
+    "llm_calls": 0,
+    "status": "completed",
+    "estimated": 4,
+    "failed": 0,
+    "new_tool_calls": 4,
+    "reused_evaluations": 0,
+    "npu_calls": 0,
+    "wall_s": 0.8608016578946263,
+    "data_root": "/root/.cache/TCLMachine/improvement-v1",
+    "target": "renegade-8pe",
+    "model": "furiosa-ai/Qwen3-8B-FP8",
+    "source_config": "/root/.cache/huggingface/hub/models--furiosa-ai--Qwen3-8B-FP8/blobs/9852f575a09be6d72ad0fa34d5b7191ece4bbc4d",
+    "source_config_sha256": "79e454d6cc36c41ab0e9418c8f78a033afa9ac88e5a58d67c1471de315c8d29a",
+    "scope": "configuration-derived BF16 mm feature corpus; not model conversion or quality validation"
+  },
+  {
+    "schema": "tclmachine.improvement-report.v1",
+    "mode": "improvement",
+    "unique_evaluations": 52,
+    "logical_requests": 91,
+    "hardware_profile_files": 1,
+    "unique_issue_groups": 1,
+    "issue_occurrences": 1,
+    "groups": [
+      {
+        "group_id": "fae4829e631948cd3e62b7deb2b142d8ad861f7cb49530ce7bf7365f89258532",
+        "occurrences": 1,
+        "cause": "surrogate_shape_generalization_gap",
+        "owner": "TCLMachine",
+        "stage": "surrogate_validation",
+        "packet": "/root/TPLMachine/reports/improvement-mode-20261108-parallel-B/issues/fae4829e631948cd3e62b7deb2b142d8ad861f7cb49530ce7bf7365f89258532.json"
+      }
+    ],
+    "all_groups": "/root/TPLMachine/reports/improvement-mode-20261108-parallel-B/issue_index.json",
+    "automatic_repair": false,
+    "automatic_deployment": false,
+    "llm_calls": 0,
+    "status": "completed",
+    "estimated": 4,
+    "failed": 0,
+    "new_tool_calls": 0,
+    "reused_evaluations": 4,
+    "npu_calls": 0,
+    "wall_s": 0.8473422571551055,
+    "data_root": "/root/.cache/TCLMachine/improvement-v1",
+    "target": "renegade-8pe",
+    "model": "furiosa-ai/Qwen3-8B-FP8",
+    "source_config": "/root/.cache/huggingface/hub/models--furiosa-ai--Qwen3-8B-FP8/blobs/9852f575a09be6d72ad0fa34d5b7191ece4bbc4d",
+    "source_config_sha256": "79e454d6cc36c41ab0e9418c8f78a033afa9ac88e5a58d67c1471de315c8d29a",
+    "scope": "configuration-derived BF16 mm feature corpus; not model conversion or quality validation"
+  }
+]

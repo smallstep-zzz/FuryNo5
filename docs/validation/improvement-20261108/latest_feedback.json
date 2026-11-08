@@ -1,0 +1,23 @@
+{
+  "schema": "tclmachine.improvement-report.v1",
+  "mode": "improvement",
+  "unique_evaluations": 52,
+  "logical_requests": 91,
+  "hardware_profile_files": 1,
+  "unique_issue_groups": 1,
+  "issue_occurrences": 1,
+  "groups": [
+    {
+      "group_id": "fae4829e631948cd3e62b7deb2b142d8ad861f7cb49530ce7bf7365f89258532",
+      "occurrences": 1,
+      "cause": "surrogate_shape_generalization_gap",
+      "owner": "TCLMachine",
+      "stage": "surrogate_validation",
+      "packet": "/root/TPLMachine/reports/improvement-mode-20261108-final-feedback/issues/fae4829e631948cd3e62b7deb2b142d8ad861f7cb49530ce7bf7365f89258532.json"
+    }
+  ],
+  "all_groups": "/root/TPLMachine/reports/improvement-mode-20261108-final-feedback/issue_index.json",
+  "automatic_repair": false,
+  "automatic_deployment": false,
+  "llm_calls": 0
+}

@@ -14,3 +14,19 @@ def prepare_measured_plan(*args,**kwargs):
     """Opt-in measured-plan binding; inputs use the recorded prepared runtime ABI."""
     from tplmachine.research.selected_runtime import prepare_measured_plan as prepare
     return prepare(*args,**kwargs)
+
+
+def load_plan(decision, prepared, environment, **runtime_options):
+    """Runtime mode: consume a frozen admitted choice; no tuning, fitting or repair.
+
+    Accept JSON paths or dictionaries. The SDK is imported lazily by the loader.
+    Inputs follow the recorded prepared ABI, including static weight packing.
+    """
+    from tplmachine.io import read_json, InputError
+    from tplmachine.research.selected_runtime import prepare_selected
+    def value(item):
+        return item if isinstance(item, dict) else read_json(item)
+    decision=value(decision)
+    if decision.get('schema')!='tplmachine.measured-plan-selection.v1':
+        raise InputError('runtime requires a sealed measured-plan decision, not an estimated cost proposal')
+    return prepare_selected(decision, value(prepared), value(environment), **runtime_options)

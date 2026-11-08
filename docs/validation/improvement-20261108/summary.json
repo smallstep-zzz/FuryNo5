@@ -1,0 +1,252 @@
+{
+  "schema": "tclmachine.improvement-report.v1",
+  "mode": "improvement",
+  "unique_evaluations": 48,
+  "logical_requests": 84,
+  "unique_issue_groups": 0,
+  "issue_occurrences": 0,
+  "groups": [],
+  "all_groups": "/root/TPLMachine/reports/improvement-mode-20261108/issue_index.json",
+  "automatic_repair": false,
+  "automatic_deployment": false,
+  "llm_calls": 0,
+  "status": "passed",
+  "estimated": 48,
+  "failed": 0,
+  "new_tool_calls": 48,
+  "reused_evaluations": 0,
+  "wall_s": 3.9243947248905897,
+  "data_root": "/root/.cache/TCLMachine/improvement-v1",
+  "target": "renegade-8pe",
+  "model": "furiosa-ai/Qwen3-8B-FP8",
+  "source_config": "/root/.cache/huggingface/hub/models--furiosa-ai--Qwen3-8B-FP8/blobs/9852f575a09be6d72ad0fa34d5b7191ece4bbc4d",
+  "source_config_sha256": "79e454d6cc36c41ab0e9418c8f78a033afa9ac88e5a58d67c1471de315c8d29a",
+  "scope": "configuration-derived BF16 mm feature corpus; not model conversion or quality validation",
+  "surrogate": {
+    "schema": "tclmachine.compiler-surrogate.v1",
+    "mode": "improvement",
+    "status": "retain_constant",
+    "target": "compiler_estimated_cycles",
+    "unit": "cycles",
+    "rows": 48,
+    "training_shape_groups": 2,
+    "validation_shape_groups": 2,
+    "validation_policy": "K,N disjoint within this model; not independent architecture generalization",
+    "validation_mean_abs_log_error": 1.697536330805402,
+    "baseline_mean_abs_log_error": 0.8974568413810284,
+    "data_sha256": "5461cb392082efaa71e1781fb4fa977368bda4902d03e87adaf568b862d89686",
+    "scope_sha256": "3af9ffdc79bc41112e31100e76a1e25e7d7197f713e95a3018a8c4fef62262ff",
+    "features": [
+      "log2_M",
+      "log2_K",
+      "log2_N"
+    ],
+    "model_sha256": "2bee81385a2917e4c6cb6e71070323503c24c386488b313b7a2d0906eb5e6064",
+    "hardware_predictor_changed": false,
+    "automatic_activation": false,
+    "selector_label_eligible": false
+  },
+  "new_npu_jobs_in_finalize": 0,
+  "recovered_failures": [
+    {
+      "cause": "headerless EDF CSV differs from documented old schema",
+      "owner": "TCLMachine",
+      "resolution": "strict adapter for observed ClusterId/name/cycle rows",
+      "retained_failure": "/root/TPLMachine/reports/improvement-mode-20261108/all-failure.json"
+    }
+  ],
+  "op-child": {
+    "pid": 1746991,
+    "returncode": 0,
+    "status": "passed",
+    "signal": null,
+    "wall_s": 11.836477400036529,
+    "log": "/root/TPLMachine/reports/improvement-mode-20261108/op-child.log",
+    "command": [
+      "/root/.cache/tpl-campaign-host-env/bin/python",
+      "/root/TPLMachine/improvement-20261108/tests/validate_improvement_mode.py",
+      "--mode",
+      "op-child",
+      "--output",
+      "/root/TPLMachine/reports/improvement-mode-20261108",
+      "--data-root",
+      "/root/.cache/TCLMachine/improvement-v1",
+      "--weights-record",
+      "/root/TPLMachine/reports/native-fxb-v1/weights.json",
+      "--fxb",
+      "/root/qwen3-8b-fp8.fxb"
+    ],
+    "completion": "kernel pidfd",
+    "exit_confirmed": true
+  },
+  "profile-child": {
+    "pid": 1747786,
+    "returncode": 0,
+    "status": "passed",
+    "signal": null,
+    "wall_s": 9.4889132080134,
+    "log": "/root/TPLMachine/reports/improvement-mode-20261108/profile-child.log",
+    "command": [
+      "/root/miniconda3/envs/furiosa02/bin/python",
+      "/root/TPLMachine/improvement-20261108/tests/validate_improvement_mode.py",
+      "--mode",
+      "profile-child",
+      "--output",
+      "/root/TPLMachine/reports/improvement-mode-20261108",
+      "--data-root",
+      "/root/.cache/TCLMachine/improvement-v1",
+      "--weights-record",
+      "/root/TPLMachine/reports/native-fxb-v1/weights.json",
+      "--fxb",
+      "/root/qwen3-8b-fp8.fxb"
+    ],
+    "completion": "kernel pidfd",
+    "exit_confirmed": true
+  },
+  "edf_profile": {
+    "schema": "tclmachine.edf-profile.v1",
+    "source_kind": "hardware_profile",
+    "unit": "cycles",
+    "path": "/root/.cache/TCLMachine/improvement-v1/profiles/7f7907428f1128fa93c6921d367a117e2f181bfe08b4f1c928c93dd93bf0294c.csv",
+    "sha256": "7f7907428f1128fa93c6921d367a117e2f181bfe08b4f1c928c93dd93bf0294c",
+    "fields": [
+      "device",
+      "name",
+      "cycle"
+    ],
+    "source_format": "observed_2026_4_headerless_cluster",
+    "observations": 1752,
+    "invalid_rows": 0,
+    "program_labels": {
+      "Tokenwise { input_size: 128 } #0": 111,
+      "Attention { batch_size: 1, attention_size: 128, kv_cache_size: 0 } #0": 108,
+      "Tokenwise { input_size: 1 } #0": 777,
+      "Attention { batch_size: 1, attention_size: 1024, kv_cache_size: 1023 } #0": 756
+    },
+    "devices": {
+      "ClusterId(npu2pe0-3)": 1752
+    },
+    "sum_task_cycles": 452870177,
+    "sum_is_wall_latency": false,
+    "exact_edf_identity": "unknown",
+    "selector_label_eligible": false,
+    "scope": "raw program observations; mixed startup/requests unless independently isolated",
+    "context": {
+      "model": "furiosa-ai/Qwen3-8B-FP8",
+      "fxb_sha256": "0a95ef147cfa4828fdeb5d125b575fa5ac622c8429892d2e8d832f2d5c95dd38",
+      "profiler": "EDF_PROFILER_OUTPUT_PATH",
+      "scope": "three prompts; startup not separately timestamped"
+    }
+  },
+  "feedback": {
+    "schema": "tclmachine.improvement-report.v1",
+    "mode": "improvement",
+    "unique_evaluations": 48,
+    "logical_requests": 84,
+    "hardware_profile_files": 1,
+    "unique_issue_groups": 1,
+    "issue_occurrences": 1,
+    "groups": [
+      {
+        "group_id": "fae4829e631948cd3e62b7deb2b142d8ad861f7cb49530ce7bf7365f89258532",
+        "occurrences": 1,
+        "cause": "bf694fd875f2ae00",
+        "owner": "TCLMachine",
+        "stage": "surrogate_validation",
+        "packet": "/root/TPLMachine/reports/improvement-mode-20261108/post-audit/issues/fae4829e631948cd3e62b7deb2b142d8ad861f7cb49530ce7bf7365f89258532.json"
+      }
+    ],
+    "all_groups": "/root/TPLMachine/reports/improvement-mode-20261108/post-audit/issue_index.json",
+    "automatic_repair": false,
+    "automatic_deployment": false,
+    "llm_calls": 0
+  },
+  "npu_audit": {
+    "status": "passed",
+    "shape": [
+      1,
+      4096,
+      1024
+    ],
+    "model": "furiosa-ai/Qwen3-8B-FP8",
+    "role": "k",
+    "scope": "initialized single model-derived mm, not whole model",
+    "numerical": {
+      "passed": true,
+      "mismatches": 0,
+      "elements": 1024,
+      "max_abs": 0.0,
+      "rms": 0.0,
+      "nonfinite_errors": 0,
+      "first_flat_index": null,
+      "first_actual": null,
+      "first_expected": null,
+      "tolerance": {
+        "atol": 0.02,
+        "rtol": 0.02
+      }
+    },
+    "coverage": {
+      "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+      "expected_invocations": 1,
+      "observed_task_uid_groups": 1,
+      "npu_tasks": 2,
+      "unknown_graphs": 0,
+      "uid_metadata_missing": 0,
+      "event_uids": [
+        "0"
+      ],
+      "per_operator_mapping": "unavailable; graph-only evidence"
+    },
+    "cpu_routes": 0,
+    "fusion": 8,
+    "mesh": "Single",
+    "input_dtype": "bfloat16",
+    "accumulator_dtype": "float32",
+    "output_dtype": "bfloat16",
+    "compile_s": 8.018615048844367,
+    "load_and_h2d_s": 0.06057456508278847,
+    "resident_mean_ns": 77962.73333333334,
+    "samples_ns": [
+      79862,
+      77701,
+      76042,
+      81682,
+      76672,
+      76442,
+      78921,
+      79481,
+      77472,
+      78882,
+      78342,
+      79221,
+      77562,
+      77412,
+      79232,
+      80992,
+      78682,
+      77591,
+      77622,
+      76682,
+      77702,
+      76071,
+      76922,
+      75902,
+      77272,
+      75851,
+      76352,
+      75802,
+      81952,
+      78561
+    ],
+    "profiling_enabled_during_timing": false,
+    "device_cycles": null,
+    "tcl_sha256": "2b7fd0e7bce30a8d3a70088755d6584098cb009464717616538957f0e4996ada",
+    "edf_sha256": "d92b35e9db5be65098bc6295af32aacae2fff4e5742fd464682c6db016148519",
+    "selector_label_eligible": false,
+    "reason": "standalone audit; not full measured-plan admission record"
+  },
+  "native_call_count": 3,
+  "tool_collection_npu_calls": 0,
+  "npu_audit_jobs": 2
+}

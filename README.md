@@ -8,6 +8,10 @@ NPU 명령을 실제로 실행하는 가상머신이 아닙니다. 명시적인 
 
 ## 핵심 원칙
 
+개선용 데이터 수집·보조 학습은 명시적인 `python -m tclmachine improve`로,
+사용자 실행은 확정된 계획을 읽는 `tclmachine.load_plan(...)`으로 구분합니다.
+중복 문제 보고와 FHA 역할 분리는 [개선/실행 모드](docs/IMPROVEMENT_MODES.md)를 참고하세요.
+
 실측 선택→정확한 프로그램 로드→전체 소형 모델 실행까지의 자동 검증과
 Furiosa-LLM 버킷 대조 실험은 [실행 선택 보고서](docs/RUNTIME_SELECTION.md#hardware-batch-validation-2026-11-08)에 있습니다.
 NPU 실행 성공과 전체 모델 성능 승격을 구분하며, 기준 미달이면 기존 경로를 유지합니다.

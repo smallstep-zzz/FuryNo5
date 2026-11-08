@@ -1,0 +1,105 @@
+"""Configuration-derived transformer matmul cost corpus; no weights or downloads."""
+import hashlib
+import os
+import tempfile
+from pathlib import Path
+
+from ..io import InputError, digest, file_digest, read_json, write_json
+
+
+def contracts(config, model, rows):
+    cfg = config.get('text_config', config)
+    required = ('hidden_size', 'intermediate_size', 'num_hidden_layers', 'num_attention_heads')
+    if any(type(cfg.get(k)) is not int or cfg[k] < 1 for k in required):
+        raise InputError('configuration needs positive transformer dimensions; no model-name alias inference')
+    h, n, layers, heads = (cfg[k] for k in required)
+    head = cfg.get('head_dim', h // heads)
+    kv = cfg.get('num_key_value_heads', heads)
+    if type(head) is not int or head < 1 or type(kv) is not int or not 1 <= kv <= heads:
+        raise InputError('invalid attention dimensions')
+    if 'head_dim' not in cfg and h%heads:
+        raise InputError('nonintegral head dimension requires an explicit head_dim')
+    if any(cfg.get(key,1) not in (None,1) for key in ('num_experts','num_local_experts','n_routed_experts')):
+        raise InputError('dense extractor does not cover MoE total-parameter accounting')
+    if type(cfg.get('vocab_size',0)) is not int or cfg.get('vocab_size',0)<0:
+        raise InputError('invalid vocabulary dimension')
+    # Conservative metadata bound, including two embedding matrices. Not a weight count.
+    upper = layers * (3*h*n + 2*h*heads*head + 2*h*kv*head + 8*h) + 2*cfg.get('vocab_size', 0)*h
+    if upper > 20_000_000_000:
+        raise InputError('configuration upper estimate exceeds20B; large model test not requested')
+    if not rows or len(rows) > 32 or any(type(m) is not int or not 1 <= m <= 4096 for m in rows):
+        raise InputError('row bucket list must contain1..32 values in1..4096')
+    roles = {'gate': (h,n), 'up': (h,n), 'down': (n,h), 'q': (h,heads*head),
+             'k': (h,kv*head), 'v': (h,kv*head), 'o': (heads*head,h)}
+    return [{'model': model, 'role': role, 'operator': 'aten.mm.default', 'dtype': 'bfloat16',
+             'accumulator_dtype': 'float32', 'output_dtype': 'bfloat16', 'shape': [m,k,out],
+             'origin': 'configuration_derived; no traced model or checkpoint weights',
+             'config_sha256': digest(config), 'parameter_upper_estimate': upper}
+            for m in sorted(set(rows)) for role, (k,out) in roles.items()]
+
+
+def generate(config_path, model, data_root, rows):
+    import furiosa.tcl as tcl
+    from ..aten_kernels import mm
+    tasks = contracts(read_json(config_path), model, rows)
+    root = Path(data_root) / 'sources'
+    root.mkdir(parents=True, exist_ok=True)
+    generated={}
+    for task in tasks:
+        m,k,n = task['shape']
+        identity = digest({'rule_sha256': file_digest(Path(__file__).parents[1] / 'aten_kernels.py'),
+                           'shape': task['shape'], 'dtype': task['dtype']})
+        path = root / (identity + '.tc')
+        if identity not in generated:
+            source = tcl.specialize_kernel(mm, {'M':m,'K':k,'N':n}).dsl
+            if not path.exists():
+                fd,name=tempfile.mkstemp(dir=root,prefix='.tcl-')
+                try:
+                    with os.fdopen(fd,'w') as stream:stream.write(source)
+                    try:os.link(name,path)
+                    except FileExistsError:pass
+                finally:os.unlink(name)
+            if file_digest(path)!=hashlib.sha256(source.encode()).hexdigest():
+                raise InputError('retained TCL source differs from the typed generator; preserve and investigate')
+            generated[identity]=True
+        task['source'] = str(path.resolve())
+    return tasks
+
+
+def run(config_path, model, data_root, report_root, *, rows, workers=4, train=False):
+    from ..improvement import Workspace, collect, fit_tool_surrogate
+    report_root=Path(report_root)
+    if report_root.exists():raise InputError('preserve completed/failed reports; use a new output directory')
+    stage='workload_generation'
+    try:
+        tasks = generate(config_path, model, data_root, rows)
+        stage='tool_collection'
+        result = collect(tasks, data_root, report_root, workers=workers)
+    except Exception as exc:
+        failure={'stage':stage,'message':type(exc).__name__+': '+str(exc)[:1200],
+                 'sample_key':digest({'config':str(config_path),'model':model,'rows':rows}),
+                 'context':{'model':model,'config':str(config_path)}}
+        write_json(report_root/'failure.json',failure)
+        work=Workspace(data_root)
+        try:work.issue(failure);work.report(report_root)
+        finally:work.close()
+        raise
+    result.update(model=model, source_config=str(Path(config_path).resolve()),
+                  source_config_sha256=file_digest(config_path),
+                  scope='configuration-derived BF16 mm feature corpus; not model conversion or quality validation')
+    if train:
+        try:
+            result['surrogate'] = fit_tool_surrogate(data_root, report_root, Path(report_root) / 'models/compiler-estimate')
+        except Exception as exc:
+            # Keep successful data if optional ML dependencies or fitting fail.
+            result['surrogate'] = {'status':'failed', 'error':type(exc).__name__, 'message':str(exc)[:1000],
+                                   'hardware_predictor_changed':False}
+            work=Workspace(data_root)
+            try:work.issue({'stage':'surrogate_training','message':str(exc)[:1000],
+                'sample_key':digest({'config':result['source_config_sha256']}),'context':{'model':model}})
+            finally:work.close()
+        work=Workspace(data_root)
+        try:result['feedback']=work.report(Path(report_root)/'post-training')
+        finally:work.close()
+    write_json(Path(report_root) / 'summary.json', result)
+    return result

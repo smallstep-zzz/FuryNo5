@@ -1,0 +1,10 @@
+{
+  "available": true,
+  "executable": "/usr/local/bin/furiosa-tcc",
+  "executable_sha256": "7c070ecba7e59dbd8346e445b62356273bf996d2e02bad94365883cedb8e1a82",
+  "version": "tcc v2026.4.0 (b1baffa75), furiosa-compiler 2026.4.0 (ae27d44cd8)",
+  "help_sha256": "54612ff939cf6ff30d9908b9e68b4895ccb59cf5bc9332c36f2e7de5c272b086",
+  "evaluate_tcl": true,
+  "tcl_plot": true,
+  "observation": "capability probe; not successful evaluation"
+}

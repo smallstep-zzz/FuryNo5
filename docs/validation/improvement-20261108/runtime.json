@@ -1,0 +1,47 @@
+{
+  "status": "passed",
+  "mode": "runtime",
+  "scope": "previously accepted small region; not full Qwen model",
+  "public_compile_calls": 0,
+  "collection_and_training_workspace_created": false,
+  "numerical": {
+    "passed": true,
+    "mismatches": 0,
+    "elements": 128,
+    "max_abs": 0.0,
+    "rms": 0.0,
+    "nonfinite_errors": 0,
+    "first_flat_index": null,
+    "first_actual": null,
+    "first_expected": null,
+    "tolerance": {
+      "atol": 0.02,
+      "rtol": 0.02
+    }
+  },
+  "trace": {
+    "status": "npu_trace_observed",
+    "decision_sha256": "904cfbcbf247491dd67677d67122b9c542ca05bce7d841c1d8d26d9302df0bac",
+    "links": [
+      {
+        "artifact": "candidate.runnable",
+        "artifact_sha256": "c2c546681f13a67eb04857a7093bde332d63e9c25e4a90609875f7389eed5a1d",
+        "trace_events_sha256": "e63668e08ed49194223c01bea6b4da27de9b71c4959b72dc1e418aa85c0c4467",
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 2,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "cpu_routes": 0
+      }
+    ],
+    "scope": "trusted exclusive stage trace collector; no hardware attestation or ATen 1:1 mapping"
+  }
+}

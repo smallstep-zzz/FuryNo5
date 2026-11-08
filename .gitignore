@@ -20,6 +20,8 @@ fha-trials.json
 # Durable local/server research data: never publish raw training/model payloads.
 /data/
 /datasets/
+/improvement_data/
+/improvement-data/
 /checkpoints/
 /runs/
 /artifacts/
