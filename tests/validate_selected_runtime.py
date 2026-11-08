@@ -14,7 +14,7 @@ import traceback
 from tplmachine.io import read_json, write_json, file_digest, InputError
 
 
-def validate(root, prepared_run=None):
+def validate(root, prepared_run=None, semantic_policy=False):
     from tplmachine.torch_backend import setup
     from tplmachine.research.collection_policy import POLICY, statistics_for
     from tplmachine.research.l2_collect import make_query
@@ -69,6 +69,39 @@ def validate(root, prepared_run=None):
     metas = [read_json(p) for p in (measurement_root / 'prepared').glob('*/prepare.json')]
     baseline = next(m for m in metas if m['plan'] == asdict(SchedulePlan()))
     decision = select_measured_plan(metas, good, expected, baseline_id=baseline['candidate_id'])
+    if semantic_policy:
+        from tplmachine.contracts import Registry
+        from tplmachine.io import digest
+        from tplmachine.research.tuning import registry_snapshot, retune_requests, shortlist
+        registry = Registry(root / 'implementations.json')
+        region = query['contract']  # Whole typed MLP, not three separate matmuls.
+        before = registry_snapshot(registry, [region], expected, expected)
+        for meta in metas:
+            if meta['candidate_id'] not in decision['accepted_measurement_sha256']:
+                continue
+            registry.register({'id': meta['candidate_id'], 'contract': region,
+                'source_hash': digest(meta['source_files']), 'dependencies': [],
+                'compiler': expected, 'tests': ['independent_oracle', 'official_trace'],
+                'evidence': {'numerical_passed': True, 'measurement_sha256':
+                    decision['accepted_measurement_sha256'][meta['candidate_id']]},
+                'unsupported': ['changed shape/dtype/state/environment without revalidation']})
+        after = registry_snapshot(registry, [region], expected, expected)
+        # No estimator value is fabricated. Baseline + unknown packed candidate
+        # exercise bounded exploration; existing measured admission decides.
+        ordered = [baseline] + sorted([m for m in metas if m != baseline],
+            key=lambda m: (not m['plan']['pack_gate'], m['candidate_id']))
+        indices, policy_report = shortlist([SchedulePlan(**m['plan']) for m in ordered],
+                                         2, {}, digest(expected))
+        ids = {ordered[i]['candidate_id'] for i in indices}
+        decision = select_measured_plan([m for m in metas if m['candidate_id'] in ids],
+            [r for r in good if r['candidate_id'] in ids], expected,
+            baseline_id=baseline['candidate_id'])
+        write_json(root / 'semantic_policy.json', {'shortlist': policy_report,
+            'retuning': retune_requests(before, after),
+            'unchanged_registry': retune_requests(after, after),
+            'registered_implementations': len(registry.entries()),
+            'retained_measurements': str(measurement_root),
+            'serving_contract': 'sealed measured decision; no search/compile/training'})
     selected = next(m for m in metas if m['candidate_id'] == decision['selected_candidate_id'])
     write_json(root / 'decision.json', decision)
     baseline_decision = select_measured_plan([baseline],
@@ -182,11 +215,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True)
     parser.add_argument('--prepared-run', help='Read-only reuse of this source/environment measurement directory')
+    parser.add_argument('--semantic-policy', action='store_true', help='Validate semantic registry and bounded shortlist before frozen serving')
     args = parser.parse_args()
     if Path(args.output).exists():
         parser.error('output already exists; preserve evidence and choose a fresh directory')
     try:
-        result = validate(args.output, args.prepared_run)
+        result = validate(args.output, args.prepared_run, args.semantic_policy)
     except Exception as exc:
         result = {'status': 'failed', 'error': type(exc).__name__, 'message': str(exc)[:1500],
                   'traceback': traceback.format_exc()[-5000:]}

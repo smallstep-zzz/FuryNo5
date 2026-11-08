@@ -1,0 +1,88 @@
+{
+  "shortlist": {
+    "version": "baseline-estimate-exploration-v1",
+    "baseline_index": 0,
+    "selected_indices": [
+      0,
+      1
+    ],
+    "rejected_estimate_indices": [],
+    "exploration_indices": [
+      1,
+      2
+    ],
+    "estimate_source_unit": [],
+    "runtime_promotion": false,
+    "reason": "offline shortlist only; measured selection remains mandatory",
+    "space": [
+      {
+        "index": 0,
+        "plan": {
+          "split": 1,
+          "separate_bias": false,
+          "flatten": false,
+          "explicit_pad": false,
+          "decomposition": false,
+          "pack_gate": false,
+          "fold_bn": false,
+          "partitioned": false
+        },
+        "selected": true
+      },
+      {
+        "index": 1,
+        "plan": {
+          "split": 1,
+          "separate_bias": false,
+          "flatten": false,
+          "explicit_pad": false,
+          "decomposition": false,
+          "pack_gate": true,
+          "fold_bn": false,
+          "partitioned": false
+        },
+        "selected": true
+      },
+      {
+        "index": 2,
+        "plan": {
+          "split": 1,
+          "separate_bias": false,
+          "flatten": false,
+          "explicit_pad": false,
+          "decomposition": false,
+          "pack_gate": false,
+          "fold_bn": false,
+          "partitioned": true
+        },
+        "selected": false
+      }
+    ]
+  },
+  "retuning": {
+    "schema": "tclmachine.retune-requests.v1",
+    "requests": [
+      {
+        "region_sha256": "df1d8526a3751a526b578f657050ff12d469f427899224259040e29cff5c5a92",
+        "reason": "implementation_set_changed",
+        "implementation_ids": [
+          "3710ab7bdfa3c1ffd1107a87",
+          "98fb15cb17cbd72c6c0ab6d2",
+          "c5fe77d64e432b16b5efc63b"
+        ],
+        "action": "offline_compare_with_unchanged_baseline"
+      }
+    ],
+    "serving_plans_modified": false,
+    "runtime_promotion": false
+  },
+  "unchanged_registry": {
+    "schema": "tclmachine.retune-requests.v1",
+    "requests": [],
+    "serving_plans_modified": false,
+    "runtime_promotion": false
+  },
+  "registered_implementations": 3,
+  "retained_measurements": "/root/TPLMachine/reports/selected-runtime-20261108-v2/measurements",
+  "serving_contract": "sealed measured decision; no search/compile/training"
+}

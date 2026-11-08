@@ -1,0 +1,34 @@
+{
+  "status": "passed",
+  "fresh_acceptance_s": 4.276111650979146,
+  "registered_implementations": 3,
+  "shortlisted": 2,
+  "confirmed_stage_invocations": 10,
+  "npu_tasks": 20,
+  "cpu_routes": 0,
+  "unknown_graphs": 0,
+  "latency_reduction": 0.05971077553322446,
+  "deployment_gate": {
+    "min_whole_model_gain": 0.05,
+    "stable_measurements": true,
+    "recommendation": "candidate_eligible",
+    "applied_automatically": false
+  },
+  "cases": [
+    {
+      "name": "baseline",
+      "mean_ns": 167333.92981651376,
+      "block_count": 30
+    },
+    {
+      "name": "selected",
+      "mean_ns": 157342.29109414757,
+      "block_count": 30
+    },
+    {
+      "name": "partitioned_control",
+      "mean_ns": 279233.5412803532,
+      "block_count": 30
+    }
+  ]
+}

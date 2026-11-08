@@ -117,6 +117,13 @@ python -m tplmachine fxbex-sidecar prediction.json \
 
 0.3에서는 TPLMachine이 실험 선택·결과 소비를 소유하고 공식 SDK 실행 backend에 컴파일·NPU 측정을 위임합니다. FHA는 미지원 구현 보완에 사용하며, FXBEX 코어를 컴파일러나 튜너로 바꾸지 않습니다. [구체적인 통합 계약](docs/INTEGRATION.md)을 참고하세요.
 
+## 의미 기반 후보 탐색과 서빙
+
+의미 기반 후보 비교·개선 모드와 고정된 서빙 경로는
+[Semantic tuning](docs/SEMANTIC_TUNING.md)을 참고하세요. 기존 실측 선택기와
+레지스트리를 재사용하며, Furiosa의 타일링·스케줄링을 다시 구현하지 않습니다.
+비용은 후보를 줄이는 데만 쓰고, 원본 후보·수치 검증·NPU trace를 유지합니다.
+
 ## 아직 구현하지 않은 것
 
 실제 TPL/TCL/vISA 파서·범용 코드 생성, 물리적 RNGD instruction cost profile, 정밀 strided alias 분석, bank arbitration·공유 대역폭 유체 모델, 검증된 PE 재배치·전송 삽입, FP8/BF16 기능 에뮬레이션, 다중 NPU/서빙 모델, GNN/신경망 비용 모델과 자동 배포 승인은 아직 없습니다. 합성 단계 모델에서 latency/II를 구분하고 작은 실제 그래프의 유효 비용을 학습하지만, 이것을 물리 ISA 모델이라고 부르지 않습니다.

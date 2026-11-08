@@ -1,0 +1,570 @@
+{
+  "status": "passed",
+  "llm_calls": 0,
+  "cpu_fallback_enabled": false,
+  "fusion": 8,
+  "mesh": "Single",
+  "dtype": "bfloat16",
+  "validation_runner_sha256": "cc77cf60ea6f5b9edf05cf885be4197be9f5275b2f864813b0cdcbb03640d1dc",
+  "model_scope": "complete two-block synthetic gated-MLP; not full Qwen",
+  "physical_fusion": "unknown",
+  "cases": [
+    {
+      "name": "baseline",
+      "load_and_static_prepare_s": 0.06280414410866797,
+      "candidate_id": "98fb15cb17cbd72c6c0ab6d2",
+      "plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "logical_static_weight_bytes": 196608,
+      "programs_per_block": 1,
+      "numerical": [
+        {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 128,
+          "max_abs": 0.00146484375,
+          "rms": 0.0006351091433316469,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 128,
+          "max_abs": 0.00029754638671875,
+          "rms": 9.920921002048999e-05,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        }
+      ],
+      "block_trace_audits": [
+        {
+          "status": "npu_trace_observed",
+          "decision_sha256": "67e58f318237bcbf541c81d77a0dfdf3e7efcc198cf130b40f6a4576a072c918",
+          "links": [
+            {
+              "artifact": "candidate.runnable",
+              "artifact_sha256": "861822c2d3f24a69a8939fe564064bc155632a92d2f822e6a7e0b2fb3d333e06",
+              "trace_events_sha256": "fc8211048649e783fad79b2567ab056dc660fad664f658ccbfcb9282fc03d9d2",
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ],
+          "scope": "trusted exclusive stage trace collector; no hardware attestation or ATen 1:1 mapping"
+        },
+        {
+          "status": "npu_trace_observed",
+          "decision_sha256": "67e58f318237bcbf541c81d77a0dfdf3e7efcc198cf130b40f6a4576a072c918",
+          "links": [
+            {
+              "artifact": "candidate.runnable",
+              "artifact_sha256": "861822c2d3f24a69a8939fe564064bc155632a92d2f822e6a7e0b2fb3d333e06",
+              "trace_events_sha256": "0367d2cd48a1e4a8a9d2c4850eb46fcfcfb43a0b2316b990c52c1ce5c9239509",
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ],
+          "scope": "trusted exclusive stage trace collector; no hardware attestation or ATen 1:1 mapping"
+        }
+      ],
+      "last_execution": {
+        "decision_sha256": "67e58f318237bcbf541c81d77a0dfdf3e7efcc198cf130b40f6a4576a072c918",
+        "selected_candidate_id": "98fb15cb17cbd72c6c0ab6d2",
+        "selected_artifact_sha256": "bf7703048e1b2b5ac9378e32675136307584d5ff10d564f79f2ab50b83384a5f",
+        "execution_dag_sha256": "9a1b85030f9dd0bba79c913bccf16aeb32d8bb1c6a7ce8031a3091c207b0350b",
+        "environment_sha256": "b531d6ba9db6e999486bc81bcfec58fb4fa83ef9160ece737499e23bd12850e7",
+        "binding_verified": true,
+        "runtime_adapter_sha256": "f4b816ba18346c3ca981b62d0232d5fbffa5908a12a105452a182abc872958d4",
+        "completed": true,
+        "calls": [
+          {
+            "artifact": "candidate.runnable",
+            "artifact_sha256": "861822c2d3f24a69a8939fe564064bc155632a92d2f822e6a7e0b2fb3d333e06"
+          }
+        ],
+        "host_call_and_completion_ns": 766619,
+        "attribution": "verified file → loaded callable → host invocation; not NPU trace proof",
+        "npu_execution": "unknown",
+        "model_validation": "not_run"
+      },
+      "trace_numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 128,
+        "max_abs": 0.00146484375,
+        "rms": 0.0006351091433316469,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        }
+      },
+      "repeated_latency": {
+        "duration_mean_ns": 167333.92981651376,
+        "duration_median_ns": 165129.79357798165,
+        "duration_std_ns": 7807.509711763609,
+        "duration_mad_ns": 1771.6949541284266,
+        "block_mean_cv": 0.046658258252374504,
+        "relative_mean_error_estimate": 0.00851859351290903,
+        "relative_half_drift": 0.005124480069998129,
+        "block_mean_quantiles_ns": {
+          "0.05": 162494.53211009174,
+          "0.5": 165127.27064220182,
+          "0.95": 173380.623853211
+        },
+        "main_execution_count": 6540,
+        "block_count": 30,
+        "quantile_scope": "block means, not per-call latency"
+      }
+    },
+    {
+      "name": "selected",
+      "load_and_static_prepare_s": 0.06157786911353469,
+      "candidate_id": "3710ab7bdfa3c1ffd1107a87",
+      "plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": true,
+        "fold_bn": false,
+        "partitioned": false
+      },
+      "logical_static_weight_bytes": 196608,
+      "programs_per_block": 1,
+      "numerical": [
+        {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 128,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 128,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        }
+      ],
+      "block_trace_audits": [
+        {
+          "status": "npu_trace_observed",
+          "decision_sha256": "df8f73ade8d0e25dfea8a8e91cf764345b2b8d66c1da8a3d78549248b131b267",
+          "links": [
+            {
+              "artifact": "candidate.runnable",
+              "artifact_sha256": "c2c546681f13a67eb04857a7093bde332d63e9c25e4a90609875f7389eed5a1d",
+              "trace_events_sha256": "f57eab421cb9a6ffa158e39664a08db00515c5a7ea35d3db2550de152684096b",
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ],
+          "scope": "trusted exclusive stage trace collector; no hardware attestation or ATen 1:1 mapping"
+        },
+        {
+          "status": "npu_trace_observed",
+          "decision_sha256": "df8f73ade8d0e25dfea8a8e91cf764345b2b8d66c1da8a3d78549248b131b267",
+          "links": [
+            {
+              "artifact": "candidate.runnable",
+              "artifact_sha256": "c2c546681f13a67eb04857a7093bde332d63e9c25e4a90609875f7389eed5a1d",
+              "trace_events_sha256": "710e89bb650ad9845bcf2a652f5906409876211c31fdd5070bbfc68bd57a5f6f",
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ],
+          "scope": "trusted exclusive stage trace collector; no hardware attestation or ATen 1:1 mapping"
+        }
+      ],
+      "last_execution": {
+        "decision_sha256": "df8f73ade8d0e25dfea8a8e91cf764345b2b8d66c1da8a3d78549248b131b267",
+        "selected_candidate_id": "3710ab7bdfa3c1ffd1107a87",
+        "selected_artifact_sha256": "f9a3a1b3b04e866d280090365d4d8e541c1e55eac66bc3182d1f2550fbb51be1",
+        "execution_dag_sha256": "43e3e3d32bc72da5aa2a07ee215806f3d62e73c9dd53e3d29bef44cdf627275a",
+        "environment_sha256": "b531d6ba9db6e999486bc81bcfec58fb4fa83ef9160ece737499e23bd12850e7",
+        "binding_verified": true,
+        "runtime_adapter_sha256": "f4b816ba18346c3ca981b62d0232d5fbffa5908a12a105452a182abc872958d4",
+        "completed": true,
+        "calls": [
+          {
+            "artifact": "candidate.runnable",
+            "artifact_sha256": "c2c546681f13a67eb04857a7093bde332d63e9c25e4a90609875f7389eed5a1d"
+          }
+        ],
+        "host_call_and_completion_ns": 819410,
+        "attribution": "verified file → loaded callable → host invocation; not NPU trace proof",
+        "npu_execution": "unknown",
+        "model_validation": "not_run"
+      },
+      "trace_numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 128,
+        "max_abs": 0.0,
+        "rms": 0.0,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        }
+      },
+      "repeated_latency": {
+        "duration_mean_ns": 157342.29109414757,
+        "duration_median_ns": 156401.69083969464,
+        "duration_std_ns": 3826.820720104693,
+        "duration_mad_ns": 1772.5820610686933,
+        "block_mean_cv": 0.024321628301540815,
+        "relative_mean_error_estimate": 0.004440501485336655,
+        "relative_half_drift": 0.016074133339063768,
+        "block_mean_quantiles_ns": {
+          "0.05": 153711.393129771,
+          "0.5": 156393.9427480916,
+          "0.95": 162767.37404580152
+        },
+        "main_execution_count": 7860,
+        "block_count": 30,
+        "quantile_scope": "block means, not per-call latency"
+      }
+    },
+    {
+      "name": "partitioned_control",
+      "load_and_static_prepare_s": 0.05946575501002371,
+      "candidate_id": "c5fe77d64e432b16b5efc63b",
+      "plan": {
+        "split": 1,
+        "separate_bias": false,
+        "flatten": false,
+        "explicit_pad": false,
+        "decomposition": false,
+        "pack_gate": false,
+        "fold_bn": false,
+        "partitioned": true
+      },
+      "logical_static_weight_bytes": 196608,
+      "programs_per_block": 3,
+      "numerical": [
+        {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 128,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 128,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        }
+      ],
+      "block_trace_audits": [
+        {
+          "status": "npu_trace_observed",
+          "decision_sha256": "831d86778894edfbd8f69aeb1248a32d34c24dfabedbf176fef7accf7536c87c",
+          "links": [
+            {
+              "artifact": "candidate.runnable",
+              "artifact_sha256": "6a37699bcd5ac289f5fb3603a93086df1ee9b9b54c12df0a9dc82b99d8387a60",
+              "trace_events_sha256": "c9e8a88a909cc94afe254d1917f58afdd2b6e1441a5dbccfdb431b446e5a93ac",
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "artifact": "stage1.runnable",
+              "artifact_sha256": "93818cda8a3ca83a4253cbd48e71453ece07787539fcab7498a7ecc38500a506",
+              "trace_events_sha256": "a27569071ff99f0955d30e2c4a536e95f8718936a5564b0207ad620eb86863bb",
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "artifact": "stage2.runnable",
+              "artifact_sha256": "c2691f533f4defd2da406cbaf7b45067b77be2a77b16f5de51eeed18bc807eaa",
+              "trace_events_sha256": "a10290cd13dc2ad5c9b20101d31fe164d1bfa5ee5287b2401f28970e0187be7c",
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ],
+          "scope": "trusted exclusive stage trace collector; no hardware attestation or ATen 1:1 mapping"
+        },
+        {
+          "status": "npu_trace_observed",
+          "decision_sha256": "831d86778894edfbd8f69aeb1248a32d34c24dfabedbf176fef7accf7536c87c",
+          "links": [
+            {
+              "artifact": "candidate.runnable",
+              "artifact_sha256": "6a37699bcd5ac289f5fb3603a93086df1ee9b9b54c12df0a9dc82b99d8387a60",
+              "trace_events_sha256": "e1b43c1aa995d4b220f094b82ef057dff4ae6e24be95b6953fb8df7190079bf7",
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "artifact": "stage1.runnable",
+              "artifact_sha256": "93818cda8a3ca83a4253cbd48e71453ece07787539fcab7498a7ecc38500a506",
+              "trace_events_sha256": "3648bef17aa54bb980b5dcb0187cbbece5ec4499cd44aa647f664af3d94b1926",
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "artifact": "stage2.runnable",
+              "artifact_sha256": "c2691f533f4defd2da406cbaf7b45067b77be2a77b16f5de51eeed18bc807eaa",
+              "trace_events_sha256": "72427fa3ddc8770ac6b0d5db844a64c045e87f603372ded161123076cd08abc8",
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ],
+          "scope": "trusted exclusive stage trace collector; no hardware attestation or ATen 1:1 mapping"
+        }
+      ],
+      "last_execution": {
+        "decision_sha256": "831d86778894edfbd8f69aeb1248a32d34c24dfabedbf176fef7accf7536c87c",
+        "selected_candidate_id": "c5fe77d64e432b16b5efc63b",
+        "selected_artifact_sha256": "72a835a24a20d34edff200d8561d6784cbd8036aca663b9cf5cc76ef75178906",
+        "execution_dag_sha256": "3a88b75aad88f1596e663ebf0e38209f5d5d87c7afea46f7d12d26b8fcb1af0e",
+        "environment_sha256": "b531d6ba9db6e999486bc81bcfec58fb4fa83ef9160ece737499e23bd12850e7",
+        "binding_verified": true,
+        "runtime_adapter_sha256": "f4b816ba18346c3ca981b62d0232d5fbffa5908a12a105452a182abc872958d4",
+        "completed": true,
+        "calls": [
+          {
+            "artifact": "candidate.runnable",
+            "artifact_sha256": "6a37699bcd5ac289f5fb3603a93086df1ee9b9b54c12df0a9dc82b99d8387a60"
+          },
+          {
+            "artifact": "stage1.runnable",
+            "artifact_sha256": "93818cda8a3ca83a4253cbd48e71453ece07787539fcab7498a7ecc38500a506"
+          },
+          {
+            "artifact": "stage2.runnable",
+            "artifact_sha256": "c2691f533f4defd2da406cbaf7b45067b77be2a77b16f5de51eeed18bc807eaa"
+          }
+        ],
+        "host_call_and_completion_ns": 2002344,
+        "attribution": "verified file → loaded callable → host invocation; not NPU trace proof",
+        "npu_execution": "unknown",
+        "model_validation": "not_run"
+      },
+      "trace_numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 128,
+        "max_abs": 0.0,
+        "rms": 0.0,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        }
+      },
+      "repeated_latency": {
+        "duration_mean_ns": 279233.5412803532,
+        "duration_median_ns": 272219.9602649007,
+        "duration_std_ns": 14033.526901546455,
+        "duration_mad_ns": 3267.258278145746,
+        "block_mean_cv": 0.05025731091329267,
+        "relative_mean_error_estimate": 0.009175687622253653,
+        "relative_half_drift": 0.01729613780640175,
+        "block_mean_quantiles_ns": {
+          "0.05": 268810.7814569537,
+          "0.5": 271984.1986754967,
+          "0.95": 305627.4966887417
+        },
+        "main_execution_count": 4530,
+        "block_count": 30,
+        "quantile_scope": "block means, not per-call latency"
+      }
+    }
+  ],
+  "preparation_and_measurement_s": 0.0016053779982030392,
+  "admitted_candidates": 3,
+  "candidate_failures": [],
+  "measurement_root": "/root/TPLMachine/reports/selected-runtime-20261108-v2/measurements",
+  "block_input_shape": [
+    1,
+    128
+  ],
+  "whole_model_baseline_over_selected_speed_ratio": 1.0635025628067636,
+  "whole_model_latency_reduction": 0.05971077553322446,
+  "deployment_gate": {
+    "min_whole_model_gain": 0.05,
+    "stable_measurements": true,
+    "recommendation": "candidate_eligible",
+    "applied_automatically": false
+  },
+  "performance_claim": "paired observed means; no global optimality or statistical significance claim",
+  "wall_s": 4.276111650979146
+}
