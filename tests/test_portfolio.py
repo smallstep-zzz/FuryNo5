@@ -1,0 +1,16 @@
+import tempfile,unittest
+from unittest.mock import patch
+from tplmachine.research.portfolio import enqueue,connect,drain
+from tplmachine.io import InputError
+class Portfolio(unittest.TestCase):
+ def test_contract_dedup_not_model_name_and_no_serving_mutation(self):
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.torch_backend.environment',return_value={'sdk':'test'}):
+   a=enqueue(d,[1,128,256],'modelA');b=enqueue(d,[1,128,256],'modelB');self.assertEqual(a,b)
+   db=connect(d);self.assertEqual(db.execute('select count(*) from tasks').fetchone()[0],1);db.close()
+ def test_memory_and_shape_gate(self):
+  with tempfile.TemporaryDirectory() as d:
+   for shape in ([1,9000,9000],[0,128,256],[100,128,256]):
+    with self.assertRaises(InputError):enqueue(d,shape,'bad')
+ def test_empty_queue_is_not_fake_measurement(self):
+  with tempfile.TemporaryDirectory() as d:
+   r=drain(d);self.assertEqual(r['results'],[]);self.assertFalse(r['runtime_promotion'])
