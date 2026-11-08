@@ -8,7 +8,7 @@ from .jobs import wait_process
 def connect(root):
     root=Path(root);root.mkdir(parents=True,exist_ok=True)
     db=sqlite3.connect(root/'queue.sqlite',timeout=30);db.execute('PRAGMA journal_mode=WAL')
-    db.execute('CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, spec TEXT, status TEXT, receipt TEXT)');db.commit();return db
+    db.execute('CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, spec TEXT, status TEXT, receipt TEXT)');db.execute('CREATE TABLE IF NOT EXISTS snapshots(contract_id TEXT PRIMARY KEY, snapshot TEXT, task_id TEXT)');db.commit();return db
 
 
 def enqueue(root,shape,origin):
@@ -18,12 +18,44 @@ def enqueue(root,shape,origin):
     from ..torch_backend import environment
     task={'shape':shape,'family':'closed_two_block_gated_mlp','dtype':'bfloat16','rounding':'per operation BF16',
           'environment':environment(),'source_scope':'synthetic closed region; not actual model adjacency'}
-    identity=digest(task);task['origin']=origin
+    contract={k:v for k,v in task.items() if k not in ('environment','source_scope')}
+    contract_id=digest(contract)
+    from .tuning import registry_snapshot,retune_requests
+    from ..contracts import Registry
+    base=Path(__file__).parents[1]
+    files={'torch_joint':['region_templates.py'],'tcl_joint':['mlp_regions.py','mlp_kernels.py'],
+           'comparison_protocol':['research/portfolio_mlp.py']}
+    compiler=digest(task['environment'])
+    registered=Registry(Path(root)/'implementations.json').entries()
+    class Entries:
+        def entries(self):
+            return [{'id':name,'contract':contract,'compiler':compiler,
+                     'source_hash':digest({f:file_digest(base/f) for f in names})}
+                    for name,names in files.items()]+registered
+    snapshot=registry_snapshot(Entries(),[contract],compiler,task['environment'])
+    identity=digest({'contract':contract,'snapshot':snapshot})
+    task.update(origin=origin,snapshot=snapshot,contract_id=contract_id,
+                unbound_registry_ids=[r['id'] for r in registered if r['contract']==contract and r['compiler']==compiler])
     db=connect(root)
     try:
-        with db:db.execute('INSERT OR IGNORE INTO tasks VALUES(?,?,?,NULL)',(identity,json.dumps(task),'pending'))
+        with db:
+            db.execute('BEGIN IMMEDIATE')
+            old=db.execute('SELECT snapshot,task_id FROM snapshots WHERE contract_id=?',(contract_id,)).fetchone()
+            change=retune_requests(json.loads(old[0]) if old else None,snapshot)
+            if not change['requests']:return old[1]
+            task['retune_reason']=change['requests']
+            db.execute('INSERT OR IGNORE INTO tasks VALUES(?,?,?,NULL)',(identity,json.dumps(task),'pending'))
+            db.execute('INSERT OR REPLACE INTO snapshots VALUES(?,?,?)',(contract_id,json.dumps(snapshot),identity))
     finally:db.close()
     return identity
+
+
+def refresh(root):
+    db=connect(root)
+    try:tasks=[json.loads(row[0]) for row in db.execute('SELECT spec FROM tasks')]
+    finally:db.close()
+    unique={tuple(t['shape']):t for t in tasks}
+    return [enqueue(root,t['shape'],t['origin']) for t in unique.values()]
 
 
 def discover(root,wave):
@@ -40,6 +72,7 @@ def discover(root,wave):
 def drain(root,limit=1,timeout=600):
     if not 1<=limit<=5:raise InputError('bounded job count required')
     root=Path(root);root.mkdir(parents=True,exist_ok=True);out=[]
+    refresh(root)
     with (root/'worker.lock').open('a') as lock:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:return {'status':'worker_already_active'}
@@ -48,7 +81,16 @@ def drain(root,limit=1,timeout=600):
             # This exclusive coordinator owns child death/recovery receipts.
             with db:db.execute("UPDATE tasks SET status='interrupted' WHERE status='running'")
             for identity,text in db.execute("SELECT id,spec FROM tasks WHERE status='pending' ORDER BY rowid LIMIT ?",(limit,)).fetchall():
-                task=json.loads(text);attempt=root/'runs'/identity/str(time.time_ns());attempt.mkdir(parents=True)
+                task=json.loads(text)
+                current=db.execute('SELECT task_id FROM snapshots WHERE contract_id=?',(task.get('contract_id'),)).fetchone()
+                if current and current[0]!=identity:
+                    with db:db.execute("UPDATE tasks SET status='superseded' WHERE id=?",(identity,))
+                    continue
+                if task.get('unbound_registry_ids'):
+                    receipt={'status':'blocked','reason':'registered implementation lacks a portfolio execution adapter','implementation_ids':task['unbound_registry_ids']}
+                    with db:db.execute("UPDATE tasks SET status='blocked',receipt=? WHERE id=?",(json.dumps(receipt),identity))
+                    out.append(receipt);continue
+                attempt=root/'runs'/identity/str(time.time_ns());attempt.mkdir(parents=True)
                 write_json(attempt/'task.json',task)
                 with db:db.execute("UPDATE tasks SET status='running' WHERE id=?",(identity,))
                 with (attempt/'worker.log').open('w') as log:
@@ -71,7 +113,14 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['enqueue','discover','drain','execute','status']);p.add_argument('--root');p.add_argument('--shape',type=int,nargs=3);p.add_argument('--wave');p.add_argument('--task');p.add_argument('--output');p.add_argument('--limit',type=int,default=1);a=p.parse_args()
     if a.action=='execute':
         from .portfolio_mlp import measure
-        r=measure(tuple(read_json(a.task)['shape']),a.output);print(json.dumps({'status':r['status'],'selected':r['selected']}));return
+        task=read_json(a.task)
+        from ..torch_backend import environment
+        if task['environment']!=environment():raise InputError('portfolio environment changed; refresh the queue')
+        try:
+            r=measure(tuple(task['shape']),a.output)
+        except Exception as exc:
+            write_json(Path(a.output)/'failure.json',{'status':'failed','error':type(exc).__name__,'message':str(exc)[:1200]});return 1
+        print(json.dumps({'status':r['status'],'selected':r['selected']}));return 0
     if not a.root:p.error('--root required')
     if a.action=='enqueue':r={'id':enqueue(a.root,a.shape,'explicit synthetic probe')}
     elif a.action=='discover':r={'ids':discover(a.root,a.wave)}
@@ -81,4 +130,4 @@ def main():
         try:r={'counts':dict(db.execute('SELECT status,count(*) FROM tasks GROUP BY status'))}
         finally:db.close()
     print(json.dumps(r))
-if __name__=='__main__':main()
+if __name__=='__main__':raise SystemExit(main())
