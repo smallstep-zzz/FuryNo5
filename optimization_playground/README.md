@@ -177,3 +177,68 @@ Current pilot results favour this simple untrained policy: budget2 retained the
 observed optimum on2 held-out graphs, reducing replay trial count by33%. This
 is not a full-model inference speedup or a universal optimization result. Learned/transfer/RBF
 models remain retained for future domains; no method is declared globally optimal.
+
+## Live Opening League (independent experiment)
+
+```bash
+python -m optimization_playground.live_opening_league \
+  --retained /path/to/admitted/measurements \
+  --models /path/to/playground-models --output /path/to/fresh-report \
+  --background-job /path/to/owned-supervisor-job \
+  --background-state /path/to/owned-state.json
+```
+
+This executable experiment binds the existing public RNGD Runnable adapter,
+verified artifacts, fixture, numerical oracle, profiler, lock and event handoff.
+Structural, learned, nearest-profile and anti-fusion experts nominate unique
+plans. Repeated gated-MLP blocks share a tactic; successive halving eliminates
+slower plans. Whole-composition ablations can override an individual block.
+An unchanged baseline remains eligible. Fresh alternating timing blocks compare
+the winner with the previous packed implementation. Identical plans count as
+zero improvement. Tracing, CPU preparation and lock waits are outside timing.
+A conservative log-ratio screen is labelled heuristic; it is not a formal
+sequential statistical guarantee. The experiment never promotes production code.
+
+Supported executable scope is **two stateless BF16 gated-MLP blocks of the same
+contract and weights**, using the existing eight admitted implementations.
+This completes that execution path, not a universal graph optimizer. Stateful
+attention, heterogeneous whole models and new kernel generation are unsupported;
+unknown families fail explicitly. It does not replace compiler tiling/scheduling.
+No improvement is promised when the existing packed path already wins.
+
+For frozen held-out replay, use `python -m
+optimization_playground.compare_opening_league --data DATA --models MODELS
+--output REPORT`. Replay search time and oracle-hit rates are separate from live
+NPU inference speed; replay cannot establish a hardware improvement.
+
+### Fast official estimator screen (no NPU execution)
+
+```bash
+python -m optimization_playground.official_mlp_estimates \
+  --retained /path/to/admitted/measurements \
+  --output /path/to/fresh-estimate-report \
+  --cache ~/.cache/TCLMachine/opening-official-estimates
+```
+
+Uses public `furiosa.tcl.specialize_kernel` and the existing cached
+`CostEstimator` → `furiosa-tcc --evaluate-tcl --target-npu renegade-8pe` path.
+One complete gated MLP is expressed as baseline and gate/up-packed TCL, with
+explicit BF16 intermediate boundaries. The current Torch artifacts cannot be
+passed directly to this CLI: `Dfg.pprint()` returns Python graph text, not TCL.
+Therefore these costs describe the **new TCL expressions**, not a cost extraction
+from the retained Runnable. They remain numerically unvalidated until a separate
+NPU gate. No partial-stage costs are summed into a request latency.
+
+The first small SDK2026.4 run returned 11,203 vs8,096 estimated cycles in0.425s
+for both evaluations:27.7% lower estimated cost, zero NPU calls. This is neither
+27.7% measured latency improvement nor a new improvement over the previous packed
+path. Source/tool/target-keyed estimates are reused automatically; unknown costs
+stay unknown, and partial/failing CLI runs exit nonzero. Result JSON records unit,
+origin, scope and promotion=false. See the [retained report](../docs/validation/opening-league-20261108/RESULTS.md).
+
+Use official estimates to shortlist candidates cheaply, then run numerical,
+trace and fresh paired timing gates only for promising comparable programs.
+Missing trace alone may be retried up to3 times outside timing; numerical or CPU
+model execution failures cannot be retried into acceptance. Invalid optional
+compositions are reported and excluded; failure of a baseline/control stops the
+experiment. Stateful workloads need a separate restoration protocol.
