@@ -1,0 +1,61 @@
+{
+  "status": "passed",
+  "scope": "complete two-block stateless BF16 gated MLP",
+  "executable_openings": [
+    "gated_mlp"
+  ],
+  "unsupported_families": "no registered executable adapter; not validated",
+  "experiment_source_sha256": "a0384b291beec22c8d666c8c3a5cd0a58c752587d0e30947a0da948baf9b7c7c",
+  "confirmed_compositions": 8,
+  "trace_confirmed_graph_invocations": 56,
+  "cpu_model_routes": 0,
+  "unknown_graphs": 0,
+  "experts": [
+    "structural",
+    "learned",
+    "transfer",
+    "anti_fusion"
+  ],
+  "candidate_plans": 8,
+  "winner": [
+    "3710ab7bdfa3c1ffd1107a87",
+    "3710ab7bdfa3c1ffd1107a87"
+  ],
+  "previous_best": [
+    "3710ab7bdfa3c1ffd1107a87",
+    "3710ab7bdfa3c1ffd1107a87"
+  ],
+  "same_implementation": true,
+  "previous_mean_ns": 164521.665625,
+  "league_mean_ns": 164521.665625,
+  "latency_reduction": 0.0,
+  "baseline_mean_ns": 169481.67708333334,
+  "reduction_from_unmodified": 0.02926576809771908,
+  "fresh_paired_blocks": 30,
+  "calls_per_timing_block": 32,
+  "timing_scope": "resident completed two-block calls; excludes preparation, trace and lock wait",
+  "statistical_note": "log-ratio upper bound is a screening heuristic, not a formal sequential confidence guarantee",
+  "heuristic_upper_ratio": 1.0,
+  "logical_weight_bytes": 1572864,
+  "rejected_plans": [
+    {
+      "plan": [
+        "98fb15cb17cbd72c6c0ab6d2",
+        "3710ab7bdfa3c1ffd1107a87"
+      ],
+      "reason": "composition rejected: {'numerical': {'passed': True, 'mismatches': 0, 'elements': 128, 'max_abs': 0.001953125, 'rms': 0.0006245941040106118, 'nonfinite_errors': 0, 'first_flat_index': None, 'first_actual': None, 'first_expected': None, 'tolerance': {'atol': 0.02, 'rtol': 0.02}}, 'trace_statuses': ['unknown', 'unknown']}"
+    },
+    {
+      "plan": [
+        "3710ab7bdfa3c1ffd1107a87",
+        "98fb15cb17cbd72c6c0ab6d2"
+      ],
+      "reason": "composition rejected: {'numerical': {'passed': True, 'mismatches': 0, 'elements': 128, 'max_abs': 0.0009765625, 'rms': 0.0003136098966933787, 'nonfinite_errors': 0, 'first_flat_index': None, 'first_actual': None, 'first_expected': None, 'tolerance': {'atol': 0.02, 'rtol': 0.02}}, 'trace_statuses': ['unknown', 'unknown']}"
+    }
+  ],
+  "wall_s": 3.876193464966491,
+  "adopt": false,
+  "runtime_promotion": false,
+  "full_original_proposal_validated": false,
+  "remaining_scope": "heterogeneous whole-model adapters and stateful openings are explicitly unsupported"
+}

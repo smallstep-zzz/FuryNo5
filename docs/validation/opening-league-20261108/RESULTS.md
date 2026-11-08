@@ -43,12 +43,19 @@ not evidence that this league beats the previously packed implementation.
 Partitioned/split costs and Python launch overhead are not included. Unknown costs
 are not assigned guessed values. No production selection or core integration occurs.
 
-The corrected live experiment is separately queued under
-`/root/TPLMachine/reports/live-opening-league-20261108-v9-job`; its result belongs
-under `/root/TPLMachine/reports/live-opening-league-20261108-v9`. It waits for the
-owned background wave to finish, pauses its producer and resumes it on exit;
-completion uses a detached supervisor and pidfd event, not an LLM polling loop.
-A pending result must not be described as an actual speedup.
+The corrected live experiment completed. The8 homogeneous compositions passed
+numerical/official-trace checks (56 accepted graph invocations,0 observed CPU
+model routes and0 unknown graphs within those accepted checks). Two mixed
+ablations remained trace-unknown after3 attempts and were excluded; numerical
+checks passed for both. Those exclusions are not NPU acceptance or CPU-fallback
+proof. See [live-summary.json](live-summary.json).
+
+Fresh30-block timing: unchanged baseline169.482µs, previous packed/league winner
+164.522µs for two blocks. The same implementation won, so **additional league
+speedup is0%** by construction. Packed vs unchanged baseline was2.93% in this
+run; it is not a new optimization. No promotion occurred. The finite8-template
+competition has not found a better implementation than the existing packed path.
+The report/trace root is `/root/TPLMachine/reports/live-opening-league-20261108-v9`.
 
 Reproduce with the two Playground CLI commands in its README and a fresh output
 folder. Retained input artifacts are

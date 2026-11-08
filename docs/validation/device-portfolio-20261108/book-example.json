@@ -1,0 +1,376 @@
+{
+  "device": {
+    "architecture": "rngd",
+    "target": "renegade-8pe",
+    "sdk": "2026.4.0",
+    "compiler": "tcc v2026.4.0 (b1baffa75), furiosa-compiler 2026.4.0 (ae27d44cd8)",
+    "compiler_sha256": "7c070ecba7e59dbd8346e445b62356273bf996d2e02bad94365883cedb8e1a82",
+    "precision_policy": "public-TCL-bf16-intermediate",
+    "fusion": 8
+  },
+  "domain": "official_cycles",
+  "implementations": [
+    {
+      "id": "1-128-256-baseline",
+      "device_sha256": "083c27a63f60f232345f19e20461c4970b709c1f1622eb655ddff22a7f926876",
+      "semantic_key": "8a2bab61db209175bba97c48e3338d36c2a74183927b6ad7df30f04734095e71",
+      "contract": {
+        "nodes": [
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i2"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n0"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n2",
+              "n1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n3",
+              "i3"
+            ],
+            "output": {
+              "shape": [
+                1,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "shape": [
+              1,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          }
+        ],
+        "outputs": [
+          "n4"
+        ],
+        "precision": {
+          "input": "bfloat16",
+          "output_rounding": "bfloat16_each_node",
+          "reassociation": false
+        },
+        "state": "stateless",
+        "alias": "fresh_outputs"
+      },
+      "status": "available",
+      "cost": 11203,
+      "origin": "official_estimator",
+      "source_sha256": "18ae9478110e8db0cddbb476f85fc042be24c628e86a7494dc10b7aacd43c228",
+      "source": "/root/TPLMachine/reports/device-portfolio-20261108-v12/sources/1-128-256-baseline.tc",
+      "evidence_sha256": "60a638d0f7cecc3b1666ab6094d70bb06688fe3c9bb66c1ffd36a0cda1825758",
+      "binding": {
+        "kernel_args": [
+          "x",
+          "wg",
+          "wu",
+          "wd"
+        ],
+        "adapter": "direct",
+        "validated": false
+      },
+      "input_layouts": [
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous"
+      ],
+      "output_layouts": [
+        "contiguous"
+      ],
+      "workspace_bytes": null,
+      "baseline": true,
+      "requires": [],
+      "capability_scope": "official static estimate only; not NPU/SDK execution support",
+      "numerical_passed": false,
+      "npu_trace_passed": false,
+      "observation": {
+        "estimated_cycles": 11203,
+        "unit": "cycles",
+        "value_origin": "official_estimator",
+        "policy": "official_first_then_learned_fallback",
+        "hardware_measured": false,
+        "hardware_calibration_used": false,
+        "selector_label_eligible": false,
+        "learned_predictor_used": false,
+        "cached": true
+      }
+    },
+    {
+      "id": "1-128-256-packed",
+      "device_sha256": "083c27a63f60f232345f19e20461c4970b709c1f1622eb655ddff22a7f926876",
+      "semantic_key": "8a2bab61db209175bba97c48e3338d36c2a74183927b6ad7df30f04734095e71",
+      "contract": {
+        "nodes": [
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i2"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n0"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n2",
+              "n1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n3",
+              "i3"
+            ],
+            "output": {
+              "shape": [
+                1,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "shape": [
+              1,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          }
+        ],
+        "outputs": [
+          "n4"
+        ],
+        "precision": {
+          "input": "bfloat16",
+          "output_rounding": "bfloat16_each_node",
+          "reassociation": false
+        },
+        "state": "stateless",
+        "alias": "fresh_outputs"
+      },
+      "status": "available",
+      "cost": 8096,
+      "origin": "official_estimator",
+      "source_sha256": "f9d1afec50bfc3b900f59ee93d80e8601f1ad095d04eda3df80a24e34759f507",
+      "source": "/root/TPLMachine/reports/device-portfolio-20261108-v12/sources/1-128-256-packed.tc",
+      "evidence_sha256": "18a5bf61537ed39c3ec62bfe4917533f03070eebc7a837cda3a4bbfa5f1fcb61",
+      "binding": {
+        "kernel_args": [
+          "x",
+          "prepacked_gate_up",
+          "wd"
+        ],
+        "adapter": "prepacked static gate/up weights",
+        "validated": false
+      },
+      "input_layouts": [
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous"
+      ],
+      "output_layouts": [
+        "contiguous"
+      ],
+      "workspace_bytes": null,
+      "baseline": false,
+      "requires": [
+        "static_gate_up_prepacked"
+      ],
+      "capability_scope": "official static estimate only; not NPU/SDK execution support",
+      "numerical_passed": false,
+      "npu_trace_passed": false,
+      "observation": {
+        "estimated_cycles": 8096,
+        "unit": "cycles",
+        "value_origin": "official_estimator",
+        "policy": "official_first_then_learned_fallback",
+        "hardware_measured": false,
+        "hardware_calibration_used": false,
+        "selector_label_eligible": false,
+        "learned_predictor_used": false,
+        "cached": true
+      }
+    }
+  ],
+  "transfers": []
+}

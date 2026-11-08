@@ -1,0 +1,157 @@
+{
+  "device_sha256": "083c27a63f60f232345f19e20461c4970b709c1f1622eb655ddff22a7f926876",
+  "inputs": {
+    "x": {
+      "shape": [
+        1,
+        128
+      ],
+      "dtype": "bfloat16",
+      "layout": "contiguous"
+    },
+    "wg": {
+      "shape": [
+        256,
+        128
+      ],
+      "dtype": "bfloat16",
+      "layout": "contiguous"
+    },
+    "wu": {
+      "shape": [
+        256,
+        128
+      ],
+      "dtype": "bfloat16",
+      "layout": "contiguous"
+    },
+    "wd": {
+      "shape": [
+        128,
+        256
+      ],
+      "dtype": "bfloat16",
+      "layout": "contiguous"
+    }
+  },
+  "nodes": [
+    {
+      "id": "gate",
+      "operator": "linear_no_bias",
+      "family": "mlp",
+      "attributes": {
+        "output_rounding": "bfloat16"
+      },
+      "inputs": [
+        "x",
+        "wg"
+      ],
+      "output": {
+        "shape": [
+          1,
+          256
+        ],
+        "dtype": "bfloat16",
+        "layout": "contiguous"
+      },
+      "pure": true
+    },
+    {
+      "id": "up",
+      "operator": "linear_no_bias",
+      "family": "mlp",
+      "attributes": {
+        "output_rounding": "bfloat16"
+      },
+      "inputs": [
+        "x",
+        "wu"
+      ],
+      "output": {
+        "shape": [
+          1,
+          256
+        ],
+        "dtype": "bfloat16",
+        "layout": "contiguous"
+      },
+      "pure": true
+    },
+    {
+      "id": "silu",
+      "operator": "silu",
+      "family": "mlp",
+      "attributes": {
+        "output_rounding": "bfloat16"
+      },
+      "inputs": [
+        "gate"
+      ],
+      "output": {
+        "shape": [
+          1,
+          256
+        ],
+        "dtype": "bfloat16",
+        "layout": "contiguous"
+      },
+      "pure": true
+    },
+    {
+      "id": "product",
+      "operator": "mul",
+      "family": "mlp",
+      "attributes": {
+        "output_rounding": "bfloat16"
+      },
+      "inputs": [
+        "silu",
+        "up"
+      ],
+      "output": {
+        "shape": [
+          1,
+          256
+        ],
+        "dtype": "bfloat16",
+        "layout": "contiguous"
+      },
+      "pure": true
+    },
+    {
+      "id": "down",
+      "operator": "linear_no_bias",
+      "family": "mlp",
+      "attributes": {
+        "output_rounding": "bfloat16"
+      },
+      "inputs": [
+        "product",
+        "wd"
+      ],
+      "output": {
+        "shape": [
+          1,
+          128
+        ],
+        "dtype": "bfloat16",
+        "layout": "contiguous"
+      },
+      "pure": true
+    }
+  ],
+  "outputs": [
+    "down"
+  ],
+  "state": "stateless",
+  "alias_policy": "fresh_outputs",
+  "precision": {
+    "input": "bfloat16",
+    "output_rounding": "bfloat16_each_node",
+    "reassociation": false
+  },
+  "preconditions": {
+    "static_gate_up_prepacked": true
+  },
+  "execution_scope": "warm resident MLP; one-time static prepacking excluded and must be separately validated"
+}

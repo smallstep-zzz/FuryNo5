@@ -242,3 +242,12 @@ Missing trace alone may be retried up to3 times outside timing; numerical or CPU
 model execution failures cannot be retried into acceptance. Invalid optional
 compositions are reported and excluded; failure of a baseline/control stops the
 experiment. Stateful workloads need a separate restoration protocol.
+
+## Device-specific graph combinations
+
+[Device graph portfolio](DEVICE_GRAPH.md) adds semantic region matching,
+device/SDK-specific cost books, explicit layout adapter costs, pure dead-branch
+removal and bounded graph-cover search. It keeps the entire compiler graph as a
+baseline option and proposes combinations instead of choosing each ATen op in
+isolation. Official estimate data is currently RNGD MLP only; other families and
+Warboy require their own records. The production core remains unchanged.

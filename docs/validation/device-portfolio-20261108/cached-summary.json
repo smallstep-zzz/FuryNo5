@@ -1,0 +1,156 @@
+{
+  "status": "completed",
+  "book": "/root/TPLMachine/reports/device-portfolio-20261108-v12/book.json",
+  "device": {
+    "architecture": "rngd",
+    "target": "renegade-8pe",
+    "sdk": "2026.4.0",
+    "compiler": "tcc v2026.4.0 (b1baffa75), furiosa-compiler 2026.4.0 (ae27d44cd8)",
+    "compiler_sha256": "7c070ecba7e59dbd8346e445b62356273bf996d2e02bad94365883cedb8e1a82",
+    "precision_policy": "public-TCL-bf16-intermediate",
+    "fusion": 8
+  },
+  "comparisons": [
+    {
+      "shape": [
+        1,
+        128,
+        256
+      ],
+      "status": "proposed",
+      "baseline_cycles": 11203,
+      "selected_cycles": 8096,
+      "registered_space_cost_reduction": 0.27733642774256895,
+      "search_wall_s": 0.0006647480186074972
+    },
+    {
+      "shape": [
+        4,
+        128,
+        256
+      ],
+      "status": "proposed",
+      "baseline_cycles": 3436,
+      "selected_cycles": 2930,
+      "registered_space_cost_reduction": 0.14726426076833532,
+      "search_wall_s": 0.0005503569263964891
+    },
+    {
+      "shape": [
+        16,
+        128,
+        256
+      ],
+      "status": "proposed",
+      "baseline_cycles": 3549,
+      "selected_cycles": 3005,
+      "registered_space_cost_reduction": 0.1532826148210764,
+      "search_wall_s": 0.0005276559386402369
+    },
+    {
+      "shape": [
+        32,
+        128,
+        256
+      ],
+      "status": "proposed",
+      "baseline_cycles": 3585,
+      "selected_cycles": 3129,
+      "registered_space_cost_reduction": 0.1271966527196653,
+      "search_wall_s": 0.0005398460198193789
+    },
+    {
+      "shape": [
+        1,
+        256,
+        512
+      ],
+      "status": "proposed",
+      "baseline_cycles": 3608,
+      "selected_cycles": 3245,
+      "registered_space_cost_reduction": 0.10060975609756095,
+      "search_wall_s": 0.0005448558367788792
+    },
+    {
+      "shape": [
+        4,
+        256,
+        512
+      ],
+      "status": "proposed",
+      "baseline_cycles": 3753,
+      "selected_cycles": 3358,
+      "registered_space_cost_reduction": 0.10524913402611247,
+      "search_wall_s": 0.0005423768889158964
+    },
+    {
+      "shape": [
+        16,
+        256,
+        512
+      ],
+      "status": "proposed",
+      "baseline_cycles": 3921,
+      "selected_cycles": 3518,
+      "registered_space_cost_reduction": 0.10277990308594742,
+      "search_wall_s": 0.0005389060825109482
+    },
+    {
+      "shape": [
+        32,
+        256,
+        512
+      ],
+      "status": "proposed",
+      "baseline_cycles": 4130,
+      "selected_cycles": 3992,
+      "registered_space_cost_reduction": 0.03341404358353506,
+      "search_wall_s": 0.0005306359380483627
+    },
+    {
+      "shape": [
+        1,
+        1024,
+        4096
+      ],
+      "status": "proposed",
+      "baseline_cycles": 21526,
+      "selected_cycles": 20925,
+      "registered_space_cost_reduction": 0.027919724983740624,
+      "search_wall_s": 0.000528806122019887
+    },
+    {
+      "shape": [
+        128,
+        1024,
+        4096
+      ],
+      "status": "proposed",
+      "baseline_cycles": 35647,
+      "selected_cycles": 32286,
+      "registered_space_cost_reduction": 0.0942856341347098,
+      "search_wall_s": 0.000533276004716754
+    }
+  ],
+  "observations": 20,
+  "estimated": 20,
+  "unknown": 0,
+  "reused_estimates": 20,
+  "wall_s": 0.6870558860246092,
+  "npu_calls": 0,
+  "runtime_promotion": false,
+  "coverage": {
+    "mlp": 10,
+    "cnn": 0,
+    "attention": 0,
+    "pooling": 0,
+    "merge": 0,
+    "warboy": 0
+  },
+  "limits": [
+    "costs belong to whole TCL expressions, not old Torch artifacts",
+    "no boundary-transfer costs collected; missing costs block replacements",
+    "workspace/physical peak memory unmeasured; hard memory limits reject unknown workspace",
+    "no end-to-end speedup or physical device ceiling established"
+  ]
+}
