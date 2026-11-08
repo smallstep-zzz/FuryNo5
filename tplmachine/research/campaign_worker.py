@@ -4,6 +4,7 @@ These probes use initialized tensors, never model weights. Audits are not select
 performance labels; training only targets official compiler estimated cycles.
 """
 import argparse
+from contextvars import ContextVar
 from contextlib import contextmanager
 import math
 import os
@@ -11,6 +12,8 @@ from pathlib import Path
 import time
 
 from ..io import InputError, canonical, digest, file_digest, read_json, write_json
+
+_timings = ContextVar("phase_timings", default=None)
 
 ROWS = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048]
 
@@ -23,12 +26,16 @@ class PhaseError(InputError):
 
 @contextmanager
 def stage(name):
+    started=time.monotonic()
     try:
         yield
     except PhaseError:
         raise
     except Exception as exc:
         raise PhaseError(name, type(exc).__name__ + ': ' + str(exc)[:1200]) from exc
+    finally:
+        events=_timings.get()
+        if events is not None:events.append({'stage':name,'elapsed_s':time.monotonic()-started,'scope':'inclusive wall time; nested stages must not be summed'})
 
 
 def proof(path):
@@ -267,12 +274,17 @@ def run_phase(args):
                                            'train': 'compile', 'record': 'trace_evidence'}[args.phase],
               'selector_label_eligible': False,
               'scope': 'configuration-derived single-mm research; no full model acceptance'}
+    timings=[];token=_timings.set(timings)
     try:
         {'collect': collect_phase, 'execute': execute_phase,
          'train': train_phase, 'record': record_phase}[args.phase](args, root, result)
     except Exception as exc:
         result.update(status='failed', stage=getattr(exc, 'stage', 'resource_admission'),
                       first_error=type(exc).__name__ + ': ' + str(exc)[:1200])
+    finally:
+        _timings.reset(token)
+    result['stage_timings']=timings
+    result['llm_usage']={'calls':0,'input_tokens':0,'output_tokens':0,'scope':'mechanical phase worker only'}
     write_json(root / 'result.json', result)
     return result
 

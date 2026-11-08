@@ -97,6 +97,9 @@ class CampaignWorkerTests(unittest.TestCase):
         with patch('tplmachine.research.improvement_model.run', side_effect=InputError('extractor gap')):
             result = worker.run_phase(self.args('collect', config='config.json', model='x', workers=4))
         self.assertEqual(result['stage'], 'workload_generation')
+        self.assertEqual(result['stage_timings'][0]['stage'],'workload_generation')
+        self.assertGreaterEqual(result['stage_timings'][0]['elapsed_s'],0)
+        self.assertEqual(result['llm_usage']['calls'],0)
 
     def test_collect_compiles_retained_edf_and_provenance(self):
         source = self.root / 'probe.tc'; source.write_text('public TCL')
