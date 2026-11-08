@@ -36,6 +36,9 @@ def wait_ready(state, deadline):
 def owned_window(job,state):
     from tplmachine.research.isolation import pause_background
     from tplmachine.research.jobs import wait
+    if (Path(job)/'result.json').exists():
+        yield {'paused':False,'reason':'owned supervisor already completed'}
+        return
     deadline=time.monotonic()+900
     for _ in range(3):
         wait_ready(state,deadline)

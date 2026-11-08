@@ -1,0 +1,256 @@
+{
+  "status": "passed",
+  "cases": [
+    {
+      "shape": [
+        1,
+        128,
+        256
+      ],
+      "mean_ns": {
+        "baseline": 74318.28802083334,
+        "packed": 74678.30182291666,
+        "previous": 85179.45592447916,
+        "previous_raw": 74724.909765625
+      },
+      "raw_control_upper_ratio": 1.0292458952316899,
+      "samples_ns": {
+        "baseline": [
+          75489.857421875,
+          75634.21484375,
+          76414.5625,
+          76099.4765625,
+          75597.8671875,
+          75651.8515625,
+          75497.708984375,
+          75541.8125,
+          80333.16796875,
+          75822.01171875,
+          75620.583984375,
+          75752.517578125,
+          72010.556640625,
+          71615.666015625,
+          72095.44140625,
+          71969.734375,
+          73110.751953125,
+          72138.29296875,
+          72215.072265625,
+          71699.90625,
+          72035.595703125,
+          72531.833984375,
+          74729.140625,
+          71763.75390625,
+          71837.1953125,
+          71865.904296875,
+          77165.55078125,
+          76253.5625,
+          76649.68359375,
+          74405.365234375
+        ],
+        "packed": [
+          89573.880859375,
+          87107.138671875,
+          74265.0703125,
+          73960.025390625,
+          77309.265625,
+          78990.5859375,
+          73306.830078125,
+          76234.44140625,
+          94498.189453125,
+          75237.021484375,
+          74202.56640625,
+          73536.111328125,
+          71395.759765625,
+          70128.1015625,
+          70159.72265625,
+          70503.986328125,
+          73747.560546875,
+          70337.908203125,
+          70541.916015625,
+          70660.39453125,
+          70578.12890625,
+          73656.54296875,
+          70188.47265625,
+          70310.408203125,
+          69956.494140625,
+          70102.923828125,
+          76558.958984375,
+          76623.7265625,
+          76611.400390625,
+          70065.521484375
+        ],
+        "previous": [
+          93324.4375,
+          86333.666015625,
+          86689.35546875,
+          85864.28125,
+          87646.814453125,
+          95412.443359375,
+          93398.6953125,
+          88338.408203125,
+          89209.40234375,
+          85889.869140625,
+          85771.46875,
+          86061.806640625,
+          86155.5390625,
+          81997.455078125,
+          80610.4375,
+          81053.005859375,
+          83211.87109375,
+          81165.095703125,
+          80627.314453125,
+          81206.1328125,
+          81182.966796875,
+          81658.1328125,
+          80781.90625,
+          81457.173828125,
+          80918.451171875,
+          88174.541015625,
+          86730.15625,
+          86150.751953125,
+          86506.970703125,
+          81855.126953125
+        ],
+        "previous_raw": [
+          77094.10546875,
+          75575.6796875,
+          75155.30078125,
+          75429.251953125,
+          75023.578125,
+          84389.958984375,
+          83783.50390625,
+          77677.630859375,
+          77561.65234375,
+          75307.099609375,
+          75097.447265625,
+          74700.818359375,
+          75036.2734375,
+          76691.3046875,
+          71705.2578125,
+          71417.810546875,
+          71782.798828125,
+          72862.69921875,
+          71455.056640625,
+          71364.607421875,
+          71123.783203125,
+          71595.412109375,
+          71796.685546875,
+          71270.640625,
+          70930.029296875,
+          76382.041015625,
+          75688.103515625,
+          76230.22265625,
+          75966.388671875,
+          71652.150390625
+        ]
+      },
+      "repeats_per_block": 512,
+      "previous_upper_ratio": 0.899306635815467,
+      "upper_ratio_heuristic": 1.0297042976060247,
+      "proofs": {
+        "baseline": {
+          "numerical": true,
+          "coverage": {
+            "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+            "expected_invocations": 1,
+            "observed_task_uid_groups": 1,
+            "npu_tasks": 2,
+            "unknown_graphs": 0,
+            "uid_metadata_missing": 0,
+            "event_uids": [
+              "0"
+            ],
+            "per_operator_mapping": "unavailable; graph-only evidence"
+          },
+          "cpu_routes": 0
+        },
+        "packed": {
+          "numerical": true,
+          "coverage": {
+            "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+            "expected_invocations": 1,
+            "observed_task_uid_groups": 1,
+            "npu_tasks": 2,
+            "unknown_graphs": 0,
+            "uid_metadata_missing": 0,
+            "event_uids": [
+              "0"
+            ],
+            "per_operator_mapping": "unavailable; graph-only evidence"
+          },
+          "cpu_routes": 0
+        },
+        "previous": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 128,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            }
+          },
+          "stages": [
+            {
+              "status": "npu_trace_observed",
+              "decision_sha256": "0007aac13968360dac25c22393b3a697dcb8a507dd4cbb152f3d8f0dfb5570e0",
+              "links": [
+                {
+                  "artifact": "candidate.runnable",
+                  "artifact_sha256": "c2c546681f13a67eb04857a7093bde332d63e9c25e4a90609875f7389eed5a1d",
+                  "trace_events_sha256": "914fbe7aef1d7f835dd86cfe8e64dee25f959731536a2ffc5d7617df1527011d",
+                  "coverage": {
+                    "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                    "expected_invocations": 1,
+                    "observed_task_uid_groups": 1,
+                    "npu_tasks": 2,
+                    "unknown_graphs": 0,
+                    "uid_metadata_missing": 0,
+                    "event_uids": [
+                      "0"
+                    ],
+                    "per_operator_mapping": "unavailable; graph-only evidence"
+                  },
+                  "cpu_routes": 0
+                }
+              ],
+              "scope": "trusted exclusive stage trace collector; no hardware attestation or ATen 1:1 mapping"
+            }
+          ],
+          "attempt": 0
+        },
+        "previous_raw": {
+          "numerical": true,
+          "coverage": {
+            "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+            "expected_invocations": 1,
+            "observed_task_uid_groups": 1,
+            "npu_tasks": 2,
+            "unknown_graphs": 0,
+            "uid_metadata_missing": 0,
+            "event_uids": [
+              "0"
+            ],
+            "per_operator_mapping": "unavailable; graph-only evidence"
+          },
+          "cpu_routes": 0
+        }
+      },
+      "compile_load_s": {
+        "baseline": 0.4062966371420771,
+        "packed": 0.1445606870111078
+      }
+    }
+  ],
+  "adopt_candidate": false,
+  "production_modified": false,
+  "scope": "new whole-MLP TCL, not full model or previous Torch artifacts",
+  "decision_scope": "candidate only; whole-model acceptance required before production",
+  "statistics": "30 alternating blocks of completed calls; heuristic, not formal confidence guarantee"
+}

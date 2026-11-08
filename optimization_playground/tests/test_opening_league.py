@@ -57,6 +57,21 @@ class OpeningLeague(unittest.TestCase):
                     with self.assertRaises(InputError):backend.audit(('candidate',),Path(d)/'trace')
                 self.assertEqual(runtime.profile_call.call_count,calls)
 
+    def test_completed_background_does_not_wait_forever_for_an_active_wave(self):
+        from optimization_playground.runtime import owned_window
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);(root/'result.json').write_text('{"status":"completed"}')
+            with owned_window(root,root/'absent-state.json') as receipt:
+                self.assertFalse(receipt['paused'])
+
+    def test_host_wrapper_speedup_alone_cannot_promote_new_tcl(self):
+        from optimization_playground.validate_tcl_portfolio import adoption
+        case={'upper_ratio_heuristic':.8,'previous_upper_ratio':.8,'raw_control_upper_ratio':1.01}
+        self.assertFalse(adoption([case]))
+        case['raw_control_upper_ratio']=.8;self.assertTrue(adoption([case]))
+        case['previous_upper_ratio']=None;self.assertFalse(adoption([case]))
+        self.assertFalse(adoption([]))
+
     def test_screen_needs_fresh_repetitions(self):
         self.assertEqual(bracket_upper([.5]*7),float('inf'))
         self.assertAlmostEqual(bracket_upper([1]*30),1)

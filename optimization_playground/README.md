@@ -251,3 +251,12 @@ removal and bounded graph-cover search. It keeps the entire compiler graph as a
 baseline option and proposes combinations instead of choosing each ATen op in
 isolation. Official estimate data is currently RNGD MLP only; other families and
 Warboy require their own records. The production core remains unchanged.
+
+### Actual TCL versus existing Torch artifact
+
+[The real comparison](../docs/validation/tcl-portfolio-live-20261108/RESULTS.md)
+found no reliable additional kernel gain. A raw-artifact control removed the
+apparent benefit caused by different host wrappers. Keep the existing route.
+`validate_tcl_portfolio` tests one explicit `--rows 1` or `--rows 16` per fresh
+process, official traces and numerical gates before30×512 completed-call timing.
+It does not promote a wrapper-only speedup or change production code.

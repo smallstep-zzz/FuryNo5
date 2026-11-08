@@ -1,0 +1,128 @@
+{
+  "status": "passed",
+  "cases": [
+    {
+      "shape": [
+        16,
+        128,
+        256
+      ],
+      "mean_ns": {
+        "baseline": 77027.14108072917,
+        "packed": 76665.887109375
+      },
+      "samples_ns": {
+        "baseline": [
+          73897.001953125,
+          75113.99609375,
+          76734.630859375,
+          77215.63671875,
+          77486.75390625,
+          76743.59765625,
+          77319.642578125,
+          76682.9140625,
+          74938.720703125,
+          73252.3203125,
+          84402.177734375,
+          83707.7109375,
+          74166.302734375,
+          73552.931640625,
+          74369.724609375,
+          73346.19140625,
+          84145.841796875,
+          77462.69140625,
+          73918.875,
+          73720.259765625,
+          74274.25390625,
+          73463.828125,
+          77112.859375,
+          73245.30859375,
+          76798.5,
+          81394.30859375,
+          82034.6328125,
+          80128.7578125,
+          80371.439453125,
+          79812.421875
+        ],
+        "packed": [
+          73000.6953125,
+          77236.37890625,
+          76816.138671875,
+          77424.7421875,
+          76929.87109375,
+          76807.291015625,
+          77061.3359375,
+          77348.978515625,
+          76918.091796875,
+          87395.279296875,
+          82909.23828125,
+          77965.865234375,
+          73295.818359375,
+          73211.71484375,
+          74154.837890625,
+          74267.380859375,
+          79282.626953125,
+          73804.2265625,
+          75070.75390625,
+          73475.822265625,
+          73262.96484375,
+          73121.673828125,
+          73142.65234375,
+          73238.0625,
+          73053.80078125,
+          80444.564453125,
+          80007.81640625,
+          79762.79296875,
+          79638.201171875,
+          79926.99609375
+        ]
+      },
+      "repeats_per_block": 512,
+      "previous_upper_ratio": null,
+      "upper_ratio_heuristic": 1.0150294162334734,
+      "proofs": {
+        "baseline": {
+          "numerical": true,
+          "coverage": {
+            "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+            "expected_invocations": 1,
+            "observed_task_uid_groups": 1,
+            "npu_tasks": 2,
+            "unknown_graphs": 0,
+            "uid_metadata_missing": 0,
+            "event_uids": [
+              "0"
+            ],
+            "per_operator_mapping": "unavailable; graph-only evidence"
+          },
+          "cpu_routes": 0
+        },
+        "packed": {
+          "numerical": true,
+          "coverage": {
+            "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+            "expected_invocations": 1,
+            "observed_task_uid_groups": 1,
+            "npu_tasks": 2,
+            "unknown_graphs": 0,
+            "uid_metadata_missing": 0,
+            "event_uids": [
+              "0"
+            ],
+            "per_operator_mapping": "unavailable; graph-only evidence"
+          },
+          "cpu_routes": 0
+        }
+      },
+      "compile_load_s": {
+        "baseline": 0.463462291052565,
+        "packed": 0.14420382492244244
+      }
+    }
+  ],
+  "adopt_candidate": false,
+  "production_modified": false,
+  "scope": "new whole-MLP TCL, not full model or previous Torch artifacts",
+  "decision_scope": "candidate only; whole-model acceptance required before production",
+  "statistics": "30 alternating blocks of completed calls; heuristic, not formal confidence guarantee"
+}
