@@ -1,0 +1,1148 @@
+{
+  "status": "passed",
+  "cases": [
+    {
+      "status": "passed",
+      "shape": [
+        1,
+        128,
+        256
+      ],
+      "blocks": 2,
+      "independent_weights": true,
+      "environment": {
+        "backend": "torch_runnable",
+        "packages": {
+          "torch": "2.10.0+cpu",
+          "furiosa-torch": "2026.4.0",
+          "furiosa-tcc": "2026.4.0"
+        },
+        "adapter_sources": {
+          "torch_backend.py": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f",
+          "semantics.py": "3fa70cf378d98895c334447e64a233cf563f3e3e684dec630e197f7dc4cca70a"
+        },
+        "fusion": 8,
+        "mesh": "Single",
+        "measurement_scope": "resident_kernel_to_completed_full_output_D2H",
+        "profiling_enabled": false,
+        "implementation_sha256": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+        "device_fingerprint": "9ae5fc2f0ea37415cd0c53f0eb81dca8964e2ac5967d6ab257873bcd94b62d6b"
+      },
+      "fixture_sha256": "1c0df3eba83f18c37ea459c4d367aed52955b18ba9498fa46b9a905e787ac373",
+      "kernel_source_sha256": "34dddd1e3ea23d6677283bf30671ac5119a6b87d03ec0244b1dca5d203d4ed5d",
+      "mean_ns": {
+        "split_sync": 149437.80026041667,
+        "split_deferred": 102140.28138020834,
+        "torch_joint": 84135.65013020833,
+        "tcl_joint": 87195.625
+      },
+      "samples_ns": {
+        "split_sync": [
+          148377.67578125,
+          152508.55078125,
+          150566.92578125,
+          151510.2578125,
+          150519.07421875,
+          150318.953125,
+          150919.39453125,
+          156177.0,
+          164197.4453125,
+          154935.33984375,
+          149750.66796875,
+          150001.6484375,
+          149367.734375,
+          160021.890625,
+          150148.171875,
+          150761.5390625,
+          150489.6640625,
+          151053.80859375,
+          154424.0859375,
+          141916.46484375,
+          145150.84375,
+          141969.24609375,
+          142530.03125,
+          142507.7265625,
+          143283.046875,
+          155578.24609375,
+          155409.44921875,
+          139548.234375,
+          139775.5859375,
+          139415.3046875
+        ],
+        "split_deferred": [
+          101492.1328125,
+          100932.7109375,
+          101570.609375,
+          100714.58203125,
+          101215.71875,
+          101102.79296875,
+          133652.65234375,
+          104991.08203125,
+          110816.7421875,
+          101769.59765625,
+          101420.33203125,
+          102028.97265625,
+          101319.51171875,
+          105318.70703125,
+          101095.8359375,
+          100443.13671875,
+          101464.515625,
+          101368.6953125,
+          106564.03125,
+          96842.85546875,
+          96677.1484375,
+          97574.15625,
+          97330.984375,
+          96862.34765625,
+          96670.82421875,
+          101332.484375,
+          115280.55078125,
+          95802.609375,
+          95087.6015625,
+          95464.51953125
+        ],
+        "torch_joint": [
+          84101.25,
+          83212.13671875,
+          88205.515625,
+          83474.484375,
+          83590.81640625,
+          83456.62890625,
+          83421.7890625,
+          101891.23828125,
+          87203.59375,
+          83626.671875,
+          83488.078125,
+          83901.2890625,
+          89325.26171875,
+          87292.96875,
+          86567.09765625,
+          83603.6640625,
+          83699.0546875,
+          83414.953125,
+          83683.94140625,
+          81758.83984375,
+          80201.515625,
+          80521.4375,
+          80752.33984375,
+          80425.6171875,
+          80276.5546875,
+          88547.48046875,
+          78681.84765625,
+          88383.7265625,
+          78321.375,
+          79038.3359375
+        ],
+        "tcl_joint": [
+          91590.640625,
+          90139.4140625,
+          89718.7421875,
+          88007.04296875,
+          89791.6328125,
+          89676.3203125,
+          88729.4296875,
+          92092.51953125,
+          92106.9765625,
+          89816.9453125,
+          90282.265625,
+          90426.171875,
+          94514.58203125,
+          91927.75390625,
+          89258.5,
+          89380.92578125,
+          90206.55859375,
+          89799.484375,
+          89625.109375,
+          82170.68359375,
+          82630.6484375,
+          82790.8046875,
+          83014.94921875,
+          82591.58203125,
+          82905.21875,
+          82353.22265625,
+          79734.2421875,
+          80109.640625,
+          80614.56640625,
+          79862.17578125
+        ]
+      },
+      "upper_ratios": {
+        "torch_joint/split_deferred": 0.8547320371844608,
+        "tcl_joint/split_deferred": 0.8829791091035769,
+        "tcl_joint/torch_joint": 1.0605785097818579,
+        "split_deferred/split_sync": 0.7000691392780827
+      },
+      "selected": "torch_joint",
+      "reduction_vs_split_sync": 0.4369854883865396,
+      "reduction_vs_split_deferred": 0.17627356226853663,
+      "compile_s": {
+        "single": 0.41815386596135795,
+        "torch_joint": 0.16979180579073727,
+        "tcl_joint": 0.26265631103888154
+      },
+      "proofs": {
+        "split_sync": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 128,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.21448898041083161,
+              "normalized_rmse": 0.0,
+              "cosine": 1.0,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "split_deferred": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 128,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.21448898041083161,
+              "normalized_rmse": 0.0,
+              "cosine": 1.0,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "torch_joint": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 128,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.21448898041083161,
+              "normalized_rmse": 0.0,
+              "cosine": 1.0,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "tcl_joint": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 128,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.21448898041083161,
+              "normalized_rmse": 0.0,
+              "cosine": 1.0,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        }
+      },
+      "repeats_per_block": 256,
+      "blocks_measured": 30,
+      "runtime_promotion": false,
+      "model_scope": "synthetic complete two-block BF16 MLP; not full Qwen/SDXL",
+      "timing_scope": "same resident inputs to completed resident output; host+NPU; no profile/compile/preparation",
+      "decision": "experimental region candidate only; full-model and memory admission still required",
+      "statistics": "log-ratio upper screen; not a formal sequential confidence guarantee"
+    },
+    {
+      "status": "passed",
+      "shape": [
+        16,
+        128,
+        256
+      ],
+      "blocks": 2,
+      "independent_weights": true,
+      "environment": {
+        "backend": "torch_runnable",
+        "packages": {
+          "torch": "2.10.0+cpu",
+          "furiosa-torch": "2026.4.0",
+          "furiosa-tcc": "2026.4.0"
+        },
+        "adapter_sources": {
+          "torch_backend.py": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f",
+          "semantics.py": "3fa70cf378d98895c334447e64a233cf563f3e3e684dec630e197f7dc4cca70a"
+        },
+        "fusion": 8,
+        "mesh": "Single",
+        "measurement_scope": "resident_kernel_to_completed_full_output_D2H",
+        "profiling_enabled": false,
+        "implementation_sha256": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+        "device_fingerprint": "9ae5fc2f0ea37415cd0c53f0eb81dca8964e2ac5967d6ab257873bcd94b62d6b"
+      },
+      "fixture_sha256": "c40d4d8420474632f1d2ce14912a73e4706a841092531a0b239973040c6fe899",
+      "kernel_source_sha256": "34dddd1e3ea23d6677283bf30671ac5119a6b87d03ec0244b1dca5d203d4ed5d",
+      "mean_ns": {
+        "split_sync": 149998.22877604168,
+        "split_deferred": 100368.53424479166,
+        "torch_joint": 82448.50611979167,
+        "tcl_joint": 82757.41953125
+      },
+      "samples_ns": {
+        "split_sync": [
+          149505.5546875,
+          152881.8046875,
+          150842.2890625,
+          151822.37890625,
+          166918.23828125,
+          150978.69921875,
+          151699.4140625,
+          151623.00390625,
+          152849.46484375,
+          152235.46875,
+          168704.2734375,
+          155070.390625,
+          151285.3828125,
+          151977.34375,
+          151347.84375,
+          151789.2578125,
+          154773.4375,
+          151814.4921875,
+          151387.69140625,
+          150839.1640625,
+          151163.0,
+          152199.06640625,
+          145540.0390625,
+          139614.6875,
+          141402.7578125,
+          139592.34765625,
+          138816.16796875,
+          139029.29296875,
+          140196.8828125,
+          142047.02734375
+        ],
+        "split_deferred": [
+          101734.2890625,
+          101920.42578125,
+          101441.35546875,
+          101333.34765625,
+          106574.546875,
+          102024.0234375,
+          102913.640625,
+          101685.3828125,
+          101476.203125,
+          101753.35546875,
+          113988.7421875,
+          101496.203125,
+          101271.31640625,
+          101360.6171875,
+          101234.67578125,
+          101642.84375,
+          102069.4140625,
+          102398.9453125,
+          101704.7578125,
+          101656.51953125,
+          101193.77734375,
+          101558.15625,
+          94026.65625,
+          93842.74609375,
+          94132.125,
+          93936.96484375,
+          94444.51171875,
+          93458.09375,
+          93590.2421875,
+          99192.1484375
+        ],
+        "torch_joint": [
+          83171.671875,
+          82953.42578125,
+          82877.37109375,
+          83011.7890625,
+          83433.19921875,
+          83963.98828125,
+          106206.1796875,
+          83116.203125,
+          83323.94140625,
+          84537.9375,
+          84943.6484375,
+          83241.4375,
+          83156.828125,
+          83565.46484375,
+          82503.8515625,
+          83514.6875,
+          82516.16015625,
+          84293.796875,
+          82856.90234375,
+          82343.84765625,
+          83349.72265625,
+          82824.91015625,
+          82498.23046875,
+          75422.55078125,
+          75226.80859375,
+          74640.78515625,
+          80652.07421875,
+          74972.390625,
+          74526.3671875,
+          79809.01171875
+        ],
+        "tcl_joint": [
+          83835.23828125,
+          83569.4140625,
+          83386.20703125,
+          83148.78125,
+          83743.515625,
+          86372.14453125,
+          83686.6796875,
+          84040.08203125,
+          83987.97265625,
+          84028.640625,
+          93999.19140625,
+          83689.2578125,
+          83267.22265625,
+          83774.22265625,
+          83258.16015625,
+          83850.546875,
+          83367.65234375,
+          83429.48828125,
+          83962.23046875,
+          84813.140625,
+          83899.5703125,
+          84000.90234375,
+          83527.26171875,
+          78327.8984375,
+          76599.4453125,
+          76844.875,
+          76984.7578125,
+          76940.3046875,
+          76649.015625,
+          81738.765625
+        ]
+      },
+      "upper_ratios": {
+        "torch_joint/split_deferred": 0.8404343055058625,
+        "tcl_joint/split_deferred": 0.8317454538053966,
+        "tcl_joint/torch_joint": 1.0293700170155538,
+        "split_deferred/split_sync": 0.6742325221519737
+      },
+      "selected": "torch_joint",
+      "reduction_vs_split_sync": 0.45033680202388715,
+      "reduction_vs_split_deferred": 0.17854229176341596,
+      "compile_s": {
+        "single": 0.42502894904464483,
+        "torch_joint": 0.1707657699007541,
+        "tcl_joint": 0.2605674008373171
+      },
+      "proofs": {
+        "split_sync": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 2048,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.2110374263493489,
+              "normalized_rmse": 0.0,
+              "cosine": 0.9999999999999999,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "split_deferred": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 2048,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.2110374263493489,
+              "normalized_rmse": 0.0,
+              "cosine": 0.9999999999999999,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "torch_joint": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 2048,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.2110374263493489,
+              "normalized_rmse": 0.0,
+              "cosine": 0.9999999999999999,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "tcl_joint": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 2048,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.2110374263493489,
+              "normalized_rmse": 0.0,
+              "cosine": 0.9999999999999999,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        }
+      },
+      "repeats_per_block": 256,
+      "blocks_measured": 30,
+      "runtime_promotion": false,
+      "model_scope": "synthetic complete two-block BF16 MLP; not full Qwen/SDXL",
+      "timing_scope": "same resident inputs to completed resident output; host+NPU; no profile/compile/preparation",
+      "decision": "experimental region candidate only; full-model and memory admission still required",
+      "statistics": "log-ratio upper screen; not a formal sequential confidence guarantee"
+    },
+    {
+      "status": "passed",
+      "shape": [
+        1,
+        1024,
+        4096
+      ],
+      "blocks": 2,
+      "independent_weights": true,
+      "environment": {
+        "backend": "torch_runnable",
+        "packages": {
+          "torch": "2.10.0+cpu",
+          "furiosa-torch": "2026.4.0",
+          "furiosa-tcc": "2026.4.0"
+        },
+        "adapter_sources": {
+          "torch_backend.py": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f",
+          "semantics.py": "3fa70cf378d98895c334447e64a233cf563f3e3e684dec630e197f7dc4cca70a"
+        },
+        "fusion": 8,
+        "mesh": "Single",
+        "measurement_scope": "resident_kernel_to_completed_full_output_D2H",
+        "profiling_enabled": false,
+        "implementation_sha256": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+        "device_fingerprint": "9ae5fc2f0ea37415cd0c53f0eb81dca8964e2ac5967d6ab257873bcd94b62d6b"
+      },
+      "fixture_sha256": "eb7a1d2d3fb53e06b26a4c8a1d36789f5c41bff7571d6f646d4e86eb98db3b76",
+      "kernel_source_sha256": "34dddd1e3ea23d6677283bf30671ac5119a6b87d03ec0244b1dca5d203d4ed5d",
+      "mean_ns": {
+        "split_sync": 180417.09127604167,
+        "split_deferred": 124820.90611979166,
+        "torch_joint": 115171.43411458333,
+        "tcl_joint": 114963.43072916666
+      },
+      "samples_ns": {
+        "split_sync": [
+          176346.296875,
+          178390.7734375,
+          177638.26171875,
+          176754.19140625,
+          177072.5546875,
+          176608.56640625,
+          186710.33203125,
+          184913.3203125,
+          182033.671875,
+          182991.80859375,
+          182904.30859375,
+          194573.79296875,
+          193231.19921875,
+          203385.9765625,
+          188587.0,
+          191591.29296875,
+          193089.3984375,
+          192832.171875,
+          172643.1640625,
+          173093.3671875,
+          172744.96484375,
+          170461.1484375,
+          170288.91796875,
+          170880.4453125,
+          170870.8359375,
+          170457.5546875,
+          170279.81640625,
+          175656.76171875,
+          177055.375,
+          178425.46875
+        ],
+        "split_deferred": [
+          124000.5546875,
+          127187.546875,
+          126126.91015625,
+          123039.99609375,
+          123583.24609375,
+          124492.0078125,
+          135972.03515625,
+          124798.6484375,
+          125388.89453125,
+          124896.42578125,
+          124793.92578125,
+          128499.94921875,
+          130978.61328125,
+          128304.9453125,
+          128377.2890625,
+          128135.84375,
+          131062.08984375,
+          120133.8671875,
+          119742.1015625,
+          119444.3671875,
+          130677.984375,
+          121097.66796875,
+          119077.2890625,
+          119094.48046875,
+          118401.07421875,
+          133266.0625,
+          121616.54296875,
+          121822.55859375,
+          121330.5234375,
+          119283.7421875
+        ],
+        "torch_joint": [
+          113759.17578125,
+          114977.78515625,
+          115876.5078125,
+          114064.375,
+          113772.06640625,
+          114556.76171875,
+          115528.26171875,
+          117260.31640625,
+          116241.19921875,
+          117471.87890625,
+          116994.95703125,
+          117464.37890625,
+          119992.33984375,
+          119791.01171875,
+          120446.60546875,
+          119413.93359375,
+          121742.67578125,
+          112587.94921875,
+          112246.77734375,
+          113041.3203125,
+          117047.0703125,
+          110667.8125,
+          111179.02734375,
+          111571.8828125,
+          111125.16015625,
+          114798.60546875,
+          111973.25390625,
+          114297.15625,
+          114104.140625,
+          111148.63671875
+        ],
+        "tcl_joint": [
+          113932.10546875,
+          114241.953125,
+          113925.85546875,
+          113293.19140625,
+          113552.296875,
+          113927.890625,
+          115074.03515625,
+          116436.2421875,
+          116179.984375,
+          116061.859375,
+          116324.32421875,
+          119886.83203125,
+          119587.1796875,
+          120158.2421875,
+          119838.04296875,
+          120434.53125,
+          122609.875,
+          117099.140625,
+          112514.08203125,
+          112365.44921875,
+          113888.1640625,
+          111326.21484375,
+          110965.5078125,
+          110895.43359375,
+          110645.11328125,
+          111401.13671875,
+          110444.01953125,
+          114323.12890625,
+          114641.53515625,
+          112929.5546875
+        ]
+      },
+      "upper_ratios": {
+        "torch_joint/split_deferred": 0.9336255488190351,
+        "tcl_joint/split_deferred": 0.9350614087994474,
+        "tcl_joint/torch_joint": 1.0042804917636918,
+        "split_deferred/split_sync": 0.7066365031551451
+      },
+      "selected": "torch_joint",
+      "reduction_vs_split_sync": 0.361637895279174,
+      "reduction_vs_split_deferred": 0.07730653706317159,
+      "compile_s": {
+        "single": 0.41299054585397243,
+        "torch_joint": 0.1697256569750607,
+        "tcl_joint": 0.2985292680095881
+      },
+      "proofs": {
+        "split_sync": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 1024,
+            "max_abs": 0.00390625,
+            "rms": 0.0001964596740435809,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.1662660490548338,
+              "normalized_rmse": 0.0011815982722282862,
+              "cosine": 0.9999993019183501,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "split_deferred": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 1024,
+            "max_abs": 0.00390625,
+            "rms": 0.0001964596740435809,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.1662660490548338,
+              "normalized_rmse": 0.0011815982722282862,
+              "cosine": 0.9999993019183501,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "torch_joint": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 1024,
+            "max_abs": 0.00390625,
+            "rms": 0.0001891616702778265,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.1662660490548338,
+              "normalized_rmse": 0.0011377046732276143,
+              "cosine": 0.9999993530471619,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "tcl_joint": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 1024,
+            "max_abs": 0.00390625,
+            "rms": 0.00018916164117399603,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.1662660490548338,
+              "normalized_rmse": 0.0011377046334566177,
+              "cosine": 0.9999993530472072,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        }
+      },
+      "repeats_per_block": 256,
+      "blocks_measured": 30,
+      "runtime_promotion": false,
+      "model_scope": "synthetic complete two-block BF16 MLP; not full Qwen/SDXL",
+      "timing_scope": "same resident inputs to completed resident output; host+NPU; no profile/compile/preparation",
+      "decision": "experimental region candidate only; full-model and memory admission still required",
+      "statistics": "log-ratio upper screen; not a formal sequential confidence guarantee"
+    }
+  ],
+  "runtime_promotion": false,
+  "raw_result_sha256": "fccb3382eaa41bc4889ec2d6bf5b00502e961bbf6c42492c832f58aa53c0fca2",
+  "note": "device UUIDs replaced by fingerprint; original receipt stays on server. Legacy environment scope default D2H is not this experiment timing boundary; explicit timing_scope and runner define resident completed outputs."
+}

@@ -1,0 +1,36 @@
+{
+  "status": "passed",
+  "selections": [
+    {
+      "shape": [
+        1,
+        128,
+        256
+      ],
+      "implementation": "1-128-256-torch_joint",
+      "cost_reduction": 0.4369854883865396
+    },
+    {
+      "shape": [
+        16,
+        128,
+        256
+      ],
+      "implementation": "16-128-256-torch_joint",
+      "cost_reduction": 0.45033680202388715
+    },
+    {
+      "shape": [
+        1,
+        1024,
+        4096
+      ],
+      "implementation": "1-1024-4096-torch_joint",
+      "cost_reduction": 0.361637895279174
+    }
+  ],
+  "runtime_promotion": false,
+  "scope": "experimental candidate library only; memory and full-model gates remain",
+  "domain": "hardware_ns",
+  "source_sha256": "fa8aa9ff3506b37480dd54c7cf7b49dcfec687438f7821c291bc21eee3989c96"
+}

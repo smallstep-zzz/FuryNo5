@@ -63,20 +63,39 @@ def contracts(config, model, rows):
             for m in sorted(set(rows)) for role, (k,out) in roles.items()]
 
 
+def region_tasks(config,model,mm_tasks):
+    """Config-sized synthetic regions, not a claim of model-layer adjacency."""
+    cfg=config.get('text_config',config)
+    if cfg.get('hidden_act',cfg.get('hidden_activation'))!='silu':return []
+    if cfg.get('num_hidden_layers',0)<2:return []
+    gates=[t for t in mm_tasks if t['role']=='gate']
+    return [dict(t,role='two_block_mlp',operator='region.gated_mlp_pair',blocks=2,
+                 origin='configuration-sized synthetic closed MLP pair; not traced adjacent model layers')
+            for t in gates]
+
+
 def generate(config_path, model, data_root, rows):
     import furiosa.tcl as tcl
     from ..aten_kernels import mm
-    tasks = contracts(read_json(config_path), model, rows)
+    config=read_json(config_path)
+    tasks = contracts(config, model, rows)
+    tasks += region_tasks(config,model,tasks)
     root = Path(data_root) / 'sources'
     root.mkdir(parents=True, exist_ok=True)
     generated={}
     for task in tasks:
         m,k,n = task['shape']
-        identity = digest({'rule_sha256': file_digest(Path(__file__).parents[1] / 'aten_kernels.py'),
+        is_region=task['operator']=='region.gated_mlp_pair'
+        rule_hash=(digest({name:file_digest(Path(__file__).parents[1]/name) for name in ('mlp_regions.py','mlp_kernels.py')})
+                   if is_region else file_digest(Path(__file__).parents[1]/'aten_kernels.py'))
+        identity = digest({'rule_sha256': rule_hash,
                            'shape': task['shape'], 'dtype': task['dtype']})
         path = root / (identity + '.tc')
         if identity not in generated:
-            source = tcl.specialize_kernel(mm, {'M':m,'K':k,'N':n}).dsl
+            if is_region:
+                from ..mlp_regions import pair
+                source=tcl.specialize_kernel(pair,{'M':m,'H':k,'N':n,'NN':2*n}).dsl
+            else:source = tcl.specialize_kernel(mm, {'M':m,'K':k,'N':n}).dsl
             if not path.exists():
                 fd,name=tempfile.mkstemp(dir=root,prefix='.tcl-')
                 try:
@@ -111,7 +130,7 @@ def run(config_path, model, data_root, report_root, *, rows, workers=4, train=Fa
         raise
     result.update(model=model, source_config=str(Path(config_path).resolve()),
                   source_config_sha256=file_digest(config_path),
-                  scope='configuration-derived BF16 mm feature corpus; not model conversion or quality validation')
+                  scope='configuration-derived BF16 mm and explicit SiLU closed-region cost corpus; not model conversion/adjacency validation')
     if train:
         try:
             result['surrogate'] = fit_tool_surrogate(data_root, report_root, Path(report_root) / 'models/compiler-estimate')

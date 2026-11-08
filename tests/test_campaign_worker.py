@@ -202,6 +202,7 @@ class CampaignWorkerTests(unittest.TestCase):
         traces = []
         @contextmanager
         def profile(path):
+            self.assertEqual(ft.Runnable.return_value.to.return_value.call_count,5+len(traces))
             yield
             events = [{'name':'host_prepare'}] if len(traces) < 2 else [{'name': 'Runtime::Task', 'args': {'uid': 1}}]
             traces.append(path)
@@ -239,7 +240,8 @@ class CampaignWorkerTests(unittest.TestCase):
         self.assertGreaterEqual(result['execution_wall_s'], result['profiled_call_s'])
         self.assertFalse(result['selector_label_eligible'])
         self.assertNotIn('samples_ns', result)
-        self.assertEqual(ft.current_stream.return_value.synchronize.call_count, 4)
+        self.assertEqual(result['warmup_calls'],5)
+        self.assertEqual(ft.current_stream.return_value.synchronize.call_count, 9)
         ft.config.set_cpu_fallback.assert_called_once_with(False)
         ft.ir.Runnable.from_serialized_edf.assert_called_once_with(b'edf')
 

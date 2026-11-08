@@ -222,6 +222,8 @@ def fit_tool_surrogate(data_root, report_root, output, *, threads=4):
                     or observation.get('selector_label_eligible') is True):
                 raise InputError('mixed target provenance in compiler surrogate')
             context = item['contexts'][0]
+            # A whole region and one mm are different targets even with equal dimensions.
+            if context.get('operator','aten.mm.default')!='aten.mm.default':continue
             m, k, n = context['shape']
             rows.append({'key': item['key'], 'group': digest([k, n]), 'features': [math.log2(m), math.log2(k), math.log2(n)],
                          'y': parse_cycles(str(observation['estimated_cycles'])),

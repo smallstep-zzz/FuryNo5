@@ -55,7 +55,7 @@ def collect_phase(args, root, result):
     with stage('compile'):
         result.update(summary=str(collection / 'summary.json'),
                       sample_index=str(collection / 'sample_index.json'), collection=summary)
-        task = min(generate(args.config, args.model, args.data_root, [min(rows)]),
+        task = min((t for t in generate(args.config, args.model, args.data_root, [min(rows)]) if t.get('operator','aten.mm.default')=='aten.mm.default'),
                    key=lambda task: task['shape'][1] * task['shape'][2])
         write_json(root / 'probe_task.json', task)
         edf = root / 'probe.edf'
@@ -133,6 +133,10 @@ def execute_phase(args, root, result):
                 stream = ft.current_stream(torch.device('furiosa:0'))
                 stream.synchronize()
                 result['load_s'] = time.monotonic() - load_start
+            # Initialize resident execution/clock state outside official profiling.
+            for _ in range(5):
+                program(x,w);stream.synchronize()
+            result['warmup_calls']=5
             events = []
             for attempt in range(3):
                 trace = root / ('probe_trace_' + str(attempt) + '.json')

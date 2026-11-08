@@ -1,0 +1,3318 @@
+{
+  "device": {
+    "architecture": "rngd",
+    "target": "renegade-8pe",
+    "sdk": "2026.4.0",
+    "compiler": "2026.4.0",
+    "hardware_revision": [
+      "0x1ed2:0x0001:0x01"
+    ],
+    "driver": "27271FE892F0ACFA80265E0:6.8.0-124-generic",
+    "runtime": "furiosa-torch 2026.4.0; torch 2.10.0+cpu",
+    "measurement_protocol": "boundary-pair-resident-b30-r256-v1",
+    "precision_policy": "BF16 intermediate; 2% NRMSE; cosine>=0.999",
+    "fusion": 8,
+    "mesh": "Single",
+    "device_fingerprint": "ee7f9857ecf7629e51e35afce18599802963be44adc5de7ceb085eaa9c10aa37",
+    "adapter_sources": {
+      "torch_backend.py": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+      "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f",
+      "semantics.py": "3fa70cf378d98895c334447e64a233cf563f3e3e684dec630e197f7dc4cca70a"
+    }
+  },
+  "domain": "hardware_ns",
+  "implementations": [
+    {
+      "id": "1-128-256-split_sync",
+      "device_sha256": "67be175e54e693331294e8d70f095385ffb80dcedc70990770a2653065fbf938",
+      "semantic_key": "d3d89c575c9f4347ad9d8cdc1e8c10708f459a09d181b8131eb750f8ac828c8c",
+      "contract": {
+        "nodes": [
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i2"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n0"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n2",
+              "n1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n3",
+              "i3"
+            ],
+            "output": {
+              "shape": [
+                1,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i4"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n7",
+              "n6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n8",
+              "i6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "shape": [
+              1,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          }
+        ],
+        "outputs": [
+          "n9"
+        ],
+        "precision": {
+          "input": "bfloat16",
+          "output_rounding": "bfloat16_each_node",
+          "reassociation": false
+        },
+        "state": "stateless",
+        "alias": "fresh_outputs"
+      },
+      "status": "available",
+      "cost": 149437.80026041667,
+      "origin": "hardware_measurement",
+      "source_sha256": "852b1d756221eb9b26d75255c3199a43063bdbcb89ccf06e7c50d0ce97e2cb68",
+      "evidence_sha256": "bc63a829cce2cbcc52e864202140410d6c344a915563c33b2b60abb49f4d8d1b",
+      "input_layouts": [
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous"
+      ],
+      "output_layouts": [
+        "contiguous"
+      ],
+      "workspace_bytes": null,
+      "baseline": true,
+      "numerical_passed": true,
+      "npu_trace_passed": true,
+      "requires": [
+        "static_gate_up_prepacked"
+      ],
+      "binding": "experimental two-block adapter; no production binding",
+      "capability_scope": "tested static two-block synthetic region; no full-model claim"
+    },
+    {
+      "id": "1-128-256-split_deferred",
+      "device_sha256": "67be175e54e693331294e8d70f095385ffb80dcedc70990770a2653065fbf938",
+      "semantic_key": "d3d89c575c9f4347ad9d8cdc1e8c10708f459a09d181b8131eb750f8ac828c8c",
+      "contract": {
+        "nodes": [
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i2"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n0"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n2",
+              "n1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n3",
+              "i3"
+            ],
+            "output": {
+              "shape": [
+                1,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i4"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n7",
+              "n6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n8",
+              "i6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "shape": [
+              1,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          }
+        ],
+        "outputs": [
+          "n9"
+        ],
+        "precision": {
+          "input": "bfloat16",
+          "output_rounding": "bfloat16_each_node",
+          "reassociation": false
+        },
+        "state": "stateless",
+        "alias": "fresh_outputs"
+      },
+      "status": "available",
+      "cost": 102140.28138020834,
+      "origin": "hardware_measurement",
+      "source_sha256": "43893c53ff4a80c8ba6baf853d2b837c93ed60c1c13693c281e23ed35c67866e",
+      "evidence_sha256": "124966a9cbd229fb441b8d3fa99bf589ecab7932c539d36be27744d2aada2ea2",
+      "input_layouts": [
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous"
+      ],
+      "output_layouts": [
+        "contiguous"
+      ],
+      "workspace_bytes": null,
+      "baseline": false,
+      "numerical_passed": true,
+      "npu_trace_passed": true,
+      "requires": [
+        "static_gate_up_prepacked"
+      ],
+      "binding": "experimental two-block adapter; no production binding",
+      "capability_scope": "tested static two-block synthetic region; no full-model claim"
+    },
+    {
+      "id": "1-128-256-torch_joint",
+      "device_sha256": "67be175e54e693331294e8d70f095385ffb80dcedc70990770a2653065fbf938",
+      "semantic_key": "d3d89c575c9f4347ad9d8cdc1e8c10708f459a09d181b8131eb750f8ac828c8c",
+      "contract": {
+        "nodes": [
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i2"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n0"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n2",
+              "n1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n3",
+              "i3"
+            ],
+            "output": {
+              "shape": [
+                1,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i4"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n7",
+              "n6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n8",
+              "i6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "shape": [
+              1,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          }
+        ],
+        "outputs": [
+          "n9"
+        ],
+        "precision": {
+          "input": "bfloat16",
+          "output_rounding": "bfloat16_each_node",
+          "reassociation": false
+        },
+        "state": "stateless",
+        "alias": "fresh_outputs"
+      },
+      "status": "available",
+      "cost": 84135.65013020833,
+      "origin": "hardware_measurement",
+      "source_sha256": "64ae04f1476bed0010c962e80a2950bccd66c208b92383ff68a297763e44ee67",
+      "evidence_sha256": "6c93c5f5bbbfe597a8ef2c069676c49533f7db1350cef1439c927a356fb07be2",
+      "input_layouts": [
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous"
+      ],
+      "output_layouts": [
+        "contiguous"
+      ],
+      "workspace_bytes": null,
+      "baseline": false,
+      "numerical_passed": true,
+      "npu_trace_passed": true,
+      "requires": [
+        "static_gate_up_prepacked"
+      ],
+      "binding": "experimental two-block adapter; no production binding",
+      "capability_scope": "tested static two-block synthetic region; no full-model claim"
+    },
+    {
+      "id": "1-128-256-tcl_joint",
+      "device_sha256": "67be175e54e693331294e8d70f095385ffb80dcedc70990770a2653065fbf938",
+      "semantic_key": "d3d89c575c9f4347ad9d8cdc1e8c10708f459a09d181b8131eb750f8ac828c8c",
+      "contract": {
+        "nodes": [
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i2"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n0"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n2",
+              "n1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n3",
+              "i3"
+            ],
+            "output": {
+              "shape": [
+                1,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i4"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n7",
+              "n6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n8",
+              "i6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "shape": [
+              1,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          }
+        ],
+        "outputs": [
+          "n9"
+        ],
+        "precision": {
+          "input": "bfloat16",
+          "output_rounding": "bfloat16_each_node",
+          "reassociation": false
+        },
+        "state": "stateless",
+        "alias": "fresh_outputs"
+      },
+      "status": "available",
+      "cost": 87195.625,
+      "origin": "hardware_measurement",
+      "source_sha256": "e5df24d56a3d18ce99bcb5c2951d61019c114cdb10100becfa40678cdf4213dd",
+      "evidence_sha256": "1371e63b7c6cb96314999d37848de9c1007ea5b7a5efdf8c3e6024654948f7ea",
+      "input_layouts": [
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous"
+      ],
+      "output_layouts": [
+        "contiguous"
+      ],
+      "workspace_bytes": null,
+      "baseline": false,
+      "numerical_passed": true,
+      "npu_trace_passed": true,
+      "requires": [
+        "static_gate_up_prepacked",
+        "custom_tcl_verified_gain"
+      ],
+      "binding": "experimental two-block adapter; no production binding",
+      "capability_scope": "tested static two-block synthetic region; no full-model claim"
+    },
+    {
+      "id": "16-128-256-split_sync",
+      "device_sha256": "67be175e54e693331294e8d70f095385ffb80dcedc70990770a2653065fbf938",
+      "semantic_key": "be7b445be27d234bc567bebd090d5284a399564297d48d1cbf5fb6baa08c175a",
+      "contract": {
+        "nodes": [
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i1"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i2"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n0"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n2",
+              "n1"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n3",
+              "i3"
+            ],
+            "output": {
+              "shape": [
+                16,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i4"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i5"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n5"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n7",
+              "n6"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n8",
+              "i6"
+            ],
+            "output": {
+              "shape": [
+                16,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "shape": [
+              16,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          }
+        ],
+        "outputs": [
+          "n9"
+        ],
+        "precision": {
+          "input": "bfloat16",
+          "output_rounding": "bfloat16_each_node",
+          "reassociation": false
+        },
+        "state": "stateless",
+        "alias": "fresh_outputs"
+      },
+      "status": "available",
+      "cost": 149998.22877604168,
+      "origin": "hardware_measurement",
+      "source_sha256": "852b1d756221eb9b26d75255c3199a43063bdbcb89ccf06e7c50d0ce97e2cb68",
+      "evidence_sha256": "7b1647058c09d4a1a96ce4017fe6cc19463cd3cb598e08a6e7b721fb9f6b52ba",
+      "input_layouts": [
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous"
+      ],
+      "output_layouts": [
+        "contiguous"
+      ],
+      "workspace_bytes": null,
+      "baseline": true,
+      "numerical_passed": true,
+      "npu_trace_passed": true,
+      "requires": [
+        "static_gate_up_prepacked"
+      ],
+      "binding": "experimental two-block adapter; no production binding",
+      "capability_scope": "tested static two-block synthetic region; no full-model claim"
+    },
+    {
+      "id": "16-128-256-split_deferred",
+      "device_sha256": "67be175e54e693331294e8d70f095385ffb80dcedc70990770a2653065fbf938",
+      "semantic_key": "be7b445be27d234bc567bebd090d5284a399564297d48d1cbf5fb6baa08c175a",
+      "contract": {
+        "nodes": [
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i1"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i2"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n0"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n2",
+              "n1"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n3",
+              "i3"
+            ],
+            "output": {
+              "shape": [
+                16,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i4"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i5"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n5"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n7",
+              "n6"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n8",
+              "i6"
+            ],
+            "output": {
+              "shape": [
+                16,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "shape": [
+              16,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          }
+        ],
+        "outputs": [
+          "n9"
+        ],
+        "precision": {
+          "input": "bfloat16",
+          "output_rounding": "bfloat16_each_node",
+          "reassociation": false
+        },
+        "state": "stateless",
+        "alias": "fresh_outputs"
+      },
+      "status": "available",
+      "cost": 100368.53424479166,
+      "origin": "hardware_measurement",
+      "source_sha256": "43893c53ff4a80c8ba6baf853d2b837c93ed60c1c13693c281e23ed35c67866e",
+      "evidence_sha256": "0d52f0eb06d162bc495f1326c09fe7e8f9a1462b32f2cc7e423a24b814f135fb",
+      "input_layouts": [
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous"
+      ],
+      "output_layouts": [
+        "contiguous"
+      ],
+      "workspace_bytes": null,
+      "baseline": false,
+      "numerical_passed": true,
+      "npu_trace_passed": true,
+      "requires": [
+        "static_gate_up_prepacked"
+      ],
+      "binding": "experimental two-block adapter; no production binding",
+      "capability_scope": "tested static two-block synthetic region; no full-model claim"
+    },
+    {
+      "id": "16-128-256-torch_joint",
+      "device_sha256": "67be175e54e693331294e8d70f095385ffb80dcedc70990770a2653065fbf938",
+      "semantic_key": "be7b445be27d234bc567bebd090d5284a399564297d48d1cbf5fb6baa08c175a",
+      "contract": {
+        "nodes": [
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i1"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i2"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n0"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n2",
+              "n1"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n3",
+              "i3"
+            ],
+            "output": {
+              "shape": [
+                16,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i4"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i5"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n5"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n7",
+              "n6"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n8",
+              "i6"
+            ],
+            "output": {
+              "shape": [
+                16,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "shape": [
+              16,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          }
+        ],
+        "outputs": [
+          "n9"
+        ],
+        "precision": {
+          "input": "bfloat16",
+          "output_rounding": "bfloat16_each_node",
+          "reassociation": false
+        },
+        "state": "stateless",
+        "alias": "fresh_outputs"
+      },
+      "status": "available",
+      "cost": 82448.50611979167,
+      "origin": "hardware_measurement",
+      "source_sha256": "64ae04f1476bed0010c962e80a2950bccd66c208b92383ff68a297763e44ee67",
+      "evidence_sha256": "c5c3793420641eed61a1f017c1ceb14695b52b24f83bebdf88b0e36c70389bd0",
+      "input_layouts": [
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous"
+      ],
+      "output_layouts": [
+        "contiguous"
+      ],
+      "workspace_bytes": null,
+      "baseline": false,
+      "numerical_passed": true,
+      "npu_trace_passed": true,
+      "requires": [
+        "static_gate_up_prepacked"
+      ],
+      "binding": "experimental two-block adapter; no production binding",
+      "capability_scope": "tested static two-block synthetic region; no full-model claim"
+    },
+    {
+      "id": "16-128-256-tcl_joint",
+      "device_sha256": "67be175e54e693331294e8d70f095385ffb80dcedc70990770a2653065fbf938",
+      "semantic_key": "be7b445be27d234bc567bebd090d5284a399564297d48d1cbf5fb6baa08c175a",
+      "contract": {
+        "nodes": [
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i1"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i2"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n0"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n2",
+              "n1"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n3",
+              "i3"
+            ],
+            "output": {
+              "shape": [
+                16,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i4"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i5"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n5"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n7",
+              "n6"
+            ],
+            "output": {
+              "shape": [
+                16,
+                256
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n8",
+              "i6"
+            ],
+            "output": {
+              "shape": [
+                16,
+                128
+              ],
+              "dtype": "bfloat16"
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "shape": [
+              16,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              256,
+              128
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              128,
+              256
+            ],
+            "dtype": "bfloat16"
+          }
+        ],
+        "outputs": [
+          "n9"
+        ],
+        "precision": {
+          "input": "bfloat16",
+          "output_rounding": "bfloat16_each_node",
+          "reassociation": false
+        },
+        "state": "stateless",
+        "alias": "fresh_outputs"
+      },
+      "status": "available",
+      "cost": 82757.41953125,
+      "origin": "hardware_measurement",
+      "source_sha256": "e5df24d56a3d18ce99bcb5c2951d61019c114cdb10100becfa40678cdf4213dd",
+      "evidence_sha256": "ce5ea46abf05b2cd2b436439cc293564a3ff6ddba8d05ffda1de09602a26d347",
+      "input_layouts": [
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous"
+      ],
+      "output_layouts": [
+        "contiguous"
+      ],
+      "workspace_bytes": null,
+      "baseline": false,
+      "numerical_passed": true,
+      "npu_trace_passed": true,
+      "requires": [
+        "static_gate_up_prepacked",
+        "custom_tcl_verified_gain"
+      ],
+      "binding": "experimental two-block adapter; no production binding",
+      "capability_scope": "tested static two-block synthetic region; no full-model claim"
+    },
+    {
+      "id": "1-1024-4096-split_sync",
+      "device_sha256": "67be175e54e693331294e8d70f095385ffb80dcedc70990770a2653065fbf938",
+      "semantic_key": "77be82e10bc5794cf814903f213d882dfd62fdc99dc9d8ea2e9dfcc5c7ed910a",
+      "contract": {
+        "nodes": [
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i2"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n0"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n2",
+              "n1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n3",
+              "i3"
+            ],
+            "output": {
+              "shape": [
+                1,
+                1024
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i4"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n7",
+              "n6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n8",
+              "i6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                1024
+              ],
+              "dtype": "bfloat16"
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "shape": [
+              1,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              1024,
+              4096
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              1024,
+              4096
+            ],
+            "dtype": "bfloat16"
+          }
+        ],
+        "outputs": [
+          "n9"
+        ],
+        "precision": {
+          "input": "bfloat16",
+          "output_rounding": "bfloat16_each_node",
+          "reassociation": false
+        },
+        "state": "stateless",
+        "alias": "fresh_outputs"
+      },
+      "status": "available",
+      "cost": 180417.09127604167,
+      "origin": "hardware_measurement",
+      "source_sha256": "852b1d756221eb9b26d75255c3199a43063bdbcb89ccf06e7c50d0ce97e2cb68",
+      "evidence_sha256": "2c7dff98eb8cae164798e56f251b4def7cc516d59a9ad8e93fade3f79da447ce",
+      "input_layouts": [
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous"
+      ],
+      "output_layouts": [
+        "contiguous"
+      ],
+      "workspace_bytes": null,
+      "baseline": true,
+      "numerical_passed": true,
+      "npu_trace_passed": true,
+      "requires": [
+        "static_gate_up_prepacked"
+      ],
+      "binding": "experimental two-block adapter; no production binding",
+      "capability_scope": "tested static two-block synthetic region; no full-model claim"
+    },
+    {
+      "id": "1-1024-4096-split_deferred",
+      "device_sha256": "67be175e54e693331294e8d70f095385ffb80dcedc70990770a2653065fbf938",
+      "semantic_key": "77be82e10bc5794cf814903f213d882dfd62fdc99dc9d8ea2e9dfcc5c7ed910a",
+      "contract": {
+        "nodes": [
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i2"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n0"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n2",
+              "n1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n3",
+              "i3"
+            ],
+            "output": {
+              "shape": [
+                1,
+                1024
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i4"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n7",
+              "n6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n8",
+              "i6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                1024
+              ],
+              "dtype": "bfloat16"
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "shape": [
+              1,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              1024,
+              4096
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              1024,
+              4096
+            ],
+            "dtype": "bfloat16"
+          }
+        ],
+        "outputs": [
+          "n9"
+        ],
+        "precision": {
+          "input": "bfloat16",
+          "output_rounding": "bfloat16_each_node",
+          "reassociation": false
+        },
+        "state": "stateless",
+        "alias": "fresh_outputs"
+      },
+      "status": "available",
+      "cost": 124820.90611979166,
+      "origin": "hardware_measurement",
+      "source_sha256": "43893c53ff4a80c8ba6baf853d2b837c93ed60c1c13693c281e23ed35c67866e",
+      "evidence_sha256": "0d0a79937ae9e30d96cec1cd821417a0f7413dd00e62824075a35a5c6ae26f0b",
+      "input_layouts": [
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous"
+      ],
+      "output_layouts": [
+        "contiguous"
+      ],
+      "workspace_bytes": null,
+      "baseline": false,
+      "numerical_passed": true,
+      "npu_trace_passed": true,
+      "requires": [
+        "static_gate_up_prepacked"
+      ],
+      "binding": "experimental two-block adapter; no production binding",
+      "capability_scope": "tested static two-block synthetic region; no full-model claim"
+    },
+    {
+      "id": "1-1024-4096-torch_joint",
+      "device_sha256": "67be175e54e693331294e8d70f095385ffb80dcedc70990770a2653065fbf938",
+      "semantic_key": "77be82e10bc5794cf814903f213d882dfd62fdc99dc9d8ea2e9dfcc5c7ed910a",
+      "contract": {
+        "nodes": [
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i2"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n0"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n2",
+              "n1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n3",
+              "i3"
+            ],
+            "output": {
+              "shape": [
+                1,
+                1024
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i4"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n7",
+              "n6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n8",
+              "i6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                1024
+              ],
+              "dtype": "bfloat16"
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "shape": [
+              1,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              1024,
+              4096
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              1024,
+              4096
+            ],
+            "dtype": "bfloat16"
+          }
+        ],
+        "outputs": [
+          "n9"
+        ],
+        "precision": {
+          "input": "bfloat16",
+          "output_rounding": "bfloat16_each_node",
+          "reassociation": false
+        },
+        "state": "stateless",
+        "alias": "fresh_outputs"
+      },
+      "status": "available",
+      "cost": 115171.43411458333,
+      "origin": "hardware_measurement",
+      "source_sha256": "64ae04f1476bed0010c962e80a2950bccd66c208b92383ff68a297763e44ee67",
+      "evidence_sha256": "37e97c2144a248beeb5e57ab50d7bb312d70df3f054bd063a0dc87ed4559a374",
+      "input_layouts": [
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous"
+      ],
+      "output_layouts": [
+        "contiguous"
+      ],
+      "workspace_bytes": null,
+      "baseline": false,
+      "numerical_passed": true,
+      "npu_trace_passed": true,
+      "requires": [
+        "static_gate_up_prepacked"
+      ],
+      "binding": "experimental two-block adapter; no production binding",
+      "capability_scope": "tested static two-block synthetic region; no full-model claim"
+    },
+    {
+      "id": "1-1024-4096-tcl_joint",
+      "device_sha256": "67be175e54e693331294e8d70f095385ffb80dcedc70990770a2653065fbf938",
+      "semantic_key": "77be82e10bc5794cf814903f213d882dfd62fdc99dc9d8ea2e9dfcc5c7ed910a",
+      "contract": {
+        "nodes": [
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "i0",
+              "i2"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n0"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n2",
+              "n1"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n3",
+              "i3"
+            ],
+            "output": {
+              "shape": [
+                1,
+                1024
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i4"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n4",
+              "i5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "silu",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n5"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "mul",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n7",
+              "n6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                4096
+              ],
+              "dtype": "bfloat16"
+            }
+          },
+          {
+            "operator": "linear_no_bias",
+            "family": "mlp",
+            "attributes": {
+              "output_rounding": "bfloat16"
+            },
+            "inputs": [
+              "n8",
+              "i6"
+            ],
+            "output": {
+              "shape": [
+                1,
+                1024
+              ],
+              "dtype": "bfloat16"
+            }
+          }
+        ],
+        "inputs": [
+          {
+            "shape": [
+              1,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              1024,
+              4096
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              4096,
+              1024
+            ],
+            "dtype": "bfloat16"
+          },
+          {
+            "shape": [
+              1024,
+              4096
+            ],
+            "dtype": "bfloat16"
+          }
+        ],
+        "outputs": [
+          "n9"
+        ],
+        "precision": {
+          "input": "bfloat16",
+          "output_rounding": "bfloat16_each_node",
+          "reassociation": false
+        },
+        "state": "stateless",
+        "alias": "fresh_outputs"
+      },
+      "status": "available",
+      "cost": 114963.43072916666,
+      "origin": "hardware_measurement",
+      "source_sha256": "e5df24d56a3d18ce99bcb5c2951d61019c114cdb10100becfa40678cdf4213dd",
+      "evidence_sha256": "fab98fbec558ec5c3790fa9a09f253198da2d3403c249ff76b6ff297949dfadb",
+      "input_layouts": [
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous",
+        "contiguous"
+      ],
+      "output_layouts": [
+        "contiguous"
+      ],
+      "workspace_bytes": null,
+      "baseline": false,
+      "numerical_passed": true,
+      "npu_trace_passed": true,
+      "requires": [
+        "static_gate_up_prepacked",
+        "custom_tcl_verified_gain"
+      ],
+      "binding": "experimental two-block adapter; no production binding",
+      "capability_scope": "tested static two-block synthetic region; no full-model claim"
+    }
+  ],
+  "transfers": []
+}

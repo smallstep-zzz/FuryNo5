@@ -32,3 +32,15 @@ def load_plan(decision, prepared, environment, **runtime_options):
     if decision.get('schema')!='tplmachine.measured-plan-selection.v1':
         raise InputError('runtime requires a sealed measured-plan decision, not an estimated cost proposal')
     return prepare_selected(decision, value(prepared), value(environment), **runtime_options)
+
+
+def plan_regions(graph,cost_book,**options):
+    """Offline device-scoped proposal; never a runtime execution/admission seal."""
+    from tplmachine.region_planner import plan
+    return plan(graph,cost_book,**options)
+
+
+def packed_mlp_region(hidden,intermediate,*,blocks=2):
+    """Build a closed pure Torch region before official compilation; no weights loaded."""
+    from tplmachine.region_templates import packed_mlp_region as build
+    return build(hidden,intermediate,blocks=blocks)

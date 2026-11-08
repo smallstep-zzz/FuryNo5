@@ -1,0 +1,781 @@
+{
+  "status": "passed",
+  "cases": [
+    {
+      "status": "passed",
+      "shape": [
+        1,
+        128,
+        256
+      ],
+      "blocks": 2,
+      "independent_weights": true,
+      "environment": {
+        "backend": "torch_runnable",
+        "packages": {
+          "torch": "2.10.0+cpu",
+          "furiosa-torch": "2026.4.0",
+          "furiosa-tcc": "2026.4.0"
+        },
+        "adapter_sources": {
+          "torch_backend.py": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f",
+          "semantics.py": "3fa70cf378d98895c334447e64a233cf563f3e3e684dec630e197f7dc4cca70a"
+        },
+        "devices": [
+          {
+            "device_uuid": "89413086-0709-4401-824F-4A474947434E",
+            "firmware": "2026.4.0, 93d67f3",
+            "core_clock": "2000 MHz",
+            "governor": "Performance"
+          }
+        ],
+        "fusion": 8,
+        "mesh": "Single",
+        "measurement_scope": "resident_inputs_to_completed_resident_outputs",
+        "profiling_enabled": false,
+        "implementation_sha256": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+        "measurement_protocol_version": "boundary-pair-b30-r256-v1"
+      },
+      "fixture_sha256": "1c0df3eba83f18c37ea459c4d367aed52955b18ba9498fa46b9a905e787ac373",
+      "kernel_source_sha256": "34e85531942168304f43c34e72369e4c363d861e554a49108e8fa2ee2616434e",
+      "mean_ns": {
+        "split_sync": 149924.04700520833,
+        "split_deferred": 101624.14557291666,
+        "torch_joint": 84351.209765625,
+        "tcl_joint": 84886.127734375
+      },
+      "upper_ratios": {
+        "torch_joint/split_deferred": 0.84541243909893,
+        "tcl_joint/split_deferred": 0.8520013945710129,
+        "tcl_joint/torch_joint": 1.0208536379593003,
+        "split_deferred/split_sync": 0.6912969631687798
+      },
+      "selected": "torch_joint",
+      "reduction_vs_split_sync": 0.43737371388664115,
+      "reduction_vs_split_deferred": 0.16996881705537303,
+      "compile_s": {
+        "single": 1.477674697060138,
+        "torch_joint": 1.4159322711639106,
+        "tcl_joint": 0.32124972087331116
+      },
+      "proofs": {
+        "split_sync": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 128,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.21448898041083161,
+              "normalized_rmse": 0.0,
+              "cosine": 1.0,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "split_deferred": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 128,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.21448898041083161,
+              "normalized_rmse": 0.0,
+              "cosine": 1.0,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "torch_joint": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 128,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.21448898041083161,
+              "normalized_rmse": 0.0,
+              "cosine": 1.0,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "tcl_joint": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 128,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.21448898041083161,
+              "normalized_rmse": 0.0,
+              "cosine": 1.0,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        }
+      },
+      "repeats_per_block": 256,
+      "blocks_measured": 30,
+      "runtime_promotion": false,
+      "model_scope": "synthetic complete two-block BF16 MLP; not full Qwen/SDXL",
+      "timing_scope": "same resident inputs to completed resident output; host+NPU; no profile/compile/preparation",
+      "decision": "experimental region candidate only; full-model and memory admission still required",
+      "statistics": "log-ratio upper screen; not a formal sequential confidence guarantee"
+    },
+    {
+      "status": "passed",
+      "shape": [
+        16,
+        128,
+        256
+      ],
+      "blocks": 2,
+      "independent_weights": true,
+      "environment": {
+        "backend": "torch_runnable",
+        "packages": {
+          "torch": "2.10.0+cpu",
+          "furiosa-torch": "2026.4.0",
+          "furiosa-tcc": "2026.4.0"
+        },
+        "adapter_sources": {
+          "torch_backend.py": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f",
+          "semantics.py": "3fa70cf378d98895c334447e64a233cf563f3e3e684dec630e197f7dc4cca70a"
+        },
+        "devices": [
+          {
+            "device_uuid": "89413086-0709-4401-824F-4A474947434E",
+            "firmware": "2026.4.0, 93d67f3",
+            "core_clock": "2000 MHz",
+            "governor": "Performance"
+          }
+        ],
+        "fusion": 8,
+        "mesh": "Single",
+        "measurement_scope": "resident_inputs_to_completed_resident_outputs",
+        "profiling_enabled": false,
+        "implementation_sha256": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+        "measurement_protocol_version": "boundary-pair-b30-r256-v1"
+      },
+      "fixture_sha256": "c40d4d8420474632f1d2ce14912a73e4706a841092531a0b239973040c6fe899",
+      "kernel_source_sha256": "34e85531942168304f43c34e72369e4c363d861e554a49108e8fa2ee2616434e",
+      "mean_ns": {
+        "split_sync": 156046.09049479166,
+        "split_deferred": 105886.48658854167,
+        "torch_joint": 86047.92877604166,
+        "tcl_joint": 86716.84322916667
+      },
+      "upper_ratios": {
+        "torch_joint/split_deferred": 0.8404569276846712,
+        "tcl_joint/split_deferred": 0.8476090019673214,
+        "tcl_joint/torch_joint": 1.0475837711207872,
+        "split_deferred/split_sync": 0.696525409359529
+      },
+      "selected": "torch_joint",
+      "reduction_vs_split_sync": 0.44857363293626584,
+      "reduction_vs_split_deferred": 0.1873568427063742,
+      "compile_s": {
+        "single": 9.895321535179392,
+        "torch_joint": 13.26461319392547,
+        "tcl_joint": 0.31385682593099773
+      },
+      "proofs": {
+        "split_sync": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 2048,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.2110374263493489,
+              "normalized_rmse": 0.0,
+              "cosine": 0.9999999999999999,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "split_deferred": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 2048,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.2110374263493489,
+              "normalized_rmse": 0.0,
+              "cosine": 0.9999999999999999,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "torch_joint": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 2048,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.2110374263493489,
+              "normalized_rmse": 0.0,
+              "cosine": 0.9999999999999999,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "tcl_joint": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 2048,
+            "max_abs": 0.0,
+            "rms": 0.0,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.2110374263493489,
+              "normalized_rmse": 0.0,
+              "cosine": 0.9999999999999999,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        }
+      },
+      "repeats_per_block": 256,
+      "blocks_measured": 30,
+      "runtime_promotion": false,
+      "model_scope": "synthetic complete two-block BF16 MLP; not full Qwen/SDXL",
+      "timing_scope": "same resident inputs to completed resident output; host+NPU; no profile/compile/preparation",
+      "decision": "experimental region candidate only; full-model and memory admission still required",
+      "statistics": "log-ratio upper screen; not a formal sequential confidence guarantee"
+    },
+    {
+      "status": "passed",
+      "shape": [
+        1,
+        1024,
+        4096
+      ],
+      "blocks": 2,
+      "independent_weights": true,
+      "environment": {
+        "backend": "torch_runnable",
+        "packages": {
+          "torch": "2.10.0+cpu",
+          "furiosa-torch": "2026.4.0",
+          "furiosa-tcc": "2026.4.0"
+        },
+        "adapter_sources": {
+          "torch_backend.py": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f",
+          "semantics.py": "3fa70cf378d98895c334447e64a233cf563f3e3e684dec630e197f7dc4cca70a"
+        },
+        "devices": [
+          {
+            "device_uuid": "89413086-0709-4401-824F-4A474947434E",
+            "firmware": "2026.4.0, 93d67f3",
+            "core_clock": "2000 MHz",
+            "governor": "Performance"
+          }
+        ],
+        "fusion": 8,
+        "mesh": "Single",
+        "measurement_scope": "resident_inputs_to_completed_resident_outputs",
+        "profiling_enabled": false,
+        "implementation_sha256": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+        "measurement_protocol_version": "boundary-pair-b30-r256-v1"
+      },
+      "fixture_sha256": "eb7a1d2d3fb53e06b26a4c8a1d36789f5c41bff7571d6f646d4e86eb98db3b76",
+      "kernel_source_sha256": "34e85531942168304f43c34e72369e4c363d861e554a49108e8fa2ee2616434e",
+      "mean_ns": {
+        "split_sync": 183420.76744791667,
+        "split_deferred": 124443.80299479167,
+        "torch_joint": 116533.18138020833,
+        "tcl_joint": 115137.78723958334
+      },
+      "upper_ratios": {
+        "torch_joint/split_deferred": 0.9488957385106521,
+        "tcl_joint/split_deferred": 0.942301840315666,
+        "tcl_joint/torch_joint": 0.9991290336292076,
+        "split_deferred/split_sync": 0.6937077232979856
+      },
+      "selected": "torch_joint",
+      "reduction_vs_split_sync": 0.36466746376852577,
+      "reduction_vs_split_deferred": 0.06356782277792017,
+      "compile_s": {
+        "single": 1.9016317611094564,
+        "torch_joint": 1.8419705850537866,
+        "tcl_joint": 0.3091833849903196
+      },
+      "proofs": {
+        "split_sync": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 1024,
+            "max_abs": 0.00390625,
+            "rms": 0.0001964596740435809,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.1662660490548338,
+              "normalized_rmse": 0.0011815982722282862,
+              "cosine": 0.9999993019183501,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "split_deferred": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 1024,
+            "max_abs": 0.00390625,
+            "rms": 0.0001964596740435809,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.1662660490548338,
+              "normalized_rmse": 0.0011815982722282862,
+              "cosine": 0.9999993019183501,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            },
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "torch_joint": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 1024,
+            "max_abs": 0.00390625,
+            "rms": 0.0001891616702778265,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.1662660490548338,
+              "normalized_rmse": 0.0011377046732276143,
+              "cosine": 0.9999993530471619,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        },
+        "tcl_joint": {
+          "numerical": {
+            "passed": true,
+            "mismatches": 0,
+            "elements": 1024,
+            "max_abs": 0.00390625,
+            "rms": 0.00018916164117399603,
+            "nonfinite_errors": 0,
+            "first_flat_index": null,
+            "first_actual": null,
+            "first_expected": null,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            },
+            "signal_quality": {
+              "reference_rms": 0.1662660490548338,
+              "normalized_rmse": 0.0011377046334566177,
+              "cosine": 0.9999993530472072,
+              "passed": true
+            }
+          },
+          "stages": [
+            {
+              "coverage": {
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "expected_invocations": 1,
+                "observed_task_uid_groups": 1,
+                "npu_tasks": 2,
+                "unknown_graphs": 0,
+                "uid_metadata_missing": 0,
+                "event_uids": [
+                  "0"
+                ],
+                "per_operator_mapping": "unavailable; graph-only evidence"
+              },
+              "cpu_routes": 0
+            }
+          ]
+        }
+      },
+      "repeats_per_block": 256,
+      "blocks_measured": 30,
+      "runtime_promotion": false,
+      "model_scope": "synthetic complete two-block BF16 MLP; not full Qwen/SDXL",
+      "timing_scope": "same resident inputs to completed resident output; host+NPU; no profile/compile/preparation",
+      "decision": "experimental region candidate only; full-model and memory admission still required",
+      "statistics": "log-ratio upper screen; not a formal sequential confidence guarantee"
+    }
+  ],
+  "runtime_promotion": false,
+  "aggregation_recovered": "all three worker receipts passed; fixed parent-only NameError without repeating NPU measurements"
+}
