@@ -1,6 +1,30 @@
 """Kernel-blocking lease for queued research, using the runtime's canonical lock."""
 from contextlib import contextmanager
-import fcntl,os,time
+import fcntl,os,time,re,subprocess,errno
+
+
+def process_owners(text):
+    """Parse the public SMI table conservatively, including an empty table."""
+    if 'PID' not in text or 'NPU core' not in text:
+        raise BlockingIOError(errno.EBUSY,'unrecognized SMI process mapping; exclusivity unknown')
+    owners=set()
+    for row in text.splitlines():
+        if not row.startswith('|') or re.match(r'^\|\s*PID\s*\|',row):
+            continue
+        match=re.match(r'^\|\s*(\d+)\s*\|\s*npu\d+:',row)
+        if not match:
+            raise BlockingIOError(errno.EBUSY,'unrecognized SMI process row; exclusivity unknown')
+        owners.add(int(match.group(1)))
+    return sorted(owners-{os.getpid()})
+
+
+def external_owners():
+    """Conservative host-wide check: native servers may ignore our file lock."""
+    try:
+        text=subprocess.check_output(['furiosa-smi','ps'],text=True,timeout=10)
+    except (OSError,subprocess.SubprocessError) as exc:
+        raise BlockingIOError(errno.EBUSY,'SMI process mapping unavailable; exclusivity unknown') from exc
+    return process_owners(text)
 
 
 def canonical_path():
@@ -25,4 +49,6 @@ def npu_lease():
     with path.open('a') as handle:
         # Blocking flock is a kernel completion wait, not a polling/retry loop.
         fcntl.flock(handle,fcntl.LOCK_EX)
+        owners=external_owners()
+        if owners:raise BlockingIOError(errno.EBUSY,'external NPU owners bypass canonical lease: '+','.join(map(str,owners)))
         yield {'fd':handle.fileno(),'wait_s':time.monotonic()-start,'source':'canonical kernel lease'}
