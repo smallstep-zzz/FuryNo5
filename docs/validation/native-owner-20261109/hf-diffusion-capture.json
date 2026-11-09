@@ -1,0 +1,232 @@
+{
+  "task": "diffusion",
+  "source": "/root/.cache/huggingface/hub/models--stabilityai--sd-turbo/snapshots/b261bac6fd2cf515557d5d0707481eafa0485ec2",
+  "packages": {
+    "torch": "2.10.0+cpu",
+    "transformers": "5.20.2",
+    "diffusers": "0.41.0",
+    "furiosa-torch": "2026.4.0"
+  },
+  "available_bytes": 65737834496,
+  "npu_execution": "not_run",
+  "compiler": "not_run",
+  "rows": [
+    {
+      "component": "text_encoder",
+      "source": "/root/.cache/huggingface/hub/models--stabilityai--sd-turbo/snapshots/b261bac6fd2cf515557d5d0707481eafa0485ec2",
+      "class": "transformers.CLIPTextModel",
+      "weight_variant": "fp16",
+      "scope": "FP32 structural capture; no NPU or numerical acceptance",
+      "status": "captured",
+      "input_shapes": [
+        [
+          1,
+          77
+        ]
+      ],
+      "input_dtypes": [
+        "torch.int32"
+      ],
+      "root_nodes": 866,
+      "nested_graphs": 0,
+      "operator_counts": {
+        "aten.view.default": 70,
+        "aten.alias.default": 1,
+        "aten.embedding.default": 2,
+        "aten.add.Tensor": 49,
+        "aten.arange.default": 5,
+        "aten.unsqueeze.default": 12,
+        "aten.le.Tensor": 1,
+        "aten.expand.default": 1,
+        "aten.layer_norm.default": 47,
+        "aten.linear.default": 138,
+        "aten.transpose.int": 92,
+        "aten.scaled_dot_product_attention.default": 23,
+        "aten.reshape.default": 23,
+        "aten.gelu.default": 23,
+        "aten._assert_tensor_metadata.default": 1,
+        "aten.to.device": 1,
+        "aten.argmax.default": 1,
+        "aten.index.Tensor": 1
+      },
+      "unique_features": 31,
+      "get_attrs": [],
+      "finite_rule_unmatched": {
+        "aten.view.default": 70,
+        "aten.alias.default": 1,
+        "aten.embedding.default": 2,
+        "aten.add.Tensor": 49,
+        "aten.arange.default": 5,
+        "aten.unsqueeze.default": 12,
+        "aten.le.Tensor": 1,
+        "aten.expand.default": 1,
+        "aten.layer_norm.default": 47,
+        "aten.transpose.int": 92,
+        "aten.scaled_dot_product_attention.default": 23,
+        "aten.reshape.default": 23,
+        "aten.gelu.default": 23,
+        "aten._assert_tensor_metadata.default": 1,
+        "aten.to.device": 1,
+        "aten.argmax.default": 1,
+        "aten.index.Tensor": 1
+      },
+      "support_verdict": "unknown; finite-rule absence is not SDK/NPU rejection",
+      "seconds": 0.8693324960768223
+    },
+    {
+      "component": "unet",
+      "source": "/root/.cache/huggingface/hub/models--stabilityai--sd-turbo/snapshots/b261bac6fd2cf515557d5d0707481eafa0485ec2",
+      "class": "diffusers.UNet2DConditionModel",
+      "weight_variant": "fp16",
+      "scope": "FP32 structural capture; no NPU or numerical acceptance",
+      "status": "captured",
+      "input_shapes": [
+        [
+          1,
+          4,
+          64,
+          64
+        ],
+        [],
+        [
+          1,
+          77,
+          1024
+        ]
+      ],
+      "input_dtypes": [
+        "torch.float32",
+        "torch.float32",
+        "torch.float32"
+      ],
+      "root_nodes": 1974,
+      "nested_graphs": 0,
+      "operator_counts": {
+        "aten.unsqueeze.default": 47,
+        "aten._assert_tensor_metadata.default": 35,
+        "aten.to.dtype_layout": 1,
+        "aten.expand.default": 1,
+        "aten.arange.start": 1,
+        "aten.mul.Tensor": 19,
+        "aten.div.Tensor": 55,
+        "aten.exp.default": 1,
+        "aten.to.dtype": 34,
+        "aten.sin.default": 1,
+        "aten.cos.default": 1,
+        "aten.cat.default": 14,
+        "aten.slice.Tensor": 2,
+        "aten.linear.default": 216,
+        "aten.silu.default": 68,
+        "aten.conv2d.default": 66,
+        "aten.group_norm.default": 61,
+        "aten.add.Tensor": 108,
+        "aten.dropout.default": 70,
+        "aten.permute.default": 32,
+        "aten.reshape.default": 64,
+        "aten.layer_norm.default": 48,
+        "aten.view.default": 96,
+        "aten.transpose.int": 128,
+        "aten.scaled_dot_product_attention.default": 32,
+        "aten.chunk.default": 16,
+        "<built-in function getitem>": 32,
+        "aten.gelu.default": 16,
+        "aten.contiguous.default": 16,
+        "aten.upsample_nearest2d.vec": 3
+      },
+      "unique_features": 235,
+      "get_attrs": [],
+      "finite_rule_unmatched": {
+        "aten.unsqueeze.default": 47,
+        "aten._assert_tensor_metadata.default": 35,
+        "aten.to.dtype_layout": 1,
+        "aten.expand.default": 1,
+        "aten.arange.start": 1,
+        "aten.mul.Tensor": 19,
+        "aten.div.Tensor": 55,
+        "aten.exp.default": 1,
+        "aten.to.dtype": 34,
+        "aten.sin.default": 1,
+        "aten.cos.default": 1,
+        "aten.cat.default": 14,
+        "aten.slice.Tensor": 2,
+        "aten.silu.default": 68,
+        "aten.conv2d.default": 66,
+        "aten.group_norm.default": 61,
+        "aten.add.Tensor": 108,
+        "aten.dropout.default": 70,
+        "aten.permute.default": 32,
+        "aten.reshape.default": 64,
+        "aten.layer_norm.default": 48,
+        "aten.view.default": 96,
+        "aten.transpose.int": 128,
+        "aten.scaled_dot_product_attention.default": 32,
+        "aten.chunk.default": 16,
+        "<built-in function getitem>": 32,
+        "aten.gelu.default": 16,
+        "aten.contiguous.default": 16,
+        "aten.upsample_nearest2d.vec": 3
+      },
+      "support_verdict": "unknown; finite-rule absence is not SDK/NPU rejection",
+      "seconds": 2.030247102957219
+    },
+    {
+      "component": "vae",
+      "source": "/root/.cache/huggingface/hub/models--stabilityai--sd-turbo/snapshots/b261bac6fd2cf515557d5d0707481eafa0485ec2",
+      "class": "diffusers.AutoencoderKL",
+      "weight_variant": "fp16",
+      "scope": "FP32 structural capture; no NPU or numerical acceptance",
+      "status": "captured",
+      "input_shapes": [
+        [
+          1,
+          4,
+          64,
+          64
+        ]
+      ],
+      "input_dtypes": [
+        "torch.float32"
+      ],
+      "root_nodes": 415,
+      "nested_graphs": 0,
+      "operator_counts": {
+        "aten.conv2d.default": 36,
+        "aten.group_norm.default": 30,
+        "aten.silu.default": 29,
+        "aten.dropout.default": 15,
+        "aten.add.Tensor": 15,
+        "aten.div.Tensor": 15,
+        "aten.view.default": 4,
+        "aten.transpose.int": 8,
+        "aten.linear.default": 4,
+        "aten.scaled_dot_product_attention.default": 1,
+        "aten.reshape.default": 2,
+        "aten._assert_tensor_metadata.default": 1,
+        "aten.to.dtype": 1,
+        "aten.upsample_nearest2d.vec": 3,
+        "aten.contiguous.default": 1
+      },
+      "unique_features": 56,
+      "get_attrs": [],
+      "finite_rule_unmatched": {
+        "aten.conv2d.default": 36,
+        "aten.group_norm.default": 30,
+        "aten.silu.default": 29,
+        "aten.dropout.default": 15,
+        "aten.add.Tensor": 15,
+        "aten.div.Tensor": 15,
+        "aten.view.default": 4,
+        "aten.transpose.int": 8,
+        "aten.scaled_dot_product_attention.default": 1,
+        "aten.reshape.default": 2,
+        "aten._assert_tensor_metadata.default": 1,
+        "aten.to.dtype": 1,
+        "aten.upsample_nearest2d.vec": 3,
+        "aten.contiguous.default": 1
+      },
+      "support_verdict": "unknown; finite-rule absence is not SDK/NPU rejection",
+      "seconds": 0.30630137026309967
+    }
+  ],
+  "status": "capture_tasks_completed"
+}

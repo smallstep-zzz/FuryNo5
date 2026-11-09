@@ -1,0 +1,77 @@
+{
+  "status": "diagnostic_complete",
+  "original_context": 262144,
+  "config_unchanged": true,
+  "get_attr_count": 0,
+  "binding_status": "passed",
+  "bound_inputs": 432,
+  "bound_outputs": 1,
+  "graph_nodes": 29677,
+  "call_nodes": 29244,
+  "distinct_gap_operators": 54,
+  "gap_nodes": 29244,
+  "top_gap_counts": [
+    [
+      "aten.slice.Tensor",
+      6170
+    ],
+    [
+      "aten.select.int",
+      4670
+    ],
+    [
+      "aten.clone.default",
+      3056
+    ],
+    [
+      "aten.mul.Tensor",
+      2133
+    ],
+    [
+      "aten.add.Tensor",
+      1900
+    ],
+    [
+      "aten.unsqueeze.default",
+      1747
+    ],
+    [
+      "aten.sum.dim_IntList",
+      1560
+    ],
+    [
+      "aten.copy.default",
+      1540
+    ],
+    [
+      "aten.select_scatter.default",
+      1540
+    ],
+    [
+      "aten.slice_scatter.default",
+      1516
+    ],
+    [
+      "aten._assert_tensor_metadata.default",
+      529
+    ],
+    [
+      "aten._to_copy.default",
+      429
+    ]
+  ],
+  "first_gap": {
+    "node": "embedding",
+    "op": "aten.embedding.default",
+    "reason": "no public EDF region rule"
+  },
+  "timings": {
+    "load_s": 39.0159265412949,
+    "capture_s": 66.35560333030298,
+    "preflight_s": 0.3844969770871103,
+    "seconds": 108.85451608803123
+  },
+  "peak_rss_gib": 22.899703979492188,
+  "compiler_calls": 0,
+  "npu_execution": "not_run"
+}

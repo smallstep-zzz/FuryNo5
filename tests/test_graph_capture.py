@@ -1,0 +1,86 @@
+"""CPU-only capture regressions; none of these establish NPU/model acceptance."""
+import unittest
+try:
+ import torch
+except ImportError:torch=None
+from tplmachine.graph_capture import capture_for_export,normalize_exported
+
+
+@unittest.skipIf(torch is None,'optional Torch')
+class GraphCapture(unittest.TestCase):
+ def fixture(self):
+  class Model(torch.nn.Module):
+   def __init__(self):
+    super().__init__();self.linear=torch.nn.Linear(8,4).eval().requires_grad_(False)
+   @torch.no_grad()
+   def rotary_like(self,x):return x.sin()
+   def forward(self,x):return self.linear(x)+self.rotary_like(x)[:,:4]
+  torch.manual_seed(71);model=Model().eval();args=(torch.randn(2,8),)
+  return model,args
+
+ def test_existing_grad_wrapper_is_inlined_bitexact_and_linear_is_retained(self):
+  model,args=self.fixture();ep=torch.export.export(model,args,strict=False)
+  self.assertTrue(any(n.op=='get_attr' for n in ep.graph.nodes))
+  normalized=normalize_exported(ep)
+  self.assertFalse(any(n.op=='get_attr' for n in normalized.graph.nodes))
+  self.assertTrue(any(n.target==torch.ops.aten.linear.default for n in normalized.graph.nodes))
+  self.assertEqual([s.kind for s in ep.graph_signature.input_specs],[s.kind for s in normalized.graph_signature.input_specs])
+  self.assertEqual([s.target for s in ep.graph_signature.input_specs],[s.target for s in normalized.graph_signature.input_specs])
+  self.assertEqual(list(ep.state_dict),list(normalized.state_dict))
+  for name in ep.state_dict:self.assertTrue(torch.equal(ep.state_dict[name],normalized.state_dict[name]))
+  with torch.no_grad():self.assertTrue(torch.equal(normalized.module()(*args),model(*args)))
+
+ def test_fresh_inference_capture_avoids_wrapper_without_mutating_model(self):
+  model,args=self.fixture();training=model.training
+  parameters=[p.clone() for p in model.parameters()]
+  captured=capture_for_export(model,args)
+  self.assertEqual(model.training,training)
+  self.assertTrue(all(torch.equal(a,b) for a,b in zip(parameters,model.parameters())))
+  self.assertFalse(any(n.op=='get_attr' for n in captured.graph.nodes))
+  self.assertTrue(any(n.target==torch.ops.aten.linear.default for n in captured.graph.nodes))
+  with torch.no_grad():self.assertTrue(torch.equal(captured.module()(*args),model(*args)))
+  self.assertIs(capture_for_export(captured,args),captured)
+
+ def test_unknown_tensor_attribute_is_not_silently_removed_with_wrapper(self):
+  model,args=self.fixture();ep=torch.export.export(model,args,strict=False)
+  ep.graph_module.register_buffer('unreviewed',torch.ones(1))
+  output=next(n for n in ep.graph.nodes if n.op=='output')
+  with ep.graph.inserting_before(output):ep.graph.get_attr('unreviewed')
+  ep.graph_module.recompile()
+  normalized=normalize_exported(ep)
+  self.assertIs(normalized,ep)
+  self.assertTrue(any(n.op=='get_attr' and n.target=='unreviewed' for n in normalized.graph.nodes))
+  from tplmachine.edf_export import bind_exported,EDFExportError
+  with self.assertRaises(EDFExportError) as caught:bind_exported(normalized,args)
+  self.assertEqual(caught.exception.code,'UNLIFTED_GRAPH')
+
+ def test_requires_real_exported_program(self):
+  with self.assertRaises(TypeError):normalize_exported(object())
+
+ def test_local_copy_is_functionalized_without_mutating_user_input(self):
+  class LocalCopy(torch.nn.Module):
+   def forward(self,x):
+    result=x.clone();result[:,:2].copy_(x[:,:2]+1);return result
+  x=torch.randn(2,4);saved=x.clone();model=LocalCopy()
+  ep=torch.export.export(model,(x,),strict=False)
+  self.assertTrue(any(getattr(getattr(n.target,'_schema',None),'is_mutable',False) for n in ep.graph.nodes))
+  normalized=normalize_exported(ep)
+  self.assertFalse(any(getattr(getattr(n.target,'_schema',None),'is_mutable',False) for n in normalized.graph.nodes))
+  self.assertTrue(torch.equal(normalized.module()(x),model(x)))
+  self.assertTrue(torch.equal(x,saved))
+  from torch.export.graph_signature import OutputKind
+  self.assertTrue(all(s.kind==OutputKind.USER_OUTPUT for s in normalized.graph_signature.output_specs))
+
+ def test_module_buffer_mutation_remains_explicit_and_binder_rejects_it(self):
+  class Stateful(torch.nn.Module):
+   def __init__(self):super().__init__();self.register_buffer('state',torch.zeros(2,4))
+   def forward(self,x):self.state.add_(x);return self.state.clone()
+  model=Stateful();x=torch.ones(2,4)
+  normalized=normalize_exported(torch.export.export(model,(x,),strict=False))
+  from torch.export.graph_signature import OutputKind
+  self.assertIn(OutputKind.BUFFER_MUTATION,[s.kind for s in normalized.graph_signature.output_specs])
+  self.assertIn('state',normalized.state_dict)
+  self.assertTrue(torch.equal(normalized.module()(x),torch.ones(2,4)))
+  from tplmachine.edf_export import bind_exported,EDFExportError
+  with self.assertRaises(EDFExportError) as caught:bind_exported(normalized,(x,))
+  self.assertEqual(caught.exception.code,'MUTATION_UNSUPPORTED')

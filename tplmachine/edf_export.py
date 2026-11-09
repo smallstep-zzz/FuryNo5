@@ -179,6 +179,8 @@ def export_edf(exported, user_inputs: tuple, *, config: dict | None = None,
         raise EDFExportError('CONFIG_UNSERIALIZABLE', 'compiler config must have a lossless JSON representation') from exc
     if (config is not None and not isinstance(config, dict)) or recorded_config != config:
         raise EDFExportError('CONFIG_UNSERIALIZABLE', 'compiler config must be a JSON object or None')
+    from .graph_capture import normalize_exported
+    exported=normalize_exported(exported)
     plan = bind_exported(exported, user_inputs)
     if compiler is None:
         try:

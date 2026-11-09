@@ -4,6 +4,12 @@ from tplmachine.cost_provider import CostEstimator
 from tplmachine.public_decompositions import inference_decompositions
 
 
+def export_model(model,example_inputs,output,**options):
+    """Own capture, reusable EDF generation and plan construction; delegate transport."""
+    from tplmachine.execution_plan import export_model as export
+    return export(model,tuple(example_inputs),output,**options)
+
+
 def optimize(model, *, example_inputs, target='furiosa:0', fallback='error'):
     """Explicitly prepare supported static inference graphs before execution."""
     if fallback != 'error':

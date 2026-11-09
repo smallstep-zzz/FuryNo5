@@ -25,9 +25,9 @@ class TclEDF(unittest.TestCase):
    self.assertEqual(Path(r.contract['edf_path']).read_bytes(),b'test-only-edf')
  def test_multi_operation_graph_and_unmapped_config_stop_before_compile(self):
   from tplmachine.tcl_edf import export_single_aten
-  model=torch.nn.Sequential(torch.nn.Linear(8,6),torch.nn.ReLU()).bfloat16().eval().requires_grad_(False)
+  model=torch.nn.Sequential(torch.nn.Linear(8,6),torch.nn.Sigmoid()).bfloat16().eval().requires_grad_(False)
   args=(torch.ones(4,8,dtype=torch.bfloat16),);ep=torch.export.export(model,args,strict=False)
   with patch('subprocess.run') as compiler:
-   with self.assertRaisesRegex(ValueError,'one supported contraction'):export_single_aten(ep,args)
+   with self.assertRaisesRegex(ValueError,'one supported region'):export_single_aten(ep,args)
    with self.assertRaisesRegex(ValueError,'default config'):export_single_aten(ep,args,config={})
    compiler.assert_not_called()

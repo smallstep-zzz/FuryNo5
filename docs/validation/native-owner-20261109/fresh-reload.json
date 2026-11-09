@@ -1,0 +1,58 @@
+[
+  {
+    "case": "mlp",
+    "status": "passed",
+    "fresh_process": true,
+    "producer_available": false,
+    "compile_calls": 0,
+    "step_count": 3,
+    "npu_confirmed_steps": 3,
+    "cpu_routes": 0,
+    "load_s": 0.07058470789343119,
+    "repeat_calls": 10,
+    "median_request_s": 0.0005106374155730009,
+    "timing_scope": "host H2D/kernel dispatch/sync/D2H; trace collection excluded"
+  },
+  {
+    "case": "cell",
+    "status": "passed",
+    "fresh_process": true,
+    "producer_available": false,
+    "compile_calls": 0,
+    "step_count": 3,
+    "npu_confirmed_steps": 3,
+    "cpu_routes": 0,
+    "load_s": 0.0065031759440898895,
+    "repeat_calls": 10,
+    "median_request_s": 0.00047743297182023525,
+    "timing_scope": "host H2D/kernel dispatch/sync/D2H; trace collection excluded"
+  },
+  {
+    "case": "reused",
+    "status": "passed",
+    "fresh_process": true,
+    "producer_available": false,
+    "compile_calls": 0,
+    "step_count": 2,
+    "npu_confirmed_steps": 2,
+    "cpu_routes": 0,
+    "load_s": 0.004177563823759556,
+    "repeat_calls": 10,
+    "median_request_s": 0.0004485377576202154,
+    "timing_scope": "host H2D/kernel dispatch/sync/D2H; trace collection excluded"
+  },
+  {
+    "case": "relu-edges",
+    "status": "passed",
+    "fresh_process": true,
+    "producer_available": false,
+    "compile_calls": 0,
+    "step_count": 1,
+    "npu_confirmed_steps": 1,
+    "cpu_routes": 0,
+    "load_s": 0.002563644666224718,
+    "repeat_calls": 10,
+    "median_request_s": 0.00038772705011069775,
+    "timing_scope": "host H2D/kernel dispatch/sync/D2H; trace collection excluded"
+  }
+]

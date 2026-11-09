@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "scope": "small generic native FXB plans; not whole-model acceptance",
+  "status": "passed",
+  "cases": [
+    {
+      "case": "mlp",
+      "package": "/root/fxbx_tclmachine_test/execution-owner-v2/mlp.fxb",
+      "status": "passed",
+      "steps": 3,
+      "npu_confirmed_steps": 3,
+      "unknown_steps": 0,
+      "cpu_model_routes": 0,
+      "trace": "/root/fxbx_tclmachine_test/execution-owner-v2/mlp-trace.json"
+    },
+    {
+      "case": "cell",
+      "package": "/root/fxbx_tclmachine_test/execution-owner-v2/cell.fxb",
+      "status": "passed",
+      "steps": 3,
+      "npu_confirmed_steps": 3,
+      "unknown_steps": 0,
+      "cpu_model_routes": 0,
+      "trace": "/root/fxbx_tclmachine_test/execution-owner-v2/cell-trace.json"
+    },
+    {
+      "case": "reused",
+      "package": "/root/fxbx_tclmachine_test/execution-owner-v2/reused.fxb",
+      "status": "passed",
+      "steps": 2,
+      "npu_confirmed_steps": 2,
+      "unknown_steps": 0,
+      "cpu_model_routes": 0,
+      "trace": "/root/fxbx_tclmachine_test/execution-owner-v2/reused-trace.json"
+    },
+    {
+      "case": "relu-edges",
+      "package": "/root/fxbx_tclmachine_test/execution-owner-v2/relu-edges.fxb",
+      "status": "passed",
+      "steps": 1,
+      "npu_confirmed_steps": 1,
+      "unknown_steps": 0,
+      "cpu_model_routes": 0,
+      "trace": "/root/fxbx_tclmachine_test/execution-owner-v2/relu-edges-trace.json"
+    },
+    {
+      "case": "biased",
+      "package": "/root/fxbx_tclmachine_test/batched-execution-owner/biased.fxb",
+      "status": "passed",
+      "steps": 4,
+      "npu_confirmed_steps": 4,
+      "unknown_steps": 0,
+      "cpu_model_routes": 0,
+      "trace": "/root/fxbx_tclmachine_test/batched-execution-owner/biased-trace.json"
+    },
+    {
+      "case": "unbiased",
+      "package": "/root/fxbx_tclmachine_test/batched-execution-owner/unbiased.fxb",
+      "status": "passed",
+      "steps": 4,
+      "npu_confirmed_steps": 4,
+      "unknown_steps": 0,
+      "cpu_model_routes": 0,
+      "trace": "/root/fxbx_tclmachine_test/batched-execution-owner/unbiased-trace.json"
+    },
+    {
+      "case": "bmm",
+      "package": "/root/fxbx_tclmachine_test/batched-execution-owner/bmm.fxb",
+      "status": "passed",
+      "steps": 1,
+      "npu_confirmed_steps": 1,
+      "unknown_steps": 0,
+      "cpu_model_routes": 0,
+      "trace": "/root/fxbx_tclmachine_test/batched-execution-owner/bmm-trace.json"
+    },
+    {
+      "case": "rank1",
+      "package": "/root/fxbx_tclmachine_test/embedding-execution-owner/rank1.fxb",
+      "status": "passed",
+      "steps": 2,
+      "npu_confirmed_steps": 2,
+      "unknown_steps": 0,
+      "cpu_model_routes": 0,
+      "trace": "/root/fxbx_tclmachine_test/embedding-execution-owner/rank1-trace.json"
+    },
+    {
+      "case": "rank2",
+      "package": "/root/fxbx_tclmachine_test/embedding-execution-owner/rank2.fxb",
+      "status": "passed",
+      "steps": 2,
+      "npu_confirmed_steps": 2,
+      "unknown_steps": 0,
+      "cpu_model_routes": 0,
+      "trace": "/root/fxbx_tclmachine_test/embedding-execution-owner/rank2-trace.json"
+    }
+  ],
+  "unique_edfs": 16,
+  "npu_confirmed_steps": 22,
+  "unknown_steps": 0,
+  "failures": []
+}
