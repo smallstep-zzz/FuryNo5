@@ -91,3 +91,13 @@ Furiosa-LLM reuse is distinct from direct use of the preview Rust engine.
 Before a new workaround, use FHA's offline `python -m forge_fxbex.upstream`
 lookup to locate registry refusals, unimplemented leaves and relevant functions;
 source declarations never replace installed-SDK and actual NPU validation.
+
+## Strict checkpoint consumption
+
+fxbX source0.8.2 adds `SafeTensorWeights` for the execution-plan FXBs produced
+here. It validates safetensors headers against producer targets and uploads one
+tensor at a time, without a full CPU model. No producer change or new registry
+is necessary. The existing small exported FXB passed three replays/21 calls
+and four correlated NPU steps through this consumer. Read
+[usage and exact limits](https://github.com/smallstep-zzz/fxbX/blob/main/docs/CHECKPOINT_WEIGHTS.md).
+This is an ownership/host-memory improvement, not a measured whole-model speedup.
