@@ -65,7 +65,7 @@ def register_prepared(candidate: AtenCandidate, execute, *, device: str = 'furio
     """
     import torch
     if not _runtime_supported(candidate):
-        raise Unsupported('RUNTIME_RULE_MISSING', 'only mm or 2D biased linear has a prepared runtime adapter')
+        raise Unsupported('RUNTIME_RULE_MISSING', 'only admitted static BF16 dense contractions have a prepared runtime adapter')
     if not callable(execute):
         raise TypeError('execute must be a prepared callable')
     target_device = torch.device(device)
@@ -100,14 +100,14 @@ def register_prepared(candidate: AtenCandidate, execute, *, device: str = 'furio
 
     def reference(*args):
         check(args, cpu=True)
-        return torch.mm(*args) if candidate.kind == 'mm' else torch.nn.functional.linear(*args)
+        return (torch.mm(*args) if candidate.kind=='mm' else torch.bmm(*args) if candidate.kind=='bmm' else torch.nn.functional.linear(*args))
 
     with _LOCK:
         # Unique names prevent replacing somebody else's registration, including
         # a previous preparation for the same shape with a different executable.
         name = candidate.kind + '_' + uuid.uuid4().hex
         library = torch.library.Library('tclmachine', 'FRAGMENT')
-        schema_args = 'Tensor a, Tensor b' + (', Tensor bias' if candidate.kind == 'linear' else '')
+        schema_args = 'Tensor a, Tensor b' + (', Tensor bias' if len(candidate.inputs)==3 else '')
         library.define(f'{name}({schema_args}) -> Tensor')
         library.impl(name, implementation, 'PrivateUse1')
         library.impl(name, meta, 'Meta')
@@ -119,9 +119,7 @@ def register_prepared(candidate: AtenCandidate, execute, *, device: str = 'furio
 
 
 def _runtime_supported(candidate):
-    return ((candidate.target == 'aten.mm.default' and candidate.kind == 'mm')
-            or (candidate.target == 'aten.linear.default' and candidate.kind == 'linear'
-                and len(candidate.inputs) == 3))
+    return candidate.target in ('aten.mm.default','aten.matmul.default','aten.bmm.default','aten.linear.default') and candidate.kind in ('mm','bmm','linear','batch_linear')
 
 
 def register_prepared_mm(candidate: AtenCandidate, execute, **kwargs):
@@ -143,8 +141,17 @@ def _prepare_kernel(candidate: AtenCandidate, *, device: str, compiler_config=No
     ft.set_mesh_kind(ft.MeshKind.Single())
     if candidate.kind == 'mm':
         from .aten_kernels import mm as kernel
-    else:
+    elif candidate.kind=='bmm':
+        from .aten_kernels import bmm as kernel
+    elif candidate.kind=='batch_linear':
+        if len(candidate.inputs)==3:
+            from .aten_kernels import batch_linear_bias as kernel
+        else:
+            from .aten_kernels import batch_linear as kernel
+    elif len(candidate.inputs)==3:
         from .research.tcl_linear import linear_bias as kernel
+    else:
+        from .aten_kernels import linear as kernel
 
     class KernelModule(torch.nn.Module):
         def __init__(self):
@@ -205,7 +212,7 @@ def optimize(exported, *, device: str = 'furiosa:0', compiler_config=None,
     """Prepare admitted kernels, then rewrite a copied FX graph to namespace ops.
 
     Unsupported graphs fail before compilation. Only inference, static contiguous
-    BF16 mm and 2D biased linear graphs are admitted; unused placeholders and lifted parameters remain
+    BF16 dense 2D/3D contraction graphs are admitted; unused placeholders and lifted parameters remain
     normal PyTorch module bindings. Compilation occurs here, never in forward().
     """
     import torch
@@ -241,12 +248,14 @@ def optimize(exported, *, device: str = 'furiosa:0', compiler_config=None,
             key = (candidate.target, candidate.inputs, candidate.output_shape)
             if key not in cache:
                 prepare = _prepare_mm if candidate.kind == 'mm' else _prepare_kernel
-                register = register_prepared_mm if candidate.kind == 'mm' else register_prepared
+                register = register_prepared_mm if candidate.target == 'aten.mm.default' else register_prepared
                 execute = prepare(candidate, device=device, compiler_config=compiler_config)
                 cache[key] = register(candidate, execute, device=device,
                                                   allow_cpu_reference=allow_cpu_reference)
                 names.append(cache[key]._schema.name.split('::', 1)[1])
             op = cache[key]
+            if candidate.target=='aten.linear.default' and len(candidate.inputs)==2:
+                node.args=node.args[:2]
             node.target = op
             records.append({'node': node.name, 'original_target': candidate.target,
                             'prepared_target': str(op), 'rule_id': candidate.rule_id,

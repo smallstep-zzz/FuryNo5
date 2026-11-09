@@ -244,7 +244,7 @@ class AtenRuntimeTests(unittest.TestCase):
                         transport.assert_called_once()
             prepare.assert_called_once()
 
-    def test_linear_no_implicit_cpu_or_batched_runtime_admission(self):
+    def test_linear_no_implicit_cpu_and_batched_admission(self):
         from tplmachine.aten_runtime import register_prepared, optimize
         args = (torch.randn(2, 8, dtype=torch.bfloat16), torch.randn(6, 8, dtype=torch.bfloat16),
                 torch.randn(6, dtype=torch.bfloat16))
@@ -257,11 +257,12 @@ class AtenRuntimeTests(unittest.TestCase):
                 return torch.nn.functional.linear(a, w, b)
         batched = (args[0][None].contiguous(), *args[1:])
         exported = torch.export.export(Model(), batched, strict=False)
-        with patch('tplmachine.aten_runtime._prepare_kernel') as prepare:
-            with self.assertRaises(Unsupported) as caught:
-                optimize(exported)
-            self.assertEqual(caught.exception.code, 'RUNTIME_RULE_MISSING')
-            prepare.assert_not_called()
+        def reference_register(candidate,execute,**kwargs):
+            return register_prepared(candidate,execute,device='privateuseone:0')
+        with patch('tplmachine.aten_runtime._prepare_kernel') as prepare, patch('tplmachine.aten_runtime.register_prepared',side_effect=reference_register):
+            with optimize(exported) as ready:
+                self.assertEqual(ready.report['unique_prepared_contracts'],1)
+            prepare.assert_called_once()
 
     def test_failed_preparation_releases_earlier_registrations(self):
         from tplmachine.aten_runtime import optimize, register_prepared_mm, _REGISTRATIONS

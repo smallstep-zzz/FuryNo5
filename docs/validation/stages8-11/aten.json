@@ -1,0 +1,492 @@
+{
+  "status": "passed",
+  "cases": [
+    {
+      "status": "passed",
+      "case": "matmul2",
+      "numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 15,
+        "max_abs": 0.0,
+        "rms": 0.0,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        }
+      },
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 60,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "prepared": {
+        "schema": "tclmachine.prepared-aten.v1",
+        "nodes": [
+          {
+            "node": "matmul",
+            "original_target": "aten.matmul.default",
+            "prepared_target": "tclmachine.mm_283f9efcfc404ab9bc7f85c65c746704.default",
+            "rule_id": "bf16_dense_matmul_v1",
+            "shape": [
+              3,
+              5
+            ]
+          }
+        ],
+        "device": "furiosa:0",
+        "cpu_reference_registered": false,
+        "compilation": "completed",
+        "npu_execution": "not_run",
+        "numerical_vs_npu": "not_run",
+        "runtime_compilation": false,
+        "memory_preflight": {
+          "state_bytes": 0,
+          "budget_check": "below_64MiB_threshold"
+        },
+        "host_metadata_guards": [
+          {
+            "node": "_guards_fn",
+            "kind": "torch_export_input_metadata_guard",
+            "execution": "host_metadata_validation"
+          }
+        ],
+        "unique_prepared_contracts": 1
+      },
+      "prepare_s": 1.2538223590236157,
+      "repeats": 30,
+      "trace": "/root/TPLMachine/reports/stage9-aten/matmul2/trace.json",
+      "scope": "static initialized dense graph; no full HF model claim"
+    },
+    {
+      "status": "passed",
+      "case": "bmm",
+      "numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 30,
+        "max_abs": 0.0,
+        "rms": 0.0,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        }
+      },
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 60,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "prepared": {
+        "schema": "tclmachine.prepared-aten.v1",
+        "nodes": [
+          {
+            "node": "bmm",
+            "original_target": "aten.bmm.default",
+            "prepared_target": "tclmachine.bmm_dc1543650ed24fe5a60af2cb0843c5e2.default",
+            "rule_id": "bf16_dense_bmm_v1",
+            "shape": [
+              2,
+              3,
+              5
+            ]
+          }
+        ],
+        "device": "furiosa:0",
+        "cpu_reference_registered": false,
+        "compilation": "completed",
+        "npu_execution": "not_run",
+        "numerical_vs_npu": "not_run",
+        "runtime_compilation": false,
+        "memory_preflight": {
+          "state_bytes": 0,
+          "budget_check": "below_64MiB_threshold"
+        },
+        "host_metadata_guards": [
+          {
+            "node": "_guards_fn",
+            "kind": "torch_export_input_metadata_guard",
+            "execution": "host_metadata_validation"
+          }
+        ],
+        "unique_prepared_contracts": 1
+      },
+      "prepare_s": 1.011166201904416,
+      "repeats": 30,
+      "trace": "/root/TPLMachine/reports/stage9-aten/bmm/trace.json",
+      "scope": "static initialized dense graph; no full HF model claim"
+    },
+    {
+      "status": "passed",
+      "case": "matmul3",
+      "numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 30,
+        "max_abs": 0.0,
+        "rms": 0.0,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        }
+      },
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 60,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "prepared": {
+        "schema": "tclmachine.prepared-aten.v1",
+        "nodes": [
+          {
+            "node": "matmul",
+            "original_target": "aten.matmul.default",
+            "prepared_target": "tclmachine.bmm_20f172182c27471084398f519b3a566a.default",
+            "rule_id": "bf16_dense_matmul_v1",
+            "shape": [
+              2,
+              3,
+              5
+            ]
+          }
+        ],
+        "device": "furiosa:0",
+        "cpu_reference_registered": false,
+        "compilation": "completed",
+        "npu_execution": "not_run",
+        "numerical_vs_npu": "not_run",
+        "runtime_compilation": false,
+        "memory_preflight": {
+          "state_bytes": 0,
+          "budget_check": "below_64MiB_threshold"
+        },
+        "host_metadata_guards": [
+          {
+            "node": "_guards_fn",
+            "kind": "torch_export_input_metadata_guard",
+            "execution": "host_metadata_validation"
+          }
+        ],
+        "unique_prepared_contracts": 1
+      },
+      "prepare_s": 0.7097304768394679,
+      "repeats": 30,
+      "trace": "/root/TPLMachine/reports/stage9-aten/matmul3/trace.json",
+      "scope": "static initialized dense graph; no full HF model claim"
+    },
+    {
+      "status": "passed",
+      "case": "linear2",
+      "numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 15,
+        "max_abs": 0.0,
+        "rms": 0.0,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        }
+      },
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 60,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "prepared": {
+        "schema": "tclmachine.prepared-aten.v1",
+        "nodes": [
+          {
+            "node": "linear",
+            "original_target": "aten.linear.default",
+            "prepared_target": "tclmachine.linear_b640b4248cdf492c958a87df2b042759.default",
+            "rule_id": "bf16_dense_linear_fused_bias_v1",
+            "shape": [
+              3,
+              5
+            ]
+          }
+        ],
+        "device": "furiosa:0",
+        "cpu_reference_registered": false,
+        "compilation": "completed",
+        "npu_execution": "not_run",
+        "numerical_vs_npu": "not_run",
+        "runtime_compilation": false,
+        "memory_preflight": {
+          "state_bytes": 0,
+          "budget_check": "below_64MiB_threshold"
+        },
+        "host_metadata_guards": [
+          {
+            "node": "_guards_fn",
+            "kind": "torch_export_input_metadata_guard",
+            "execution": "host_metadata_validation"
+          }
+        ],
+        "unique_prepared_contracts": 1
+      },
+      "prepare_s": 0.9744406878016889,
+      "repeats": 30,
+      "trace": "/root/TPLMachine/reports/stage9-aten/linear2/trace.json",
+      "scope": "static initialized dense graph; no full HF model claim"
+    },
+    {
+      "status": "passed",
+      "case": "linear3",
+      "numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 30,
+        "max_abs": 0.0,
+        "rms": 0.0,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        }
+      },
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 60,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "prepared": {
+        "schema": "tclmachine.prepared-aten.v1",
+        "nodes": [
+          {
+            "node": "linear",
+            "original_target": "aten.linear.default",
+            "prepared_target": "tclmachine.batch_linear_0716386114a04ebea1043c52abc9fcbd.default",
+            "rule_id": "bf16_dense_linear_fused_bias_v1",
+            "shape": [
+              2,
+              3,
+              5
+            ]
+          }
+        ],
+        "device": "furiosa:0",
+        "cpu_reference_registered": false,
+        "compilation": "completed",
+        "npu_execution": "not_run",
+        "numerical_vs_npu": "not_run",
+        "runtime_compilation": false,
+        "memory_preflight": {
+          "state_bytes": 0,
+          "budget_check": "below_64MiB_threshold"
+        },
+        "host_metadata_guards": [
+          {
+            "node": "_guards_fn",
+            "kind": "torch_export_input_metadata_guard",
+            "execution": "host_metadata_validation"
+          }
+        ],
+        "unique_prepared_contracts": 1
+      },
+      "prepare_s": 1.2796924288850278,
+      "repeats": 30,
+      "trace": "/root/TPLMachine/reports/stage9-aten/linear3/trace.json",
+      "scope": "static initialized dense graph; no full HF model claim"
+    },
+    {
+      "status": "passed",
+      "case": "linear3_bias",
+      "numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 30,
+        "max_abs": 0.0,
+        "rms": 0.0,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        }
+      },
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 60,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "prepared": {
+        "schema": "tclmachine.prepared-aten.v1",
+        "nodes": [
+          {
+            "node": "linear",
+            "original_target": "aten.linear.default",
+            "prepared_target": "tclmachine.batch_linear_eeb3156ca09c4088afc10f8838bbb4f9.default",
+            "rule_id": "bf16_dense_linear_fused_bias_v1",
+            "shape": [
+              2,
+              3,
+              5
+            ]
+          }
+        ],
+        "device": "furiosa:0",
+        "cpu_reference_registered": false,
+        "compilation": "completed",
+        "npu_execution": "not_run",
+        "numerical_vs_npu": "not_run",
+        "runtime_compilation": false,
+        "memory_preflight": {
+          "state_bytes": 0,
+          "budget_check": "below_64MiB_threshold"
+        },
+        "host_metadata_guards": [
+          {
+            "node": "_guards_fn",
+            "kind": "torch_export_input_metadata_guard",
+            "execution": "host_metadata_validation"
+          }
+        ],
+        "unique_prepared_contracts": 1
+      },
+      "prepare_s": 0.9426622579339892,
+      "repeats": 30,
+      "trace": "/root/TPLMachine/reports/stage9-aten/linear3_bias/trace.json",
+      "scope": "static initialized dense graph; no full HF model claim"
+    },
+    {
+      "status": "passed",
+      "case": "linear_bias_rounding",
+      "numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 6,
+        "max_abs": 0.0,
+        "rms": 0.0,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        }
+      },
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 60,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "prepared": {
+        "schema": "tclmachine.prepared-aten.v1",
+        "nodes": [
+          {
+            "node": "linear",
+            "original_target": "aten.linear.default",
+            "prepared_target": "tclmachine.linear_c4d01041efd64ae98537da0231a6060a.default",
+            "rule_id": "bf16_dense_linear_fused_bias_v1",
+            "shape": [
+              2,
+              3
+            ]
+          }
+        ],
+        "device": "furiosa:0",
+        "cpu_reference_registered": false,
+        "compilation": "completed",
+        "npu_execution": "not_run",
+        "numerical_vs_npu": "not_run",
+        "runtime_compilation": false,
+        "memory_preflight": {
+          "state_bytes": 0,
+          "budget_check": "below_64MiB_threshold"
+        },
+        "host_metadata_guards": [
+          {
+            "node": "_guards_fn",
+            "kind": "torch_export_input_metadata_guard",
+            "execution": "host_metadata_validation"
+          }
+        ],
+        "unique_prepared_contracts": 1
+      },
+      "prepare_s": 0.8694894299842417,
+      "repeats": 30,
+      "trace": "/root/TPLMachine/reports/stage9-aten/linear_bias_rounding/trace.json",
+      "scope": "static initialized dense graph; no full HF model claim"
+    }
+  ]
+}

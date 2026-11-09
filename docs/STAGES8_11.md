@@ -19,3 +19,17 @@ trace. Initial call-only profiling hit the known SDK clock-reference error; plac
 load and invocation in one exclusive official profile window obtained evidence.
 This window is correctness-only, never a performance timing label. Full Qwen/SDXL
 integration and arbitrary new-weight/model quality are not established by this test.
+
+## Stage9 — explicit dense contraction adapters
+
+Public prepared runtime now admits static contiguous BF16 2D matmul, equal-batch
+3D bmm/matmul, unbiased 2D/3D linear and biased 3D linear. Bias remains inside FP32
+contraction accumulation before BF16 output rounding. `None` bias is normalized
+before namespace dispatch. Broadcasting, arbitrary ranks, noncontiguous layouts,
+autograd and implicit dtype conversion remain rejected. CPU references require
+explicit test registration; no global ATen override or CPU fallback was added.
+
+`python -m tplmachine.research.aten_acceptance --output NEW_DIRECTORY` runs seven
+fresh-process cases, including the .0625 fused-bias cancellation regression. Actual
+RNGD SDK2026.4: all7 passed,30 repeated calls each, independent double oracle,
+official trace and zero CPU routes. This is not full-model or dynamic-shape support.
