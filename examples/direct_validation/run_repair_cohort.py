@@ -11,11 +11,22 @@ def memory_headroom(cgroup=Path('/sys/fs/cgroup')):
  reclaimable=clean
  return int(limit)-used+reclaimable
 
+def preparation_budget(models,runs):
+ # Compiler planning can exceed model-weight size: learn from retained process peaks.
+ peaks={}
+ for path in Path(runs).rglob('result.json'):
+  try:row=json.loads(path.read_text())
+  except (OSError,ValueError):continue
+  if isinstance(row,dict) and isinstance(row.get('peak_rss_kib'),(int,float)):
+   name=row.get('model');peaks[name]=max(peaks.get(name,0),row['peak_rss_kib']*1024)
+ return 8*1024**3+sum(max(12*1024**3,peaks.get(name,0)*1.25) for name in models)
+
 def main():
  p=argparse.ArgumentParser();p.add_argument('--out',required=True);p.add_argument('--models',nargs='+',default=['lfm2','qwen35','deit','resnet18']);p.add_argument('--dtype',default='bfloat16',choices=['bfloat16','float32']);p.add_argument('--after-job');p.add_argument('--partition-size',type=int,default=0);p.add_argument('--spatial-models',nargs='*',default=[]);p.add_argument('--fold-bn-models',nargs='*',default=[]);a=p.parse_args()
  root=Path('/root/TCLMachine_test');out=Path(a.out);out.mkdir(parents=True,exist_ok=False)
  if len(a.models)>4:raise ValueError('at most four compiler workers')
- if memory_headroom()<(12*len(a.models)+8)*1024**3:raise RuntimeError('insufficient cohort memory headroom; use fewer models')
+ budget=preparation_budget(a.models,root/'runs')
+ if memory_headroom()<budget:raise RuntimeError(f'insufficient cohort memory headroom for {budget/1024**3:.1f} GiB historical-peak budget; use fewer models')
  workers=[];selector=selectors.DefaultSelector();ledger={'phase':'parallel_cpu_prepare','dtype':a.dtype,'workers':[]}
  def save():(out/'ledger.json').write_text(json.dumps(ledger,indent=2))
  def stop(*args):raise KeyboardInterrupt('cohort stopped')

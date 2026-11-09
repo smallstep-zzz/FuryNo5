@@ -11,7 +11,7 @@ for path in sorted(paths):
  if path.name=='progress.json':r['status']='pending'
  t=r.get('timings',{});prep=r.get('preparation',{});e=r.get('error','')
  if 'compile error:' in e:e=e.split('compile error:')[-1]
- e=' '.join(e.split())[-350:]
+ e=' '.join(e.split())[:500]
  if r.get('status')=='failed' and not e:e=r.get('phase','unknown')
  vals=t.get('warm_samples_s',[])
  rows.append({'run':str(path.parent.relative_to(a.root/'runs')),'model':r.get('source_model',r['model']),'dtype':r.get('compute_dtype','bfloat16'),'status':r['status'],'phase':r.get('phase'),'attempt_total_s':r.get('total_s'),'parameters':r.get('parameters'),'load_s':t.get('model_load_s'),'export_s':prep.get('export_s'),'compile_s':prep.get('compile_s'),'device_load_s':prep.get('device_load_s'),'warm_median_ms':t.get('warm_median_s',0)*1000 if vals else None,'warm_max_ms':max(vals)*1000 if vals else None,'sample_cv_percent':statistics.stdev(vals)/statistics.mean(vals)*100 if len(vals)>1 else None,'repeats':str(r.get('repeat_success',0))+'/'+str(r.get('repeat_requested',10)),'trace_tasks':r.get('trace',{}).get('tasks'),'cpu_routes':r.get('trace',{}).get('cpu_routes'),'max_abs':r.get('numerical_compute',r.get('numerical_bf16',{})).get('max_abs'),'peak_rss_mib':r.get('peak_rss_kib',0)/1024,'error':e,'result_path':str(path)})

@@ -1,8 +1,12 @@
 import json,os,subprocess,sys,tempfile,unittest
 from pathlib import Path
-from run_repair_cohort import memory_headroom
+from run_repair_cohort import memory_headroom,preparation_budget
 
 class Coordinator(unittest.TestCase):
+ def test_large_compiler_peak_overrides_small_weight_estimate(self):
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d);(p/'result.json').write_text(json.dumps({'model':'large-planner','peak_rss_kib':48*1024**2}))
+   self.assertEqual(preparation_budget(['large-planner','small'],p),80*1024**3)
  def test_clean_cache_is_not_counted_as_unreclaimable_memory(self):
   with tempfile.TemporaryDirectory() as d:
    p=Path(d);(p/'memory.max').write_text('100');(p/'memory.current').write_text('90');(p/'memory.stat').write_text('file 70\nfile_dirty 5\nfile_writeback 4\nshmem 6\nunevictable 2\ninactive_file 1\n')

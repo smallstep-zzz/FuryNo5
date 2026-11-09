@@ -25,5 +25,11 @@ independent cases in CPU processes before serial NPU numerical/trace checks.
 Feature scripts can exit zero while individual rows fail: read `summary.json`.
 Likewise a completed cohort means trials finished, not all models passed.
 
+Memory admission uses the larger of 12 GiB per worker or 125% of that model's
+retained peak RSS, plus an 8 GiB cohort reserve. LFM2 planning reached 44.7 GiB
+despite its much smaller weights, so weight size alone is unsafe. Unknown models
+still use a heuristic floor; start small rather than treating this as a hard
+proof against compiler-memory spikes.
+
 See [the repair report](../../docs/DIRECT_REPAIR_STATUS.md) for accepted cases and
 the first remaining blockers. No test runs against server25's external API.

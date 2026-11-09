@@ -35,6 +35,9 @@ The retained DeiT Runnable was reused with exact binding/SDK/policy and SHA chec
 - Public option forwarding, deferred `.activate()`, exact retained-artifact
   reuse/integrity checks, close behavior and latest-result reporting are tested.
   Clean file cache is accounted as reclaimable for bounded CPU-worker admission.
+  Subsequent cohorts budget at least 125% of each model's recorded peak RSS
+  (12 GiB minimum per worker, 8 GiB reserve), rather than assuming small weights
+  imply small compiler planning. Unseen-model peaks remain uncertain.
 
 ## First remaining blockers
 
