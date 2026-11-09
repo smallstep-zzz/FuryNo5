@@ -116,6 +116,9 @@ def drain(root,limit=1,timeout=600):
                     receipt['comparison_status']='passed'
                     receipt['binding_validation']={'status':'passed' if bound==0 else 'failed','returncode':bound,'result':str(attempt/'runtime-validation/result.json')}
                     if bound:receipt['status']='failed'
+                from ..diagnostics import diagnose
+                packet=diagnose(read_json(attempt/'measurement/result.json') if (attempt/'measurement/result.json').exists() else receipt)
+                write_json(attempt/'diagnosis.json',packet);receipt['diagnosis']=str(attempt/'diagnosis.json')
                 write_json(attempt/'receipt.json',receipt)
                 with db:db.execute('UPDATE tasks SET status=?,receipt=? WHERE id=?',(receipt['status'],json.dumps(receipt),identity))
                 out.append(receipt)

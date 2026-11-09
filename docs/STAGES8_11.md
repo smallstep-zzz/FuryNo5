@@ -33,3 +33,20 @@ explicit test registration; no global ATen override or CPU fallback was added.
 fresh-process cases, including the .0625 fused-bias cancellation regression. Actual
 RNGD SDK2026.4: all7 passed,30 repeated calls each, independent double oracle,
 official trace and zero CPU routes. This is not full-model or dynamic-shape support.
+
+## Stage10 — bounded bottleneck diagnosis
+
+`tclmachine diagnose OBSERVATION.json [--cost COST.json] [--trace TRACE.json] -o PACKET.json`
+creates facts, hypotheses and prioritized next actions without loading the SDK.
+Trace gaps, CPU routes, numerical failures, cold start, queue wait and measured
+boundary opportunities have distinct recipes. Profiler wall time is not treated
+as kernel latency; missing metrics produce no performance claim. Per-UID trace
+hotspots union nested intervals and require an exclusive single-artifact trace,
+not a forced ATen-to-task mapping. Packets are also written by corpus phase workers
+and portfolio comparisons. They recommend a finite test; they do not invent kernels.
+
+Actual portfolio evidence produced two actionable hypotheses: deferred completion
+and whole-region official compilation. Both are supported by the existing controlled
+candidate comparisons, not by low SMI utilization. CPU-fallback/trace-gap diagnostics
+never silently substitute for one another. No whole-model critical path is claimed
+when only component evidence is available.

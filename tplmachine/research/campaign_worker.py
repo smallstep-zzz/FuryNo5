@@ -285,6 +285,9 @@ def run_phase(args):
         _timings.reset(token)
     result['stage_timings']=timings
     result['llm_usage']={'calls':0,'input_tokens':0,'output_tokens':0,'scope':'mechanical phase worker only'}
+    from ..diagnostics import diagnose
+    write_json(root/'diagnosis.json',diagnose(result))
+    result['diagnosis']=str(root/'diagnosis.json')
     write_json(root / 'result.json', result)
     return result
 

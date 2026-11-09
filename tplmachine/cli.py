@@ -82,17 +82,23 @@ def main(argv=None):
     p.add_argument('--data-root', required=True)
     p.add_argument('--failures', help='Optional JSON list of structured failures from compiler/NPU workers')
     p.add_argument('-o','--output', required=True)
+    p=sub.add_parser('diagnose',help='Evidence-triggered small bottleneck packet; no SDK required')
+    p.add_argument('observation');p.add_argument('--cost');p.add_argument('--trace');p.add_argument('-o','--output',required=True)
     args = parser.parse_args(argv)
     exitcode = 0
     try:
         if args.output:
             output = Path(args.output).resolve()
-            for field in ("program", "profile", "space", "calibration", "measurements", "expected", "actual", "schedule", "mapping", "prediction", "artifact"):
+            for field in ("program", "profile", "space", "calibration", "measurements", "expected", "actual", "schedule", "mapping", "prediction", "artifact", "observation", "cost", "trace"):
                 source = getattr(args, field, None)
                 if source:
                     source = Path(source).resolve()
                     if output == source or (output.exists() and source.exists() and output.samefile(source)):
                         raise InputError("output must not overwrite an input or source artifact")
+        if args.command=='diagnose':
+            from .diagnostics import diagnose
+            result=diagnose(read_json(args.observation),cost=read_json(args.cost) if args.cost else None,events=read_json(args.trace).get('traceEvents',[]) if args.trace else None)
+            write_json(args.output,result);print(json.dumps({'output':args.output,'next_actions':result['next_actions']}));return 0
         if args.command == 'improve':
             from .research.improvement_model import run
             result = run(args.config, args.model, args.data_root, args.output,

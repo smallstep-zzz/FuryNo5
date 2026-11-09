@@ -1,0 +1,48 @@
+{
+  "schema": "tclmachine.bottleneck-packet.v1",
+  "facts": [
+    {
+      "code": "synchronization_opportunity",
+      "evidence": {
+        "reduction": 0.3281692375864076
+      }
+    },
+    {
+      "code": "region_opportunity",
+      "evidence": {
+        "reduction": 0.16817618484266206
+      }
+    }
+  ],
+  "hypotheses": [
+    {
+      "code": "synchronization_opportunity",
+      "explanation": "Avoidable synchronization/host boundaries may be expensive."
+    },
+    {
+      "code": "region_opportunity",
+      "explanation": "Region boundaries or compiler visibility are a plausible bottleneck."
+    }
+  ],
+  "next_actions": [
+    {
+      "code": "region_opportunity",
+      "priority": 2,
+      "action": "Prefer whole official graph; compare custom TCL only against this stronger baseline."
+    },
+    {
+      "code": "synchronization_opportunity",
+      "priority": 2,
+      "action": "Compare deferred completion with identical artifacts before writing a kernel."
+    }
+  ],
+  "trace_hotspots": [],
+  "shape": [
+    1,
+    128,
+    256
+  ],
+  "dtype": null,
+  "runtime_promotion": false,
+  "scope": "evidence-based triage; no 1:1 ATen attribution, utilization-based inference or automatic kernel rewrite"
+}
