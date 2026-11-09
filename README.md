@@ -199,3 +199,10 @@ rankers and compare strategies there; results never auto-update serving.
 uses budget-aware paired racing and isolated reusable workers. It proposes a
 verified candidate without changing serving selection. See
 [requirements, evidence and limits](docs/ADAPTIVE_OPTIMIZATION.md).
+
+### Shared weights and request state
+
+`build_program` / `tclmachine.export_program` compose named functional calls into
+one native FXB. `GraphFXB.new_state()` isolates request state while retaining
+shared weights. See [official reuse, NPU evidence and limits](docs/OFFICIAL_STATE_REUSE.md).
+Native FXB weights remain separate; functional state is not paged KV support.

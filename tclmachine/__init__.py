@@ -4,6 +4,12 @@ from tplmachine.cost_provider import CostEstimator
 from tplmachine.public_decompositions import inference_decompositions
 
 
+def export_program(entries,output,**options):
+    """Compile named calls sharing immutable weights and explicit state slots."""
+    from tplmachine.execution_program import export_program as export
+    return export(entries,output,**options)
+
+
 def export_model(model,example_inputs,output,**options):
     """Own capture, reusable EDF generation and plan construction; delegate transport."""
     from tplmachine.execution_plan import export_model as export
