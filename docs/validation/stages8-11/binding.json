@@ -1,0 +1,53 @@
+{
+  "status": "passed",
+  "numerical": {
+    "passed": true,
+    "mismatches": 0,
+    "elements": 128,
+    "max_abs": 0.0,
+    "rms": 0.0,
+    "nonfinite_errors": 0,
+    "first_flat_index": null,
+    "first_actual": null,
+    "first_expected": null,
+    "tolerance": {
+      "atol": 0.02,
+      "rtol": 0.02
+    }
+  },
+  "signal": {
+    "reference_rms": 0.09226875261528947,
+    "normalized_rmse": 0.0,
+    "cosine": 1.0,
+    "passed": true
+  },
+  "audit": {
+    "status": "npu_trace_observed",
+    "decision_sha256": "f88efc4e1019ae40c387ad3ec7345543a7b26f5f05b87eb4763b7638bf2d5f5d",
+    "links": [
+      {
+        "artifact": "torch_joint.runnable",
+        "artifact_sha256": "dbb742b3bdebb07710f73cb698c6a4b5ea672efd2bdbc17172c03e3c7ccc1e4f",
+        "trace_events_sha256": "f9df5633049ba2b63609b2e6a7f3d73ddfb52f8a653af11583bbcc7ea66ca4ac",
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 60,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "cpu_routes": 0
+      }
+    ],
+    "scope": "trusted exclusive stage trace collector; no hardware attestation or ATen 1:1 mapping"
+  },
+  "selected": "torch_joint",
+  "repeated_calls": 30,
+  "full_model_validation": "not_run",
+  "runtime_promotion": false
+}

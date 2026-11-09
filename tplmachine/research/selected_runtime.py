@@ -35,6 +35,7 @@ class SelectedRuntime:
                 output=list(output) if isinstance(output,(tuple,list)) else [output]
                 if len(output)!=len(stage['outputs']):raise InputError('selected stage output arity mismatch')
                 values.update(zip(stage['outputs'],output))
+                if stage.get('synchronize_after'):self.sync()
                 calls.append({'artifact':stage['artifact'],
                     'artifact_sha256':self.meta['artifact_files'][stage['artifact']]})
             self.sync()
@@ -159,7 +160,7 @@ def audit_trace_links(execution,stage_traces):
     for call,trace in zip(calls,stage_traces):
         if trace.get('artifact_sha256')!=call['artifact_sha256']:raise InputError('trace attribution differs from invoked artifact')
         events=trace['events'];cov=coverage(events,1)
-        cpu=sum(e.get('name')=='run_by_cpu' for e in events)
+        cpu=sum(any(k in e.get('name','').lower() for k in ('run_by_cpu','run_on_cpu','cpu_fallback')) for e in events)
         links.append({**call,'trace_events_sha256':digest(events),'coverage':cov,'cpu_routes':cpu})
     status='cpu_model_route_observed' if any(x['cpu_routes'] for x in links) else (
         'unknown' if any(x['coverage']['unknown_graphs'] for x in links) else 'npu_trace_observed')

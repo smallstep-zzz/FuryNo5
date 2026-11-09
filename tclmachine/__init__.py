@@ -44,3 +44,9 @@ def packed_mlp_region(hidden,intermediate,*,blocks=2):
     """Build a closed pure Torch region before official compilation; no weights loaded."""
     from tplmachine.region_templates import packed_mlp_region as build
     return build(hidden,intermediate,blocks=blocks)
+
+
+def load_portfolio_plan(measurement_root, *, device='furiosa:0'):
+    """Load a sealed measured closed-MLP winner; no search or compile in forward."""
+    from tplmachine.research.portfolio_binding import load
+    return load(measurement_root,device=device)

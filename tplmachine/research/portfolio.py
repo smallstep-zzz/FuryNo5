@@ -106,6 +106,16 @@ def drain(root,limit=1,timeout=600):
                 receipt={'status':'passed' if code==0 else 'failed','returncode':code,'output':str(attempt),'runtime_promotion':False}
                 if (attempt/'measurement/result.json').exists():
                     r=read_json(attempt/'measurement/result.json');receipt.update(selected=r.get('selected'),reduction=r.get('reduction_vs_split_deferred'))
+                if code==0:
+                    with (attempt/'binding.log').open('w') as log:
+                        child=subprocess.Popen([sys.executable,'-m','tplmachine.research.portfolio_binding','--measurement',str(attempt/'measurement'),'--output',str(attempt/'runtime-validation')],stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+                        try:bound=wait_process(child,120)
+                        except TimeoutError:
+                            import signal
+                            os.killpg(child.pid,signal.SIGKILL);child.wait();bound=124
+                    receipt['comparison_status']='passed'
+                    receipt['binding_validation']={'status':'passed' if bound==0 else 'failed','returncode':bound,'result':str(attempt/'runtime-validation/result.json')}
+                    if bound:receipt['status']='failed'
                 write_json(attempt/'receipt.json',receipt)
                 with db:db.execute('UPDATE tasks SET status=?,receipt=? WHERE id=?',(receipt['status'],json.dumps(receipt),identity))
                 out.append(receipt)
