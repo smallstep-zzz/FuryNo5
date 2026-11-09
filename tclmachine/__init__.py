@@ -50,3 +50,9 @@ def load_portfolio_plan(measurement_root, *, device='furiosa:0'):
     """Load a sealed measured closed-MLP winner; no search or compile in forward."""
     from tplmachine.research.portfolio_binding import load
     return load(measurement_root,device=device)
+
+
+def prepare_region(family, example_inputs, *, variant='auto', eps=1e-5, device='furiosa:0'):
+    """Explicit static closed-region preparation; no hidden tuning or CPU fallback."""
+    from tplmachine.region_families import prepare_region as prepare
+    return prepare(family,tuple(example_inputs),variant=variant,eps=eps,device=device)

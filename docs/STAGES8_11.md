@@ -50,3 +50,61 @@ and whole-region official compilation. Both are supported by the existing contro
 candidate comparisons, not by low SMI utilization. CPU-fallback/trace-gap diagnostics
 never silently substitute for one another. No whole-model critical path is claimed
 when only component evidence is available.
+
+## Stage11 — typed residual, normalization and attention regions
+
+Added static `residual_layer_norm`, `residual_gated_mlp`, `attention_qkv` families.
+`region_families` owns contract checks, finite official/decomposed/existing-TCL
+candidates, a128MiB logical input+scratch admission gate and explicit preparation.
+The compiler's actual peak workspace remains unknown. No autograd, broadcasting,
+mask/dropout/KV state, dynamic length or RMSNorm support is implied.
+
+Attention takes contiguous BF16 Q, transposed-K and V. Its contract rounds QK and
+probabilities to BF16, with FP32 scale/softmax; it is NOT interchangeable with every
+SDPA/FlashAttention precision contract. Residual normalization adds BF16 operands
+through FP32 then rounds to BF16; statistics and affine arithmetic stay FP32.
+
+Two compiler failures shared a BF16 Primitive Add boundary; residual MLP also hit
+BF16 Primitive Mul with implicit conversion disabled. Public FP32 widening plus
+explicit BF16 rounding repaired those boundaries without changing the oracle or
+adding duplicate TCL kernels. Direct native_layer_norm remains unimportable in
+this SDK configuration; auto preparation uses the verified public decomposition.
+
+```python
+import tclmachine
+# CPU examples are static BF16 tensors; acquire this host's common NPU lease.
+with tclmachine.prepare_region('residual_layer_norm', examples) as region:
+    output = region(*(x.to('furiosa:0') for x in examples))
+```
+
+`python -m tplmachine.research.region_acceptance --output NEW_DIRECTORY` verifies
+the public API in fresh processes. Actual RNGD SDK2026.4: all3 families passed
+independent numerical checks, official trace, zero CPU routes,20 repeat calls and
+closed-call rejection. Candidate races and sealed winner reloads also passed.
+Attention's three variants were indistinguishable on the tested small shape, so
+retain official. Residual's later shared-host timings are exploratory, not speedup
+claims. LayerNorm has no compiled direct-native baseline, so no speedup is claimed.
+
+The portfolio queue now discovers explicitly synthetic config-sized residual/MLP,
+LayerNorm (only configs declaring layer_norm_eps), and small unmasked attention
+features. These are not automatically substituted into full HF models. Source
+snapshots, the original baseline and full-model promotion restrictions remain.
+When corpus work is exhausted, pending region comparisons continue without a
+5-minute gap; unmodified contracts are deduplicated. One environment/SMI snapshot
+is reused per refresh/discovery batch instead of probing for each contract.
+
+## Admission wait is not a model failure
+
+The prior runtime's research use of nonblocking flock raised EAGAIN during legitimate
+NPU contention. New research probes use `research.npu_lease` on the same canonical
+runtime lock: kernel-blocking wait, separately recorded, or verified inherited FD.
+The independent fxbX serving lock behaviour was not changed. Waiting happens before
+profiling/timing. A unit contention test verifies acquire-after-release rather than
+retry polling; actual public API rerun passed all3 cases. Matching Inf values are
+also rejected by the shared numerical gate, never accepted as correct output.
+
+These changes do not automatically accelerate full Qwen/SDXL/YOLO. Existing serving
+plans are retained; model-level quality, history/state, memory and regression gates
+are still required before applying a proposal to a real model.
+
+Final software validation: full core unit suite and the separate librarian/FHA tests passed; see Git commits and small validation JSONs. Actual acceptance is limited to the recorded static fixtures.

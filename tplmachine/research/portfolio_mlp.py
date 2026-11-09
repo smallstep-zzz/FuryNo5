@@ -51,7 +51,7 @@ def measure(case,output):
     from tplmachine.research.fixtures import tensor_digest
     from tplmachine.torch_backend import environment
     from tplmachine.io import digest
-    from fxbex.settings import npu_lock
+    from .npu_lease import npu_lease
     from tplmachine.mlp_regions import pair
     m,h,n=case if isinstance(case,tuple) else CASES[case];root=Path(output);root.mkdir(parents=True,exist_ok=False)
     ft.set_fusion(8);ft.set_mesh_kind(ft.MeshKind.Single());ft.config.set_cpu_fallback(False);torch.set_num_threads(1)
@@ -64,13 +64,16 @@ def measure(case,output):
     from tplmachine.region_templates import packed_mlp_region
     single=packed_mlp_region(h,n,blocks=1);joint_module=packed_mlp_region(h,n,blocks=2)
     programs={};compile_times={}
+    write_json(root/'phase.json',{'phase':'CPU_compile'})
     # No NPU is allocated while the three CPU-only compiler jobs run.
     for name,module,args in (('single',single,cpu[:3]),('torch_joint',joint_module,cpu),('tcl_joint',ft.TclModule(pair),cpu)):
         begin=time.monotonic();ep=torch.export.export(module.eval(),args,strict=False).run_decompositions();normalize_metadata_assertions(ep)
         compiled=ft.compiler.compile(ep);programs[name]=compiled
         (root/(name+'.runnable')).write_bytes(bytes(compiled.serialize()))
         compile_times[name]=time.monotonic()-begin
-    with npu_lock(),torch.inference_mode():
+    write_json(root/'phase.json',{'phase':'NPU_admission_wait'})
+    with npu_lease() as lease,torch.inference_mode():
+        write_json(root/'phase.json',{'phase':'NPU_validation'})
         resident=tuple(v.to('furiosa:0') for v in cpu)
         runners={k:ft.Runnable(v).to('furiosa:0') for k,v in programs.items()}
         def sync():ft.current_stream(torch.device('furiosa:0')).synchronize()
@@ -108,6 +111,7 @@ def measure(case,output):
             write_json(root/'gates.json',proofs)
         for call in variants.values():
             for _ in range(20):call()
+        write_json(root/'phase.json',{'phase':'NPU_measurement'})
         samples={k:[] for k in variants};pairs=('torch_joint/split_deferred','tcl_joint/split_deferred','tcl_joint/torch_joint','split_deferred/split_sync')
         ratios={k:[] for k in pairs};repeats=256
         for block in range(30):
@@ -128,12 +132,12 @@ def measure(case,output):
             'mean_ns':means,'samples_ns':samples,'upper_ratios':{k:bracket_upper(v) for k,v in ratios.items()},
             'selected':selected,'reduction_vs_split_sync':1-means[selected]/means['split_sync'],
             'reduction_vs_split_deferred':1-means[selected]/means['split_deferred'],
-            'compile_s':compile_times,'proofs':proofs,'repeats_per_block':repeats,'blocks_measured':30,
+            'npu_admission_wait_s':lease['wait_s'],'compile_s':compile_times,'proofs':proofs,'repeats_per_block':repeats,'blocks_measured':30,
             'runtime_promotion':False,'model_scope':'synthetic complete two-block BF16 MLP; not full Qwen/SDXL',
             'timing_scope':'same resident inputs to completed resident output; host+NPU; no profile/compile/preparation',
             'decision':'experimental region candidate only; full-model and memory admission still required',
             'statistics':'log-ratio upper screen; not a formal sequential confidence guarantee'}
-        write_json(root/'result.json',result);return result
+        write_json(root/'result.json',result);write_json(root/'phase.json',{'phase':'completed','status':result['status']});return result
 
 
 def main():

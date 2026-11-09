@@ -11,7 +11,7 @@ def execute(name,root):
     import torch,furiosa.torch as ft
     import torch.nn.functional as F
     from furiosa.torch.profiler import Profiler
-    from fxbex.settings import npu_lock
+    from .npu_lease import npu_lease
     import tclmachine
     from ..evidence import coverage
     from .l2_rules import compare
@@ -34,7 +34,7 @@ def execute(name,root):
             if name.startswith('matmul'):return torch.matmul(*v)
             return F.linear(*v)
     trace=root/'trace.json'
-    with npu_lock(),torch.inference_mode(),Profiler(str(trace)):
+    with npu_lease() as lease,torch.inference_mode(),Profiler(str(trace)):
         start=time.monotonic();prepared=tclmachine.optimize(Model().eval(),example_inputs=args);prepare_s=time.monotonic()-start
         try:
             resident=tuple(x.to('furiosa:0') for x in args)
@@ -46,7 +46,7 @@ def execute(name,root):
     cpu=sum(any(k in e.get('name','').lower() for k in ('run_by_cpu','run_on_cpu','cpu_fallback')) for e in events)
     result={'status':'passed' if numeric['passed'] and cov['unknown_graphs']==0 and cpu==0 else 'failed',
             'case':name,'numerical':numeric,'coverage':cov,'cpu_routes':cpu,'prepared':report,'prepare_s':prepare_s,
-            'repeats':30,'trace':str(trace),'scope':'static initialized dense graph; no full HF model claim'}
+            'npu_admission_wait_s':lease['wait_s'],'repeats':30,'trace':str(trace),'scope':'static initialized dense graph; no full HF model claim'}
     write_json(root/'result.json',result);return result
 
 

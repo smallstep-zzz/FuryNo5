@@ -68,3 +68,8 @@ Portfolio-only TCL changes do not change the single-mm corpus signature: its pri
 signature is retained as a migration baseline, while generator/mm/collect changes
 still invalidate corpus work. This prevents a new MLP implementation from replaying
 every already collected mm shape. Pause requests skip new comparison admission.
+
+Stages8–11 add exact selected-artifact reload/trace validation and typed residual,
+LayerNorm and unmasked attention races. See [the implementation and evidence](STAGES8_11.md).
+A candidate comparison no longer suffices for task success if its selected reload
+fails. Direct registry entries without executable bindings still remain blocked.

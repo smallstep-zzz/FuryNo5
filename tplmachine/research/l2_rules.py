@@ -8,7 +8,7 @@ FAMILIES={'gated_mlp','conv_bn_relu'}
 def compare(actual,expected,tolerance):
  import torch
  actual=actual.detach().cpu().float();expected=expected.detach().cpu().float()
- delta=(actual-expected).abs();bad=~torch.isclose(actual,expected,atol=tolerance['atol'],rtol=tolerance['rtol'])
+ delta=(actual-expected).abs();bad=(~torch.isclose(actual,expected,atol=tolerance['atol'],rtol=tolerance['rtol']) | ~torch.isfinite(actual) | ~torch.isfinite(expected))
  indices=bad.flatten().nonzero().flatten();first=int(indices[0]) if len(indices) else None
  finite=torch.isfinite(delta);values=delta[finite]
  return {'passed':not bool(bad.any()),'mismatches':int(bad.sum()),'elements':actual.numel(),

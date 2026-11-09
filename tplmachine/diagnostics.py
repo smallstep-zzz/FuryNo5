@@ -31,6 +31,8 @@ def diagnose(observation,*,cost=None,events=None):
         actions={a['code']:a for packet in packets for a in packet['next_actions']}
         return {'schema':'tclmachine.bottleneck-batch.v1','cases':packets,'next_actions':sorted(actions.values(),key=lambda a:(a['priority'],a['code'])),'runtime_promotion':False}
     facts=[];hypotheses=[];actions=[]
+    variants=observation.get('failures') or []
+    if variants:facts.append({'code':'candidate_failures','evidence':[{'variant':v.get('variant'),'stage':v.get('stage'),'error':str(v.get('error',''))[:400]} for v in variants[:5]]})
     def finding(code,fact,hypothesis,action,priority):
         facts.append({'code':code,'evidence':fact});hypotheses.append({'code':code,'explanation':hypothesis})
         actions.append({'code':code,'priority':priority,'action':action})
@@ -53,19 +55,19 @@ def diagnose(observation,*,cost=None,events=None):
         gain=1-means['torch_joint']/means['split_deferred']
         if gain>.05:finding('region_opportunity',{'reduction':gain},'Region boundaries or compiler visibility are a plausible bottleneck.',
                              'Prefer whole official graph; compare custom TCL only against this stronger baseline.',2)
-    cost=cost or {};seconds=cost.get('seconds',cost)
+    cost=cost or {};seconds=cost.get('seconds',cost) if cost else {k:v for k,v in observation.items() if k.endswith('_s')}
     load,wall=seconds.get('load',observation.get('load_s')),seconds.get('execute_phase_excluding_admission',observation.get('execution_wall_s'))
     if positive(load) and positive(wall) and load<=wall and load/wall>.5:
         finding('cold_start_dominated',{'load_s':load,'phase_s':wall},'This request may be load-bound; steady inference is not established.',
                 'Measure warm repeated calls separately and retain the loaded model if appropriate.',3)
-    waits={k:v for k,v in seconds.items() if 'wait' in k and positive(v)}
+    waits={k:v for k,v in seconds.items() if 'wait' in k and positive(v) and v>=.1}
     if waits:finding('resource_wait',waits,'Queue/admission delay is separate from kernel execution.',
                      'Review scheduling; do not train kernel latency on waiting time.',4)
     if not observation.get('status'):facts.append({'code':'missing_status','evidence':'input status is unreported'})
     if observation.get('status')=='failed' and not actions:
-        finding('unclassified_failure',{'stage':observation.get('stage'),'error':observation.get('first_error',observation.get('message'))},
+        finding('unclassified_failure',{'stage':observation.get('stage'),'error':observation.get('first_error',observation.get('message',observation.get('error',(variants[0].get('error') if variants else None))))},
                 'Insufficient structured evidence for a root cause.', 'Create a minimal reproduction and request only the first failing phase.',1)
     return {'schema':'tclmachine.bottleneck-packet.v1','facts':facts,'hypotheses':hypotheses,
             'next_actions':sorted(actions,key=lambda x:(x['priority'],x['code'])),'trace_hotspots':trace_hotspots(events or []),
-            'shape':observation.get('shape'),'dtype':observation.get('input_dtype'),'runtime_promotion':False,
+            'shape':observation.get('shape'),'family':observation.get('family'),'dtype':observation.get('input_dtype',(observation.get('contract',{}).get('inputs') or [{}])[0].get('dtype')),'runtime_promotion':False,
             'scope':'evidence-based triage; no 1:1 ATen attribution, utilization-based inference or automatic kernel rewrite'}
