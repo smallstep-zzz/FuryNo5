@@ -108,3 +108,9 @@ plans are retained; model-level quality, history/state, memory and regression ga
 are still required before applying a proposal to a real model.
 
 Final software validation: full core unit suite and the separate librarian/FHA tests passed; see Git commits and small validation JSONs. Actual acceptance is limited to the recorded static fixtures.
+
+Final immutable deployment: `/root/TPLMachine/stages8-11-bb57ba3`; SDK regression
+ran294 tests,2 skipped, all others passed. The resumed autonomous queue completed
+attention[1,16,64] comparison and exact selected-file reload with passed numerical
+and official NPU trace evidence. The coordinator remained running afterward.
+Small receipts are in `docs/validation/stages8-11/`; raw traces stay on the server.

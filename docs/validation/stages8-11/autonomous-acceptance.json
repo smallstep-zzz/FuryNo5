@@ -1,0 +1,31 @@
+{
+  "status": "passed",
+  "source": "/root/TPLMachine/stages8-11-bb57ba3",
+  "family": "attention_qkv",
+  "shape": [
+    1,
+    16,
+    64
+  ],
+  "selected": "official",
+  "comparison_status": "passed",
+  "reload_status": "passed",
+  "numerical": {
+    "passed": true,
+    "mismatches": 0,
+    "elements": 1024,
+    "max_abs": 0.00787353515625,
+    "rms": 0.0012540254974737763,
+    "nonfinite_errors": 0,
+    "first_flat_index": null,
+    "first_actual": null,
+    "first_expected": null,
+    "tolerance": {
+      "atol": 0.02,
+      "rtol": 0.02
+    }
+  },
+  "trace_status": "npu_trace_observed",
+  "runtime_promotion": false,
+  "receipt": "/root/.cache/TCLMachine/portfolio-stage6/runs/1dc3aa20bfeee82079323d7709b15390acf0ae3abb8dee57249d926452b90106/1794187879642435540"
+}
