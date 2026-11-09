@@ -1,0 +1,895 @@
+{
+  "occurrences": 106,
+  "unique_shapes": 23,
+  "compiled": 21,
+  "npu_bounds": [
+    {
+      "shape": [
+        32,
+        8,
+        4
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Phi3ForCausalLM-3",
+      "npu": {
+        "status": "passed",
+        "shape": [
+          32,
+          8,
+          4
+        ],
+        "numerical": {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 128,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 40,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "first_error": null
+      }
+    },
+    {
+      "shape": [
+        32,
+        8,
+        8
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Phi3ForCausalLM-3",
+      "npu": {
+        "status": "passed",
+        "shape": [
+          32,
+          8,
+          8
+        ],
+        "numerical": {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 256,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 40,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "first_error": null
+      }
+    },
+    {
+      "shape": [
+        16,
+        8,
+        16
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Qwen2ForCausalLM-2.5",
+      "npu": {
+        "status": "passed",
+        "shape": [
+          16,
+          8,
+          16
+        ],
+        "numerical": {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 256,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 40,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "first_error": null
+      }
+    },
+    {
+      "shape": [
+        8,
+        8,
+        32
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Qwen2ForCausalLM-2.5",
+      "npu": {
+        "status": "passed",
+        "shape": [
+          8,
+          8,
+          32
+        ],
+        "numerical": {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 256,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 40,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "first_error": null
+      }
+    },
+    {
+      "shape": [
+        4,
+        16,
+        16
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "llamafactory/tiny-random-Llama-3",
+      "npu": {
+        "status": "passed",
+        "shape": [
+          4,
+          16,
+          16
+        ],
+        "numerical": {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 64,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 40,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "first_error": null
+      }
+    },
+    {
+      "shape": [
+        1,
+        32,
+        8
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Qwen2ForCausalLM-2.5",
+      "npu": {
+        "status": "passed",
+        "shape": [
+          1,
+          32,
+          8
+        ],
+        "numerical": {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 8,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 40,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "first_error": null
+      }
+    }
+  ],
+  "rows": [
+    {
+      "shape": [
+        1,
+        8,
+        4
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Phi3ForCausalLM-3"
+    },
+    {
+      "shape": [
+        1,
+        8,
+        8
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Phi3ForCausalLM-3"
+    },
+    {
+      "shape": [
+        1,
+        8,
+        16
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Qwen2ForCausalLM-2.5"
+    },
+    {
+      "shape": [
+        1,
+        8,
+        32
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Qwen2ForCausalLM-2.5"
+    },
+    {
+      "shape": [
+        1,
+        16,
+        16
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "llamafactory/tiny-random-Llama-3"
+    },
+    {
+      "shape": [
+        1,
+        32,
+        8
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Qwen2ForCausalLM-2.5",
+      "npu": {
+        "status": "passed",
+        "shape": [
+          1,
+          32,
+          8
+        ],
+        "numerical": {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 8,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 40,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "first_error": null
+      }
+    },
+    {
+      "shape": [
+        2,
+        8,
+        4
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Phi3ForCausalLM-3"
+    },
+    {
+      "shape": [
+        2,
+        8,
+        8
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Phi3ForCausalLM-3"
+    },
+    {
+      "shape": [
+        2,
+        8,
+        16
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Qwen2ForCausalLM-2.5"
+    },
+    {
+      "shape": [
+        4,
+        8,
+        4
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Phi3ForCausalLM-3"
+    },
+    {
+      "shape": [
+        4,
+        8,
+        8
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Phi3ForCausalLM-3"
+    },
+    {
+      "shape": [
+        4,
+        8,
+        16
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Qwen2ForCausalLM-2.5"
+    },
+    {
+      "shape": [
+        4,
+        8,
+        32
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Qwen2ForCausalLM-2.5"
+    },
+    {
+      "shape": [
+        4,
+        16,
+        16
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "llamafactory/tiny-random-Llama-3",
+      "npu": {
+        "status": "passed",
+        "shape": [
+          4,
+          16,
+          16
+        ],
+        "numerical": {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 64,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 40,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "first_error": null
+      }
+    },
+    {
+      "shape": [
+        8,
+        8,
+        4
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Phi3ForCausalLM-3"
+    },
+    {
+      "shape": [
+        8,
+        8,
+        8
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Phi3ForCausalLM-3"
+    },
+    {
+      "shape": [
+        8,
+        8,
+        16
+      ],
+      "status": "compiled_after_serial_retry",
+      "error": "Command '['furiosa-tcc', '--target-npu', 'renegade-8pe', '--output', '/root/TPLMachine/reports/tiny-failure-replay-20261109-v2/8-8-16/kernel.edf', '/root/TPLMachine/reports/tiny-failure-replay-20261109-v2/8-8-16/kernel.tc']' timed out after 89.99999184999615 seconds",
+      "previous_failure": {
+        "shape": [
+          8,
+          8,
+          16
+        ],
+        "status": "failed",
+        "error": "Command '['furiosa-tcc', '--target-npu', 'renegade-8pe', '--output', '/root/TPLMachine/reports/tiny-failure-replay-20261109-v2/8-8-16/kernel.edf', '/root/TPLMachine/reports/tiny-failure-replay-20261109-v2/8-8-16/kernel.tc']' timed out after 89.99999184999615 seconds"
+      },
+      "retry_npu": {
+        "shape": [
+          8,
+          8,
+          16
+        ],
+        "status": "passed",
+        "numerical": {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 128,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 40,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "first_error": null
+      }
+    },
+    {
+      "shape": [
+        8,
+        8,
+        32
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Qwen2ForCausalLM-2.5",
+      "npu": {
+        "status": "passed",
+        "shape": [
+          8,
+          8,
+          32
+        ],
+        "numerical": {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 256,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 40,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "first_error": null
+      }
+    },
+    {
+      "shape": [
+        16,
+        8,
+        4
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Phi3ForCausalLM-3"
+    },
+    {
+      "shape": [
+        16,
+        8,
+        8
+      ],
+      "status": "compiled_after_serial_retry",
+      "error": "Command '['furiosa-tcc', '--target-npu', 'renegade-8pe', '--output', '/root/TPLMachine/reports/tiny-failure-replay-20261109-v2/16-8-8/kernel.edf', '/root/TPLMachine/reports/tiny-failure-replay-20261109-v2/16-8-8/kernel.tc']' timed out after 89.99999003997073 seconds",
+      "previous_failure": {
+        "shape": [
+          16,
+          8,
+          8
+        ],
+        "status": "failed",
+        "error": "Command '['furiosa-tcc', '--target-npu', 'renegade-8pe', '--output', '/root/TPLMachine/reports/tiny-failure-replay-20261109-v2/16-8-8/kernel.edf', '/root/TPLMachine/reports/tiny-failure-replay-20261109-v2/16-8-8/kernel.tc']' timed out after 89.99999003997073 seconds"
+      },
+      "retry_npu": {
+        "shape": [
+          16,
+          8,
+          8
+        ],
+        "status": "passed",
+        "numerical": {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 128,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 40,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "first_error": null
+      }
+    },
+    {
+      "shape": [
+        16,
+        8,
+        16
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Qwen2ForCausalLM-2.5",
+      "npu": {
+        "status": "passed",
+        "shape": [
+          16,
+          8,
+          16
+        ],
+        "numerical": {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 256,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 40,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "first_error": null
+      }
+    },
+    {
+      "shape": [
+        32,
+        8,
+        4
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Phi3ForCausalLM-3",
+      "npu": {
+        "status": "passed",
+        "shape": [
+          32,
+          8,
+          4
+        ],
+        "numerical": {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 128,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 40,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "first_error": null
+      }
+    },
+    {
+      "shape": [
+        32,
+        8,
+        8
+      ],
+      "status": "compiled",
+      "cycles": 1414,
+      "model": "trl-internal-testing/tiny-Phi3ForCausalLM-3",
+      "npu": {
+        "status": "passed",
+        "shape": [
+          32,
+          8,
+          8
+        ],
+        "numerical": {
+          "passed": true,
+          "mismatches": 0,
+          "elements": 256,
+          "max_abs": 0.0,
+          "rms": 0.0,
+          "nonfinite_errors": 0,
+          "first_flat_index": null,
+          "first_actual": null,
+          "first_expected": null,
+          "tolerance": {
+            "atol": 0.02,
+            "rtol": 0.02
+          }
+        },
+        "coverage": {
+          "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+          "expected_invocations": 1,
+          "observed_task_uid_groups": 1,
+          "npu_tasks": 40,
+          "unknown_graphs": 0,
+          "uid_metadata_missing": 0,
+          "event_uids": [
+            "0"
+          ],
+          "per_operator_mapping": "unavailable; graph-only evidence"
+        },
+        "first_error": null
+      }
+    }
+  ],
+  "scope": "finite initialized corpus; no model weights; not hardware latency labels",
+  "compiled_after_retry": 23,
+  "serial_retries": [
+    {
+      "shape": [
+        8,
+        8,
+        16
+      ],
+      "status": "passed",
+      "numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 128,
+        "max_abs": 0.0,
+        "rms": 0.0,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        }
+      },
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 40,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "first_error": null
+    },
+    {
+      "shape": [
+        16,
+        8,
+        8
+      ],
+      "status": "passed",
+      "numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 128,
+        "max_abs": 0.0,
+        "rms": 0.0,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        }
+      },
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 40,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "first_error": null
+    }
+  ]
+}

@@ -7,6 +7,12 @@ from pathlib import Path
 from ..io import InputError, digest, file_digest, read_json, write_json
 
 
+def tiny_ve_supported(shape):
+    # Finite initialized corpus probes only; never a general ATen runtime rewrite.
+    m,k,n=shape
+    return 1<=m<=32 and (k,n) in {(8,32),(8,8),(8,4),(16,16),(8,16),(32,8)}
+
+
 def contracts(config, model, rows):
     cfg = config.get('text_config', config)
     if cfg.get('model_type')=='gpt2':
@@ -86,8 +92,12 @@ def generate(config_path, model, data_root, rows):
     for task in tasks:
         m,k,n = task['shape']
         is_region=task['operator']=='region.gated_mlp_pair'
+        tiny=not is_region and tiny_ve_supported(task['shape'])
         rule_hash=(digest({name:file_digest(Path(__file__).parents[1]/name) for name in ('mlp_regions.py','mlp_kernels.py')})
                    if is_region else file_digest(Path(__file__).parents[1]/'aten_kernels.py'))
+        if tiny:
+            rule_hash=digest([rule_hash,file_digest(Path(__file__).with_name('tiny_mm.py'))])
+            task.update(implementation='tiny_ve',finite_input_contract=True)
         identity = digest({'rule_sha256': rule_hash,
                            'shape': task['shape'], 'dtype': task['dtype']})
         path = root / (identity + '.tc')
@@ -95,7 +105,11 @@ def generate(config_path, model, data_root, rows):
             if is_region:
                 from ..mlp_regions import pair
                 source=tcl.specialize_kernel(pair,{'M':m,'H':k,'N':n,'NN':2*n}).dsl
-            else:source = tcl.specialize_kernel(mm, {'M':m,'K':k,'N':n}).dsl
+            else:
+                kernel=mm
+                if tiny:
+                    from .tiny_mm import mm as kernel
+                source = tcl.specialize_kernel(kernel, {'M':m,'K':k,'N':n}).dsl
             if not path.exists():
                 fd,name=tempfile.mkstemp(dir=root,prefix='.tcl-')
                 try:

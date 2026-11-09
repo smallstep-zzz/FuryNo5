@@ -56,6 +56,11 @@ class CampaignWorkerTests(unittest.TestCase):
         tasks=contracts({'model_type':'gpt2','n_embd':768,'n_layer':12,'n_head':12,'n_inner':None,'vocab_size':50257},'gpt2',[1])
         self.assertEqual({t['role']:t['shape'] for t in tasks},{'qkv':[1,768,2304],'up':[1,768,3072],'down':[1,3072,768],'o':[1,768,768]})
 
+    def test_tiny_ve_is_confined_to_observed_finite_corpus_dimensions(self):
+        from tplmachine.research.improvement_model import tiny_ve_supported
+        for shape in ((1,8,32),(32,8,8),(4,16,16)):self.assertTrue(tiny_ve_supported(shape))
+        for shape in ((33,8,8),(1,768,3072),(1,32,32),(0,8,4)):self.assertFalse(tiny_ve_supported(shape))
+
     def test_mamba1_documented_projection_roles_without_attention(self):
         cfg = dict(model_type='mamba', hidden_size=768, intermediate_size=1536,
                    num_hidden_layers=24, state_size=16, expand=2, time_step_rank=48, conv_kernel=4)
@@ -134,6 +139,16 @@ class CampaignWorkerTests(unittest.TestCase):
         self.assertEqual(len(read_json(result['sample_index'])[0]['contexts']), 2)
         self.assertEqual(Path(fit.call_args.args[1]), (self.root / 'train').resolve())
 
+    def test_train_reads_sharded_indexes_without_treating_manifest_as_rows(self):
+        from tplmachine.io import write_sample_index
+        index=self.root/'sharded.json';paths=self.root/'indexes.json'
+        rows=[{'key':str(i),'contexts':[{'model':'a','shape':[1,2,3]}]} for i in range(5)]
+        write_sample_index(index,rows,shard_bytes=400);write_json(paths,[str(index)])
+        self.assertIsInstance(read_json(index),dict)
+        with patch('tplmachine.improvement.fit_tool_surrogate',return_value={'status':'retain_constant'}):
+            result=worker.run_phase(self.args('train',indexes=str(paths)))
+        self.assertEqual(result['sample_count'],5)
+
     def test_record_success_is_audit_not_performance_sample(self):
         result = worker.run_phase(self.args('record', audit=str(self.audit())))
         self.assertTrue(result['stored'])
@@ -205,7 +220,7 @@ class CampaignWorkerTests(unittest.TestCase):
         traces = []
         @contextmanager
         def profile(path):
-            self.assertEqual(ft.Runnable.return_value.to.return_value.call_count,5+len(traces))
+            self.assertEqual(ft.Runnable.return_value.to.return_value.call_count,20*len(traces))
             yield
             events = [{'name':'host_prepare'}] if len(traces) < 2 else [{'name': 'Runtime::Task', 'args': {'uid': 1}}]
             traces.append(path)
@@ -223,7 +238,7 @@ class CampaignWorkerTests(unittest.TestCase):
         modules = {'torch': torch, 'furiosa': furiosa, 'furiosa.torch': ft,
                    'furiosa.torch.profiler': profiler, 'fxbex': types.ModuleType('fxbex'),
                    'fxbex.settings': settings}
-        with patch.dict('sys.modules', modules), patch.dict(os.environ, clear=True), \
+        with patch('tplmachine.research.npu_lease.npu_lease', npu_lock), patch.dict('sys.modules', modules), patch.dict(os.environ, clear=True), \
              patch('tplmachine.research.watchdog.memory_budget', return_value={
                  'available_bytes': 10**12, 'reserve_bytes': 1024}), \
              patch('tplmachine.research.l2_rules.compare', return_value={'passed': True}), \
@@ -243,8 +258,8 @@ class CampaignWorkerTests(unittest.TestCase):
         self.assertGreaterEqual(result['execution_wall_s'], result['profiled_call_s'])
         self.assertFalse(result['selector_label_eligible'])
         self.assertNotIn('samples_ns', result)
-        self.assertEqual(result['warmup_calls'],5)
-        self.assertEqual(ft.current_stream.return_value.synchronize.call_count, 9)
+        self.assertEqual(result['profiling_scope'],'program load and 20 completed resident calls')
+        self.assertEqual(ft.current_stream.return_value.synchronize.call_count, 61)
         ft.config.set_cpu_fallback.assert_called_once_with(False)
         ft.ir.Runnable.from_serialized_edf.assert_called_once_with(b'edf')
 

@@ -1,0 +1,1 @@
+[{"model": "openai-community/gpt2", "projections": {"qkv": [1, 768, 2304], "up": [1, 768, 3072], "down": [1, 3072, 768], "o": [1, 768, 768]}}, {"model": "distilbert/distilgpt2", "projections": {"qkv": [1, 768, 2304], "up": [1, 768, 3072], "down": [1, 3072, 768], "o": [1, 768, 768]}}]

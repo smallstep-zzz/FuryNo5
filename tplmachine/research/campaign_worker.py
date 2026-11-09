@@ -78,7 +78,7 @@ def collect_phase(args, root, result):
                     'model': args.model, 'shape': task['shape'],
                     'source': proof(task['source']), 'edf': proof(edf),
                     'source_config': proof(args.config),
-                    'template': {**proof(Path(__file__).parents[1] / 'aten_kernels.py'), 'symbol': 'aten_kernels.mm',
+                    'template': {**proof(Path(__file__).with_name('tiny_mm.py') if task.get('implementation')=='tiny_ve' else Path(__file__).parents[1] / 'aten_kernels.py'), 'symbol': 'tiny_mm.mm' if task.get('implementation')=='tiny_ve' else 'aten_kernels.mm',
                                  'route': 'public furiosa.tcl.specialize_kernel'},
                     'target': 'renegade-8pe', 'rayon_threads': 5, 'compile_timeout_s': 900,
                     'compile_s': receipt['wall_s'], 'selector_label_eligible': False,
@@ -105,7 +105,7 @@ def execute_phase(args, root, result):
         import torch
         import furiosa.torch as ft
         from furiosa.torch.profiler import Profiler
-        from fxbex.settings import npu_lock
+        from .npu_lease import npu_lease as npu_lock
         from ..evidence import coverage
         from .l2_rules import compare
         torch.set_num_threads(4)
@@ -134,24 +134,25 @@ def execute_phase(args, root, result):
     try:
         with torch.inference_mode():
             with stage('npu_execution'):
-                load_start = time.monotonic()
-                program = ft.Runnable(ft.ir.Runnable.from_serialized_edf(Path(prepared['edf']['path']).read_bytes())).to('furiosa:0')
                 x, w = lhs.to('furiosa:0'), rhs.to('furiosa:0')
                 stream = ft.current_stream(torch.device('furiosa:0'))
                 stream.synchronize()
-                result['load_s'] = time.monotonic() - load_start
-            # Initialize resident execution/clock state outside official profiling.
-            for _ in range(5):
-                program(x,w);stream.synchronize()
-            result['warmup_calls']=5
+            # Capture loading and enough completed calls to establish SDK clock/task
+            # references. This audit is not a latency measurement or timing label.
+            result['profiling_scope']='program load and 20 completed resident calls'
             events = []
             for attempt in range(3):
                 trace = root / ('probe_trace_' + str(attempt) + '.json')
                 with stage('npu_execution'):
                     call_start = time.monotonic()
                     with Profiler(str(trace)):
-                        output = program(x, w)
-                        stream.synchronize()
+                        if attempt==0:
+                            load_start=time.monotonic()
+                            program = ft.Runnable(ft.ir.Runnable.from_serialized_edf(Path(prepared['edf']['path']).read_bytes())).to('furiosa:0')
+                            result['load_s']=time.monotonic()-load_start
+                        for _ in range(20):
+                            output = program(x, w)
+                            stream.synchronize()
                     result.setdefault('profiled_calls_s', []).append(time.monotonic() - call_start)
                     actual = output[0] if isinstance(output, (tuple, list)) else output
                 with stage('trace_evidence'):
@@ -188,12 +189,13 @@ def cpu_routes(events):
 def train_phase(args, root, result):
     from ..improvement import fit_tool_surrogate
     with stage('compile'):
+        from ..io import iter_sample_index
         paths = read_json(args.indexes)
         if not isinstance(paths, list) or not paths or any(not isinstance(p, str) for p in paths):
             raise InputError('--indexes must name a JSON list of sample_index.json paths')
         combined = {}
         for path in paths:
-            for row in read_json(path):
+            for row in iter_sample_index(path):
                 contexts = combined.setdefault(row['key'], {})
                 for context in row['contexts']:
                     contexts[digest(context)] = context
