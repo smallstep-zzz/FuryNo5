@@ -190,3 +190,10 @@ root-cause deduplication, exact resumption and separate source/evidence scopes.
 Optimizer experiments are isolated in [Optimization Playground](optimization_playground/README.md),
 outside the installed TCLMachine package. Convert verified observations, train
 rankers and compare strategies there; results never auto-update serving.
+
+### Opt-in adaptive candidate optimization
+
+`tplmachine adaptive-optimize --spec spec.json --output new-report [--cache previous/compile-cache.json]`
+uses budget-aware paired racing and isolated reusable workers. It proposes a
+verified candidate without changing serving selection. See
+[requirements, evidence and limits](docs/ADAPTIVE_OPTIMIZATION.md).

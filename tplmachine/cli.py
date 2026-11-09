@@ -84,9 +84,17 @@ def main(argv=None):
     p.add_argument('-o','--output', required=True)
     p=sub.add_parser('diagnose',help='Evidence-triggered small bottleneck packet; no SDK required')
     p.add_argument('observation');p.add_argument('--cost');p.add_argument('--trace');p.add_argument('-o','--output',required=True)
+    p = sub.add_parser('adaptive-optimize', help='opt-in bounded candidate racing; never changes serving selection')
+    p.add_argument('--spec', required=True)
+    p.add_argument('--output', required=True)
+    p.add_argument('--cache')
     args = parser.parse_args(argv)
     exitcode = 0
     try:
+        if args.command=='adaptive-optimize':
+            from .research.adaptive_lab import run
+            result=run(read_json(args.spec),args.output,cache=read_json(args.cache) if args.cache else None)
+            print(json.dumps({'output':args.output,'statuses':[r['status'] for r in result['results']], 'runtime_promotion':False}));return 0
         if args.output:
             output = Path(args.output).resolve()
             for field in ("program", "profile", "space", "calibration", "measurements", "expected", "actual", "schedule", "mapping", "prediction", "artifact", "observation", "cost", "trace"):

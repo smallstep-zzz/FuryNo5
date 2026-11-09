@@ -5,60 +5,12 @@ part of the TCLMachine wheel, runtime, serving path, or default collection polic
 TCLMachine never imports it. Experiments may call its existing read-only helpers
 and safe SDK adapters, without registering a strategy or monkey-patching its code.
 
-## Frontier Lab: two focused experiments
+## Frontier Lab — adopted as an opt-in research path
 
-`frontier_lab.py` combines two new experimental paths, without changing the
-production selector or the running collection service:
-
-1. **Budget-aware progressive racing** (`adaptive_race.py`). Check legality first,
-   reuse an exactly matching compiled artifact, and compare promising candidates
-   with 4 → 12 → 30 paired samples. Screening decisions require at least 12 pairs.
-   Optional cost hints order work; a reserved exploration budget protects one
-   different implementation mechanism from an incorrect estimate. Fresh numerical
-   and NPU-trace gates remain mandatory. Uncertain candidates stay pending and
-   retain the verified baseline. This aims to avoid full-budget measurements for
-   every candidate; the screening interval is a heuristic, not a calibrated
-   statistical guarantee.
-2. **Candidate-local failure domains** (`fault_domains.py`). Reuse a serial isolated
-   worker across one graph's phases to retain SDK imports and resident programs.
-   A crash or deadline kills that worker, leaving the coordinator, baseline and
-   other candidates intact. Exact unsupported/numerical/CPU-route failures are
-   remembered within the session; transient failures have bounded retries and a
-   scoped circuit breaker. Close the worker after each graph to release residency.
-   Receipts are bounded JSON; immutable evidence commits reject conflicting data.
-
-The exact key binds the complete graph/input/weight contract, implementation source
-closure and SDK/device/protocol. Only legality, cost hints and compiled artifacts
-are reusable; numerical gates and timings are always fresh. Missing or modified
-local artifacts invalidate compile-cache entries. These are trusted local callbacks,
-not a sandbox for executing untrusted model code.
-
-`frontier_sdk.py` supplies a **deferred** adapter for the existing static region
-families (`residual_gated_mlp`, `attention_qkv`, `residual_layer_norm`). Its official
-baseline must compile and pass the gates; it does not silently substitute another
-baseline. It requires the managed corpus service to be drained/paused, then holds
-its manager lock and the canonical exclusive NPU lease throughout a graph race.
-Compile/loading/profiling/admission are excluded from the paired timing windows;
-windows measure synchronized complete resident calls, including host dispatch.
-
-Future manual SDK experiment (not run as part of this change):
-
-```bash
-python -m optimization_playground.frontier_sdk \
-  --family attention_qkv --shape 1 16 64 \
-  --artifacts /path/to/cache/frontier \
-  --paused-service /path/to/paused/service --output /tmp/frontier-spec.json
-python -m optimization_playground.frontier_lab \
-  --spec /tmp/frontier-spec.json --output /path/to/new/report
-# A later race may add --cache /path/to/previous/report/compile-cache.json
-```
-
-Reports include per-candidate stage receipts, pending reasons, paired ratios,
-charged optimization time and cache hits. Output is advisory with
-`runtime_promotion=false`. Only synthetic control-flow invariants have been
-checked for this addition; real SDK compatibility, speedups, hardware selection
-quality and whole-model acceptance remain deferred. No new training data or
-hardware performance claims are produced by those checks.
+The validated implementation now lives in `tplmachine.research.adaptive_race`,
+`fault_domains`, `adaptive_lab` and `adaptive_sdk`. These four Playground entry
+points remain compatibility shims. Other Playground strategies remain separate.
+See [adoption and validation](../docs/ADAPTIVE_OPTIMIZATION.md).
 
 ## Separate strategy files
 

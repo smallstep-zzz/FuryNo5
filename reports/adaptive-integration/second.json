@@ -1,0 +1,668 @@
+{
+  "schema": "playground.frontier-lab.v1",
+  "results": [
+    {
+      "schema": "optimization-playground.adaptive-race.v1",
+      "incumbent": {
+        "candidate": {
+          "id": "official",
+          "mechanism": "whole_public_graph",
+          "source": {
+            "variant": "official",
+            "closure": {
+              "adaptive_sdk.py": "eb538a6c2c99d4c4364871bad67742da18da0aea01fe8db5cf72efc2839b3d15",
+              "region_families.py": "b369af13d083ac5438e746447728e900da739781e2079a448dad7e9a19ccbee0",
+              "aten.py": "4eac01a1025f8fd8c2475473ebe90fcf1368accb5b7f161f3f1fd32981db535d",
+              "aten_kernels.py": "aa5f37e053321bf8a196fd286350ee4afd13dc89f49558d416c0fb2c199a0e9e",
+              "mlp_kernels.py": "a27e16e78503cc40dd3a823246dcbdf10a49ef17d58b9e9e97539442a251b63a",
+              "io.py": "42c941dfd89a9529d56edd009b66aed5e99158afb7e1eff1590adf67ab806774",
+              "evidence.py": "2d86c04e14e7a269e6dad79b15fd2eaff5ab981a3aba838c2e9542bdd2db61b4",
+              "region_race.py": "bb8455941ca4a10291f5a6b2b129576fc95380593e86faa84664fa083c380353",
+              "fixtures.py": "19e85a7048d3459019b7096ba17d45b285f26946d448e11ebc397736fa9b8a99",
+              "portfolio_mlp.py": "8d2657b2c923e9acefd9480604528c4a7be04c2da49175ea3430374e4c65e07e",
+              "portfolio_binding.py": "9792084c65874a9b4d2f732861490ea8876a2331fe014215864e2a8511e8dae0",
+              "l2_rules.py": "085cac72497f90f1df4a36eb786883c91e7f35e2806ea52ddc10da8c500d2d81",
+              "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f"
+            }
+          }
+        },
+        "key": "f5645e0ef92aaaa293994d64554fa0ca268af456697bc838bba9469352e7ffc8",
+        "compile": {
+          "artifact_path": "/tmp/tcl-adaptive-validation/artifacts/f5645e0ef92aaaa293994d64554fa0ca268af456697bc838bba9469352e7ffc8/58f943c6efa53ea2ce8dd3f0b9f0c71266992814ba44fc522a2281cbea13023b.runnable",
+          "artifact_sha256": "58f943c6efa53ea2ce8dd3f0b9f0c71266992814ba44fc522a2281cbea13023b",
+          "key": "f5645e0ef92aaaa293994d64554fa0ca268af456697bc838bba9469352e7ffc8",
+          "runtime_binding": "3a440832ef81047aa4aeb0e97c195091ef96afaa45f3c7272d8b789f8643531b",
+          "status": "passed",
+          "cost_s": 4.352546585956588,
+          "attempts": 1
+        },
+        "gate": {
+          "admission_wait_s": 0.001629604957997799,
+          "evidence_kind": "fresh_hardware",
+          "key": "f5645e0ef92aaaa293994d64554fa0ca268af456697bc838bba9469352e7ffc8",
+          "npu_verified": true,
+          "numerical_ok": true,
+          "status": "passed",
+          "trace": "/tmp/tcl-adaptive-validation/artifacts/f5645e0ef92aaaa293994d64554fa0ca268af456697bc838bba9469352e7ffc8/gate-1794189587990583106.json",
+          "trace_sha256": "5c3ce24c6ceafa61a65eb9e4ab7109356d931dc255a8c4b57a9fd0bb3a3961d8",
+          "cost_s": 3.0302869300357997,
+          "attempts": 1
+        }
+      },
+      "winner": {
+        "candidate": {
+          "id": "official",
+          "mechanism": "whole_public_graph",
+          "source": {
+            "variant": "official",
+            "closure": {
+              "adaptive_sdk.py": "eb538a6c2c99d4c4364871bad67742da18da0aea01fe8db5cf72efc2839b3d15",
+              "region_families.py": "b369af13d083ac5438e746447728e900da739781e2079a448dad7e9a19ccbee0",
+              "aten.py": "4eac01a1025f8fd8c2475473ebe90fcf1368accb5b7f161f3f1fd32981db535d",
+              "aten_kernels.py": "aa5f37e053321bf8a196fd286350ee4afd13dc89f49558d416c0fb2c199a0e9e",
+              "mlp_kernels.py": "a27e16e78503cc40dd3a823246dcbdf10a49ef17d58b9e9e97539442a251b63a",
+              "io.py": "42c941dfd89a9529d56edd009b66aed5e99158afb7e1eff1590adf67ab806774",
+              "evidence.py": "2d86c04e14e7a269e6dad79b15fd2eaff5ab981a3aba838c2e9542bdd2db61b4",
+              "region_race.py": "bb8455941ca4a10291f5a6b2b129576fc95380593e86faa84664fa083c380353",
+              "fixtures.py": "19e85a7048d3459019b7096ba17d45b285f26946d448e11ebc397736fa9b8a99",
+              "portfolio_mlp.py": "8d2657b2c923e9acefd9480604528c4a7be04c2da49175ea3430374e4c65e07e",
+              "portfolio_binding.py": "9792084c65874a9b4d2f732861490ea8876a2331fe014215864e2a8511e8dae0",
+              "l2_rules.py": "085cac72497f90f1df4a36eb786883c91e7f35e2806ea52ddc10da8c500d2d81",
+              "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f"
+            }
+          }
+        },
+        "key": "f5645e0ef92aaaa293994d64554fa0ca268af456697bc838bba9469352e7ffc8",
+        "compile": {
+          "artifact_path": "/tmp/tcl-adaptive-validation/artifacts/f5645e0ef92aaaa293994d64554fa0ca268af456697bc838bba9469352e7ffc8/58f943c6efa53ea2ce8dd3f0b9f0c71266992814ba44fc522a2281cbea13023b.runnable",
+          "artifact_sha256": "58f943c6efa53ea2ce8dd3f0b9f0c71266992814ba44fc522a2281cbea13023b",
+          "key": "f5645e0ef92aaaa293994d64554fa0ca268af456697bc838bba9469352e7ffc8",
+          "runtime_binding": "3a440832ef81047aa4aeb0e97c195091ef96afaa45f3c7272d8b789f8643531b",
+          "status": "passed",
+          "cost_s": 4.352546585956588,
+          "attempts": 1
+        },
+        "gate": {
+          "admission_wait_s": 0.001629604957997799,
+          "evidence_kind": "fresh_hardware",
+          "key": "f5645e0ef92aaaa293994d64554fa0ca268af456697bc838bba9469352e7ffc8",
+          "npu_verified": true,
+          "numerical_ok": true,
+          "status": "passed",
+          "trace": "/tmp/tcl-adaptive-validation/artifacts/f5645e0ef92aaaa293994d64554fa0ca268af456697bc838bba9469352e7ffc8/gate-1794189587990583106.json",
+          "trace_sha256": "5c3ce24c6ceafa61a65eb9e4ab7109356d931dc255a8c4b57a9fd0bb3a3961d8",
+          "cost_s": 3.0302869300357997,
+          "attempts": 1
+        }
+      },
+      "candidates": [
+        {
+          "candidate": {
+            "id": "decomposed",
+            "mechanism": "public_decomposition",
+            "source": {
+              "variant": "decomposed",
+              "closure": {
+                "adaptive_sdk.py": "eb538a6c2c99d4c4364871bad67742da18da0aea01fe8db5cf72efc2839b3d15",
+                "region_families.py": "b369af13d083ac5438e746447728e900da739781e2079a448dad7e9a19ccbee0",
+                "aten.py": "4eac01a1025f8fd8c2475473ebe90fcf1368accb5b7f161f3f1fd32981db535d",
+                "aten_kernels.py": "aa5f37e053321bf8a196fd286350ee4afd13dc89f49558d416c0fb2c199a0e9e",
+                "mlp_kernels.py": "a27e16e78503cc40dd3a823246dcbdf10a49ef17d58b9e9e97539442a251b63a",
+                "io.py": "42c941dfd89a9529d56edd009b66aed5e99158afb7e1eff1590adf67ab806774",
+                "evidence.py": "2d86c04e14e7a269e6dad79b15fd2eaff5ab981a3aba838c2e9542bdd2db61b4",
+                "region_race.py": "bb8455941ca4a10291f5a6b2b129576fc95380593e86faa84664fa083c380353",
+                "fixtures.py": "19e85a7048d3459019b7096ba17d45b285f26946d448e11ebc397736fa9b8a99",
+                "portfolio_mlp.py": "8d2657b2c923e9acefd9480604528c4a7be04c2da49175ea3430374e4c65e07e",
+                "portfolio_binding.py": "9792084c65874a9b4d2f732861490ea8876a2331fe014215864e2a8511e8dae0",
+                "l2_rules.py": "085cac72497f90f1df4a36eb786883c91e7f35e2806ea52ddc10da8c500d2d81",
+                "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f"
+              }
+            }
+          },
+          "key": "255c691b9baa5983ac749a053c412515f06dc1545577c0e995f89d24fae98253",
+          "status": "pending",
+          "reason": "insufficient_or_uncertain_pairs",
+          "stages": {
+            "legality": {
+              "kind": "unsupported",
+              "status": "passed",
+              "cost_s": 0.07709053112193942,
+              "attempts": 1,
+              "charged_s": 0,
+              "cache_hit": true
+            },
+            "estimate": {
+              "reason": "no exact cost hint",
+              "status": "pending",
+              "cost_s": 0.09608247503638268,
+              "attempts": 1,
+              "charged_s": 0.09614105708897114
+            },
+            "compile": {
+              "artifact_path": "/tmp/tcl-adaptive-validation/artifacts/255c691b9baa5983ac749a053c412515f06dc1545577c0e995f89d24fae98253/58f943c6efa53ea2ce8dd3f0b9f0c71266992814ba44fc522a2281cbea13023b.runnable",
+              "artifact_sha256": "58f943c6efa53ea2ce8dd3f0b9f0c71266992814ba44fc522a2281cbea13023b",
+              "key": "255c691b9baa5983ac749a053c412515f06dc1545577c0e995f89d24fae98253",
+              "runtime_binding": "3a440832ef81047aa4aeb0e97c195091ef96afaa45f3c7272d8b789f8643531b",
+              "status": "passed",
+              "cost_s": 0.9453109998721629,
+              "attempts": 1,
+              "charged_s": 0,
+              "cache_hit": true
+            },
+            "gate": {
+              "admission_wait_s": 0.001629604957997799,
+              "evidence_kind": "fresh_hardware",
+              "key": "255c691b9baa5983ac749a053c412515f06dc1545577c0e995f89d24fae98253",
+              "npu_verified": true,
+              "numerical_ok": true,
+              "status": "passed",
+              "trace": "/tmp/tcl-adaptive-validation/artifacts/255c691b9baa5983ac749a053c412515f06dc1545577c0e995f89d24fae98253/gate-1794189588695926254.json",
+              "trace_sha256": "e9257f8ab3792cb9eaa05270a8929a74fe7d9e1ce937751a5675b754e4df39bf",
+              "cost_s": 0.10630370210856199,
+              "attempts": 1,
+              "charged_s": 0.10636669211089611
+            },
+            "measure": {
+              "evidence_kind": "fresh_hardware",
+              "incumbent_key": "f5645e0ef92aaaa293994d64554fa0ca268af456697bc838bba9469352e7ffc8",
+              "key": "255c691b9baa5983ac749a053c412515f06dc1545577c0e995f89d24fae98253",
+              "paired_ns": [
+                [
+                  82023.125,
+                  180810.25
+                ],
+                [
+                  82234.375,
+                  82398.75
+                ],
+                [
+                  82211.875,
+                  80724.9375
+                ],
+                [
+                  83112.5,
+                  82986.3125
+                ],
+                [
+                  84936.25,
+                  95120.875
+                ],
+                [
+                  92195.1875,
+                  91237.625
+                ],
+                [
+                  275976.75,
+                  82814.375
+                ],
+                [
+                  81876.875,
+                  80756.25
+                ],
+                [
+                  82463.75,
+                  81166.25
+                ],
+                [
+                  82446.875,
+                  82569.375
+                ],
+                [
+                  82379.375,
+                  83140.6875
+                ],
+                [
+                  81586.875,
+                  80398.6875
+                ],
+                [
+                  83187.5,
+                  82343.0625
+                ],
+                [
+                  82473.8125,
+                  81448.6875
+                ],
+                [
+                  81815.0,
+                  82401.3125
+                ],
+                [
+                  82960.0,
+                  82255.0
+                ],
+                [
+                  80868.125,
+                  81772.5
+                ],
+                [
+                  92907.0625,
+                  82366.875
+                ]
+              ],
+              "status": "passed",
+              "timing_scope": "resident complete calls; no compile/load/profile/admission included",
+              "cost_s": 0.14446629397571087,
+              "attempts": 1,
+              "charged_s": 0.1445455241482705
+            }
+          },
+          "paired_ns": [
+            [
+              81451.875,
+              81343.75
+            ],
+            [
+              84801.9375,
+              83494.375
+            ],
+            [
+              82435.0,
+              82100.625
+            ],
+            [
+              82856.25,
+              81568.125
+            ],
+            [
+              81450.0,
+              82026.25
+            ],
+            [
+              81763.75,
+              82693.125
+            ],
+            [
+              81223.125,
+              81001.875
+            ],
+            [
+              91244.5625,
+              79868.0625
+            ],
+            [
+              84598.75,
+              82960.6875
+            ],
+            [
+              81562.5,
+              80714.3125
+            ],
+            [
+              80602.5,
+              83337.5
+            ],
+            [
+              81466.875,
+              79626.875
+            ],
+            [
+              82023.125,
+              180810.25
+            ],
+            [
+              82234.375,
+              82398.75
+            ],
+            [
+              82211.875,
+              80724.9375
+            ],
+            [
+              83112.5,
+              82986.3125
+            ],
+            [
+              84936.25,
+              95120.875
+            ],
+            [
+              92195.1875,
+              91237.625
+            ],
+            [
+              275976.75,
+              82814.375
+            ],
+            [
+              81876.875,
+              80756.25
+            ],
+            [
+              82463.75,
+              81166.25
+            ],
+            [
+              82446.875,
+              82569.375
+            ],
+            [
+              82379.375,
+              83140.6875
+            ],
+            [
+              81586.875,
+              80398.6875
+            ],
+            [
+              83187.5,
+              82343.0625
+            ],
+            [
+              82473.8125,
+              81448.6875
+            ],
+            [
+              81815.0,
+              82401.3125
+            ],
+            [
+              82960.0,
+              82255.0
+            ],
+            [
+              80868.125,
+              81772.5
+            ],
+            [
+              92907.0625,
+              82366.875
+            ]
+          ],
+          "requested_pairs": 18,
+          "lower_ratio_heuristic": 0.8031528049434157,
+          "upper_ratio_heuristic": 1.1907909829518917
+        },
+        {
+          "candidate": {
+            "id": "tcl",
+            "mechanism": "existing_tcl",
+            "source": {
+              "variant": "tcl",
+              "closure": {
+                "adaptive_sdk.py": "eb538a6c2c99d4c4364871bad67742da18da0aea01fe8db5cf72efc2839b3d15",
+                "region_families.py": "b369af13d083ac5438e746447728e900da739781e2079a448dad7e9a19ccbee0",
+                "aten.py": "4eac01a1025f8fd8c2475473ebe90fcf1368accb5b7f161f3f1fd32981db535d",
+                "aten_kernels.py": "aa5f37e053321bf8a196fd286350ee4afd13dc89f49558d416c0fb2c199a0e9e",
+                "mlp_kernels.py": "a27e16e78503cc40dd3a823246dcbdf10a49ef17d58b9e9e97539442a251b63a",
+                "io.py": "42c941dfd89a9529d56edd009b66aed5e99158afb7e1eff1590adf67ab806774",
+                "evidence.py": "2d86c04e14e7a269e6dad79b15fd2eaff5ab981a3aba838c2e9542bdd2db61b4",
+                "region_race.py": "bb8455941ca4a10291f5a6b2b129576fc95380593e86faa84664fa083c380353",
+                "fixtures.py": "19e85a7048d3459019b7096ba17d45b285f26946d448e11ebc397736fa9b8a99",
+                "portfolio_mlp.py": "8d2657b2c923e9acefd9480604528c4a7be04c2da49175ea3430374e4c65e07e",
+                "portfolio_binding.py": "9792084c65874a9b4d2f732861490ea8876a2331fe014215864e2a8511e8dae0",
+                "l2_rules.py": "085cac72497f90f1df4a36eb786883c91e7f35e2806ea52ddc10da8c500d2d81",
+                "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f"
+              }
+            }
+          },
+          "key": "a0fc7abea5cadf612555c4e9b580ba1b7588969c87087fcd8e7e0930f4fb7d3b",
+          "status": "pending",
+          "reason": "insufficient_or_uncertain_pairs",
+          "stages": {
+            "legality": {
+              "kind": "unsupported",
+              "status": "passed",
+              "cost_s": 0.0677480788435787,
+              "attempts": 1,
+              "charged_s": 0,
+              "cache_hit": true
+            },
+            "estimate": {
+              "reason": "no exact cost hint",
+              "status": "pending",
+              "cost_s": 0.09046680992469192,
+              "attempts": 1,
+              "charged_s": 0.09052872098982334
+            },
+            "compile": {
+              "artifact_path": "/tmp/tcl-adaptive-validation/artifacts/a0fc7abea5cadf612555c4e9b580ba1b7588969c87087fcd8e7e0930f4fb7d3b/58f943c6efa53ea2ce8dd3f0b9f0c71266992814ba44fc522a2281cbea13023b.runnable",
+              "artifact_sha256": "58f943c6efa53ea2ce8dd3f0b9f0c71266992814ba44fc522a2281cbea13023b",
+              "key": "a0fc7abea5cadf612555c4e9b580ba1b7588969c87087fcd8e7e0930f4fb7d3b",
+              "runtime_binding": "3a440832ef81047aa4aeb0e97c195091ef96afaa45f3c7272d8b789f8643531b",
+              "status": "passed",
+              "cost_s": 0.9423795030452311,
+              "attempts": 1,
+              "charged_s": 0,
+              "cache_hit": true
+            },
+            "gate": {
+              "admission_wait_s": 0.001629604957997799,
+              "evidence_kind": "fresh_hardware",
+              "key": "a0fc7abea5cadf612555c4e9b580ba1b7588969c87087fcd8e7e0930f4fb7d3b",
+              "npu_verified": true,
+              "numerical_ok": true,
+              "status": "passed",
+              "trace": "/tmp/tcl-adaptive-validation/artifacts/a0fc7abea5cadf612555c4e9b580ba1b7588969c87087fcd8e7e0930f4fb7d3b/gate-1794189588270729699.json",
+              "trace_sha256": "d4413ee157d89cadadfc7beda3da1dd1a318cc0f70b59de06d6c9efa8c312a0a",
+              "cost_s": 0.09237011894583702,
+              "attempts": 1,
+              "charged_s": 0.09242954989895225
+            },
+            "measure": {
+              "evidence_kind": "fresh_hardware",
+              "incumbent_key": "f5645e0ef92aaaa293994d64554fa0ca268af456697bc838bba9469352e7ffc8",
+              "key": "a0fc7abea5cadf612555c4e9b580ba1b7588969c87087fcd8e7e0930f4fb7d3b",
+              "paired_ns": [
+                [
+                  83266.875,
+                  82528.125
+                ],
+                [
+                  83012.5,
+                  83048.1875
+                ],
+                [
+                  87027.5625,
+                  86896.3125
+                ],
+                [
+                  78166.25,
+                  78509.9375
+                ],
+                [
+                  78364.9375,
+                  77378.0625
+                ],
+                [
+                  76181.75,
+                  77500.5625
+                ],
+                [
+                  76615.5625,
+                  75466.125
+                ],
+                [
+                  75989.9375,
+                  77485.5625
+                ],
+                [
+                  75364.25,
+                  76517.4375
+                ],
+                [
+                  77719.3125,
+                  73496.75
+                ],
+                [
+                  75255.5,
+                  76821.1875
+                ],
+                [
+                  76256.125,
+                  77427.4375
+                ],
+                [
+                  76909.25,
+                  76835.5625
+                ],
+                [
+                  77266.125,
+                  75460.5625
+                ],
+                [
+                  76599.3125,
+                  77300.5625
+                ],
+                [
+                  77379.3125,
+                  77142.4375
+                ],
+                [
+                  77534.9375,
+                  75476.8125
+                ],
+                [
+                  76253.6875,
+                  78384.3125
+                ]
+              ],
+              "status": "passed",
+              "timing_scope": "resident complete calls; no compile/load/profile/admission included",
+              "cost_s": 0.1188562922179699,
+              "attempts": 1,
+              "charged_s": 0.11893481411971152
+            }
+          },
+          "paired_ns": [
+            [
+              84818.1875,
+              81394.375
+            ],
+            [
+              80004.9375,
+              79850.5625
+            ],
+            [
+              78774.9375,
+              79879.3125
+            ],
+            [
+              79927.4375,
+              80695.625
+            ],
+            [
+              80423.75,
+              80265.5625
+            ],
+            [
+              79666.8125,
+              80373.125
+            ],
+            [
+              80861.875,
+              85252.5625
+            ],
+            [
+              88547.5625,
+              84907.5625
+            ],
+            [
+              83366.3125,
+              85160.0625
+            ],
+            [
+              80762.5,
+              95012.6875
+            ],
+            [
+              83870.6875,
+              84204.375
+            ],
+            [
+              83101.25,
+              83375.625
+            ],
+            [
+              83266.875,
+              82528.125
+            ],
+            [
+              83012.5,
+              83048.1875
+            ],
+            [
+              87027.5625,
+              86896.3125
+            ],
+            [
+              78166.25,
+              78509.9375
+            ],
+            [
+              78364.9375,
+              77378.0625
+            ],
+            [
+              76181.75,
+              77500.5625
+            ],
+            [
+              76615.5625,
+              75466.125
+            ],
+            [
+              75989.9375,
+              77485.5625
+            ],
+            [
+              75364.25,
+              76517.4375
+            ],
+            [
+              77719.3125,
+              73496.75
+            ],
+            [
+              75255.5,
+              76821.1875
+            ],
+            [
+              76256.125,
+              77427.4375
+            ],
+            [
+              76909.25,
+              76835.5625
+            ],
+            [
+              77266.125,
+              75460.5625
+            ],
+            [
+              76599.3125,
+              77300.5625
+            ],
+            [
+              77379.3125,
+              77142.4375
+            ],
+            [
+              77534.9375,
+              75476.8125
+            ],
+            [
+              76253.6875,
+              78384.3125
+            ]
+          ],
+          "requested_pairs": 18,
+          "lower_ratio_heuristic": 0.9788086295289299,
+          "upper_ratio_heuristic": 1.0332725685973916
+        }
+      ],
+      "spent_s": 1.0719897202216089,
+      "budget_s": 86.96963039785624,
+      "cache_hits": 4,
+      "runtime_promotion": false,
+      "screen_scope": "heuristic advisory screen; no calibrated confidence guarantee",
+      "status": "proposal",
+      "baseline_prepare_s": 3.0303682710509747,
+      "graph_id": "attention_qkv"
+    }
+  ],
+  "invalidated_compile_keys": [],
+  "runtime_promotion": false,
+  "production_integration": false,
+  "scope": "experimental candidate recommendations; no full-model speedup or calibrated-confidence claim"
+}
