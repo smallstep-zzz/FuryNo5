@@ -24,7 +24,7 @@ starts from the original model; standalone artifact reload is not claimed.
 
 Initial Server25 examples and measurements were maintained under
 `/root/TCLMachine_test`, with source in `src/`, `example_minilm.py`, `run_model.py`,
-`run_suite.py`, `report.py`, and retained per-trial results. MiniLM FP32 batch1
+`report.py`, and retained per-trial results. MiniLM FP32 batch1
 sequence16 passed CPU-oracle, alternate input, ten repeats and official Task trace
 checks. Other tested models have explicit first compiler errors; this API does not
 promise universal model support. Tests serialize NPU work; callers must coordinate
