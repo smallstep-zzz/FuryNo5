@@ -1,0 +1,62 @@
+{
+  "phase": "whole_model_numeric",
+  "packed_mlp": true,
+  "quality": [
+    {
+      "max_abs": 0.15625,
+      "nrmse": 0.013284148811064952,
+      "cosine": 0.999930004301361,
+      "same_top1": true
+    },
+    {
+      "max_abs": 0.15625,
+      "nrmse": 0.009714681289995442,
+      "cosine": 0.9999600623129623,
+      "same_top1": true
+    },
+    {
+      "max_abs": 0.5625,
+      "nrmse": 0.027940150960918717,
+      "cosine": 0.9997163659910488,
+      "same_top1": true
+    },
+    {
+      "max_abs": 0.40625,
+      "nrmse": 0.017057794253862425,
+      "cosine": 0.9998552143417299,
+      "same_top1": true
+    },
+    {
+      "max_abs": 0.125,
+      "nrmse": 0.011502050240211923,
+      "cosine": 0.9999338492432824,
+      "same_top1": true
+    },
+    {
+      "max_abs": 0.5439453125,
+      "nrmse": 0.033158760507832265,
+      "cosine": 0.9994567860731692,
+      "same_top1": true
+    },
+    {
+      "max_abs": 0.5,
+      "nrmse": 0.025052413972770235,
+      "cosine": 0.9997016486892297,
+      "same_top1": true
+    },
+    {
+      "max_abs": 0.25,
+      "nrmse": 0.018851510683912918,
+      "cosine": 0.9998222998264686,
+      "same_top1": true
+    },
+    {
+      "max_abs": 0.375,
+      "nrmse": 0.020128710638136173,
+      "cosine": 0.9998005741001545,
+      "same_top1": true
+    }
+  ],
+  "first_answer": "4",
+  "runtime_adoption": false
+}

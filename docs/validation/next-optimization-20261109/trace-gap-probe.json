@@ -1,0 +1,86 @@
+{
+  "first": {
+    "counts": {
+      "graphs_seen": 3,
+      "compile_instances_seen": 3,
+      "npu_trace_confirmed_graphs": 3,
+      "npu_trace_confirmed_compile_instances": 3,
+      "cpu_confirmed_model_graphs": 0,
+      "unknown_graphs": 0,
+      "compile_failed_graphs": 0,
+      "execution_failed_graphs": 0,
+      "partial_npu_execution_failures": 0,
+      "cpu_aten_ops": 2434
+    },
+    "graphs": [
+      {
+        "component": "embedding",
+        "verdict": "npu_confirmed_by_runtime_trace",
+        "original_operators": [
+          "call_function:torch.nn.functional.embedding"
+        ]
+      },
+      {
+        "component": "text_rope",
+        "verdict": "npu_confirmed_by_runtime_trace",
+        "original_operators": [
+          "call_function:_operator.mul",
+          "call_function:torch._VariableFunctionsClass.cat",
+          "call_method:bfloat16",
+          "call_method:cos",
+          "call_method:reshape",
+          "call_method:sin"
+        ]
+      },
+      {
+        "component": "linear",
+        "verdict": "npu_confirmed_by_runtime_trace",
+        "original_operators": [
+          "call_function:torch._C._nn.linear"
+        ]
+      }
+    ]
+  },
+  "warm": {
+    "counts": {
+      "graphs_seen": 3,
+      "compile_instances_seen": 3,
+      "npu_trace_confirmed_graphs": 3,
+      "npu_trace_confirmed_compile_instances": 3,
+      "cpu_confirmed_model_graphs": 0,
+      "unknown_graphs": 0,
+      "compile_failed_graphs": 0,
+      "execution_failed_graphs": 0,
+      "partial_npu_execution_failures": 0,
+      "cpu_aten_ops": 712
+    },
+    "graphs": [
+      {
+        "component": "embedding",
+        "verdict": "npu_confirmed_by_runtime_trace",
+        "original_operators": [
+          "call_function:torch.nn.functional.embedding"
+        ]
+      },
+      {
+        "component": "text_rope",
+        "verdict": "npu_confirmed_by_runtime_trace",
+        "original_operators": [
+          "call_function:_operator.mul",
+          "call_function:torch._VariableFunctionsClass.cat",
+          "call_method:bfloat16",
+          "call_method:cos",
+          "call_method:reshape",
+          "call_method:sin"
+        ]
+      },
+      {
+        "component": "linear",
+        "verdict": "npu_confirmed_by_runtime_trace",
+        "original_operators": [
+          "call_function:torch._C._nn.linear"
+        ]
+      }
+    ]
+  }
+}

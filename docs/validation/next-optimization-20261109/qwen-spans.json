@@ -1,0 +1,159 @@
+{
+  "load_s": 14.472414172021672,
+  "first_execution_s": 137.65016922703944,
+  "rows": [
+    {
+      "flag": "0",
+      "round": 0,
+      "prefill_s": 3.2533083900343627,
+      "decode_s": 1.0065487751271576,
+      "decode_steps": 8,
+      "wall_s": 4.260321894893423,
+      "process_cpu_s": 17.669178504,
+      "bitexact": true,
+      "first_answer": "4"
+    },
+    {
+      "flag": "1",
+      "round": 1,
+      "prefill_s": 2.6810884771402925,
+      "decode_s": 0.8692003560718149,
+      "decode_steps": 8,
+      "wall_s": 3.550852847052738,
+      "process_cpu_s": 14.821492332000048,
+      "bitexact": true,
+      "first_answer": "4"
+    },
+    {
+      "flag": "1",
+      "round": 2,
+      "prefill_s": 2.7144999499432743,
+      "decode_s": 0.8429572021123022,
+      "decode_steps": 8,
+      "wall_s": 3.557968823937699,
+      "process_cpu_s": 14.849897714999997,
+      "bitexact": true,
+      "first_answer": "4"
+    },
+    {
+      "flag": "0",
+      "round": 3,
+      "prefill_s": 3.219765059882775,
+      "decode_s": 0.9982732699718326,
+      "decode_steps": 8,
+      "wall_s": 4.218469200888649,
+      "process_cpu_s": 17.44641204000004,
+      "bitexact": true,
+      "first_answer": "4"
+    },
+    {
+      "flag": "1",
+      "round": 4,
+      "prefill_s": 2.71611333405599,
+      "decode_s": 0.8398346090689301,
+      "decode_steps": 8,
+      "wall_s": 3.5563751130830497,
+      "process_cpu_s": 14.813203778000002,
+      "bitexact": true,
+      "first_answer": "4"
+    },
+    {
+      "flag": "0",
+      "round": 5,
+      "prefill_s": 3.170601206831634,
+      "decode_s": 1.0377884118352085,
+      "decode_steps": 8,
+      "wall_s": 4.208813718985766,
+      "process_cpu_s": 17.44035374100008,
+      "bitexact": true,
+      "first_answer": "4"
+    },
+    {
+      "flag": "0",
+      "round": 6,
+      "prefill_s": 3.2554353640880436,
+      "decode_s": 1.0104325949214399,
+      "decode_steps": 8,
+      "wall_s": 4.2664331421256065,
+      "process_cpu_s": 17.719290695999916,
+      "bitexact": true,
+      "first_answer": "4"
+    },
+    {
+      "flag": "1",
+      "round": 7,
+      "prefill_s": 2.8655502849724144,
+      "decode_s": 0.8442373608704656,
+      "decode_steps": 8,
+      "wall_s": 3.7103441590443254,
+      "process_cpu_s": 15.449297494999996,
+      "bitexact": true,
+      "first_answer": "4"
+    }
+  ],
+  "means": {
+    "0": {
+      "prefill_s": 3.224777505209204,
+      "decode_s": 1.0132607629639097,
+      "wall_s": 4.238509489223361
+    },
+    "1": {
+      "prefill_s": 2.744313011527993,
+      "decode_s": 0.8490573820308782,
+      "wall_s": 3.593885235779453
+    }
+  },
+  "request_speedup": 1.1793669555795094,
+  "npu_audit_counts": {
+    "graphs_seen": 509,
+    "compile_instances_seen": 509,
+    "npu_trace_confirmed_graphs": 507,
+    "npu_trace_confirmed_compile_instances": 507,
+    "cpu_confirmed_model_graphs": 0,
+    "unknown_graphs": 2,
+    "compile_failed_graphs": 0,
+    "execution_failed_graphs": 0,
+    "partial_npu_execution_failures": 0,
+    "cpu_aten_ops": 6310
+  },
+  "first_failure_point": {
+    "component": "embedding",
+    "graph_id": "789e67eaf80b3a16",
+    "verdict": "unknown_execution_returned_without_correlated_npu_trace",
+    "last_phase": "repeat_execution_completed",
+    "execution_error": null,
+    "operators": [
+      "call_function:torch.nn.functional.embedding"
+    ],
+    "inputs": [
+      {
+        "shape": [
+          248320,
+          4096
+        ],
+        "dtype": "torch.bfloat16",
+        "device": "furiosa:0",
+        "stride": [
+          4096,
+          1
+        ],
+        "layout": "torch.strided"
+      },
+      {
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.int32",
+        "device": "furiosa:0",
+        "stride": [
+          1,
+          1
+        ],
+        "layout": "torch.strided"
+      }
+    ]
+  },
+  "runtime_adoption": false,
+  "note": "No automatic promotion; compare paired variance and trace gaps. Fixed 8-step decode does not stop at EOS."
+}

@@ -1,0 +1,100 @@
+{
+  "packed_mlp": false,
+  "load_s": 15.753494329052046,
+  "first_execution_s": 149.49724291614257,
+  "rows": [
+    {
+      "flag": "1",
+      "round": 0,
+      "prefill_s": 2.8055423670448363,
+      "decode_s": 0.87787667196244,
+      "decode_steps": 8,
+      "wall_s": 3.692917726933956,
+      "process_cpu_s": 15.400124199999937,
+      "bitexact": true,
+      "first_answer": "4"
+    },
+    {
+      "flag": "1",
+      "round": 1,
+      "prefill_s": 2.785841743927449,
+      "decode_s": 0.8851414509117603,
+      "decode_steps": 8,
+      "wall_s": 3.671426073880866,
+      "process_cpu_s": 15.31375449899997,
+      "bitexact": true,
+      "first_answer": "4"
+    },
+    {
+      "flag": "1",
+      "round": 2,
+      "prefill_s": 2.722217420116067,
+      "decode_s": 0.8637255132198334,
+      "decode_steps": 8,
+      "wall_s": 3.5864116221200675,
+      "process_cpu_s": 14.987664987000016,
+      "bitexact": true,
+      "first_answer": "4"
+    }
+  ],
+  "means": {
+    "1": {
+      "prefill_s": 2.771200510362784,
+      "decode_s": 0.8755812120313445,
+      "wall_s": 3.6502518076449633
+    }
+  },
+  "request_speedup": null,
+  "npu_audit_counts": {
+    "graphs_seen": 509,
+    "compile_instances_seen": 509,
+    "npu_trace_confirmed_graphs": 507,
+    "npu_trace_confirmed_compile_instances": 507,
+    "cpu_confirmed_model_graphs": 0,
+    "unknown_graphs": 2,
+    "compile_failed_graphs": 0,
+    "execution_failed_graphs": 0,
+    "partial_npu_execution_failures": 0,
+    "cpu_aten_ops": 6310
+  },
+  "first_failure_point": {
+    "component": "embedding",
+    "graph_id": "789e67eaf80b3a16",
+    "verdict": "unknown_execution_returned_without_correlated_npu_trace",
+    "last_phase": "repeat_execution_completed",
+    "execution_error": null,
+    "operators": [
+      "call_function:torch.nn.functional.embedding"
+    ],
+    "inputs": [
+      {
+        "shape": [
+          248320,
+          4096
+        ],
+        "dtype": "torch.bfloat16",
+        "device": "furiosa:0",
+        "stride": [
+          4096,
+          1
+        ],
+        "layout": "torch.strided"
+      },
+      {
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.int32",
+        "device": "furiosa:0",
+        "stride": [
+          1,
+          1
+        ],
+        "layout": "torch.strided"
+      }
+    ]
+  },
+  "runtime_adoption": false,
+  "note": "No automatic promotion; compare paired variance and trace gaps. Fixed 8-step decode does not stop at EOS."
+}
