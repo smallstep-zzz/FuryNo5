@@ -1,0 +1,1 @@
+{"optimizer": "adaptive", "selected": "official", "binding": {"status": "passed", "returncode": 0, "result": "/root/TPLMachine/reports/adaptive-hook-20261109/runs/878b869ba4eebacf8a554acc6c01b486c99488f3c680a9dcd9de710358e9d87e/1794192303798917538/runtime-validation/result.json"}, "fallback": false}

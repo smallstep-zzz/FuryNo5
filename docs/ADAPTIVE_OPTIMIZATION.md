@@ -49,3 +49,40 @@ they are temporary and not copied into the source repository.
 Whole-model performance, more shapes and automatic runtime promotion remain
 unvalidated. Explicit research adoption allows this path to be exercised now
 without assuming the heuristic is a universal replacement for fixed-budget runs.
+
+## Librarian qualification and automatic use
+
+`hf-librarian optimization-check PLAN --source TCLMACHINE_SOURCE --output NEW_ROOT`
+requests a wave-boundary pause and starts a detached supervisor. It waits on the
+manager lock and process-completion events; no LLM polling or paid calls occur.
+Existing model config snapshots supply real admitted layer sizes, not downloaded
+weights or claims of full-model inference. Families are interleaved so attention
+cases cannot hide MLP/normalization failures. Fixed-budget, cold adaptive, cached
+adaptive, selected-artifact export, and a fresh bound-runtime check run serially.
+
+An exact shape requires fresh gates, selected-runtime validation, and selected
+implementations within 3% of the fixed reference's best recorded mean. Benefits
+are judged by the declared objective: optimization turnaround (at least 20%
+reduction), failure containment (verified crash/timeout/orphan isolation, allowing
+up to 10% preparation-time cost), or separately verified new inference gain.
+Meeting any intended objective permits consideration; every metric need not improve.
+A small slowdown can therefore be accepted for proven safety, without trading away
+numerical or NPU evidence. The limits are explicit conservative defaults, not
+universal user-independent definitions of negligible cost. These small-run filters are operational screening rules, not
+formal statistical proof. Qualification binds source and device/SDK/protocol;
+changed shapes or SDK/source automatically use the existing comparison path.
+
+The librarian's normal after-wave portfolio hook reads `adaptive-qualification.json`
+under its portfolio root automatically. No separate user optimization call is
+needed for qualified cases. Unsupported/unqualified cases use the existing path;
+an adaptive incident is recorded and falls back locally. The existing selected
+artifact/binding interface is shared by both optimizers. No tuning runs in forward.
+The qualification job leaves the corpus paused for review, then the normal
+`continuous resume PLAN` reuses attempted contracts. No HF cache was removed:
+this qualification consumes already prepared small configuration snapshots.
+
+The validation also rechecks the existing two-block joint/split Torch/TCL race.
+Other offline Playground rankers (ridge/RBF/nearest/hybrid/e-graph/opening league)
+remain separate unless a fresh executable adapter and hardware benefit are
+available. Offline scores alone cannot activate them. Existing boundary-fusion
+integration is preserved; no duplicate optimizer or replacement TCL is introduced.

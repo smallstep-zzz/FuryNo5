@@ -50,9 +50,19 @@ def _session(payload):
     from tplmachine.research.region_race import fixture
     from tplmachine.research.fixtures import tensor_digest
     from tplmachine.region_families import contract
-    service=Path(payload['options']['paused_service_root']);finished=read_json(service/'finished.json');state=read_json(service/'state.json')
-    if finished.get('status')!='paused' or state.get('active'):raise BlockingIOError('managed corpus must be drained and paused')
-    manager=(service/'manager.lock').open('a')
+    service=Path(payload['options']['paused_service_root']);state=read_json(service/'state.json')
+    wave=payload['options'].get('drained_wave')
+    if wave:
+        # Only the synchronous librarian after-wave hook supplies this boundary.
+        wave=Path(wave).resolve()
+        if wave.parent!=service.resolve()/'waves' or not (wave/'summary.json').is_file() or not (wave/'job/result.json').is_file() or state.get('active'):
+            raise BlockingIOError('after-wave boundary is not drained')
+        lock_name='comparison.lock'
+    else:
+        finished=read_json(service/'finished.json')
+        if finished.get('status')!='paused' or state.get('active'):raise BlockingIOError('managed corpus must be drained and paused')
+        lock_name='manager.lock'
+    manager=(service/lock_name).open('a')
     try:
         fcntl.flock(manager,fcntl.LOCK_EX|fcntl.LOCK_NB)
         lease=npu_lease();admission=lease.__enter__()
@@ -133,6 +143,7 @@ def evaluate(payload):
         if cpu:return {'status':'failed','kind':'cpu_route','key':key,'root_cause':'model CPU route observed'}
         if cov['unknown_graphs']:return {'status':'failed','kind':'trace','key':key,'root_cause':'official NPU trace unavailable'}
         return {'status':'passed','numerical_ok':True,'npu_verified':True,'evidence_kind':'fresh_hardware','key':key,
+                'numerical':numeric,'signal':signal,'coverage':cov,'cpu_routes':cpu,
                 'trace':str(trace),'trace_sha256':file_digest(trace),'admission_wait_s':session['admission_wait_s']}
     if stage=='measure':
         import torch
@@ -159,3 +170,38 @@ def main():
     if Path(a.output).exists():raise FileExistsError(a.output)
     write_json(a.output,spec)
 if __name__=='__main__':main()
+
+
+def run_region(family,shape,output,service,cache_root,drained_wave=None):
+    """Publish a fresh winner in the existing portfolio-binding contract."""
+    import shutil
+    from .adaptive_lab import run
+    root=Path(output);cache_root=Path(cache_root);cache_root.mkdir(parents=True,exist_ok=True)
+    spec=make_spec(family,shape,cache_root/'artifacts',service,budget_s=120)
+    if drained_wave:spec['graphs'][0]['options']['drained_wave']=str(drained_wave)
+    cache_path=cache_root/(digest(spec['graphs'][0]['context'])+'.json')
+    result=run(spec,root/'race',cache=read_json(cache_path) if cache_path.exists() else None)
+    write_json(cache_path,read_json(root/'race/compile-cache.json'))
+    r=result['results'][0];winner=r.get('winner')
+    if not winner:raise RuntimeError('adaptive baseline unverified: '+str(r.get('reason')))
+    chosen=winner['candidate']['id'];gate=winner['gate'];compiled=winner['compile'];source=_compiled(compiled)
+    shutil.copyfile(source,root/(chosen+'.runnable'))
+    c=spec['graphs'][0]['context']['contract']
+    receipt={'schema':'tclmachine.region-race.v1','status':'passed','family':family,'shape':list(shape),'eps':c['eps'],
+             'selected':chosen,'baseline':'official','environment':spec['graphs'][0]['context']['environment'],
+             'proofs':{chosen:{'numerical':gate['numerical'],'signal':gate['signal'],'stages':[{'coverage':gate['coverage'],'cpu_routes':gate['cpu_routes']}] }},
+             'artifacts':{chosen:chosen+'.runnable'},'runtime_input_specs':c['inputs'],'fixture_sha256':c['fixture_sha256'],
+             'contract':c,'runtime_promotion':False,'full_model_validation':'not_run','optimizer':'adaptive',
+             'adaptive_receipt':str(root/'race/result.json')}
+    write_json(root/'result.json',receipt);return receipt
+
+
+def qualified(path,family,shape):
+    """Qualification is exact shape/source/environment scoped, never a global switch."""
+    from .portfolio_binding import observed_environment
+    try:
+        report=read_json(path)
+        return any(c.get('status')=='adopt' and c['family']==family and c['shape']==list(shape)
+                   and c['source']==source_identity('official') and c['environment']==observed_environment('frontier-paired-v1')
+                   for c in report['cases'])
+    except (OSError,ValueError,KeyError,TypeError):return False

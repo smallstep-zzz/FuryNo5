@@ -32,7 +32,7 @@ def enqueue(root,shape,origin,*,family='closed_two_block_gated_mlp',_environment
            'comparison_protocol':['research/portfolio_mlp.py','research/portfolio_binding.py','research/selected_runtime.py']}
     if family!='closed_two_block_gated_mlp':
         files={name:['region_families.py']+(['aten_kernels.py'] if family=='attention_qkv' and name=='tcl' else ['mlp_kernels.py'] if name=='tcl' else []) for name in FAMILIES[family]}
-        files['comparison_protocol']=['research/region_race.py','research/portfolio_binding.py','research/selected_runtime.py']
+        files['comparison_protocol']=['research/region_race.py','research/portfolio_binding.py','research/selected_runtime.py','research/adaptive_sdk.py','research/adaptive_race.py','research/fault_domains.py']
     compiler=digest(task['environment'])
     registered=Registry(Path(root)/'implementations.json').entries()
     class Entries:
@@ -167,7 +167,20 @@ def main():
             if task['family']=='closed_two_block_gated_mlp':r=measure(tuple(task['shape']),a.output)
             else:
                 from .region_race import run
-                r=run(task['family'],task['shape'],a.output,isolated=os.environ.get('TCL_PORTFOLIO_ISOLATED')=='1')
+                from .adaptive_sdk import qualified,run_region
+                qualification=os.environ.get('TCL_ADAPTIVE_QUALIFICATION')
+                if qualification and qualified(qualification,task['family'],task['shape']):
+                    try:
+                        r=run_region(task['family'],task['shape'],a.output,os.environ['TCL_ADAPTIVE_SERVICE_ROOT'],Path(a.root or Path(a.output).parents[3])/'adaptive-cache',os.environ.get('TCL_ADAPTIVE_WAVE'))
+                    except Exception as exc:
+                        # Preserve the local incident; legacy comparison remains usable.
+                        write_json(Path(a.output)/'adaptive-fallback.json',{'error':str(exc)[:800]})
+                        r=run(task['family'],task['shape'],Path(a.output)/'fixed-fallback',isolated=os.environ.get('TCL_PORTFOLIO_ISOLATED')=='1')
+                        # Downstream consumers use the actual immutable result directory.
+                        import shutil
+                        for path in (Path(a.output)/'fixed-fallback').iterdir():
+                            if path.is_file():shutil.copyfile(path,Path(a.output)/path.name)
+                else:r=run(task['family'],task['shape'],a.output,isolated=os.environ.get('TCL_PORTFOLIO_ISOLATED')=='1')
         except Exception as exc:
             write_json(Path(a.output)/'failure.json',{'status':'failed','error':type(exc).__name__,'message':str(exc)[:1200]});return 1
         print(json.dumps({'status':r['status'],'selected':r['selected']}));return 0 if r['status']=='passed' else 1

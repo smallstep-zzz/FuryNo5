@@ -77,6 +77,13 @@ def _invoke(callback, payload):
 
 
 def _serve(writer):
+    if sys.platform=='linux':
+        # A killed coordinator must not leave an orphan holding the NPU lease.
+        import ctypes
+        expected=int(os.environ['TCL_WORKER_PARENT_PID'])
+        if ctypes.CDLL(None,use_errno=True).prctl(1,signal.SIGKILL,0,0,0)!=0:
+            raise OSError('cannot arm parent-death signal')
+        if os.getppid()!=expected:return
     if os.name=='posix':
         import resource
         resource.setrlimit(resource.RLIMIT_CORE,(0,0))
@@ -139,6 +146,7 @@ class PersistentWorker:
             raise OSError(errno.EBUSY, 'previous worker has not terminated')
         child_env = dict(os.environ)
         child_env.update(env or {})
+        child_env['TCL_WORKER_PARENT_PID']=str(os.getpid())
         source_root = str(Path(__file__).resolve().parents[2])
         child_env['PYTHONPATH'] = os.pathsep.join(filter(None, [source_root, child_env.get('PYTHONPATH', '')]))
         reader, writer = os.pipe()
