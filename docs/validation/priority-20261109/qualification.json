@@ -1,0 +1,627 @@
+{
+  "schema": "tclmachine.adaptive-validation.v1",
+  "cases": [
+    {
+      "family": "attention_qkv",
+      "shape": [
+        1,
+        16,
+        128
+      ],
+      "model": "nvidia/Qwen2.5-VL-7B-Instruct-NVFP4",
+      "config_sha256": "776d24a29b93554610fb7a10e429a71cd49ed85d39fc2f7ad984a5febf089411",
+      "status": "adopt",
+      "worst_selected_ratio": 1.0,
+      "steps": {
+        "fixed": {
+          "returncode": 0,
+          "wall_s": 5.626745178131387
+        },
+        "cold": {
+          "returncode": 0,
+          "wall_s": 5.148803178220987
+        },
+        "cached": {
+          "returncode": 0,
+          "wall_s": 4.006247824057937
+        }
+      },
+      "selections": [
+        "official",
+        "official"
+      ],
+      "fixed_selected": "official",
+      "selection_quality": true,
+      "fresh_gates": true,
+      "cached_turnaround_gain": true,
+      "source": {
+        "variant": "official",
+        "closure": {
+          "adaptive_sdk.py": "dba71e34f3632c5d247478475f251f6136b63599c0025d83821755fc4356b879",
+          "region_families.py": "b369af13d083ac5438e746447728e900da739781e2079a448dad7e9a19ccbee0",
+          "aten.py": "4eac01a1025f8fd8c2475473ebe90fcf1368accb5b7f161f3f1fd32981db535d",
+          "aten_kernels.py": "aa5f37e053321bf8a196fd286350ee4afd13dc89f49558d416c0fb2c199a0e9e",
+          "mlp_kernels.py": "a27e16e78503cc40dd3a823246dcbdf10a49ef17d58b9e9e97539442a251b63a",
+          "io.py": "42c941dfd89a9529d56edd009b66aed5e99158afb7e1eff1590adf67ab806774",
+          "evidence.py": "2d86c04e14e7a269e6dad79b15fd2eaff5ab981a3aba838c2e9542bdd2db61b4",
+          "region_race.py": "bb8455941ca4a10291f5a6b2b129576fc95380593e86faa84664fa083c380353",
+          "fixtures.py": "19e85a7048d3459019b7096ba17d45b285f26946d448e11ebc397736fa9b8a99",
+          "portfolio_mlp.py": "8d2657b2c923e9acefd9480604528c4a7be04c2da49175ea3430374e4c65e07e",
+          "portfolio_binding.py": "9792084c65874a9b4d2f732861490ea8876a2331fe014215864e2a8511e8dae0",
+          "l2_rules.py": "085cac72497f90f1df4a36eb786883c91e7f35e2806ea52ddc10da8c500d2d81",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f"
+        }
+      },
+      "environment": {
+        "backend": "torch_runnable",
+        "packages": {
+          "torch": "2.10.0+cpu",
+          "furiosa-torch": "2026.4.0",
+          "furiosa-tcc": "2026.4.0"
+        },
+        "adapter_sources": {
+          "torch_backend.py": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f",
+          "semantics.py": "3fa70cf378d98895c334447e64a233cf563f3e3e684dec630e197f7dc4cca70a"
+        },
+        "devices": [
+          {
+            "device_uuid": "89413086-0709-4401-824F-4A474947434E",
+            "firmware": "2026.4.0, 93d67f3",
+            "core_clock": "2000 MHz",
+            "governor": "Performance"
+          }
+        ],
+        "fusion": 8,
+        "mesh": "Single",
+        "measurement_scope": "resident_inputs_to_completed_resident_outputs",
+        "profiling_enabled": false,
+        "implementation_sha256": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+        "measurement_protocol_version": "frontier-paired-v1"
+      },
+      "decision": {
+        "eligible": true,
+        "goals_met": {
+          "optimization_turnaround": true,
+          "failure_containment": true,
+          "new_inference_speedup": false
+        },
+        "mandatory_gates": true,
+        "stability_verified": true,
+        "limits": {
+          "selection_slowdown_max": 0.03,
+          "stability_turnaround_tax_max": 0.1
+        }
+      },
+      "integration": {
+        "returncode": 0,
+        "wall_s": 8.833612441085279,
+        "binding": {
+          "returncode": 0,
+          "wall_s": 3.7383377850055695
+        }
+      }
+    },
+    {
+      "family": "residual_gated_mlp",
+      "shape": [
+        1,
+        1536,
+        6144
+      ],
+      "model": "facebook/sapiens2-matting-1b",
+      "config_sha256": "6303a4d1823be6e95e2ce3aae3ca3968f44935cac64342d647be98d173f2c2ba",
+      "status": "adopt",
+      "worst_selected_ratio": 1.0,
+      "steps": {
+        "fixed": {
+          "returncode": 0,
+          "wall_s": 6.239072100957856
+        },
+        "cold": {
+          "returncode": 0,
+          "wall_s": 6.7235177990514785
+        },
+        "cached": {
+          "returncode": 0,
+          "wall_s": 4.4848722668830305
+        }
+      },
+      "selections": [
+        "official",
+        "official"
+      ],
+      "fixed_selected": "official",
+      "selection_quality": true,
+      "fresh_gates": true,
+      "cached_turnaround_gain": true,
+      "source": {
+        "variant": "official",
+        "closure": {
+          "adaptive_sdk.py": "dba71e34f3632c5d247478475f251f6136b63599c0025d83821755fc4356b879",
+          "region_families.py": "b369af13d083ac5438e746447728e900da739781e2079a448dad7e9a19ccbee0",
+          "aten.py": "4eac01a1025f8fd8c2475473ebe90fcf1368accb5b7f161f3f1fd32981db535d",
+          "aten_kernels.py": "aa5f37e053321bf8a196fd286350ee4afd13dc89f49558d416c0fb2c199a0e9e",
+          "mlp_kernels.py": "a27e16e78503cc40dd3a823246dcbdf10a49ef17d58b9e9e97539442a251b63a",
+          "io.py": "42c941dfd89a9529d56edd009b66aed5e99158afb7e1eff1590adf67ab806774",
+          "evidence.py": "2d86c04e14e7a269e6dad79b15fd2eaff5ab981a3aba838c2e9542bdd2db61b4",
+          "region_race.py": "bb8455941ca4a10291f5a6b2b129576fc95380593e86faa84664fa083c380353",
+          "fixtures.py": "19e85a7048d3459019b7096ba17d45b285f26946d448e11ebc397736fa9b8a99",
+          "portfolio_mlp.py": "8d2657b2c923e9acefd9480604528c4a7be04c2da49175ea3430374e4c65e07e",
+          "portfolio_binding.py": "9792084c65874a9b4d2f732861490ea8876a2331fe014215864e2a8511e8dae0",
+          "l2_rules.py": "085cac72497f90f1df4a36eb786883c91e7f35e2806ea52ddc10da8c500d2d81",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f"
+        }
+      },
+      "environment": {
+        "backend": "torch_runnable",
+        "packages": {
+          "torch": "2.10.0+cpu",
+          "furiosa-torch": "2026.4.0",
+          "furiosa-tcc": "2026.4.0"
+        },
+        "adapter_sources": {
+          "torch_backend.py": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f",
+          "semantics.py": "3fa70cf378d98895c334447e64a233cf563f3e3e684dec630e197f7dc4cca70a"
+        },
+        "devices": [
+          {
+            "device_uuid": "89413086-0709-4401-824F-4A474947434E",
+            "firmware": "2026.4.0, 93d67f3",
+            "core_clock": "2000 MHz",
+            "governor": "Performance"
+          }
+        ],
+        "fusion": 8,
+        "mesh": "Single",
+        "measurement_scope": "resident_inputs_to_completed_resident_outputs",
+        "profiling_enabled": false,
+        "implementation_sha256": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+        "measurement_protocol_version": "frontier-paired-v1"
+      },
+      "decision": {
+        "eligible": true,
+        "goals_met": {
+          "optimization_turnaround": true,
+          "failure_containment": true,
+          "new_inference_speedup": false
+        },
+        "mandatory_gates": true,
+        "stability_verified": true,
+        "limits": {
+          "selection_slowdown_max": 0.03,
+          "stability_turnaround_tax_max": 0.1
+        }
+      },
+      "integration": {
+        "returncode": 0,
+        "wall_s": 11.109747821930796,
+        "binding": {
+          "returncode": 0,
+          "wall_s": 4.653742959024385
+        }
+      }
+    },
+    {
+      "family": "residual_layer_norm",
+      "shape": [
+        1,
+        480,
+        480
+      ],
+      "model": "facebook/esm2_t12_35M_UR50D",
+      "config_sha256": "ae07364efa51e0fa1d81da3fe608f6d948abdbbb69785ba6e1df379a458e58ee",
+      "status": "hold",
+      "worst_selected_ratio": null,
+      "steps": {
+        "fixed": {
+          "returncode": 0,
+          "wall_s": 4.86992032895796
+        },
+        "cold": {
+          "returncode": 0,
+          "wall_s": 3.734182617859915
+        },
+        "cached": {
+          "returncode": 0,
+          "wall_s": 3.676526077091694
+        }
+      },
+      "selections": [
+        null,
+        null
+      ],
+      "fixed_selected": "decomposed",
+      "selection_quality": false,
+      "fresh_gates": false,
+      "cached_turnaround_gain": true,
+      "source": {
+        "variant": "official",
+        "closure": {
+          "adaptive_sdk.py": "dba71e34f3632c5d247478475f251f6136b63599c0025d83821755fc4356b879",
+          "region_families.py": "b369af13d083ac5438e746447728e900da739781e2079a448dad7e9a19ccbee0",
+          "aten.py": "4eac01a1025f8fd8c2475473ebe90fcf1368accb5b7f161f3f1fd32981db535d",
+          "aten_kernels.py": "aa5f37e053321bf8a196fd286350ee4afd13dc89f49558d416c0fb2c199a0e9e",
+          "mlp_kernels.py": "a27e16e78503cc40dd3a823246dcbdf10a49ef17d58b9e9e97539442a251b63a",
+          "io.py": "42c941dfd89a9529d56edd009b66aed5e99158afb7e1eff1590adf67ab806774",
+          "evidence.py": "2d86c04e14e7a269e6dad79b15fd2eaff5ab981a3aba838c2e9542bdd2db61b4",
+          "region_race.py": "bb8455941ca4a10291f5a6b2b129576fc95380593e86faa84664fa083c380353",
+          "fixtures.py": "19e85a7048d3459019b7096ba17d45b285f26946d448e11ebc397736fa9b8a99",
+          "portfolio_mlp.py": "8d2657b2c923e9acefd9480604528c4a7be04c2da49175ea3430374e4c65e07e",
+          "portfolio_binding.py": "9792084c65874a9b4d2f732861490ea8876a2331fe014215864e2a8511e8dae0",
+          "l2_rules.py": "085cac72497f90f1df4a36eb786883c91e7f35e2806ea52ddc10da8c500d2d81",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f"
+        }
+      },
+      "environment": {
+        "backend": "torch_runnable",
+        "packages": {
+          "torch": "2.10.0+cpu",
+          "furiosa-torch": "2026.4.0",
+          "furiosa-tcc": "2026.4.0"
+        },
+        "adapter_sources": {
+          "torch_backend.py": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f",
+          "semantics.py": "3fa70cf378d98895c334447e64a233cf563f3e3e684dec630e197f7dc4cca70a"
+        },
+        "devices": [
+          {
+            "device_uuid": "89413086-0709-4401-824F-4A474947434E",
+            "firmware": "2026.4.0, 93d67f3",
+            "core_clock": "2000 MHz",
+            "governor": "Performance"
+          }
+        ],
+        "fusion": 8,
+        "mesh": "Single",
+        "measurement_scope": "resident_inputs_to_completed_resident_outputs",
+        "profiling_enabled": false,
+        "implementation_sha256": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+        "measurement_protocol_version": "frontier-paired-v1"
+      },
+      "decision": {
+        "eligible": false,
+        "goals_met": {
+          "optimization_turnaround": true,
+          "failure_containment": true,
+          "new_inference_speedup": false
+        },
+        "mandatory_gates": false,
+        "stability_verified": true,
+        "limits": {
+          "selection_slowdown_max": 0.03,
+          "stability_turnaround_tax_max": 0.1
+        }
+      }
+    },
+    {
+      "family": "attention_qkv",
+      "shape": [
+        1,
+        64,
+        128
+      ],
+      "model": "nvidia/Qwen2.5-VL-7B-Instruct-NVFP4",
+      "config_sha256": "776d24a29b93554610fb7a10e429a71cd49ed85d39fc2f7ad984a5febf089411",
+      "status": "adopt",
+      "worst_selected_ratio": 1.0,
+      "steps": {
+        "fixed": {
+          "returncode": 0,
+          "wall_s": 5.623189710080624
+        },
+        "cold": {
+          "returncode": 0,
+          "wall_s": 5.336025442928076
+        },
+        "cached": {
+          "returncode": 0,
+          "wall_s": 4.16091335285455
+        }
+      },
+      "selections": [
+        "official",
+        "official"
+      ],
+      "fixed_selected": "official",
+      "selection_quality": true,
+      "fresh_gates": true,
+      "cached_turnaround_gain": true,
+      "source": {
+        "variant": "official",
+        "closure": {
+          "adaptive_sdk.py": "dba71e34f3632c5d247478475f251f6136b63599c0025d83821755fc4356b879",
+          "region_families.py": "b369af13d083ac5438e746447728e900da739781e2079a448dad7e9a19ccbee0",
+          "aten.py": "4eac01a1025f8fd8c2475473ebe90fcf1368accb5b7f161f3f1fd32981db535d",
+          "aten_kernels.py": "aa5f37e053321bf8a196fd286350ee4afd13dc89f49558d416c0fb2c199a0e9e",
+          "mlp_kernels.py": "a27e16e78503cc40dd3a823246dcbdf10a49ef17d58b9e9e97539442a251b63a",
+          "io.py": "42c941dfd89a9529d56edd009b66aed5e99158afb7e1eff1590adf67ab806774",
+          "evidence.py": "2d86c04e14e7a269e6dad79b15fd2eaff5ab981a3aba838c2e9542bdd2db61b4",
+          "region_race.py": "bb8455941ca4a10291f5a6b2b129576fc95380593e86faa84664fa083c380353",
+          "fixtures.py": "19e85a7048d3459019b7096ba17d45b285f26946d448e11ebc397736fa9b8a99",
+          "portfolio_mlp.py": "8d2657b2c923e9acefd9480604528c4a7be04c2da49175ea3430374e4c65e07e",
+          "portfolio_binding.py": "9792084c65874a9b4d2f732861490ea8876a2331fe014215864e2a8511e8dae0",
+          "l2_rules.py": "085cac72497f90f1df4a36eb786883c91e7f35e2806ea52ddc10da8c500d2d81",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f"
+        }
+      },
+      "environment": {
+        "backend": "torch_runnable",
+        "packages": {
+          "torch": "2.10.0+cpu",
+          "furiosa-torch": "2026.4.0",
+          "furiosa-tcc": "2026.4.0"
+        },
+        "adapter_sources": {
+          "torch_backend.py": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f",
+          "semantics.py": "3fa70cf378d98895c334447e64a233cf563f3e3e684dec630e197f7dc4cca70a"
+        },
+        "devices": [
+          {
+            "device_uuid": "89413086-0709-4401-824F-4A474947434E",
+            "firmware": "2026.4.0, 93d67f3",
+            "core_clock": "2000 MHz",
+            "governor": "Performance"
+          }
+        ],
+        "fusion": 8,
+        "mesh": "Single",
+        "measurement_scope": "resident_inputs_to_completed_resident_outputs",
+        "profiling_enabled": false,
+        "implementation_sha256": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+        "measurement_protocol_version": "frontier-paired-v1"
+      },
+      "decision": {
+        "eligible": true,
+        "goals_met": {
+          "optimization_turnaround": true,
+          "failure_containment": true,
+          "new_inference_speedup": false
+        },
+        "mandatory_gates": true,
+        "stability_verified": true,
+        "limits": {
+          "selection_slowdown_max": 0.03,
+          "stability_turnaround_tax_max": 0.1
+        }
+      },
+      "integration": {
+        "returncode": 0,
+        "wall_s": 8.930342375999317,
+        "binding": {
+          "returncode": 0,
+          "wall_s": 3.7453768069390208
+        }
+      }
+    },
+    {
+      "family": "residual_layer_norm",
+      "shape": [
+        1,
+        640,
+        640
+      ],
+      "model": "facebook/esm2_t30_150M_UR50D",
+      "config_sha256": "e512f68ec444d99477703a9806639ca83da3dbc19f6c5fe428d6e5b7460972dc",
+      "status": "hold",
+      "worst_selected_ratio": null,
+      "steps": {
+        "fixed": {
+          "returncode": 0,
+          "wall_s": 5.05001899600029
+        },
+        "cold": {
+          "returncode": 0,
+          "wall_s": 3.780277674086392
+        },
+        "cached": {
+          "returncode": 0,
+          "wall_s": 3.6976882049348205
+        }
+      },
+      "selections": [
+        null,
+        null
+      ],
+      "fixed_selected": "decomposed",
+      "selection_quality": false,
+      "fresh_gates": false,
+      "cached_turnaround_gain": true,
+      "source": {
+        "variant": "official",
+        "closure": {
+          "adaptive_sdk.py": "dba71e34f3632c5d247478475f251f6136b63599c0025d83821755fc4356b879",
+          "region_families.py": "b369af13d083ac5438e746447728e900da739781e2079a448dad7e9a19ccbee0",
+          "aten.py": "4eac01a1025f8fd8c2475473ebe90fcf1368accb5b7f161f3f1fd32981db535d",
+          "aten_kernels.py": "aa5f37e053321bf8a196fd286350ee4afd13dc89f49558d416c0fb2c199a0e9e",
+          "mlp_kernels.py": "a27e16e78503cc40dd3a823246dcbdf10a49ef17d58b9e9e97539442a251b63a",
+          "io.py": "42c941dfd89a9529d56edd009b66aed5e99158afb7e1eff1590adf67ab806774",
+          "evidence.py": "2d86c04e14e7a269e6dad79b15fd2eaff5ab981a3aba838c2e9542bdd2db61b4",
+          "region_race.py": "bb8455941ca4a10291f5a6b2b129576fc95380593e86faa84664fa083c380353",
+          "fixtures.py": "19e85a7048d3459019b7096ba17d45b285f26946d448e11ebc397736fa9b8a99",
+          "portfolio_mlp.py": "8d2657b2c923e9acefd9480604528c4a7be04c2da49175ea3430374e4c65e07e",
+          "portfolio_binding.py": "9792084c65874a9b4d2f732861490ea8876a2331fe014215864e2a8511e8dae0",
+          "l2_rules.py": "085cac72497f90f1df4a36eb786883c91e7f35e2806ea52ddc10da8c500d2d81",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f"
+        }
+      },
+      "environment": {
+        "backend": "torch_runnable",
+        "packages": {
+          "torch": "2.10.0+cpu",
+          "furiosa-torch": "2026.4.0",
+          "furiosa-tcc": "2026.4.0"
+        },
+        "adapter_sources": {
+          "torch_backend.py": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f",
+          "semantics.py": "3fa70cf378d98895c334447e64a233cf563f3e3e684dec630e197f7dc4cca70a"
+        },
+        "devices": [
+          {
+            "device_uuid": "89413086-0709-4401-824F-4A474947434E",
+            "firmware": "2026.4.0, 93d67f3",
+            "core_clock": "2000 MHz",
+            "governor": "Performance"
+          }
+        ],
+        "fusion": 8,
+        "mesh": "Single",
+        "measurement_scope": "resident_inputs_to_completed_resident_outputs",
+        "profiling_enabled": false,
+        "implementation_sha256": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+        "measurement_protocol_version": "frontier-paired-v1"
+      },
+      "decision": {
+        "eligible": false,
+        "goals_met": {
+          "optimization_turnaround": true,
+          "failure_containment": true,
+          "new_inference_speedup": false
+        },
+        "mandatory_gates": false,
+        "stability_verified": true,
+        "limits": {
+          "selection_slowdown_max": 0.03,
+          "stability_turnaround_tax_max": 0.1
+        }
+      }
+    },
+    {
+      "family": "residual_gated_mlp",
+      "shape": [
+        1,
+        896,
+        4864
+      ],
+      "model": "Qwen/Qwen2.5-0.5B-Instruct",
+      "config_sha256": "18e18afcaccafade98daf13a54092927904649e1dd4eba8299ab717d5d94ff45",
+      "status": "adopt",
+      "worst_selected_ratio": 1.0,
+      "steps": {
+        "fixed": {
+          "returncode": 0,
+          "wall_s": 9.80206730007194
+        },
+        "cold": {
+          "returncode": 0,
+          "wall_s": 6.113003064878285
+        },
+        "cached": {
+          "returncode": 0,
+          "wall_s": 4.141218892997131
+        }
+      },
+      "selections": [
+        "official",
+        "official"
+      ],
+      "fixed_selected": "official",
+      "selection_quality": true,
+      "fresh_gates": true,
+      "cached_turnaround_gain": true,
+      "source": {
+        "variant": "official",
+        "closure": {
+          "adaptive_sdk.py": "dba71e34f3632c5d247478475f251f6136b63599c0025d83821755fc4356b879",
+          "region_families.py": "b369af13d083ac5438e746447728e900da739781e2079a448dad7e9a19ccbee0",
+          "aten.py": "4eac01a1025f8fd8c2475473ebe90fcf1368accb5b7f161f3f1fd32981db535d",
+          "aten_kernels.py": "aa5f37e053321bf8a196fd286350ee4afd13dc89f49558d416c0fb2c199a0e9e",
+          "mlp_kernels.py": "a27e16e78503cc40dd3a823246dcbdf10a49ef17d58b9e9e97539442a251b63a",
+          "io.py": "42c941dfd89a9529d56edd009b66aed5e99158afb7e1eff1590adf67ab806774",
+          "evidence.py": "2d86c04e14e7a269e6dad79b15fd2eaff5ab981a3aba838c2e9542bdd2db61b4",
+          "region_race.py": "bb8455941ca4a10291f5a6b2b129576fc95380593e86faa84664fa083c380353",
+          "fixtures.py": "19e85a7048d3459019b7096ba17d45b285f26946d448e11ebc397736fa9b8a99",
+          "portfolio_mlp.py": "8d2657b2c923e9acefd9480604528c4a7be04c2da49175ea3430374e4c65e07e",
+          "portfolio_binding.py": "9792084c65874a9b4d2f732861490ea8876a2331fe014215864e2a8511e8dae0",
+          "l2_rules.py": "085cac72497f90f1df4a36eb786883c91e7f35e2806ea52ddc10da8c500d2d81",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f"
+        }
+      },
+      "environment": {
+        "backend": "torch_runnable",
+        "packages": {
+          "torch": "2.10.0+cpu",
+          "furiosa-torch": "2026.4.0",
+          "furiosa-tcc": "2026.4.0"
+        },
+        "adapter_sources": {
+          "torch_backend.py": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+          "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f",
+          "semantics.py": "3fa70cf378d98895c334447e64a233cf563f3e3e684dec630e197f7dc4cca70a"
+        },
+        "devices": [
+          {
+            "device_uuid": "89413086-0709-4401-824F-4A474947434E",
+            "firmware": "2026.4.0, 93d67f3",
+            "core_clock": "2000 MHz",
+            "governor": "Performance"
+          }
+        ],
+        "fusion": 8,
+        "mesh": "Single",
+        "measurement_scope": "resident_inputs_to_completed_resident_outputs",
+        "profiling_enabled": false,
+        "implementation_sha256": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+        "measurement_protocol_version": "frontier-paired-v1"
+      },
+      "decision": {
+        "eligible": true,
+        "goals_met": {
+          "optimization_turnaround": true,
+          "failure_containment": true,
+          "new_inference_speedup": false
+        },
+        "mandatory_gates": true,
+        "stability_verified": true,
+        "limits": {
+          "selection_slowdown_max": 0.03,
+          "stability_turnaround_tax_max": 0.1
+        }
+      },
+      "integration": {
+        "returncode": 0,
+        "wall_s": 9.684301377972588,
+        "binding": {
+          "returncode": 0,
+          "wall_s": 4.115043871104717
+        }
+      }
+    }
+  ],
+  "other_optimizations": [
+    {
+      "method": "existing joint/split Torch/TCL portfolio",
+      "case": 0,
+      "returncode": 0,
+      "wall_s": 8.325428946176544,
+      "status": "passed",
+      "selected": "torch_joint",
+      "reduction": 0.18386995988957655,
+      "shape": [
+        1,
+        128,
+        256
+      ]
+    },
+    {
+      "method": "existing joint/split Torch/TCL portfolio",
+      "case": 1,
+      "returncode": 0,
+      "wall_s": 8.259294135030359,
+      "status": "passed",
+      "selected": "torch_joint",
+      "reduction": 0.19846816874902784,
+      "shape": [
+        16,
+        128,
+        256
+      ]
+    }
+  ],
+  "scope": "HF-config-derived stateless regions, not whole-model inference",
+  "llm_calls": 0
+}

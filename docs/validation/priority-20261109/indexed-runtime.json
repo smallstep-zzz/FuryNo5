@@ -1,0 +1,129 @@
+{
+  "status": "passed",
+  "family": "attention_qkv",
+  "shape": [
+    1,
+    16,
+    128
+  ],
+  "mean_ns": {
+    "old": 84166.89921875,
+    "new": 83628.10520833333
+  },
+  "ratio_interval_heuristic": [
+    0.9863706078874831,
+    1.0009288346584344
+  ],
+  "coverage": {
+    "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+    "expected_invocations": 1,
+    "observed_task_uid_groups": 1,
+    "npu_tasks": 80,
+    "unknown_graphs": 0,
+    "uid_metadata_missing": 0,
+    "event_uids": [
+      "0"
+    ],
+    "per_operator_mapping": "unavailable; graph-only evidence"
+  },
+  "cpu_routes": 0,
+  "numerical": {
+    "old": {
+      "passed": true,
+      "mismatches": 0,
+      "elements": 2048,
+      "max_abs": 0.0078125,
+      "rms": 0.0012722465908154845,
+      "nonfinite_errors": 0,
+      "first_flat_index": null,
+      "first_actual": null,
+      "first_expected": null,
+      "tolerance": {
+        "atol": 0.02,
+        "rtol": 0.02
+      }
+    },
+    "new": {
+      "passed": true,
+      "mismatches": 0,
+      "elements": 2048,
+      "max_abs": 0.0078125,
+      "rms": 0.0012722465908154845,
+      "nonfinite_errors": 0,
+      "first_flat_index": null,
+      "first_actual": null,
+      "first_expected": null,
+      "tolerance": {
+        "atol": 0.02,
+        "rtol": 0.02
+      }
+    }
+  },
+  "samples_ns": {
+    "old": [
+      80826.9453125,
+      84508.2890625,
+      85232.984375,
+      84784.4609375,
+      84046.9453125,
+      85490.9609375,
+      84162.8046875,
+      84314.921875,
+      84088.9765625,
+      85970.3515625,
+      83481.2265625,
+      84139.453125,
+      83763.5,
+      83694.75,
+      83879.1328125,
+      84932.75,
+      85683.078125,
+      84159.0546875,
+      83846.1640625,
+      84151.875,
+      83541.5390625,
+      84295.625,
+      84081.6328125,
+      83724.59375,
+      83828.34375,
+      83963.8984375,
+      84120.0703125,
+      84106.875,
+      83969.7578125,
+      84216.015625
+    ],
+    "new": [
+      81906.0390625,
+      83988.1171875,
+      84013.1953125,
+      83354.4296875,
+      83775.8515625,
+      83756.859375,
+      83612.2421875,
+      83590.765625,
+      83289.6640625,
+      83368.1015625,
+      83127.7890625,
+      83225.28125,
+      83322.0078125,
+      83442.9453125,
+      83591.8515625,
+      84692.7421875,
+      83699.75,
+      84066.3984375,
+      83407.875,
+      84613.125,
+      83086.7734375,
+      83655.84375,
+      83448.3359375,
+      85744.5625,
+      82977.546875,
+      84101.7890625,
+      83779.6015625,
+      83278.171875,
+      83257.390625,
+      83668.109375
+    ]
+  },
+  "scope": "same resident artifact, complete guarded calls, alternating order; not whole-model throughput"
+}

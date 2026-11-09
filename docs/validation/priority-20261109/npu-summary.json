@@ -1,0 +1,54 @@
+{
+  "counts": {
+    "graphs_seen": 509,
+    "compile_instances_seen": 509,
+    "npu_trace_confirmed_graphs": 506,
+    "npu_trace_confirmed_compile_instances": 506,
+    "cpu_confirmed_model_graphs": 0,
+    "unknown_graphs": 1,
+    "compile_failed_graphs": 0,
+    "execution_failed_graphs": 0,
+    "partial_npu_execution_failures": 0,
+    "cpu_aten_ops": 6522
+  },
+  "first_failure_point": {
+    "component": "embedding",
+    "graph_id": "789e67eaf80b3a16",
+    "verdict": "unknown_execution_returned_without_correlated_npu_trace",
+    "last_phase": "repeat_execution_completed",
+    "execution_error": null,
+    "operators": [
+      "call_function:torch.nn.functional.embedding"
+    ],
+    "inputs": [
+      {
+        "shape": [
+          248320,
+          4096
+        ],
+        "dtype": "torch.bfloat16",
+        "device": "furiosa:0",
+        "stride": [
+          4096,
+          1
+        ],
+        "layout": "torch.strided"
+      },
+      {
+        "shape": [
+          1,
+          1
+        ],
+        "dtype": "torch.int32",
+        "device": "furiosa:0",
+        "stride": [
+          1,
+          1
+        ],
+        "layout": "torch.strided"
+      }
+    ]
+  },
+  "tasks": 1554,
+  "cpu_routes": 0
+}

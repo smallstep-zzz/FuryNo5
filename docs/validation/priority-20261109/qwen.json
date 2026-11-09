@@ -1,0 +1,242 @@
+{
+  "timings": [
+    {
+      "optimized": false,
+      "wall_s": 8.307909959927201,
+      "process_cpu_s": 34.366776542000025,
+      "cpu_core_equivalents": 4.136633245637771,
+      "prompt_tokens": 26,
+      "answer": "4",
+      "bitexact": true
+    },
+    {
+      "optimized": true,
+      "wall_s": 3.2201533599290997,
+      "process_cpu_s": 13.136994075000075,
+      "cpu_core_equivalents": 4.079617523337249,
+      "prompt_tokens": 26,
+      "answer": "4",
+      "bitexact": true
+    },
+    {
+      "optimized": false,
+      "wall_s": 8.466240813024342,
+      "process_cpu_s": 34.971574900000064,
+      "cpu_core_equivalents": 4.130708737483618,
+      "prompt_tokens": 26,
+      "answer": "4",
+      "bitexact": true
+    },
+    {
+      "optimized": true,
+      "wall_s": 3.2373477241490036,
+      "process_cpu_s": 13.214149743999997,
+      "cpu_core_equivalents": 4.081782641212438,
+      "prompt_tokens": 26,
+      "answer": "4",
+      "bitexact": true
+    }
+  ],
+  "top_host_elapsed": [
+    {
+      "file": "~",
+      "line": 0,
+      "function": "<method 'run' of 'furiosa.torch._C.module.RunnableSequence' objects>",
+      "calls": 530,
+      "self_s": 0.065819163,
+      "cumulative_s": 0.065819163
+    },
+    {
+      "file": "~",
+      "line": 0,
+      "function": "<built-in method io.open>",
+      "calls": 2120,
+      "self_s": 0.056595369000000006,
+      "cumulative_s": 0.061792582000000006
+    },
+    {
+      "file": "/root/miniconda3/envs/furiosa02/lib/python3.11/json/encoder.py",
+      "line": 205,
+      "function": "iterencode",
+      "calls": 2120,
+      "self_s": 0.030727531000000002,
+      "cumulative_s": 0.030727531000000002
+    },
+    {
+      "file": "~",
+      "line": 0,
+      "function": "<method 'execute' of 'furiosa.torch._C.ir.Runnable' objects>",
+      "calls": 248,
+      "self_s": 0.029629835,
+      "cumulative_s": 0.029629835
+    },
+    {
+      "file": "/root/rngd-model-forge/compiler_engine/renegade_diffusion_compiler.py",
+      "line": 120,
+      "function": "_record_graph",
+      "calls": 2120,
+      "self_s": 0.027028747000000002,
+      "cumulative_s": 0.26695665300000004
+    },
+    {
+      "file": "/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/torch/nn/modules/module.py",
+      "line": 1780,
+      "function": "_call_impl",
+      "calls": 2013,
+      "self_s": 0.024036502,
+      "cumulative_s": 0.6235381870000001
+    },
+    {
+      "file": "~",
+      "line": 0,
+      "function": "<method '__exit__' of '_io._IOBase' objects>",
+      "calls": 2120,
+      "self_s": 0.019300443,
+      "cumulative_s": 0.019300443
+    },
+    {
+      "file": "~",
+      "line": 0,
+      "function": "<built-in method posix.mkdir>",
+      "calls": 2120,
+      "self_s": 0.017085819000000002,
+      "cumulative_s": 0.023278841
+    },
+    {
+      "file": "/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/torch/__init__.py",
+      "line": 2500,
+      "function": "__eq__",
+      "calls": 68231,
+      "self_s": 0.014946957,
+      "cumulative_s": 0.017747982000000002
+    },
+    {
+      "file": "/root/rngd-model-forge/compiler_engine/renegade_diffusion_compiler.py",
+      "line": 91,
+      "function": "_tensor_metadata",
+      "calls": 5264,
+      "self_s": 0.014498729,
+      "cumulative_s": 0.016328625
+    },
+    {
+      "file": "~",
+      "line": 0,
+      "function": "<built-in method posix.stat>",
+      "calls": 2120,
+      "self_s": 0.012393564000000001,
+      "cumulative_s": 0.013338762
+    },
+    {
+      "file": "/root/rngd-model-forge/compiler_engine/renegade_diffusion_compiler.py",
+      "line": 302,
+      "function": "run",
+      "calls": 530,
+      "self_s": 0.008898853,
+      "cumulative_s": 0.42486965600000004
+    },
+    {
+      "file": "/root/miniconda3/envs/furiosa02/lib/python3.11/pathlib.py",
+      "line": 56,
+      "function": "parse_parts",
+      "calls": 2120,
+      "self_s": 0.008488468,
+      "cumulative_s": 0.014508147
+    },
+    {
+      "file": "~",
+      "line": 0,
+      "function": "<built-in method builtins.print>",
+      "calls": 3180,
+      "self_s": 0.008344933,
+      "cumulative_s": 0.008344933
+    },
+    {
+      "file": "~",
+      "line": 0,
+      "function": "<built-in method builtins.isinstance>",
+      "calls": 122408,
+      "self_s": 0.008052728,
+      "cumulative_s": 0.008052728
+    },
+    {
+      "file": "~",
+      "line": 0,
+      "function": "<method 'isoformat' of 'datetime.datetime' objects>",
+      "calls": 2120,
+      "self_s": 0.007193177,
+      "cumulative_s": 0.007193177
+    },
+    {
+      "file": "~",
+      "line": 0,
+      "function": "<built-in method torch._ops.profiler._record_function_enter_new>",
+      "calls": 530,
+      "self_s": 0.006962182000000001,
+      "cumulative_s": 0.006962182000000001
+    },
+    {
+      "file": "/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/torch/utils/_pytree.py",
+      "line": 1275,
+      "function": "unflatten",
+      "calls": 3403,
+      "self_s": 0.006920254000000001,
+      "cumulative_s": 0.010292199
+    },
+    {
+      "file": "/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/torch/_dynamo/eval_frame.py",
+      "line": 1165,
+      "function": "_fn",
+      "calls": 2366,
+      "self_s": 0.0065390940000000005,
+      "cumulative_s": 0.5925496530000001
+    },
+    {
+      "file": "~",
+      "line": 0,
+      "function": "<method '__exit__' of 'furiosa.torch._C.profiler.RecordFunction' objects>",
+      "calls": 2266,
+      "self_s": 0.00618504,
+      "cumulative_s": 0.00618504
+    },
+    {
+      "file": "/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/torch/utils/_pytree.py",
+      "line": 1462,
+      "function": "tree_iter",
+      "calls": 6438,
+      "self_s": 0.006105929,
+      "cumulative_s": 0.018143884000000002
+    },
+    {
+      "file": "/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/torch/utils/_pytree.py",
+      "line": 694,
+      "function": "is_namedtuple_class",
+      "calls": 11320,
+      "self_s": 0.005998285000000001,
+      "cumulative_s": 0.010733799
+    },
+    {
+      "file": "/root/rngd-model-forge/compiler_engine/chunked_linear.py",
+      "line": 49,
+      "function": "forward",
+      "calls": 248,
+      "self_s": 0.005971914,
+      "cumulative_s": 0.357950624
+    },
+    {
+      "file": "/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/furiosa/torch/profiler/__init__.py",
+      "line": 53,
+      "function": "wrapped",
+      "calls": 1026,
+      "self_s": 0.0058196210000000005,
+      "cumulative_s": 0.135532012
+    },
+    {
+      "file": "/root/rngd-model-forge/compiler_engine/renegade_diffusion_compiler.py",
+      "line": 176,
+      "function": "record_graph",
+      "calls": 2120,
+      "self_s": 0.005691285000000001,
+      "cumulative_s": 0.273105982
+    }
+  ]
+}

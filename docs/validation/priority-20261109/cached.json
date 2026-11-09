@@ -1,0 +1,838 @@
+{
+  "schema": "tclmachine.adaptive-lab.v1",
+  "results": [
+    {
+      "schema": "tclmachine.adaptive-race.v1",
+      "incumbent": {
+        "candidate": {
+          "id": "official",
+          "mechanism": "whole_public_graph",
+          "source": {
+            "variant": "official",
+            "closure": {
+              "adaptive_sdk.py": "dba71e34f3632c5d247478475f251f6136b63599c0025d83821755fc4356b879",
+              "region_families.py": "b369af13d083ac5438e746447728e900da739781e2079a448dad7e9a19ccbee0",
+              "aten.py": "4eac01a1025f8fd8c2475473ebe90fcf1368accb5b7f161f3f1fd32981db535d",
+              "aten_kernels.py": "aa5f37e053321bf8a196fd286350ee4afd13dc89f49558d416c0fb2c199a0e9e",
+              "mlp_kernels.py": "a27e16e78503cc40dd3a823246dcbdf10a49ef17d58b9e9e97539442a251b63a",
+              "io.py": "42c941dfd89a9529d56edd009b66aed5e99158afb7e1eff1590adf67ab806774",
+              "evidence.py": "2d86c04e14e7a269e6dad79b15fd2eaff5ab981a3aba838c2e9542bdd2db61b4",
+              "region_race.py": "bb8455941ca4a10291f5a6b2b129576fc95380593e86faa84664fa083c380353",
+              "fixtures.py": "19e85a7048d3459019b7096ba17d45b285f26946d448e11ebc397736fa9b8a99",
+              "portfolio_mlp.py": "8d2657b2c923e9acefd9480604528c4a7be04c2da49175ea3430374e4c65e07e",
+              "portfolio_binding.py": "9792084c65874a9b4d2f732861490ea8876a2331fe014215864e2a8511e8dae0",
+              "l2_rules.py": "085cac72497f90f1df4a36eb786883c91e7f35e2806ea52ddc10da8c500d2d81",
+              "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f"
+            }
+          }
+        },
+        "key": "4ac5116e5ba943c99a7a982412771bea3bb14db9bb11dbb00a2a4360079db2e2",
+        "compile": {
+          "artifact_path": "/root/.cache/TCLMachine/priority-artifacts/4ac5116e5ba943c99a7a982412771bea3bb14db9bb11dbb00a2a4360079db2e2/1c9ba9d2ef104ebd70222aef823b31bb509ba97e7a7360d0d79a841bb3db528c.runnable",
+          "artifact_sha256": "1c9ba9d2ef104ebd70222aef823b31bb509ba97e7a7360d0d79a841bb3db528c",
+          "key": "4ac5116e5ba943c99a7a982412771bea3bb14db9bb11dbb00a2a4360079db2e2",
+          "runtime_binding": "116a1489c9bee28138f3a74b554e78b37ce0eb22d3f1a66abab21277e7449ec8",
+          "status": "passed",
+          "cost_s": 3.5308596219401807,
+          "attempts": 1
+        },
+        "gate": {
+          "admission_wait_s": 0.0015815238002687693,
+          "coverage": {
+            "event_uids": [
+              "0"
+            ],
+            "expected_invocations": 1,
+            "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+            "npu_tasks": 40,
+            "observed_task_uid_groups": 1,
+            "per_operator_mapping": "unavailable; graph-only evidence",
+            "uid_metadata_missing": 0,
+            "unknown_graphs": 0
+          },
+          "cpu_routes": 0,
+          "evidence_kind": "fresh_hardware",
+          "key": "4ac5116e5ba943c99a7a982412771bea3bb14db9bb11dbb00a2a4360079db2e2",
+          "npu_verified": true,
+          "numerical": {
+            "elements": 2048,
+            "first_actual": null,
+            "first_expected": null,
+            "first_flat_index": null,
+            "max_abs": 0.0078125,
+            "mismatches": 0,
+            "nonfinite_errors": 0,
+            "passed": true,
+            "rms": 0.0012722465908154845,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            }
+          },
+          "numerical_ok": true,
+          "signal": {
+            "cosine": 0.9999937118332368,
+            "normalized_rmse": 0.003552893368921587,
+            "passed": true,
+            "reference_rms": 0.35808746701479144
+          },
+          "status": "passed",
+          "trace": "/root/.cache/TCLMachine/priority-artifacts/4ac5116e5ba943c99a7a982412771bea3bb14db9bb11dbb00a2a4360079db2e2/gate-1794200941942114249.json",
+          "trace_sha256": "fbf37afde999ee09561a646a2fd548c9e2f724e81dd123a79b986463c8a5495e",
+          "cost_s": 3.2019414079841226,
+          "attempts": 1
+        }
+      },
+      "winner": {
+        "candidate": {
+          "id": "official",
+          "mechanism": "whole_public_graph",
+          "source": {
+            "variant": "official",
+            "closure": {
+              "adaptive_sdk.py": "dba71e34f3632c5d247478475f251f6136b63599c0025d83821755fc4356b879",
+              "region_families.py": "b369af13d083ac5438e746447728e900da739781e2079a448dad7e9a19ccbee0",
+              "aten.py": "4eac01a1025f8fd8c2475473ebe90fcf1368accb5b7f161f3f1fd32981db535d",
+              "aten_kernels.py": "aa5f37e053321bf8a196fd286350ee4afd13dc89f49558d416c0fb2c199a0e9e",
+              "mlp_kernels.py": "a27e16e78503cc40dd3a823246dcbdf10a49ef17d58b9e9e97539442a251b63a",
+              "io.py": "42c941dfd89a9529d56edd009b66aed5e99158afb7e1eff1590adf67ab806774",
+              "evidence.py": "2d86c04e14e7a269e6dad79b15fd2eaff5ab981a3aba838c2e9542bdd2db61b4",
+              "region_race.py": "bb8455941ca4a10291f5a6b2b129576fc95380593e86faa84664fa083c380353",
+              "fixtures.py": "19e85a7048d3459019b7096ba17d45b285f26946d448e11ebc397736fa9b8a99",
+              "portfolio_mlp.py": "8d2657b2c923e9acefd9480604528c4a7be04c2da49175ea3430374e4c65e07e",
+              "portfolio_binding.py": "9792084c65874a9b4d2f732861490ea8876a2331fe014215864e2a8511e8dae0",
+              "l2_rules.py": "085cac72497f90f1df4a36eb786883c91e7f35e2806ea52ddc10da8c500d2d81",
+              "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f"
+            }
+          }
+        },
+        "key": "4ac5116e5ba943c99a7a982412771bea3bb14db9bb11dbb00a2a4360079db2e2",
+        "compile": {
+          "artifact_path": "/root/.cache/TCLMachine/priority-artifacts/4ac5116e5ba943c99a7a982412771bea3bb14db9bb11dbb00a2a4360079db2e2/1c9ba9d2ef104ebd70222aef823b31bb509ba97e7a7360d0d79a841bb3db528c.runnable",
+          "artifact_sha256": "1c9ba9d2ef104ebd70222aef823b31bb509ba97e7a7360d0d79a841bb3db528c",
+          "key": "4ac5116e5ba943c99a7a982412771bea3bb14db9bb11dbb00a2a4360079db2e2",
+          "runtime_binding": "116a1489c9bee28138f3a74b554e78b37ce0eb22d3f1a66abab21277e7449ec8",
+          "status": "passed",
+          "cost_s": 3.5308596219401807,
+          "attempts": 1
+        },
+        "gate": {
+          "admission_wait_s": 0.0015815238002687693,
+          "coverage": {
+            "event_uids": [
+              "0"
+            ],
+            "expected_invocations": 1,
+            "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+            "npu_tasks": 40,
+            "observed_task_uid_groups": 1,
+            "per_operator_mapping": "unavailable; graph-only evidence",
+            "uid_metadata_missing": 0,
+            "unknown_graphs": 0
+          },
+          "cpu_routes": 0,
+          "evidence_kind": "fresh_hardware",
+          "key": "4ac5116e5ba943c99a7a982412771bea3bb14db9bb11dbb00a2a4360079db2e2",
+          "npu_verified": true,
+          "numerical": {
+            "elements": 2048,
+            "first_actual": null,
+            "first_expected": null,
+            "first_flat_index": null,
+            "max_abs": 0.0078125,
+            "mismatches": 0,
+            "nonfinite_errors": 0,
+            "passed": true,
+            "rms": 0.0012722465908154845,
+            "tolerance": {
+              "atol": 0.02,
+              "rtol": 0.02
+            }
+          },
+          "numerical_ok": true,
+          "signal": {
+            "cosine": 0.9999937118332368,
+            "normalized_rmse": 0.003552893368921587,
+            "passed": true,
+            "reference_rms": 0.35808746701479144
+          },
+          "status": "passed",
+          "trace": "/root/.cache/TCLMachine/priority-artifacts/4ac5116e5ba943c99a7a982412771bea3bb14db9bb11dbb00a2a4360079db2e2/gate-1794200941942114249.json",
+          "trace_sha256": "fbf37afde999ee09561a646a2fd548c9e2f724e81dd123a79b986463c8a5495e",
+          "cost_s": 3.2019414079841226,
+          "attempts": 1
+        }
+      },
+      "candidates": [
+        {
+          "candidate": {
+            "id": "decomposed",
+            "mechanism": "public_decomposition",
+            "source": {
+              "variant": "decomposed",
+              "closure": {
+                "adaptive_sdk.py": "dba71e34f3632c5d247478475f251f6136b63599c0025d83821755fc4356b879",
+                "region_families.py": "b369af13d083ac5438e746447728e900da739781e2079a448dad7e9a19ccbee0",
+                "aten.py": "4eac01a1025f8fd8c2475473ebe90fcf1368accb5b7f161f3f1fd32981db535d",
+                "aten_kernels.py": "aa5f37e053321bf8a196fd286350ee4afd13dc89f49558d416c0fb2c199a0e9e",
+                "mlp_kernels.py": "a27e16e78503cc40dd3a823246dcbdf10a49ef17d58b9e9e97539442a251b63a",
+                "io.py": "42c941dfd89a9529d56edd009b66aed5e99158afb7e1eff1590adf67ab806774",
+                "evidence.py": "2d86c04e14e7a269e6dad79b15fd2eaff5ab981a3aba838c2e9542bdd2db61b4",
+                "region_race.py": "bb8455941ca4a10291f5a6b2b129576fc95380593e86faa84664fa083c380353",
+                "fixtures.py": "19e85a7048d3459019b7096ba17d45b285f26946d448e11ebc397736fa9b8a99",
+                "portfolio_mlp.py": "8d2657b2c923e9acefd9480604528c4a7be04c2da49175ea3430374e4c65e07e",
+                "portfolio_binding.py": "9792084c65874a9b4d2f732861490ea8876a2331fe014215864e2a8511e8dae0",
+                "l2_rules.py": "085cac72497f90f1df4a36eb786883c91e7f35e2806ea52ddc10da8c500d2d81",
+                "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f"
+              }
+            }
+          },
+          "key": "cd9f1384db9cc5a2e302e9a8d28ca4e2e0cc8ea8c1443351e3ddeccc7b183bf5",
+          "status": "pending",
+          "reason": "insufficient_or_uncertain_pairs",
+          "stages": {
+            "legality": {
+              "kind": "unsupported",
+              "status": "passed",
+              "cost_s": 0.05497349984943867,
+              "attempts": 1,
+              "charged_s": 0,
+              "cache_hit": true
+            },
+            "estimate": {
+              "reason": "no exact cost hint",
+              "status": "pending",
+              "cost_s": 0.055878980085253716,
+              "attempts": 1,
+              "charged_s": 0.055920640006661415
+            },
+            "compile": {
+              "artifact_path": "/root/.cache/TCLMachine/priority-artifacts/cd9f1384db9cc5a2e302e9a8d28ca4e2e0cc8ea8c1443351e3ddeccc7b183bf5/1c9ba9d2ef104ebd70222aef823b31bb509ba97e7a7360d0d79a841bb3db528c.runnable",
+              "artifact_sha256": "1c9ba9d2ef104ebd70222aef823b31bb509ba97e7a7360d0d79a841bb3db528c",
+              "key": "cd9f1384db9cc5a2e302e9a8d28ca4e2e0cc8ea8c1443351e3ddeccc7b183bf5",
+              "runtime_binding": "116a1489c9bee28138f3a74b554e78b37ce0eb22d3f1a66abab21277e7449ec8",
+              "status": "passed",
+              "cost_s": 0.3401234969496727,
+              "attempts": 1,
+              "charged_s": 0,
+              "cache_hit": true
+            },
+            "gate": {
+              "admission_wait_s": 0.0015815238002687693,
+              "coverage": {
+                "event_uids": [
+                  "0"
+                ],
+                "expected_invocations": 1,
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "npu_tasks": 40,
+                "observed_task_uid_groups": 1,
+                "per_operator_mapping": "unavailable; graph-only evidence",
+                "uid_metadata_missing": 0,
+                "unknown_graphs": 0
+              },
+              "cpu_routes": 0,
+              "evidence_kind": "fresh_hardware",
+              "key": "cd9f1384db9cc5a2e302e9a8d28ca4e2e0cc8ea8c1443351e3ddeccc7b183bf5",
+              "npu_verified": true,
+              "numerical": {
+                "elements": 2048,
+                "first_actual": null,
+                "first_expected": null,
+                "first_flat_index": null,
+                "max_abs": 0.0078125,
+                "mismatches": 0,
+                "nonfinite_errors": 0,
+                "passed": true,
+                "rms": 0.0012722465908154845,
+                "tolerance": {
+                  "atol": 0.02,
+                  "rtol": 0.02
+                }
+              },
+              "numerical_ok": true,
+              "signal": {
+                "cosine": 0.9999937118332368,
+                "normalized_rmse": 0.003552893368921587,
+                "passed": true,
+                "reference_rms": 0.35808746701479144
+              },
+              "status": "passed",
+              "trace": "/root/.cache/TCLMachine/priority-artifacts/cd9f1384db9cc5a2e302e9a8d28ca4e2e0cc8ea8c1443351e3ddeccc7b183bf5/gate-1794200942456042315.json",
+              "trace_sha256": "1e6303d3ce616eae1404858f3e1217664a918879797ebdc84b4066afda319c76",
+              "cost_s": 0.07505765091627836,
+              "attempts": 1,
+              "charged_s": 0.07511999295093119
+            },
+            "measure": {
+              "evidence_kind": "fresh_hardware",
+              "incumbent_key": "4ac5116e5ba943c99a7a982412771bea3bb14db9bb11dbb00a2a4360079db2e2",
+              "key": "cd9f1384db9cc5a2e302e9a8d28ca4e2e0cc8ea8c1443351e3ddeccc7b183bf5",
+              "paired_ns": [
+                [
+                  73066.5625,
+                  72429.75
+                ],
+                [
+                  71220.9375,
+                  72385.9375
+                ],
+                [
+                  72397.25,
+                  71646.5625
+                ],
+                [
+                  71492.875,
+                  74657.9375
+                ],
+                [
+                  71567.8125,
+                  71015.3125
+                ],
+                [
+                  72903.4375,
+                  73433.5
+                ],
+                [
+                  73443.4375,
+                  72809.125
+                ],
+                [
+                  71207.1875,
+                  72286.5625
+                ],
+                [
+                  71540.375,
+                  74835.375
+                ],
+                [
+                  80896.75,
+                  87005.0625
+                ],
+                [
+                  80609.3125,
+                  80328.0
+                ],
+                [
+                  80722.375,
+                  81453.0625
+                ],
+                [
+                  79668.0,
+                  80518.625
+                ],
+                [
+                  84352.5,
+                  80928.0
+                ],
+                [
+                  80361.75,
+                  79669.25
+                ],
+                [
+                  81453.6875,
+                  80668.0
+                ],
+                [
+                  79805.5,
+                  80843.0625
+                ],
+                [
+                  80124.875,
+                  80347.375
+                ]
+              ],
+              "status": "passed",
+              "timing_scope": "resident complete calls; no compile/load/profile/admission included",
+              "cost_s": 0.10579453688114882,
+              "attempts": 1,
+              "charged_s": 0.10585768800228834
+            }
+          },
+          "paired_ns": [
+            [
+              73669.75,
+              72147.875
+            ],
+            [
+              71704.0625,
+              72071.5625
+            ],
+            [
+              71888.5,
+              72209.0625
+            ],
+            [
+              74312.875,
+              72814.75
+            ],
+            [
+              128465.9375,
+              73163.5
+            ],
+            [
+              70714.625,
+              72152.1875
+            ],
+            [
+              71499.75,
+              71065.9375
+            ],
+            [
+              71864.0625,
+              71364.6875
+            ],
+            [
+              74012.25,
+              74263.5
+            ],
+            [
+              72761.625,
+              73313.5
+            ],
+            [
+              70610.3125,
+              71149.75
+            ],
+            [
+              70806.5,
+              70947.1875
+            ],
+            [
+              73066.5625,
+              72429.75
+            ],
+            [
+              71220.9375,
+              72385.9375
+            ],
+            [
+              72397.25,
+              71646.5625
+            ],
+            [
+              71492.875,
+              74657.9375
+            ],
+            [
+              71567.8125,
+              71015.3125
+            ],
+            [
+              72903.4375,
+              73433.5
+            ],
+            [
+              73443.4375,
+              72809.125
+            ],
+            [
+              71207.1875,
+              72286.5625
+            ],
+            [
+              71540.375,
+              74835.375
+            ],
+            [
+              80896.75,
+              87005.0625
+            ],
+            [
+              80609.3125,
+              80328.0
+            ],
+            [
+              80722.375,
+              81453.0625
+            ],
+            [
+              79668.0,
+              80518.625
+            ],
+            [
+              84352.5,
+              80928.0
+            ],
+            [
+              80361.75,
+              79669.25
+            ],
+            [
+              81453.6875,
+              80668.0
+            ],
+            [
+              79805.5,
+              80843.0625
+            ],
+            [
+              80124.875,
+              80347.375
+            ]
+          ],
+          "requested_pairs": 18,
+          "lower_ratio_heuristic": 0.9124448830588864,
+          "upper_ratio_heuristic": 1.0649177026863323
+        },
+        {
+          "candidate": {
+            "id": "tcl",
+            "mechanism": "existing_tcl",
+            "source": {
+              "variant": "tcl",
+              "closure": {
+                "adaptive_sdk.py": "dba71e34f3632c5d247478475f251f6136b63599c0025d83821755fc4356b879",
+                "region_families.py": "b369af13d083ac5438e746447728e900da739781e2079a448dad7e9a19ccbee0",
+                "aten.py": "4eac01a1025f8fd8c2475473ebe90fcf1368accb5b7f161f3f1fd32981db535d",
+                "aten_kernels.py": "aa5f37e053321bf8a196fd286350ee4afd13dc89f49558d416c0fb2c199a0e9e",
+                "mlp_kernels.py": "a27e16e78503cc40dd3a823246dcbdf10a49ef17d58b9e9e97539442a251b63a",
+                "io.py": "42c941dfd89a9529d56edd009b66aed5e99158afb7e1eff1590adf67ab806774",
+                "evidence.py": "2d86c04e14e7a269e6dad79b15fd2eaff5ab981a3aba838c2e9542bdd2db61b4",
+                "region_race.py": "bb8455941ca4a10291f5a6b2b129576fc95380593e86faa84664fa083c380353",
+                "fixtures.py": "19e85a7048d3459019b7096ba17d45b285f26946d448e11ebc397736fa9b8a99",
+                "portfolio_mlp.py": "8d2657b2c923e9acefd9480604528c4a7be04c2da49175ea3430374e4c65e07e",
+                "portfolio_binding.py": "9792084c65874a9b4d2f732861490ea8876a2331fe014215864e2a8511e8dae0",
+                "l2_rules.py": "085cac72497f90f1df4a36eb786883c91e7f35e2806ea52ddc10da8c500d2d81",
+                "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f"
+              }
+            }
+          },
+          "key": "bc117d7013afbe7553c81c2481f89ae8d26282b021dcfcc7a728449dc67cefc6",
+          "status": "rejected",
+          "reason": "paired_minimum_gain_screen_failed",
+          "stages": {
+            "legality": {
+              "kind": "unsupported",
+              "status": "passed",
+              "cost_s": 0.0545681721996516,
+              "attempts": 1,
+              "charged_s": 0,
+              "cache_hit": true
+            },
+            "estimate": {
+              "reason": "no exact cost hint",
+              "status": "pending",
+              "cost_s": 0.05970199406147003,
+              "attempts": 1,
+              "charged_s": 0.05974853388033807
+            },
+            "compile": {
+              "artifact_path": "/root/.cache/TCLMachine/priority-artifacts/bc117d7013afbe7553c81c2481f89ae8d26282b021dcfcc7a728449dc67cefc6/1c9ba9d2ef104ebd70222aef823b31bb509ba97e7a7360d0d79a841bb3db528c.runnable",
+              "artifact_sha256": "1c9ba9d2ef104ebd70222aef823b31bb509ba97e7a7360d0d79a841bb3db528c",
+              "key": "bc117d7013afbe7553c81c2481f89ae8d26282b021dcfcc7a728449dc67cefc6",
+              "runtime_binding": "116a1489c9bee28138f3a74b554e78b37ce0eb22d3f1a66abab21277e7449ec8",
+              "status": "passed",
+              "cost_s": 0.22112792707048357,
+              "attempts": 1,
+              "charged_s": 0,
+              "cache_hit": true
+            },
+            "gate": {
+              "admission_wait_s": 0.0015815238002687693,
+              "coverage": {
+                "event_uids": [
+                  "0"
+                ],
+                "expected_invocations": 1,
+                "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+                "npu_tasks": 40,
+                "observed_task_uid_groups": 1,
+                "per_operator_mapping": "unavailable; graph-only evidence",
+                "uid_metadata_missing": 0,
+                "unknown_graphs": 0
+              },
+              "cpu_routes": 0,
+              "evidence_kind": "fresh_hardware",
+              "key": "bc117d7013afbe7553c81c2481f89ae8d26282b021dcfcc7a728449dc67cefc6",
+              "npu_verified": true,
+              "numerical": {
+                "elements": 2048,
+                "first_actual": null,
+                "first_expected": null,
+                "first_flat_index": null,
+                "max_abs": 0.0078125,
+                "mismatches": 0,
+                "nonfinite_errors": 0,
+                "passed": true,
+                "rms": 0.0012722465908154845,
+                "tolerance": {
+                  "atol": 0.02,
+                  "rtol": 0.02
+                }
+              },
+              "numerical_ok": true,
+              "signal": {
+                "cosine": 0.9999937118332368,
+                "normalized_rmse": 0.003552893368921587,
+                "passed": true,
+                "reference_rms": 0.35808746701479144
+              },
+              "status": "passed",
+              "trace": "/root/.cache/TCLMachine/priority-artifacts/bc117d7013afbe7553c81c2481f89ae8d26282b021dcfcc7a728449dc67cefc6/gate-1794200942126416824.json",
+              "trace_sha256": "3ac55ef3f688bf0170d5fcb0a391f681983c5fb61d30a7b4f979fb33234ac248",
+              "cost_s": 0.0674223939422518,
+              "attempts": 1,
+              "charged_s": 0.0674801638815552
+            },
+            "measure": {
+              "evidence_kind": "fresh_hardware",
+              "incumbent_key": "4ac5116e5ba943c99a7a982412771bea3bb14db9bb11dbb00a2a4360079db2e2",
+              "key": "bc117d7013afbe7553c81c2481f89ae8d26282b021dcfcc7a728449dc67cefc6",
+              "paired_ns": [
+                [
+                  72566.5625,
+                  72170.9375
+                ],
+                [
+                  72766.625,
+                  72554.75
+                ],
+                [
+                  74631.625,
+                  76343.5625
+                ],
+                [
+                  76151.0625,
+                  75357.25
+                ],
+                [
+                  75496.0625,
+                  75747.875
+                ],
+                [
+                  74719.75,
+                  75386.0
+                ],
+                [
+                  76639.8125,
+                  79708.0
+                ],
+                [
+                  76279.1875,
+                  79164.875
+                ],
+                [
+                  75537.3125,
+                  75712.875
+                ],
+                [
+                  74140.375,
+                  77033.5
+                ],
+                [
+                  75626.0,
+                  75211.6875
+                ],
+                [
+                  74356.0,
+                  75109.125
+                ],
+                [
+                  73751.625,
+                  75141.0
+                ],
+                [
+                  74862.3125,
+                  74913.5
+                ],
+                [
+                  74146.625,
+                  74972.875
+                ],
+                [
+                  75371.0,
+                  74425.4375
+                ],
+                [
+                  74724.125,
+                  75476.6875
+                ],
+                [
+                  75457.3125,
+                  74292.25
+                ]
+              ],
+              "status": "passed",
+              "timing_scope": "resident complete calls; no compile/load/profile/admission included",
+              "cost_s": 0.10542435897514224,
+              "attempts": 1,
+              "charged_s": 0.10548799997195601
+            }
+          },
+          "paired_ns": [
+            [
+              73662.25,
+              72916.5625
+            ],
+            [
+              71954.125,
+              73682.875
+            ],
+            [
+              75262.25,
+              73402.25
+            ],
+            [
+              72580.3125,
+              73109.125
+            ],
+            [
+              72494.75,
+              74206.625
+            ],
+            [
+              70976.5625,
+              72177.1875
+            ],
+            [
+              76394.8125,
+              78391.75
+            ],
+            [
+              77097.3125,
+              76337.3125
+            ],
+            [
+              77141.6875,
+              76689.8125
+            ],
+            [
+              75030.4375,
+              76415.4375
+            ],
+            [
+              75306.0625,
+              74781.625
+            ],
+            [
+              83078.6875,
+              77266.125
+            ],
+            [
+              72566.5625,
+              72170.9375
+            ],
+            [
+              72766.625,
+              72554.75
+            ],
+            [
+              74631.625,
+              76343.5625
+            ],
+            [
+              76151.0625,
+              75357.25
+            ],
+            [
+              75496.0625,
+              75747.875
+            ],
+            [
+              74719.75,
+              75386.0
+            ],
+            [
+              76639.8125,
+              79708.0
+            ],
+            [
+              76279.1875,
+              79164.875
+            ],
+            [
+              75537.3125,
+              75712.875
+            ],
+            [
+              74140.375,
+              77033.5
+            ],
+            [
+              75626.0,
+              75211.6875
+            ],
+            [
+              74356.0,
+              75109.125
+            ],
+            [
+              73751.625,
+              75141.0
+            ],
+            [
+              74862.3125,
+              74913.5
+            ],
+            [
+              74146.625,
+              74972.875
+            ],
+            [
+              75371.0,
+              74425.4375
+            ],
+            [
+              74724.125,
+              75476.6875
+            ],
+            [
+              75457.3125,
+              74292.25
+            ]
+          ],
+          "requested_pairs": 18,
+          "lower_ratio_heuristic": 0.9883599405291149,
+          "upper_ratio_heuristic": 1.020894896378924
+        }
+      ],
+      "spent_s": 0.7697817718144506,
+      "budget_s": 86.79798164102249,
+      "cache_hits": 4,
+      "runtime_promotion": false,
+      "screen_scope": "heuristic advisory screen; no calibrated confidence guarantee",
+      "status": "proposal",
+      "baseline_prepare_s": 3.202017789008096,
+      "phase_times": {
+        "gate": {
+          "calls": 3,
+          "wall_s": 3.3444451729301363,
+          "failed": 0
+        },
+        "estimate": {
+          "calls": 2,
+          "wall_s": 0.11559607414528728,
+          "failed": 0
+        },
+        "measure": {
+          "calls": 6,
+          "wall_s": 0.5112200253643095,
+          "failed": 0
+        }
+      },
+      "graph_id": "attention_qkv"
+    }
+  ],
+  "invalidated_compile_keys": [],
+  "runtime_promotion": false,
+  "production_integration": false,
+  "scope": "experimental candidate recommendations; no full-model speedup or calibrated-confidence claim",
+  "bottlenecks": [
+    {
+      "stage": "gate",
+      "wall_s": 3.3444451729301363,
+      "scope": "child work including SDK startup; not kernel latency"
+    },
+    {
+      "stage": "measure",
+      "wall_s": 0.5112200253643095,
+      "scope": "child work including SDK startup; not kernel latency"
+    },
+    {
+      "stage": "estimate",
+      "wall_s": 0.11559607414528728,
+      "scope": "child work including SDK startup; not kernel latency"
+    }
+  ]
+}

@@ -104,7 +104,7 @@ def race(candidates, incumbent, context, evaluate, *, budget_s, cache=None,
         receipt = dict(receipt, charged_s=charged)
         if charged > allowance:
             receipt = dict(receipt, status='pending', reason='callback_exceeded_budget')
-        if stage in ('legality', 'estimate', 'compile') and receipt['status'] == 'passed':
+        if stage in ('legality', 'estimate', 'compile') and (receipt['status'] == 'passed' or (receipt['status']=='failed' and receipt.get('kind')=='unsupported' and (stage=='legality' or receipt.get('deterministic') is True))):
             stages['stages'][stage] = copy.deepcopy(receipt)
         return receipt
 
@@ -162,6 +162,7 @@ def race(candidates, incumbent, context, evaluate, *, budget_s, cache=None,
         record['stages']['compile'] = compiled
         if compiled['status'] != 'passed':
             record['reason'] = compiled.get('reason', 'compile_pending')
+            if compiled.get('kind')=='unsupported':record.update(status='rejected',reason='known_unsupported')
             continue
         gate = call('gate', record, available())
         record['stages']['gate'] = gate

@@ -83,8 +83,9 @@ def _session(payload):
 def _program(receipt,session):
     import furiosa.torch as ft
     if receipt['runtime_binding']!=session['abi']:raise ValueError('compiled runtime ABI differs from resident contract')
-    path=_compiled(receipt);key=(receipt['key'],receipt['artifact_sha256'],receipt['runtime_binding'])
+    key=(receipt['key'],receipt['artifact_sha256'],receipt['runtime_binding'])
     if key not in session['programs']:
+        path=_compiled(receipt)
         session['programs'][key]=ft.Runnable(ft.ir.Runnable.deserialize(path.read_bytes())).to('furiosa:0')
     return session['programs'][key]
 
@@ -118,7 +119,7 @@ def evaluate(payload):
         try:program,abi=compile_region(family,args,variant,eps=c['eps'])
         except Exception as exc:
             text=str(exc);known=any(t in text.lower() for t in ('not importable','not an operator','not supported'))
-            return {'status':'failed','kind':'unsupported' if known else 'error','root_cause':text.split('compile error:')[-1][-500:]}
+            return {'status':'failed','kind':'unsupported' if known else 'error','deterministic':any(t in text.lower() for t in ('not importable','not an operator')),'root_cause':text.split('compile error:')[-1][-500:]}
         raw=bytes(program.serialize());sha=hashlib.sha256(raw).hexdigest();root=Path(payload['options']['artifact_root'])/key;root.mkdir(parents=True,exist_ok=True)
         path=root/(sha+'.runnable')
         if path.exists() and file_digest(path)!=sha:raise ValueError('artifact conflict; preserve and inspect')

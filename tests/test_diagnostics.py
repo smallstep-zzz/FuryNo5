@@ -1,6 +1,12 @@
 import unittest
 from tplmachine.diagnostics import diagnose,trace_hotspots
 class Diagnosis(unittest.TestCase):
+ def test_host_hotspots_produce_bounded_actions_not_cpu_fallback_claim(self):
+  rows=[{'function':'io.open','calls':500,'self_s':.1,'cumulative_s':.4},{'function':'furiosa.torch Runnable.run','calls':300,'self_s':.2,'cumulative_s':.3}]
+  r=diagnose({'top_host_elapsed':rows})
+  self.assertEqual({a['code'] for a in r['next_actions']},{'warm_audit_io','dense_launch_boundaries'})
+  self.assertFalse(any(f['code']=='model_cpu_route' for f in r['facts']))
+
  def test_trace_gap_is_not_called_cpu_fallback(self):
   d=diagnose({'coverage':{'unknown_graphs':1},'status':'failed'})
   self.assertEqual(d['facts'][0]['code'],'execution_evidence_gap');self.assertFalse(d['runtime_promotion'])

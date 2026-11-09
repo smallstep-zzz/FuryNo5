@@ -36,6 +36,16 @@ def diagnose(observation,*,cost=None,events=None):
     def finding(code,fact,hypothesis,action,priority):
         facts.append({'code':code,'evidence':fact});hypotheses.append({'code':code,'explanation':hypothesis})
         actions.append({'code':code,'priority':priority,'action':action})
+    host=[r for r in observation.get('top_host_elapsed',[]) if positive(r.get('self_s'))]
+    if host:
+        facts.append({'code':'host_profile_top','evidence':sorted(host,key=lambda r:-r['self_s'])[:3],
+                      'scope':'instrumented cProfile self time; cumulative times overlap'})
+        io=[r for r in host if any(n in r.get('function','') for n in ('io.open','iterencode','_record_graph')) and r.get('calls',0)>=100]
+        if io:finding('warm_audit_io',io,'Repeated instrumentation can dominate host work; this is not CPU model fallback.',
+                      'A/B warm logging only; retain first/error/CPU/unknown and full trace, compare outputs.',1)
+        launch=[r for r in host if 'furiosa' in r.get('function','') and r.get('calls',0)>=100]
+        if launch:finding('dense_launch_boundaries',launch,'Many runtime calls may expose fusion opportunities; nested calls cannot be summed as kernels.',
+                          'Compare a closed region against the whole official graph with the same rounding and inputs.',2)
     if observation.get('cpu_routes',0)>0:
         finding('model_cpu_route',{'cpu_routes':observation['cpu_routes']},'Recorded model CPU route may dominate execution.',
                 'Locate the exact graph/source contract and reuse or repair its rule before timing.',0)

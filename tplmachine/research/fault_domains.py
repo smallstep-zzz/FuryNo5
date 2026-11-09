@@ -70,6 +70,8 @@ def _invoke(callback, payload):
             isinstance(exc, OSError) and exc.errno in {errno.ENOMEM, errno.ENOSPC, errno.EAGAIN, errno.EBUSY}
         ):
             kind = 'resource'
+        if type(exc).__name__=='OutOfMemoryError' and type(exc).__module__.startswith(('torch','furiosa')):
+            kind = 'resource'
         if isinstance(exc, TimeoutError):
             kind = 'timeout'
         data = _encode(_failed(kind, type(exc).__name__ + ': ' + str(exc)[:400]))
@@ -204,6 +206,8 @@ class PersistentWorker:
             receipt = json.loads(data)
             if not isinstance(receipt, dict) or receipt.get('status') not in {'passed', 'failed', 'pending'}:
                 raise ValueError('invalid worker receipt')
+            if receipt['status']=='failed' and receipt.get('kind')=='resource':
+                self.close()  # Discard partial SDK/allocator state before bounded retry.
         except (OSError, ValueError, TypeError) as exc:
             self.close()
             kind = 'timeout' if isinstance(exc, TimeoutError) else ('crash' if isinstance(exc, BrokenPipeError) else 'error')

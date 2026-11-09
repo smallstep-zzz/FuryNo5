@@ -6,6 +6,19 @@ from optimization_playground.adaptive_race import exact_key, race
 
 
 class AdaptiveRace(unittest.TestCase):
+    def test_exact_unsupported_result_is_not_compiled_again(self):
+        context={'contract':{'shape':[1,2,3]},'environment':{'sdk':'x'}}
+        base={'id':'base','mechanism':'public','source':'a'};key=exact_key(context,base)
+        incumbent={'candidate':base,'key':key,'gate':{'status':'passed','key':key,'numerical_ok':True,'npu_verified':True,'evidence_kind':'fresh_hardware'}}
+        other={'id':'other','mechanism':'public','source':'b'};cache={};calls=[]
+        def evaluate(stage,candidate,state,remaining):
+            if stage=='compile':calls.append(stage);return {'status':'failed','kind':'unsupported','deterministic':True}
+            return {'status':'passed'}
+        for _ in range(2):
+            r=race([other],incumbent,context,evaluate,budget_s=2,cache=cache)
+            self.assertEqual(r['candidates'][0]['reason'],'known_unsupported')
+        self.assertEqual(calls,['compile'])
+
     def test_synthetic_evidence_cache_and_exploration_boundaries(self):
         context = {'contract': {'abi': 'fixture-v1', 'input_binding': 'fixed'},
                    'environment': {'sdk': 'fixture', 'protocol': 'paired-v1'}}

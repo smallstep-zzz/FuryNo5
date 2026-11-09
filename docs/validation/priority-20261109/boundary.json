@@ -1,0 +1,389 @@
+{
+  "status": "passed",
+  "shape": [
+    1,
+    1024,
+    4096
+  ],
+  "blocks": 2,
+  "independent_weights": true,
+  "environment": {
+    "backend": "torch_runnable",
+    "packages": {
+      "torch": "2.10.0+cpu",
+      "furiosa-torch": "2026.4.0",
+      "furiosa-tcc": "2026.4.0"
+    },
+    "adapter_sources": {
+      "torch_backend.py": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+      "export.py": "bd9cb68b0eb6223801dfa2a4523a4dc0da88600c8d48b4f31b75387c44c5463f",
+      "semantics.py": "3fa70cf378d98895c334447e64a233cf563f3e3e684dec630e197f7dc4cca70a"
+    },
+    "devices": [
+      {
+        "device_uuid": "89413086-0709-4401-824F-4A474947434E",
+        "firmware": "2026.4.0, 93d67f3",
+        "core_clock": "2000 MHz",
+        "governor": "Performance"
+      }
+    ],
+    "fusion": 8,
+    "mesh": "Single",
+    "measurement_scope": "resident_inputs_to_completed_resident_outputs",
+    "profiling_enabled": false,
+    "implementation_sha256": "faf69cce81744b8d839e3c4cd37cc4ad1a710aaf0ed12032fd89da9d84e49c58",
+    "measurement_protocol_version": "boundary-pair-b30-r256-v1"
+  },
+  "fixture_sha256": "eb7a1d2d3fb53e06b26a4c8a1d36789f5c41bff7571d6f646d4e86eb98db3b76",
+  "kernel_source_sha256": "5f496a3b50561d0ac241e61fc65ed5563ee36b7c4e17158f022f513573b16c3a",
+  "mean_ns": {
+    "split_sync": 182958.35833333334,
+    "split_deferred": 126148.99388020833,
+    "torch_joint": 117226.35208333333,
+    "tcl_joint": 116858.728125
+  },
+  "samples_ns": {
+    "split_sync": [
+      180737.21875,
+      180780.84765625,
+      180652.33203125,
+      187732.91015625,
+      186874.7265625,
+      187268.60546875,
+      181995.1328125,
+      181707.78515625,
+      181961.65625,
+      180513.03125,
+      182440.53125,
+      181070.30859375,
+      181813.64453125,
+      181540.82421875,
+      180669.046875,
+      180008.84375,
+      179919.5,
+      200862.6796875,
+      188211.35546875,
+      186962.6953125,
+      186213.3828125,
+      184379.48046875,
+      181289.8828125,
+      179984.73828125,
+      180879.20703125,
+      179387.88671875,
+      180302.28515625,
+      180565.57421875,
+      181273.7109375,
+      180750.92578125
+    ],
+    "split_deferred": [
+      124363.0546875,
+      124072.0703125,
+      124318.71875,
+      126342.90234375,
+      127043.03515625,
+      133246.796875,
+      125687.37890625,
+      125222.95703125,
+      124847.83203125,
+      124923.92578125,
+      124754.703125,
+      124998.61328125,
+      124646.8515625,
+      125291.828125,
+      124504.58203125,
+      124180.23828125,
+      128685.4140625,
+      134330.1796875,
+      128110.59765625,
+      128736.97265625,
+      137869.66796875,
+      124998.8515625,
+      123905.8203125,
+      124478.5625,
+      124642.31640625,
+      124011.3671875,
+      124399.8125,
+      123996.5625,
+      124122.62109375,
+      123735.58203125
+    ],
+    "torch_joint": [
+      115267.62890625,
+      114883.2890625,
+      115796.0390625,
+      115878.19140625,
+      118740.4375,
+      119214.62890625,
+      119020.9921875,
+      116293.4296875,
+      115991.90234375,
+      115566.19140625,
+      116435.66015625,
+      116536.2109375,
+      115810.765625,
+      115878.734375,
+      116640.5859375,
+      115192.00390625,
+      125903.4375,
+      127531.5625,
+      119954.80078125,
+      119387.9921875,
+      119689.36328125,
+      115157.1171875,
+      115749.0859375,
+      115916.390625,
+      116229.33203125,
+      115035.359375,
+      116061.1640625,
+      115734.94140625,
+      115759.7109375,
+      115533.61328125
+    ],
+    "tcl_joint": [
+      114961.53125,
+      115219.07421875,
+      114529.17578125,
+      119089.546875,
+      119445.1015625,
+      118745.9453125,
+      119689.51953125,
+      115857.5234375,
+      115542.20703125,
+      115420.9140625,
+      115697.67578125,
+      115377.515625,
+      115630.37109375,
+      115719.359375,
+      115987.52734375,
+      115382.51171875,
+      125242.21875,
+      125695.85546875,
+      119148.8828125,
+      118442.42578125,
+      118293.86328125,
+      115101.1796875,
+      115041.4140625,
+      115081.22265625,
+      114811.3671875,
+      115167.35546875,
+      115151.6484375,
+      115374.73828125,
+      115748.1875,
+      115165.984375
+    ]
+  },
+  "upper_ratios": {
+    "torch_joint/split_deferred": 0.9375180299066829,
+    "tcl_joint/split_deferred": 0.9351455043398317,
+    "tcl_joint/torch_joint": 1.0004796748658513,
+    "split_deferred/split_sync": 0.695475851895117
+  },
+  "selected": "torch_joint",
+  "reduction_vs_split_sync": 0.35927304359739787,
+  "reduction_vs_split_deferred": 0.07073097868182754,
+  "npu_admission_wait_s": 0.0021489958744496107,
+  "compile_s": {
+    "single": 0.41904487111605704,
+    "torch_joint": 0.17236568103544414,
+    "tcl_joint": 0.3105337889865041
+  },
+  "proofs": {
+    "split_sync": {
+      "numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 1024,
+        "max_abs": 0.00390625,
+        "rms": 0.0001964596740435809,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        },
+        "signal_quality": {
+          "reference_rms": 0.1662660490548338,
+          "normalized_rmse": 0.0011815982722282862,
+          "cosine": 0.9999993019183501,
+          "passed": true
+        }
+      },
+      "stages": [
+        {
+          "coverage": {
+            "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+            "expected_invocations": 1,
+            "observed_task_uid_groups": 1,
+            "npu_tasks": 2,
+            "unknown_graphs": 0,
+            "uid_metadata_missing": 0,
+            "event_uids": [
+              "0"
+            ],
+            "per_operator_mapping": "unavailable; graph-only evidence"
+          },
+          "cpu_routes": 0
+        },
+        {
+          "coverage": {
+            "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+            "expected_invocations": 1,
+            "observed_task_uid_groups": 1,
+            "npu_tasks": 2,
+            "unknown_graphs": 0,
+            "uid_metadata_missing": 0,
+            "event_uids": [
+              "0"
+            ],
+            "per_operator_mapping": "unavailable; graph-only evidence"
+          },
+          "cpu_routes": 0
+        }
+      ]
+    },
+    "split_deferred": {
+      "numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 1024,
+        "max_abs": 0.00390625,
+        "rms": 0.0001964596740435809,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        },
+        "signal_quality": {
+          "reference_rms": 0.1662660490548338,
+          "normalized_rmse": 0.0011815982722282862,
+          "cosine": 0.9999993019183501,
+          "passed": true
+        }
+      },
+      "stages": [
+        {
+          "coverage": {
+            "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+            "expected_invocations": 1,
+            "observed_task_uid_groups": 1,
+            "npu_tasks": 2,
+            "unknown_graphs": 0,
+            "uid_metadata_missing": 0,
+            "event_uids": [
+              "0"
+            ],
+            "per_operator_mapping": "unavailable; graph-only evidence"
+          },
+          "cpu_routes": 0
+        },
+        {
+          "coverage": {
+            "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+            "expected_invocations": 1,
+            "observed_task_uid_groups": 1,
+            "npu_tasks": 2,
+            "unknown_graphs": 0,
+            "uid_metadata_missing": 0,
+            "event_uids": [
+              "0"
+            ],
+            "per_operator_mapping": "unavailable; graph-only evidence"
+          },
+          "cpu_routes": 0
+        }
+      ]
+    },
+    "torch_joint": {
+      "numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 1024,
+        "max_abs": 0.00390625,
+        "rms": 0.0001891616702778265,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        },
+        "signal_quality": {
+          "reference_rms": 0.1662660490548338,
+          "normalized_rmse": 0.0011377046732276143,
+          "cosine": 0.9999993530471619,
+          "passed": true
+        }
+      },
+      "stages": [
+        {
+          "coverage": {
+            "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+            "expected_invocations": 1,
+            "observed_task_uid_groups": 1,
+            "npu_tasks": 2,
+            "unknown_graphs": 0,
+            "uid_metadata_missing": 0,
+            "event_uids": [
+              "0"
+            ],
+            "per_operator_mapping": "unavailable; graph-only evidence"
+          },
+          "cpu_routes": 0
+        }
+      ]
+    },
+    "tcl_joint": {
+      "numerical": {
+        "passed": true,
+        "mismatches": 0,
+        "elements": 1024,
+        "max_abs": 0.00390625,
+        "rms": 0.00018916164117399603,
+        "nonfinite_errors": 0,
+        "first_flat_index": null,
+        "first_actual": null,
+        "first_expected": null,
+        "tolerance": {
+          "atol": 0.02,
+          "rtol": 0.02
+        },
+        "signal_quality": {
+          "reference_rms": 0.1662660490548338,
+          "normalized_rmse": 0.0011377046334566177,
+          "cosine": 0.9999993530472072,
+          "passed": true
+        }
+      },
+      "stages": [
+        {
+          "coverage": {
+            "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+            "expected_invocations": 1,
+            "observed_task_uid_groups": 1,
+            "npu_tasks": 2,
+            "unknown_graphs": 0,
+            "uid_metadata_missing": 0,
+            "event_uids": [
+              "0"
+            ],
+            "per_operator_mapping": "unavailable; graph-only evidence"
+          },
+          "cpu_routes": 0
+        }
+      ]
+    }
+  },
+  "repeats_per_block": 256,
+  "blocks_measured": 30,
+  "runtime_promotion": false,
+  "model_scope": "synthetic complete two-block BF16 MLP; not full Qwen/SDXL",
+  "timing_scope": "same resident inputs to completed resident output; host+NPU; no profile/compile/preparation",
+  "decision": "experimental region candidate only; full-model and memory admission still required",
+  "statistics": "log-ratio upper screen; not a formal sequential confidence guarantee"
+}

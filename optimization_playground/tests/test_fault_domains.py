@@ -8,6 +8,9 @@ from optimization_playground.fault_domains import FaultDomains, FaultScope, Pers
 
 
 def candidate(payload):
+    if payload.get('oom'):
+        error=type('OutOfMemoryError',(RuntimeError,),{'__module__':'torch'})
+        raise error('allocator pressure')
     if payload.get('crash'):
         os._exit(17)
     if payload.get('sleep'):
@@ -31,6 +34,8 @@ class FaultIsolation(unittest.TestCase):
         timeout = domains.run(timeout_scope, callback, {'sleep': True}, timeout_s=0.1, incumbent=incumbent)
         self.assertEqual(timeout['kind'], 'timeout')
         self.assertEqual(timeout['incumbent'], incumbent)
+        oom=domains.run(FaultScope('env','source','shape','oom','gate'),callback,{'oom':True})
+        self.assertEqual(oom['kind'],'resource')
         other = FaultScope('env', 'source', 'shape-b', 'candidate-a', 'compile')
         good = domains.run(other, callback, {})
         self.assertEqual(good['status'], 'passed')
@@ -54,6 +59,10 @@ class FaultIsolation(unittest.TestCase):
             second = domains.run(scope, callback, {}, timeout_s=2)
             self.assertEqual(first['pid'], second['pid'])
             self.assertGreater(second['cost_s'], 0)
+            oom_scope=FaultScope('env','source','shape','oom','gate')
+            self.assertEqual(domains.run(oom_scope,callback,{'oom':True})['kind'],'resource')
+            refreshed=domains.run(scope,callback,{},timeout_s=2)
+            self.assertNotEqual(second['pid'],refreshed['pid'])
             crash_scope = FaultScope('env', 'source', 'shape', 'crash', 'compile')
             self.assertEqual(domains.run(crash_scope, callback, {'crash': True})['kind'], 'crash')
             after = domains.run(scope, callback, {}, timeout_s=2)
