@@ -1,6 +1,6 @@
 # TPLMachine
 
-**0.5.0 소스:** [공통 native FXB 실행 계약](docs/NATIVE_EXECUTION_PLAN.md)을 추가했습니다. 모델 이름별 예외 없이 TCLMachine이 그래프·EDF·상태 연결을 소유하고, fxbX0.8.0이 검증·적재합니다. 전체 모델 지원 범위는 실제 NPU 증거와 구분합니다.
+**0.5.1 소스:** [공통 native FXB 실행 계약](docs/NATIVE_EXECUTION_PLAN.md)과 [자동 영역 융합·layout 검증](docs/NATIVE_REGION_VALIDATION.md)을 제공합니다. 모델 이름별 예외 없이 TCLMachine이 그래프·EDF·상태 연결을 소유하고, fxbX가 검증·적재합니다. 전체 모델 지원 범위는 실제 NPU 증거와 구분합니다.
 
 **배치 인식 개념가상머신 + 독립 정확성 검사 + 실측 보정용 머신러닝.**
 

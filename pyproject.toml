@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tplmachine"
-version = "0.5.0"
+version = "0.5.1"
 description = "Semantic performance models, bounded adaptive tuning and an optional verified RNGD backend"
 readme = "README.md"
 requires-python = ">=3.10"

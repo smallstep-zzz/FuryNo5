@@ -1,0 +1,35 @@
+{
+  "status": "diagnostic_complete",
+  "requested_context": 262144,
+  "original_config_sha256": "d0e02c2d648f75aa6bd7affb2e9db415ce2ca0c64b2ae8c2526f4df33c334e19",
+  "original_config_unchanged": true,
+  "binding_status": "passed",
+  "bound_inputs": 432,
+  "bound_outputs": 1,
+  "graph_nodes": 29148,
+  "aten_calls": 28715,
+  "seconds": 80.10723196202889,
+  "peak_rss_gib": 22.89422607421875,
+  "npu_execution": "not_run",
+  "compiler_calls": 0,
+  "gap_nodes": 17177,
+  "gap_operators": 51,
+  "failure_groups": 69,
+  "first_failures": [
+    {
+      "node": "expand",
+      "op": "aten.expand.default",
+      "reason": "no public EDF region rule"
+    },
+    {
+      "node": "slice_1",
+      "op": "aten.slice.Tensor",
+      "reason": "no public EDF region rule"
+    },
+    {
+      "node": "_to_copy",
+      "op": "aten._to_copy.default",
+      "reason": "no public EDF region rule"
+    }
+  ]
+}

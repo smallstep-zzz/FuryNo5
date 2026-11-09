@@ -1,0 +1,26 @@
+[
+  {
+    "dtype": "bfloat16",
+    "status": "passed",
+    "regions": 1,
+    "npu_task_events": 2,
+    "cpu_routes": 0,
+    "repeat_calls": 10
+  },
+  {
+    "dtype": "float32",
+    "status": "passed",
+    "regions": 1,
+    "npu_task_events": 2,
+    "cpu_routes": 0,
+    "repeat_calls": 10
+  },
+  {
+    "dtype": "int32",
+    "status": "passed",
+    "regions": 1,
+    "npu_task_events": 2,
+    "cpu_routes": 0,
+    "repeat_calls": 10
+  }
+]

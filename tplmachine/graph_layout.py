@@ -1,0 +1,130 @@
+"""Collect closed, static unary layout regions without promising Torch aliases.
+
+The surrounding capture must already reject observable mutations. These regions
+preserve tensor values; dense TCL outputs do not preserve view aliasing.
+"""
+from math import prod
+from .edf_export import EDFExportError, _tensor
+from .tcl_layout import build_layout
+
+
+def _operation(node, torch):
+    """Read only the qualified ATen overloads and their static attributes."""
+    aten = torch.ops.aten
+    signatures = {
+        aten.unsqueeze.default: ('unsqueeze', ('dim',), {}),
+        aten.expand.default: ('expand', ('size', 'implicit'), {'implicit': False}),
+        aten.slice.Tensor: ('slice', ('dim', 'start', 'end', 'step'),
+                            {'dim': 0, 'start': None, 'end': None, 'step': 1}),
+        aten.select.int: ('select', ('dim', 'index'), {}),
+        aten.permute.default: ('permute', ('dims',), {}),
+        aten.view.default: ('view', ('size',), {}),
+        aten.reshape.default: ('reshape', ('shape',), {}),
+        aten.clone.default: ('clone', (), {'memory_format': None}),
+        aten.contiguous.default: ('contiguous', (), {'memory_format': torch.contiguous_format}),
+    }
+    if node.op != 'call_function' or node.target not in signatures:
+        return None
+    op, positional, defaults = signatures[node.target]
+    if not node.args or not isinstance(node.args[0], torch.fx.Node):
+        raise ValueError(f'{op} requires one tensor node as its first argument')
+    if len(node.args) - 1 > len(positional):
+        raise ValueError(f'unqualified {op} positional attributes')
+    attrs = dict(defaults)
+    supplied = dict(zip(positional, node.args[1:]))
+    if set(node.kwargs) - set(positional) - set(defaults) or set(node.kwargs) & set(supplied):
+        raise ValueError(f'unqualified {op} attributes')
+    attrs.update(supplied)
+    attrs.update(node.kwargs)
+    if set(positional) - set(attrs):
+        raise ValueError(f'missing {op} attributes')
+    if op == 'expand':
+        if attrs.pop('implicit') is not False:
+            raise ValueError('implicit expand is not qualified')
+        attrs['shape'] = attrs.pop('size')
+    elif op == 'view':
+        attrs['shape'] = attrs.pop('size')
+    elif op in ('clone', 'contiguous'):
+        memory_format = attrs.pop('memory_format')
+        if memory_format is torch.contiguous_format:
+            op = 'contiguous'
+        elif op != 'clone' or (memory_format is not None and memory_format is not torch.preserve_format):
+            raise ValueError(f'unqualified {op} memory_format')
+    for name, value in attrs.items():
+        if name in ('shape', 'dims'):
+            if not isinstance(value, (tuple, list)) or not value or any(type(x) is not int for x in value):
+                raise ValueError(f'{op} requires static integer {name}')
+        elif value is not None and type(value) is not int:
+            raise ValueError(f'{op} requires static integer {name}')
+    return {'op': op, **attrs}
+
+
+def collect_layout(node, *, max_ops=8, max_value_bytes=64 << 20):
+    """Return the furthest qualified dense prefix, or ``None`` at an unsafe edge.
+
+    Internal nodes must have exactly one user, as that user's first tensor input.
+    Noncontiguous intermediate views are allowed, never escaping/consumed tails.
+    Known unsupported first-operation attributes raise ``ValueError``; a later
+    unsupported operation is a boundary and remains for the caller to handle.
+    """
+    import torch
+    if type(max_ops) is not int or max_ops <= 0:
+        raise ValueError('max_ops must be a positive static integer')
+    if type(max_value_bytes) is not int or max_value_bytes <= 0:
+        raise ValueError('max_value_bytes must be a positive static integer')
+    if not isinstance(node, torch.fx.Node):
+        return None
+    first = _operation(node, torch)
+    if first is None:
+        return None
+    input_node = node.args[0]
+    try:
+        input_spec = _tensor(input_node.meta.get('val'), input_node.name)
+    except EDFExportError:
+        return None
+    if not input_spec['shape'] or input_spec['dtype'] not in ('bfloat16', 'float32', 'int32'):
+        return None
+    element_bytes = 2 if input_spec['dtype'] == 'bfloat16' else 4
+    expected_dtype = {'bfloat16': 'bf16', 'float32': 'f32', 'int32': 'i32'}[input_spec['dtype']]
+    if prod(input_spec['shape']) * element_bytes > max_value_bytes:
+        return None
+    operations, consumed, best = [], [], None
+    current, operation = node, first
+    while len(consumed) < max_ops:
+        try:
+            program = build_layout(input_spec['shape'], input_spec['dtype'], operations + [operation])
+        except ValueError:
+            if not consumed:
+                raise
+            break
+        # An expanded intermediate can materialize before a later tiny slice.
+        if program.dtype != expected_dtype or prod(program.output_shape) * element_bytes > max_value_bytes:
+            break
+        value = current.meta.get('val')
+        if (not isinstance(value, torch.Tensor) or value.layout != torch.strided
+                or value.device.type != 'cpu' or any(type(x) is not int or x <= 0 for x in value.shape)
+                or tuple(value.shape) != program.output_shape
+                or str(value.dtype).removeprefix('torch.') != input_spec['dtype']):
+            break
+        consumed.append(current)
+        operations.append(operation)
+        try:
+            output_spec = _tensor(value, current.name)
+        except EDFExportError:
+            output_spec = None
+        if output_spec is not None and tuple(output_spec['stride']) == program.output_stride:
+            best = {'last': current, 'consumed': tuple(consumed), 'input': input_node,
+                    'operations': list(operations), 'input_spec': input_spec, 'output_spec': output_spec}
+        if len(current.users) != 1:
+            break
+        following = next(iter(current.users))
+        if not following.args or following.args[0] is not current:
+            break
+        try:
+            operation = _operation(following, torch)
+        except ValueError:
+            break
+        if operation is None:
+            break
+        current = following
+    return best

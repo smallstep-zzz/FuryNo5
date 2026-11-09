@@ -1,0 +1,54 @@
+[
+  {
+    "model": "mlp",
+    "status": "passed",
+    "regions": 1,
+    "unique_kernels": 1,
+    "cache_reused": 0,
+    "task_events": 2,
+    "cpu_routes": 0,
+    "repeat_calls": 10,
+    "state_reset": "not_applicable",
+    "source_owner": "TCLMachine",
+    "max_abs_finite": 0.0
+  },
+  {
+    "model": "cell",
+    "status": "passed",
+    "regions": 1,
+    "unique_kernels": 1,
+    "cache_reused": 0,
+    "task_events": 2,
+    "cpu_routes": 0,
+    "repeat_calls": 10,
+    "state_reset": "passed",
+    "source_owner": "TCLMachine",
+    "max_abs_finite": 0.0
+  },
+  {
+    "model": "reused",
+    "status": "passed",
+    "regions": 1,
+    "unique_kernels": 1,
+    "cache_reused": 0,
+    "task_events": 2,
+    "cpu_routes": 0,
+    "repeat_calls": 10,
+    "state_reset": "not_applicable",
+    "source_owner": "TCLMachine",
+    "max_abs_finite": 0.0
+  },
+  {
+    "model": "relu-edges",
+    "status": "passed",
+    "regions": 1,
+    "unique_kernels": 1,
+    "cache_reused": 0,
+    "task_events": 2,
+    "cpu_routes": 0,
+    "repeat_calls": 10,
+    "state_reset": "not_applicable",
+    "source_owner": "TCLMachine",
+    "max_abs_finite": 0.0
+  }
+]

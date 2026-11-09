@@ -1,0 +1,40 @@
+[
+  {
+    "case": "mlp",
+    "baseline_median_s": 0.0004778092261403799,
+    "fused_median_s": 0.0003783490974456072,
+    "speedup": 1.262879254546316,
+    "paired_trial_medians_s": {
+      "baseline": [
+        0.00047904904931783676,
+        0.00047656940296292305
+      ],
+      "fused": [
+        0.00037205126136541367,
+        0.0003846469335258007
+      ]
+    },
+    "calls_per_trial": 100,
+    "warmup_calls": 10,
+    "timing_scope": "warmed host H2D/dispatch/sync/D2H, excluding load/compiler/CPU reference/trace"
+  },
+  {
+    "case": "reused",
+    "baseline_median_s": 0.0004373282426968217,
+    "fused_median_s": 0.00038606743328273296,
+    "speedup": 1.1327768285923987,
+    "paired_trial_medians_s": {
+      "baseline": [
+        0.0004358384758234024,
+        0.000438818009570241
+      ],
+      "fused": [
+        0.00038683274760842323,
+        0.0003853021189570427
+      ]
+    },
+    "calls_per_trial": 100,
+    "warmup_calls": 10,
+    "timing_scope": "warmed host H2D/dispatch/sync/D2H, excluding load/compiler/CPU reference/trace"
+  }
+]

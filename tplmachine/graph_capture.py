@@ -28,7 +28,10 @@ def normalize_exported(exported):
                 return exported
     # Real input/buffer mutations become explicit signature outputs. The binder
     # still rejects those unless an owner implements the corresponding state ABI.
-    return exported.run_decompositions({})
+    normalized=exported.run_decompositions({})
+    from .export import normalize_metadata_assertions
+    normalize_metadata_assertions(normalized)
+    return normalized
 
 
 def capture_for_export(model,inputs):

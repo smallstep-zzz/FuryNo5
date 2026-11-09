@@ -1,0 +1,58 @@
+[
+  {
+    "case": "biased",
+    "status": "passed",
+    "shape": [
+      [
+        2,
+        4,
+        8
+      ]
+    ],
+    "dtype": "bfloat16",
+    "regions": 1,
+    "unique_edfs": 1,
+    "npu_confirmed_steps": 1,
+    "cpu_routes": 0,
+    "changed_input_calls": 10
+  },
+  {
+    "case": "unbiased",
+    "status": "passed",
+    "shape": [
+      [
+        2,
+        4,
+        8
+      ]
+    ],
+    "dtype": "bfloat16",
+    "regions": 1,
+    "unique_edfs": 1,
+    "npu_confirmed_steps": 1,
+    "cpu_routes": 0,
+    "changed_input_calls": 10
+  },
+  {
+    "case": "bmm",
+    "status": "passed",
+    "shape": [
+      [
+        2,
+        4,
+        8
+      ],
+      [
+        2,
+        8,
+        6
+      ]
+    ],
+    "dtype": "bfloat16",
+    "regions": 1,
+    "unique_edfs": 1,
+    "npu_confirmed_steps": 1,
+    "cpu_routes": 0,
+    "changed_input_calls": 10
+  }
+]

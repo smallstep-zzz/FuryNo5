@@ -1,0 +1,22 @@
+{
+  "scope": "one actual checkpoint lookup; not whole-model or full-context acceptance",
+  "source": "/root/.cache/huggingface/hub/models--RedHatAI--Qwen3.5-9B-FP8-dynamic/snapshots/790f0576d2d77dd5322aa0603a470bd9e3a3d1f6/model.safetensors",
+  "tensor": "model.language_model.embed_tokens.weight",
+  "status": "passed",
+  "table_shape": [
+    248320,
+    4096
+  ],
+  "table_dtype": "torch.bfloat16",
+  "logical_weight_bytes": 2034237440,
+  "load_s": 0.008544592186808586,
+  "npu_prepare_s": 0.6757078859955072,
+  "npu_resident_weights": true,
+  "npu_confirmed_steps": 1,
+  "cpu_routes": 0,
+  "repeat_calls": 10,
+  "median_request_s": 0.00044970004819333553,
+  "max_abs_error": 0,
+  "timing_scope": "host H2D/range-check/kernel/sync/D2H; CPU reference and trace excluded",
+  "seconds": 1.4807369611226022
+}

@@ -84,3 +84,29 @@ class GraphCapture(unittest.TestCase):
   from tplmachine.edf_export import bind_exported,EDFExportError
   with self.assertRaises(EDFExportError) as caught:bind_exported(normalized,(x,))
   self.assertEqual(caught.exception.code,'MUTATION_UNSUPPORTED')
+
+ def test_only_static_true_metadata_guards_removed_from_new_program(self):
+  from unittest.mock import patch
+  from tplmachine.io import InputError
+  class LocalCopy(torch.nn.Module):
+   def forward(self,x):
+    result=x.clone();result.copy_(x+1);return result
+  x=torch.randn(2,4)
+  for valid in (True,False):
+   original=torch.export.export(LocalCopy(),(x,),strict=False)
+   before=str(original.graph);rewritten=original.run_decompositions({})
+   value=next(n for n in rewritten.graph.nodes if n.op=='placeholder')
+   output=next(n for n in rewritten.graph.nodes if n.op=='output')
+   with rewritten.graph.inserting_before(output):
+    rewritten.graph.call_function(torch.ops.aten._assert_tensor_metadata.default,(value,),
+        {'size':list(x.shape),'stride':list(x.stride()),'dtype':x.dtype if valid else torch.float64})
+   rewritten.graph_module.recompile()
+   with patch.object(original,'run_decompositions',return_value=rewritten) as functionalize:
+    if valid:
+     actual=normalize_exported(original)
+     self.assertFalse(any(n.target==torch.ops.aten._assert_tensor_metadata.default for n in actual.graph.nodes))
+     self.assertTrue(torch.equal(actual.module()(x),x+1))
+    else:
+     with self.assertRaisesRegex(InputError,'static metadata assertion failed'):normalize_exported(original)
+    functionalize.assert_called_once_with({})
+   self.assertEqual(str(original.graph),before)

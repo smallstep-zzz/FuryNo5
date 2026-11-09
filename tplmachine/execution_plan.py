@@ -14,15 +14,31 @@ def _compile_kernel(request):
     from importlib.metadata import version
     import torch
     from .edf_export import export_edf
-    kind,specs,root=request
+    kind,specs,root,*extra=request
+    region=None;layout=None
+    if kind=='region':
+        from .tcl_region import emit_region
+        region=emit_region(extra[0])
+    elif kind=='layout':
+        from .tcl_layout import build_layout
+        layout=build_layout(specs[0]['shape'],specs[0]['dtype'],extra[0]['operations'])
+    elif extra:raise ValueError('unexpected region payload')
     root=Path(root);index=root/'kernel-index';index.mkdir(parents=True,exist_ok=True)
     sources={}
-    for relative in ('execution_plan.py','graph_capture.py','edf_export.py','tcl_edf.py','tcl_pointwise.py','tcl_embedding.py','aten_kernels.py','research/tcl_linear.py'):
+    for relative in ('execution_plan.py','graph_capture.py','edf_export.py','tcl_edf.py','tcl_compiler.py','tcl_pointwise.py','tcl_embedding.py','aten_kernels.py','research/tcl_linear.py'):
         p=Path(__file__).parent/relative
         if p.exists():sources[relative]=sha256(p.read_bytes()).hexdigest()
+    if region is not None:
+        for relative in ('tcl_region.py','tcl_compiler.py'):
+            sources[relative]=sha256((Path(__file__).parent/relative).read_bytes()).hexdigest()
+    if layout is not None:
+        for relative in ('tcl_layout.py','graph_layout.py'):
+            sources[relative]=sha256((Path(__file__).parent/relative).read_bytes()).hexdigest()
     scope={'kind':kind,'specs':specs,'sources':sources,
            'sdk':{p:version(p) for p in ('torch','furiosa-torch','furiosa-tcc')},
            'compiler':subprocess.check_output(['furiosa-tcc','--version'],text=True,timeout=15).strip()}
+    if region is not None:scope['semantic_region']=region.semantic_digest
+    if layout is not None:scope['layout_sha256']=sha256(layout.dsl.encode()).hexdigest()
     key=sha256(_json(scope).encode()).hexdigest();receipt=index/(key+'.json')
     with (index/(key+'.lock')).open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
@@ -30,6 +46,33 @@ def _compile_kernel(request):
             record=json.loads(receipt.read_text());p=Path(record['edf_path'])
             if sha256(p.read_bytes()).hexdigest()!=record['edf_sha256']:raise ValueError('retained EDF checksum changed')
             return record|{'compile_reused':True}
+        if layout is not None:
+            from .tcl_compiler import compile_source
+            base={'inputs':[dict(specs[0],name='p0',kind='user_input',user_index=0)],
+                  'outputs':[{'name':'v0','shape':list(layout.output_shape),'dtype':specs[0]['dtype'],'stride':list(layout.output_stride)}],
+                  'source_identity':{'kind':'closed-static-layout','source_sha256':scope['layout_sha256']},
+                  'tcl_rule':'typed_dense_layout_v1','storage_contract':layout.storage_contract}
+            record=compile_source(layout.dsl,base,artifact_root=root).contract
+            staged=index/(key+'.'+str(os.getpid())+'.tmp');staged.write_text(_json(record));os.replace(staged,receipt)
+            return record|{'compile_reused':False}
+        if region is not None:
+            from .tcl_compiler import compile_source
+            from .edf_export import EDFExportError
+            rejected=receipt.with_suffix('.rejected.json')
+            if rejected.exists():raise EDFExportError('REGION_COMPILE_REJECTED',rejected.read_text()[:1500])
+            def binding(k,i=None):
+                return extra[0]['tensors'][k]|{'name':k}|({'user_index':i,'kind':'user_input'} if i is not None else {})
+            base={'inputs':[binding(k,i) for i,k in enumerate(region.input_ids)],
+                  'outputs':[binding(k) for k in region.output_ids],
+                  'source_identity':{'kind':'typed-ssa-region','semantic_sha256':region.semantic_digest},
+                  'tcl_rule':'bf16_ssa_region_v1'}
+            try:record=compile_source(region.dsl,base,artifact_root=root).contract
+            except EDFExportError as error:
+                if error.code in ('TCL_COMPILE_FAILED','ABI_ARITY_MISMATCH','ABI_METADATA_MISMATCH'):
+                    rejected.write_text(_json({'code':error.code,'error':str(error)[:1200]}))
+                raise
+            staged=index/(key+'.'+str(os.getpid())+'.tmp');staged.write_text(_json(record));os.replace(staged,receipt)
+            return record|{'compile_reused':False}
         class Region(torch.nn.Module):
             def forward(self,*v):
                 if kind=='mm':return torch.mm(*v)
@@ -48,6 +91,53 @@ def _compile_kernel(request):
         return record|{'compile_reused':False}
 
 
+def _closed_region(groups,outputs):
+    """Fuse an already-qualified closed graph; unusual boundaries keep old rules."""
+    from .tcl_region import emit_region
+    if len(groups)<2 or len(set(outputs))!=1:return None
+    allowed={'mm','bmm','linear','batch_linear','linear_relu','batch_linear_relu','add','relu'}
+    if any(g['kind'] not in allowed for g in groups):return None
+    produced={g['output'] for g in groups};external=[];specs={}
+    for g in groups:
+        for name,spec in zip(g['operands'],g['specs']):
+            if name not in produced and name not in external:external.append(name)
+            specs[name]=spec
+        specs[g['output']]={k:g['output_spec'][k] for k in ('shape','dtype','stride')}
+    if outputs[0] not in produced:return None
+    names={name:f'p{i}' for i,name in enumerate(external)}
+    tensors={names[k]:specs[k] for k in external};nodes=[]
+    try:
+        for g in groups:
+            args=[names[k] for k in g['operands']]
+            kind=g['kind'];op='linear' if kind.startswith(('linear','batch_linear')) else kind
+            out=f'v{len(nodes)}';tensors[out]=specs[g['output']]
+            nodes.append({'op':op,'inputs':args,'output':out})
+            if kind.endswith('_relu'):
+                rounded=out;out=f'v{len(nodes)}';tensors[out]=specs[g['output']]
+                nodes.append({'op':'relu','inputs':[rounded],'output':out})
+            names[g['output']]=out
+        data={'tensors':tensors,'inputs':[names[k] for k in external],
+              'nodes':nodes,'outputs':[names[outputs[0]]]}
+        program=emit_region(data)
+    except (KeyError,ValueError):return None
+    return {'key':program.semantic_digest[:24],'kind':'region','operands':external,
+            'specs':[specs[k] for k in external],'output':outputs[0],
+            'output_spec':groups[-1]['output_spec'],'region':data}
+
+
+def _compile_groups(groups,artifact_root,compile_workers):
+    unique={g['key']:g for g in groups}
+    requests=[(g['kind'],g['specs'],str(artifact_root),g[g['kind']]) if g['kind'] in ('region','layout')
+              else (g['kind'],g['specs'],str(artifact_root)) for g in unique.values()]
+    if len(requests)>1 and compile_workers>1:
+        import multiprocessing
+        from concurrent.futures import ProcessPoolExecutor
+        with ProcessPoolExecutor(max_workers=min(compile_workers,len(requests)),mp_context=multiprocessing.get_context('spawn')) as pool:
+            records=list(pool.map(_compile_kernel,requests))
+    else:records=[_compile_kernel(r) for r in requests]
+    return unique,records
+
+
 def export_model(model,example_inputs,output,*,source_metadata=None,artifact_root=None,
                  state_inputs=None,state_updates=None,user_output_indices=None,compile_workers=4):
     """Generate one declarative plan from frozen Torch graphs, compile and package.
@@ -57,11 +147,14 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     Model-level context length is not inferred from these tensor annotations.
     """
     import torch
+    from fxbx import ExecutionFXB  # Resolve the matching consumer before expensive work.
+    from fxbex.execution_fxb import export_execution_plan
     from .graph_capture import capture_for_export,normalize_exported
     from .edf_export import bind_exported,_tensor,EDFExportError
     from .aten import lower_aten_node
     if type(compile_workers)!=int or not 1<=compile_workers<=8:raise ValueError('compile_workers must be 1..8')
     output=Path(output).absolute()
+    if output.suffix!='.fxb':raise ValueError('native export output must end in .fxb')
     if output.exists() or output.is_symlink():raise FileExistsError(output)
     work=output.parent/(output.name+'.plan');work.mkdir(parents=True,exist_ok=False)
     artifact_root=Path(artifact_root or os.environ.get('TCLMACHINE_ARTIFACT_ROOT',Path.home()/'.local/share/tclmachine/artifacts'))
@@ -99,6 +192,16 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         last=node;kind=None
         try:
             target=str(node.target)
+            from .graph_layout import collect_layout
+            layout=collect_layout(node)
+            if layout is not None:
+                last=layout['last'];spec={k:layout['input_spec'][k] for k in ('shape','dtype','stride')};result=layout['output_spec']
+                signature={'kind':'layout','specs':[spec],'operations':layout['operations']}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':'layout','operands':[layout['input'].name],'specs':[spec],
+                    'output':last.name,'output_spec':result,'layout':{'operations':layout['operations']}})
+                consumed.update(layout['consumed']);tensors[last.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[last.name]=last.name
+                continue
             if target in ('aten.linear.default','aten.mm.default','aten.bmm.default','aten.matmul.default'):
                 candidate=lower_aten_node(node);kind=candidate.kind
                 if kind not in ('linear','mm','batch_linear','bmm'):raise ValueError('unqualified contraction region')
@@ -148,14 +251,17 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                  'distinct_failure_groups':len(grouped)}
         (work/'preflight.json').write_text(_json(summary))
         raise EDFExportError('EXECUTION_RULE_GAP',f"{len(gaps)} unresolved nodes; first={gaps[0]}; details={work/'preflight.json'}")
-    unique={g['key']:g for g in groups}
-    requests=[(g['kind'],g['specs'],str(artifact_root)) for g in unique.values()]
+    output_node=next(n for n in ep.graph.nodes if n.op=='output')
+    raw_outputs=[n.name for n in output_node.args[0]]
+    old_groups=groups;fused=_closed_region(groups,raw_outputs)
+    if fused is not None:groups=[fused]
     preflight_s=time.perf_counter()-started-capture_s;compile_started=time.perf_counter()
-    if len(requests)>1 and compile_workers>1:
-        import multiprocessing
-        from concurrent.futures import ProcessPoolExecutor
-        with ProcessPoolExecutor(max_workers=min(compile_workers,len(requests)),mp_context=multiprocessing.get_context('spawn')) as pool:records=list(pool.map(_compile_kernel,requests))
-    else:records=[_compile_kernel(r) for r in requests]
+    fusion_rejection=None
+    try:unique,records=_compile_groups(groups,artifact_root,compile_workers)
+    except EDFExportError as error:
+        if fused is None or error.code not in ('TCL_COMPILE_FAILED','ABI_ARITY_MISMATCH','ABI_METADATA_MISMATCH','REGION_COMPILE_REJECTED'):raise
+        fusion_rejection={'code':error.code,'error':str(error)[:1500]};groups=old_groups
+        unique,records=_compile_groups(groups,artifact_root,compile_workers)
     compile_s=time.perf_counter()-compile_started;kernels={};by_key=dict(zip(unique,records))
     for key,record in by_key.items():kernels[key]={k:record[k] for k in ('edf_path','edf_sha256','abi','expected_num_fusion')}
     if not records:raise ValueError('graph has no executable regions')
@@ -166,7 +272,10 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         record=by_key[g['key']]
         arguments=[names[g['operands'][s['user_index']]] for s in record['inputs']]
         steps.append({'kernel':g['key'],'inputs':arguments,'outputs':[g['output']]})
-    output_node=next(n for n in ep.graph.nodes if n.op=='output');outputs=[names[n.name] for n in output_node.args[0]]
+    outputs=[names[n] for n in raw_outputs]
+    if fused is not None and fusion_rejection is None:
+        live={g['output'] for g in groups}
+        tensors={k:v for k,v in tensors.items() if v['kind']!='intermediate' or k in live}
     updates={state:outputs[i] for state,i in state_updates.items()}
     for state,target in updates.items():
         if any(states[state][k]!=tensors[target][k] for k in ('shape','dtype','stride')):raise ValueError('state update metadata differs')
@@ -176,12 +285,13 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
           'tensors':tensors,'kernels':kernels,'entries':{'forward':{'inputs':[s['name'] for i,s in enumerate(user) if i not in state_inputs],
               'steps':steps,'outputs':[outputs[i] for i in visible],'state_updates':updates}}}
     (work/'execution-plan.json').write_text(_json(plan))
-    from fxbex.execution_fxb import export_execution_plan
     package_started=time.perf_counter()
     result=export_execution_plan(plan,output)
     report={'status':'built_not_runtime_validated','contract_owner':'TCLMachine','output':str(output),
             'plan':str(work/'execution-plan.json'),'regions':len(groups),'unique_kernels':len(unique),
             'reused_kernels':sum(r['compile_reused'] for r in records),'package':result,
+            'fusion':{'applied':fused is not None and fusion_rejection is None,
+                      'original_regions':len(old_groups),'rejection':fusion_rejection},
             'timings_s':{'capture':capture_s,'binding_and_preflight':preflight_s,'parallel_compile':compile_s,
                          'package':time.perf_counter()-package_started,'total':time.perf_counter()-started}}
     (work/'result.json').write_text(_json(report));return report

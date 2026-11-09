@@ -1,0 +1,91 @@
+[
+  {
+    "case": "composed-bf16",
+    "status": "passed",
+    "dtype": "bf16",
+    "input_shape": [
+      4,
+      8
+    ],
+    "output_shape": [
+      2,
+      2,
+      8
+    ],
+    "bit_exact_changed_input_calls": 10,
+    "npu_task_events": 2,
+    "cpu_routes": 0,
+    "contract": "dense_value_only; aliasing_not_preserved; physical_copy_unknown"
+  },
+  {
+    "case": "composed-f32",
+    "status": "passed",
+    "dtype": "f32",
+    "input_shape": [
+      4,
+      8
+    ],
+    "output_shape": [
+      2,
+      2,
+      8
+    ],
+    "bit_exact_changed_input_calls": 10,
+    "npu_task_events": 2,
+    "cpu_routes": 0,
+    "contract": "dense_value_only; aliasing_not_preserved; physical_copy_unknown"
+  },
+  {
+    "case": "composed-i32",
+    "status": "passed",
+    "dtype": "i32",
+    "input_shape": [
+      4,
+      8
+    ],
+    "output_shape": [
+      2,
+      2,
+      8
+    ],
+    "bit_exact_changed_input_calls": 10,
+    "npu_task_events": 2,
+    "cpu_routes": 0,
+    "contract": "dense_value_only; aliasing_not_preserved; physical_copy_unknown"
+  },
+  {
+    "case": "select-permute-reshape-i32",
+    "status": "passed",
+    "dtype": "i32",
+    "input_shape": [
+      2,
+      4,
+      8
+    ],
+    "output_shape": [
+      2,
+      16
+    ],
+    "bit_exact_changed_input_calls": 10,
+    "npu_task_events": 2,
+    "cpu_routes": 0,
+    "contract": "dense_value_only; aliasing_not_preserved; physical_copy_unknown"
+  },
+  {
+    "case": "all-singleton-expand-i32",
+    "status": "passed",
+    "dtype": "i32",
+    "input_shape": [
+      1,
+      1
+    ],
+    "output_shape": [
+      2,
+      4
+    ],
+    "bit_exact_changed_input_calls": 10,
+    "npu_task_events": 2,
+    "cpu_routes": 0,
+    "contract": "dense_value_only; aliasing_not_preserved; physical_copy_unknown"
+  }
+]

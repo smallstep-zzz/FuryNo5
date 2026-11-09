@@ -1,0 +1,44 @@
+{
+  "status": "passed",
+  "regions": 1,
+  "automatic_fusion": true,
+  "shape": [
+    [
+      2,
+      4,
+      8
+    ],
+    [
+      2,
+      8,
+      6
+    ]
+  ],
+  "dtype": "bfloat16",
+  "fusion": 8,
+  "mesh": "single",
+  "calls": 13,
+  "changed_input_calls": 12,
+  "npu_confirmed_steps": 1,
+  "npu_task_events": 26,
+  "cpu_routes": 0,
+  "max_abs": 0.0,
+  "first_call_s": 0.0010270928032696247,
+  "repeat_median_s": 0.000748039223253727,
+  "timing_scope": "profiled host request including transfers and trace overhead; not a benchmark",
+  "build_timings_s": {
+    "capture": 0.13700163131579757,
+    "binding_and_preflight": 0.0023255287669599056,
+    "parallel_compile": 9.959361874032766,
+    "package": 0.00697497371584177,
+    "total": 10.10580383008346
+  },
+  "versions": {
+    "torch": "2.10.0+cpu",
+    "furiosa-torch": "2026.4.0",
+    "furiosa-tcc": "2026.4.0",
+    "fxbx": "0.8.0"
+  },
+  "physical_hbm_bytes": null,
+  "report_dir": "/root/fxbx_tclmachine_test/bmm-region-1794229423110498692"
+}
