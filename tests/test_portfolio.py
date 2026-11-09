@@ -23,3 +23,14 @@ class Portfolio(unittest.TestCase):
    write_json(Path(d)/'implementations.json',[{'id':'new-tcl','contract':contract,'compiler':digest({'sdk':'test'}),'source_hash':'v2'}])
    aa=enqueue(d,[1,128,256],'A');bb=enqueue(d,[1,64,128],'B')
    self.assertNotEqual(a,aa);self.assertEqual(b,bb);self.assertEqual(aa,enqueue(d,[1,128,256],'C'))
+ def test_superseded_pending_versions_do_not_consume_execution_budget(self):
+  from pathlib import Path
+  from tplmachine.io import write_json,digest
+  import json
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.torch_backend.environment',return_value={'sdk':'test'}):
+   old=enqueue(d,[1,128,256],'A');db=connect(d);t=json.loads(db.execute('select spec from tasks where id=?',(old,)).fetchone()[0]);db.close()
+   c={k:t[k] for k in ('shape','family','dtype','rounding')}
+   write_json(Path(d)/'implementations.json',[{'id':'unbound-new','contract':c,'compiler':digest({'sdk':'test'}),'source_hash':'new'}])
+   new=enqueue(d,[1,128,256],'A');r=drain(d,limit=1)
+   self.assertEqual(r['results'][0]['status'],'blocked')
+   db=connect(d);states=dict(db.execute('select id,status from tasks'));db.close();self.assertEqual(states[old],'superseded');self.assertEqual(states[new],'blocked')

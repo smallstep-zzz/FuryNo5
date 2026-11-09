@@ -104,6 +104,14 @@ def drain(root,limit=1,timeout=600):
             # This exclusive coordinator owns child death/recovery receipts.
             with db:db.execute("UPDATE tasks SET status='interrupted' WHERE status='running'")
             pending=db.execute("SELECT id,spec FROM tasks WHERE status='pending' ORDER BY rowid").fetchall()
+            current_versions=dict(db.execute('SELECT contract_id,task_id FROM snapshots'))
+            fresh=[];obsolete=[]
+            for row in pending:
+                spec=json.loads(row[1]);key=spec.get('contract_id')
+                if key and current_versions.get(key)!=row[0]:obsolete.append((row[0],))
+                else:fresh.append(row)
+            with db:db.executemany("UPDATE tasks SET status='superseded' WHERE id=?",obsolete)
+            pending=fresh
             order={'attention_qkv':0,'residual_layer_norm':1,'residual_gated_mlp':2,'closed_two_block_gated_mlp':3}
             pending.sort(key=lambda row:order.get(json.loads(row[1])['family'],9))
             for identity,text in pending[:limit]:

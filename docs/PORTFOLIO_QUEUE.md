@@ -73,3 +73,6 @@ Stages8–11 add exact selected-artifact reload/trace validation and typed resid
 LayerNorm and unmasked attention races. See [the implementation and evidence](STAGES8_11.md).
 A candidate comparison no longer suffices for task success if its selected reload
 fails. Direct registry entries without executable bindings still remain blocked.
+
+Obsolete pending versions are superseded before applying a drain job limit, so
+a backlog of changed snapshots cannot consume every slot without NPU work.
