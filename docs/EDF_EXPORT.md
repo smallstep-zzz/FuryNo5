@@ -70,3 +70,27 @@ python3 -m unittest discover -s tests -p test_edf_export.py -v
 
 These tests establish binding, error and serialization behavior. They do not
 establish installed-SDK compilation, numerical correctness or NPU execution.
+
+## Durable EDF ownership (2026-11-09)
+
+Successful `export_edf` now retains the verified EDF and its contract automatically
+under `~/.local/share/tclmachine/artifacts/edf/<contract-hash>/`. Set
+`TCLMACHINE_ARTIFACT_ROOT` or the API's `artifact_root` for a deployment-owned
+persistent volume. This is TCLMachine's artifact repository, independent of the
+SDK compiler cache. Keep that volume in backups; removing SDK cache must not remove
+these artifacts. Compilation remains cache-disabled by default.
+
+`result.contract` includes `edf_path`, `contract_path`, `artifact_id` and
+`artifact_owner=TCLMachine`. fxbX consumes that path directly. Explicit `.write()`
+is still available for an additional caller-owned export. Hash identity includes
+source graph, bindings, compiler configuration, versions and EDF bytes. Publication
+is staged atomically, existing conflicting content fails, and repeated identical
+compiles verify existing bytes before reuse. This is storage reuse, not a compiler
+cache-hit assertion or NPU acceptance.
+
+An earlier Server25 environment used native_torch.Edf (furiosa-torch 2026.2.0),
+which lacks this exporter's native_common compiler/Runnable interfaces. That
+combination reports SDK_API_UNAVAILABLE before compile; Edf.serialize has a
+different weight/ABI contract. Subsequent 2026.4.0 direct-model experiments retain
+SDK Runnable serialization, not EDF, through [DIRECT_RUNTIME.md](DIRECT_RUNTIME.md).
+Do not treat these two artifact types or SDK environments as interchangeable.

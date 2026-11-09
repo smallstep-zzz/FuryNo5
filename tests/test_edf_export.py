@@ -1,6 +1,6 @@
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 import json
 import tempfile
 import unittest
@@ -15,6 +15,13 @@ from tplmachine.edf_export import EDFExportError, bind_exported, export_edf
 
 @unittest.skipIf(torch is None, 'optional PyTorch not installed')
 class EDFExportTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        env = patch.dict('os.environ', {'TCLMACHINE_ARTIFACT_ROOT': directory.name})
+        env.start()
+        self.addCleanup(env.stop)
+
     def fixture(self):
         class Model(torch.nn.Module):
             def __init__(self):
@@ -71,6 +78,22 @@ class EDFExportTests(unittest.TestCase):
             json.dumps(report)
             with self.assertRaises(FileExistsError):
                 result.write(path)
+
+    def test_compilation_retains_edf_without_caller_write(self):
+        exported, args = self.fixture()
+        compiler, loader = self.bridges()
+        result = export_edf(exported, args, compiler=compiler, edf_loader=loader)
+        self.assertEqual(result.contract['artifact_owner'], 'TCLMachine')
+        path = Path(result.contract['edf_path'])
+        self.assertEqual(path.read_bytes(), result.edf_bytes)
+        contract = json.loads(Path(result.contract['contract_path']).read_text())
+        self.assertEqual(contract['edf_sha256'], result.contract['edf_sha256'])
+        again = export_edf(exported, args, compiler=compiler, edf_loader=loader)
+        self.assertEqual(again.contract['edf_path'], str(path))
+        path.write_bytes(b'corrupt')
+        with self.assertRaises(EDFExportError) as caught:
+            export_edf(exported, args, compiler=compiler, edf_loader=loader)
+        self.assertEqual(caught.exception.code, 'ARTIFACT_CONFLICT')
 
     def test_nonpersistent_buffer_uses_exported_constants_without_guessing(self):
         class Model(torch.nn.Module):

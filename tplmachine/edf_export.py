@@ -11,6 +11,9 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 import json
+import os
+import tempfile
+import shutil
 
 
 class EDFExportError(ValueError):
@@ -119,6 +122,40 @@ class EDFExport:
     edf_bytes: bytes
     contract: dict
 
+    def retain(self, root=None) -> dict:
+        """Retain compiler output in TCLMachine's durable artifact repository."""
+        root = Path(root or os.environ.get('TCLMACHINE_ARTIFACT_ROOT',
+                    Path.home() / '.local/share/tclmachine/artifacts')) / 'edf'
+        root.mkdir(parents=True, exist_ok=True)
+        identity = _digest(self.contract)
+        destination = root / identity
+        staged = Path(tempfile.mkdtemp(prefix='.staging-', dir=root))
+        try:
+            (staged / 'model.edf').write_bytes(self.edf_bytes)
+            (staged / 'contract.json').write_text(json.dumps(self.contract, indent=2) + '\n')
+            for name in ('model.edf', 'contract.json'):
+                with (staged / name).open('rb') as stream:
+                    os.fsync(stream.fileno())
+            try:
+                os.rename(staged, destination)
+            except OSError:
+                if not destination.is_dir():
+                    raise
+                if ((destination / 'model.edf').read_bytes() != self.edf_bytes or
+                        json.loads((destination / 'contract.json').read_text()) != self.contract):
+                    raise EDFExportError('ARTIFACT_CONFLICT', 'retained EDF or contract is corrupt')
+            fd = os.open(root, os.O_RDONLY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        finally:
+            if staged.exists():
+                shutil.rmtree(staged)
+        return {'edf_path': str((destination / 'model.edf').resolve()),
+                'contract_path': str((destination / 'contract.json').resolve()),
+                'artifact_owner': 'TCLMachine', 'artifact_id': identity}
+
     def write(self, path: str | Path) -> dict:
         """Write only EDF bytes, exclusively. The caller owns package construction."""
         path = Path(path)
@@ -129,7 +166,7 @@ class EDFExport:
 
 def export_edf(exported, user_inputs: tuple, *, config: dict | None = None,
                target_npu: str = 'renegade', enable_cache: bool = False,
-               abi_reader=None, compiler=None, edf_loader=None) -> EDFExport:
+               abi_reader=None, compiler=None, edf_loader=None, artifact_root=None) -> EDFExport:
     """Compile a supported static exported graph into exactly one genuine EDF.
 
     Injectable compiler/loader/ABI readers are trusted adapters for SDK integration
@@ -144,10 +181,20 @@ def export_edf(exported, user_inputs: tuple, *, config: dict | None = None,
         raise EDFExportError('CONFIG_UNSERIALIZABLE', 'compiler config must be a JSON object or None')
     plan = bind_exported(exported, user_inputs)
     if compiler is None:
-        from furiosa.native_common.compiler import compile as compiler
+        try:
+            from furiosa.native_common.compiler import compile as compiler
+        except ImportError as exc:
+            raise EDFExportError('SDK_API_UNAVAILABLE',
+                'EDF export requires furiosa.native_common.compiler.compile; the installed '
+                'SDK does not expose this API. native_torch.Edf uses a different weight/ABI '
+                'contract and cannot be substituted without a verified adapter.') from exc
     if edf_loader is None:
-        from furiosa.torch.ir import Runnable
-        edf_loader = Runnable.from_serialized_edf
+        try:
+            from furiosa.torch.ir import Runnable
+            edf_loader = Runnable.from_serialized_edf
+        except (ImportError, AttributeError) as exc:
+            raise EDFExportError('SDK_API_UNAVAILABLE',
+                'EDF export requires Runnable.from_serialized_edf for ABI verification') from exc
     result = compiler(exported.graph_module, plan.runtime_args, target_npu=target_npu,
                       target_ir='edf', config=config, enable_cache=enable_cache)
     graphs = getattr(result, 'graphs', None)
@@ -191,4 +238,7 @@ def export_edf(exported, user_inputs: tuple, *, config: dict | None = None,
         'compiler_api': 'furiosa.native_common.compiler.compile', 'graph_metadata': graph_metadata,
         'expected_num_fusion': fusion, 'validation': {'external_weight_variation': 'not_tested'},
         'compilation': 'completed', 'runtime_device_loaded': False, 'cache_enabled': enable_cache}
-    return EDFExport(raw, contract)
+    result = EDFExport(raw, contract)
+    retained = result.retain(artifact_root)
+    result.contract = contract | retained
+    return result

@@ -56,3 +56,14 @@ def prepare_region(family, example_inputs, *, variant='auto', eps=1e-5, device='
     """Explicit static closed-region preparation; no hidden tuning or CPU fallback."""
     from tplmachine.region_families import prepare_region as prepare
     return prepare(family,tuple(example_inputs),variant=variant,eps=eps,device=device)
+
+
+def prepare_model_direct(model, example_inputs, *, artifact_root, device='furiosa:0', defer_device=False, spatial_convolutions=False, partition_size=0, cast_all_activations=False):
+    """Compile a static model through the public SDK; retain Runnable in TCLMachine."""
+    if partition_size:
+        if cast_all_activations:raise ValueError('partition and activation-casting require separate qualification')
+        from tplmachine.partition_runtime import prepare
+        return prepare(model,tuple(example_inputs),artifact_root=artifact_root,device=device,defer_device=defer_device,spatial_convolutions=spatial_convolutions,partition_size=partition_size)
+    from tplmachine.direct_runtime import prepare_model
+    return prepare_model(model, tuple(example_inputs), artifact_root=artifact_root, device=device,
+                         defer_device=defer_device,spatial_convolutions=spatial_convolutions,cast_all_activations=cast_all_activations)
