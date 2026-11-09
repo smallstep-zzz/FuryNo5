@@ -88,6 +88,22 @@ is staged atomically, existing conflicting content fails, and repeated identical
 compiles verify existing bytes before reuse. This is storage reuse, not a compiler
 cache-hit assertion or NPU acceptance.
 
+## Installed SDK fallback: public TCL + furiosa-tcc
+
+The current server5 2026.4.0 native_common compiler module also lacks a public
+`compile`. `export_edf` now routes a single supported static contiguous BF16 2D
+mm/linear to existing TCLMachine kernels and installed `furiosa-tcc`. No compiler
+is rewritten. Actual kernel argument order replaces lifted Torch order in the
+EDF contract; target, source, SDK/compiler identity and exact ABI are retained.
+Trainable, aliased, multi-op or unsupported-config graphs stop before compilation.
+Biased/unbiased Linear and mm passed actual native-FXB reload, CPU comparison,
+official NPU trace and 10 repeated calls on server5. This is not an exporter for
+every graph supported by the direct Runnable API.
+
+EDF preprocessing reads fusion configuration. Set fusion8/Single **before**
+`from_serialized_edf`; the same EDF otherwise produced expected_num_fusion=1
+in an unconfigured process. This was reproduced and fixed in the exporter/consumer.
+
 An earlier Server25 environment used native_torch.Edf (furiosa-torch 2026.2.0),
 which lacks this exporter's native_common compiler/Runnable interfaces. That
 combination reports SDK_API_UNAVAILABLE before compile; Edf.serialize has a

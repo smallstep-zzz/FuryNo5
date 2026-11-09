@@ -183,11 +183,12 @@ def export_edf(exported, user_inputs: tuple, *, config: dict | None = None,
     if compiler is None:
         try:
             from furiosa.native_common.compiler import compile as compiler
-        except ImportError as exc:
-            raise EDFExportError('SDK_API_UNAVAILABLE',
-                'EDF export requires furiosa.native_common.compiler.compile; the installed '
-                'SDK does not expose this API. native_torch.Edf uses a different weight/ABI '
-                'contract and cannot be substituted without a verified adapter.') from exc
+        except ImportError:
+            compiler = None
+        if compiler is None:
+            from .tcl_edf import export_single_aten
+            return export_single_aten(exported,user_inputs,config=config,target_npu=target_npu,
+                enable_cache=enable_cache,artifact_root=artifact_root,edf_loader=edf_loader,abi_reader=abi_reader)
     if edf_loader is None:
         try:
             from furiosa.torch.ir import Runnable
