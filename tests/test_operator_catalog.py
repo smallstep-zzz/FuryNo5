@@ -1,10 +1,14 @@
 import unittest
 from unittest.mock import Mock
-import torch
+try:
+ import torch
+except ImportError:
+ torch=None
 from tplmachine.operator_catalog import inventory,classify
 from tplmachine.cost_provider import CostEstimator
 
 class CatalogTests(unittest.TestCase):
+    @unittest.skipIf(torch is None,'optional PyTorch')
     def test_missing_rule_is_not_hardware_failure(self):
         class M(torch.nn.Module):
             def forward(self,x,y):return (x+y)/y

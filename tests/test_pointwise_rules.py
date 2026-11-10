@@ -1,8 +1,12 @@
 import itertools,unittest
-import torch
+try:
+ import torch
+except ImportError:
+ torch=None
 from tplmachine.pointwise_rules import build_pointwise
 from tplmachine.edf_export import _tensor
 
+@unittest.skipIf(torch is None,'optional PyTorch')
 class PointwiseRules(unittest.TestCase):
     def test_shape_and_dtype_match_torch_without_computing_values(self):
         count=0
@@ -29,6 +33,7 @@ class PointwiseRules(unittest.TestCase):
         self.assertEqual(build_pointwise('add',[a,b]),build_pointwise('add',[a|{'name':'other'},b]))
 
 
+@unittest.skipIf(torch is None,'optional PyTorch')
 class CastRules(unittest.TestCase):
     def test_cast_overloads_share_one_semantic_family(self):
         from tplmachine.pointwise_rules import TARGETS,pointwise_request
@@ -40,3 +45,43 @@ class CastRules(unittest.TestCase):
         spec=_tensor(operands[0].meta['val'],'x');program=build_pointwise('cast',[spec],attrs)
         self.assertEqual(program.dtype,'float32');self.assertNotIn('ve.exec',program.dsl)
         with self.assertRaises(ValueError):build_pointwise('cast',[spec],{'dtype':'int32'})
+
+@unittest.skipIf(torch is None,'optional PyTorch')
+class ElementaryRules(unittest.TestCase):
+    def test_scalar_aliases_and_exponents_use_shared_family(self):
+        from tplmachine.pointwise_rules import pointwise_request,TARGETS
+        class M(torch.nn.Module):
+            def forward(self,x):return (x*1.003).pow(2)+1e-5
+        ep=torch.export.export(M(),(torch.ones(2,4,8,dtype=torch.bfloat16),),strict=False)
+        for node in ep.graph.nodes:
+            if str(node.target) not in TARGETS:continue
+            args,attrs=pointwise_request(node)
+            program=build_pointwise(TARGETS[str(node.target)],[_tensor(v.meta['val'],v.name) for v in args],attrs)
+            self.assertEqual(program.shape,(2,4,8));self.assertEqual(program.dtype,'bfloat16')
+        for scalar in (float('nan'),float('inf'),True,10**1000):
+            with self.assertRaises(ValueError):build_pointwise('mul',[_tensor(torch.ones(8),'x')],{'scalar':scalar})
+    def test_non_square_power_and_approximate_gelu_are_explicit(self):
+        from tplmachine.pointwise_rules import pointwise_request,TARGETS
+        class Power(torch.nn.Module):
+            def forward(self,x):return x.pow(3)
+        class Gelu(torch.nn.Module):
+            def forward(self,x):return torch.nn.functional.gelu(x,approximate='tanh')
+        for model in (Power(),Gelu()):
+            ep=torch.export.export(model,(torch.ones(8),),strict=False)
+            node=next(n for n in ep.graph.nodes if str(n.target) in TARGETS)
+            with self.assertRaises(ValueError):pointwise_request(node)
+
+@unittest.skipIf(torch is None,'optional PyTorch')
+class GeluBindingTests(unittest.TestCase):
+    def test_single_edf_and_plan_share_a_single_input_two_read_program(self):
+        from unittest.mock import patch
+        from tplmachine.tcl_edf import export_single_aten
+        class M(torch.nn.Module):
+            def forward(self,x):return torch.nn.functional.gelu(x)
+        args=(torch.ones(2,4,8,dtype=torch.bfloat16),);ep=torch.export.export(M(),args,strict=False);token=object()
+        import sys,types
+        parent=types.ModuleType('furiosa');child=types.ModuleType('furiosa.tcl');parent.tcl=child
+        with patch.dict(sys.modules,{'furiosa':parent,'furiosa.tcl':child}),patch('tplmachine.tcl_compiler.compile_source',return_value=token) as compile:
+            self.assertIs(export_single_aten(ep,args),token)
+            self.assertEqual(len(compile.call_args.args[1]['inputs']),1)
+            self.assertEqual(compile.call_args.args[0].count('read(p0)'),2)

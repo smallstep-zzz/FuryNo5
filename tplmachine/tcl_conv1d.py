@@ -13,7 +13,11 @@ def build_conv1d(dims, *, bias):
     parameters += [f'    {a}: Axis' for a in ('U','One','Rest','F')]
     source='def conv1d<'+', '.join(f'{a}={n}' for a,n in sizes.items())+'>(\n'+',\n'.join(parameters)+'\n) -> [B, O, U]/bf16:\n'
     source+=''.join(f'    assert {a} == {n}\n' for a,n in sizes.items())
-    source+=f'''    zero: [One]/i32 = arange(One)
+    source+=f'''    time_major: [B, T, C]/bf16 = tk.TensorOperation(
+        %0 = read(x)
+        write.to([B, T, C]/bf16)
+    )
+    zero: [One]/i32 = arange(One)
     first: [Rest]/i32 = arange(start={step-1}, {u*step-1}, step={step})
     before: [U]/i32 = concat([zero, first])
     center: [U]/i32 = arange(start=0, {u*step}, step={step})
@@ -22,30 +26,26 @@ def build_conv1d(dims, *, bias):
     after: [U]/i32 = concat([suffix, last])
     positions: [U]/i32 = arange(U)
     wanted: [U]/i32 = arange(start=1, {u*step+1}, step={step})
-    left: [B, C, U]/bf16 = gather(x, before, T)
-    a: [B, C, U]/bf16 = tk.Elementwise(
+    left: [B, U, C]/bf16 = gather(time_major, before, T)
+    a: [B, U, C]/bf16 = tk.Elementwise(
         %0 = read(left)
         %1 = read(positions)
         %2 = ve.exec(if %1 > i0 {{ %0 }} else {{ f0.0 }})
-        write.to([B, C, U]/bf16)
+        write.to([B, U, C]/bf16)
     )
-    b: [B, C, U]/bf16 = gather(x, center, T)
-    right: [B, C, U]/bf16 = gather(x, after, T)
-    c: [B, C, U]/bf16 = tk.Elementwise(
+    b: [B, U, C]/bf16 = gather(time_major, center, T)
+    right: [B, U, C]/bf16 = gather(time_major, after, T)
+    c: [B, U, C]/bf16 = tk.Elementwise(
         %0 = read(right)
         %1 = read(wanted)
         %2 = ve.exec(if %1 < i{t} {{ %0 }} else {{ f0.0 }})
-        write.to([B, C, U]/bf16)
+        write.to([B, U, C]/bf16)
     )
-    a1: [B, C, One, U]/bf16 = reshape(a)
-    b1: [B, C, One, U]/bf16 = reshape(b)
-    c1: [B, C, One, U]/bf16 = reshape(c)
-    windows: [B, C, K, U]/bf16 = concat([a1, b1, c1])
-    ordered: [B, U, C, K]/bf16 = tk.TensorOperation(
-        %0 = read(windows)
-        write.to([B, U, C, K]/bf16)
-    )
-    values: [B, U, F]/bf16 = reshape(ordered)
+    a1: [B, U, C, One]/bf16 = reshape(a)
+    b1: [B, U, C, One]/bf16 = reshape(b)
+    c1: [B, U, C, One]/bf16 = reshape(c)
+    windows: [B, U, C, K]/bf16 = concat([a1, b1, c1])
+    values: [B, U, F]/bf16 = reshape(windows)
     weights: [O, F]/bf16 = reshape(w)
     projected: [B, U, O]/bf16 = tk.EinsumByDpe(
         %0 = read(values)

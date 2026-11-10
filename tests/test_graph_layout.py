@@ -114,6 +114,7 @@ if __name__ == '__main__':
     unittest.main()
 
 
+@unittest.skipIf(torch is None,'optional PyTorch')
 class IndexLayoutRules(unittest.TestCase):
     def test_int64_slice_allows_singleton_stride_equivalence(self):
         class Slice(torch.nn.Module):

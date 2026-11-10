@@ -125,6 +125,7 @@ class GraphCapture(unittest.TestCase):
    self.assertEqual(str(original.graph),before)
 
 
+@unittest.skipIf(torch is None,'optional PyTorch')
 class StaticCastGuards(unittest.TestCase):
     def test_static_metadata_checks_do_not_become_model_kernels(self):
         from tplmachine.graph_capture import capture_for_export
@@ -134,6 +135,7 @@ class StaticCastGuards(unittest.TestCase):
         self.assertFalse(any(str(n.target)=='aten._assert_tensor_metadata.default' for n in ep.graph.nodes))
         torch.testing.assert_close(ep.module()(torch.ones(8,dtype=torch.bfloat16)),torch.ones(8))
 
+@unittest.skipIf(torch is None,'optional PyTorch')
 class IntegerIdentityTests(unittest.TestCase):
  def test_integer_identity_does_not_change_output_signature(self):
   class Model(torch.nn.Module):
@@ -147,3 +149,15 @@ class IntegerIdentityTests(unittest.TestCase):
   for dtype in (torch.int64,torch.float32):
    ep=capture_for_export(Model(),(torch.ones(8,dtype=dtype),))
    self.assertTrue(any(str(n.target).startswith('aten.add.') for n in ep.graph.nodes))
+
+@unittest.skipIf(torch is None,'optional PyTorch')
+class LayerNormDecompositionTests(unittest.TestCase):
+ def test_public_decomposition_reuses_primitives_and_matches_cpu(self):
+  class Norm(torch.nn.Module):
+   def forward(self,x,w,b):return torch.nn.functional.layer_norm(x,(32,),w,b,1e-5)
+  torch.manual_seed(71)
+  for dtype in (torch.float32,torch.bfloat16):
+   args=(torch.randn(2,4,32,dtype=dtype),torch.ones(32,dtype=dtype),torch.zeros(32,dtype=dtype))
+   model=Norm();ep=capture_for_export(model,args)
+   self.assertFalse(any(str(n.target)=='aten.layer_norm.default' for n in ep.graph.nodes))
+   torch.testing.assert_close(ep.module()(*args),model(*args),atol=.002 if dtype==torch.bfloat16 else 2e-6,rtol=.01 if dtype==torch.bfloat16 else 3e-5)

@@ -1,0 +1,581 @@
+{
+  "schema": 1,
+  "scope": "representative features; not full models or unique EDF count",
+  "server": "5",
+  "sdk": "2026.4.0",
+  "cases": [
+    {
+      "case": "bfloat16_scale",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "compile_and_package_s": 5.4990665735676885,
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 0.0,
+      "wall_s": 5.568211296573281,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/elementary-family"
+    },
+    {
+      "case": "bfloat16_shift",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "compile_and_package_s": 4.828464204911143,
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 0.0,
+      "wall_s": 4.837112138979137,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/elementary-family"
+    },
+    {
+      "case": "bfloat16_subtract",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "compile_and_package_s": 4.833361343014985,
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 0.0,
+      "wall_s": 4.841018619015813,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/elementary-family"
+    },
+    {
+      "case": "bfloat16_square",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "compile_and_package_s": 4.803303089924157,
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 0.0,
+      "wall_s": 4.810586219187826,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/elementary-family"
+    },
+    {
+      "case": "bfloat16_rsqrt",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.002,
+        "rtol": 0.01
+      },
+      "compile_and_package_s": 4.8893591607920825,
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 0.0,
+      "wall_s": 4.902237100061029,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/elementary-family"
+    },
+    {
+      "case": "float32_scale",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "compile_and_package_s": 5.44729525083676,
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 0.0,
+      "wall_s": 5.454580589663237,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/elementary-family"
+    },
+    {
+      "case": "float32_shift",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "compile_and_package_s": 5.620659863110632,
+      "repeats": 5,
+      "npu_task_events": 8,
+      "max_abs_error": 0.0,
+      "wall_s": 5.627904971130192,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/elementary-family"
+    },
+    {
+      "case": "float32_subtract",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "compile_and_package_s": 5.700571801979095,
+      "repeats": 5,
+      "npu_task_events": 8,
+      "max_abs_error": 0.0,
+      "wall_s": 5.707778498996049,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/elementary-family"
+    },
+    {
+      "case": "float32_square",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.0,
+        "rtol": 0.0
+      },
+      "compile_and_package_s": 5.615410159807652,
+      "repeats": 5,
+      "npu_task_events": 8,
+      "max_abs_error": 0.0,
+      "wall_s": 5.622697118669748,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/elementary-family"
+    },
+    {
+      "case": "float32_rsqrt",
+      "status": "passed",
+      "tolerance": {
+        "atol": 3e-06,
+        "rtol": 3e-05
+      },
+      "compile_and_package_s": 5.70751004293561,
+      "repeats": 5,
+      "npu_task_events": 8,
+      "max_abs_error": 9.5367431640625e-07,
+      "wall_s": 5.715052725747228,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/elementary-family"
+    },
+    {
+      "case": "bfloat16_sum_row",
+      "status": "passed",
+      "tolerance": {
+        "atol": 1e-05,
+        "rtol": 0.008
+      },
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 0.0,
+      "nonidentical": 0,
+      "wall_s": 7.72551843803376,
+      "group": "reduction",
+      "evidence_root": "/root/fxbx_tclmachine_test/reduction-family"
+    },
+    {
+      "case": "bfloat16_mean_row",
+      "status": "passed",
+      "tolerance": {
+        "atol": 1e-05,
+        "rtol": 0.008
+      },
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 0.0,
+      "nonidentical": 0,
+      "wall_s": 7.856068532913923,
+      "group": "reduction",
+      "evidence_root": "/root/fxbx_tclmachine_test/reduction-family"
+    },
+    {
+      "case": "float32_sum_row",
+      "status": "passed",
+      "tolerance": {
+        "atol": 2e-06,
+        "rtol": 1e-05
+      },
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 1.1920928955078125e-07,
+      "nonidentical": 14,
+      "wall_s": 7.115653799846768,
+      "group": "reduction",
+      "evidence_root": "/root/fxbx_tclmachine_test/reduction-family"
+    },
+    {
+      "case": "float32_mean_row",
+      "status": "passed",
+      "tolerance": {
+        "atol": 2e-06,
+        "rtol": 1e-05
+      },
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 5.960464477539063e-08,
+      "nonidentical": 15,
+      "wall_s": 7.030004226136953,
+      "group": "reduction",
+      "evidence_root": "/root/fxbx_tclmachine_test/reduction-family"
+    },
+    {
+      "case": "bfloat16_sum_multi",
+      "status": "passed",
+      "tolerance": {
+        "atol": 1e-05,
+        "rtol": 0.008
+      },
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 0.0,
+      "nonidentical": 0,
+      "wall_s": 5.394147637765855,
+      "group": "reduction",
+      "evidence_root": "/root/fxbx_tclmachine_test/reduction-multi"
+    },
+    {
+      "case": "bfloat16_mean_multi",
+      "status": "passed",
+      "tolerance": {
+        "atol": 1e-05,
+        "rtol": 0.008
+      },
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 0.0,
+      "nonidentical": 0,
+      "wall_s": 5.047221680637449,
+      "group": "reduction",
+      "evidence_root": "/root/fxbx_tclmachine_test/reduction-multi"
+    },
+    {
+      "case": "float32_sum_multi",
+      "status": "passed",
+      "tolerance": {
+        "atol": 2e-06,
+        "rtol": 1e-05
+      },
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 4.76837158203125e-07,
+      "nonidentical": 12,
+      "wall_s": 5.088936234824359,
+      "group": "reduction",
+      "evidence_root": "/root/fxbx_tclmachine_test/reduction-multi"
+    },
+    {
+      "case": "float32_mean_multi",
+      "status": "passed",
+      "tolerance": {
+        "atol": 2e-06,
+        "rtol": 1e-05
+      },
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 1.4901161193847656e-08,
+      "nonidentical": 10,
+      "wall_s": 5.179778669960797,
+      "group": "reduction",
+      "evidence_root": "/root/fxbx_tclmachine_test/reduction-multi"
+    },
+    {
+      "case": "bfloat16_sigmoid",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.002,
+        "rtol": 0.01
+      },
+      "compile_and_package_s": 5.181354735046625,
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 0.0,
+      "wall_s": 5.190942875109613,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/sigmoid-silu"
+    },
+    {
+      "case": "float32_sigmoid",
+      "status": "passed",
+      "tolerance": {
+        "atol": 3e-06,
+        "rtol": 3e-05
+      },
+      "compile_and_package_s": 5.000442177057266,
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 5.960464477539063e-08,
+      "wall_s": 5.007636892143637,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/sigmoid-silu"
+    },
+    {
+      "case": "bfloat16_silu",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.002,
+        "rtol": 0.01
+      },
+      "compile_and_package_s": 4.66627805121243,
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 0.0,
+      "max_bf16_ulp_error": 0,
+      "wall_s": 4.738163386005908,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/silu-direct-div"
+    },
+    {
+      "case": "float32_silu",
+      "status": "passed",
+      "tolerance": {
+        "atol": 3e-06,
+        "rtol": 3e-05
+      },
+      "compile_and_package_s": 5.388469835277647,
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 2.384185791015625e-07,
+      "max_bf16_ulp_error": null,
+      "wall_s": 5.397729467134923,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/silu-direct-div"
+    },
+    {
+      "case": "bfloat16_gelu",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.002,
+        "rtol": 0.01
+      },
+      "compile_and_package_s": 4.739259059075266,
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 3.814697265625e-06,
+      "max_bf16_ulp_error": 13364,
+      "wall_s": 4.812698149122298,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/canonical-family"
+    },
+    {
+      "case": "float32_gelu",
+      "status": "passed",
+      "tolerance": {
+        "atol": 3e-06,
+        "rtol": 3e-05
+      },
+      "compile_and_package_s": 5.264583352021873,
+      "repeats": 5,
+      "npu_task_events": 10,
+      "max_abs_error": 9.5367431640625e-07,
+      "max_bf16_ulp_error": null,
+      "wall_s": 5.273866014089435,
+      "group": "elementary",
+      "evidence_root": "/root/fxbx_tclmachine_test/canonical-family"
+    },
+    {
+      "case": "bf16_text",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.002,
+        "rtol": 0.01
+      },
+      "compile_and_package_s": 8.504516692832112,
+      "repeats": 5,
+      "max_abs_error": 0.0,
+      "coverage": {
+        "expected_compute_graphs": 15,
+        "npu_confirmed_graphs": 15,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "wall_s": 8.600637362804264,
+      "group": "layernorm",
+      "evidence_root": "/root/fxbx_tclmachine_test/canonical-family"
+    },
+    {
+      "case": "fp32_row",
+      "status": "passed",
+      "tolerance": {
+        "atol": 2e-06,
+        "rtol": 3e-05
+      },
+      "compile_and_package_s": 45.446725542191416,
+      "repeats": 5,
+      "max_abs_error": 4.76837158203125e-07,
+      "coverage": {
+        "expected_compute_graphs": 11,
+        "npu_confirmed_graphs": 11,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "wall_s": 45.47703586379066,
+      "group": "layernorm",
+      "evidence_root": "/root/fxbx_tclmachine_test/canonical-family"
+    },
+    {
+      "case": "fp32_multi",
+      "status": "passed",
+      "tolerance": {
+        "atol": 2e-06,
+        "rtol": 3e-05
+      },
+      "compile_and_package_s": 19.32904476299882,
+      "repeats": 5,
+      "max_abs_error": 3.5762786865234375e-07,
+      "coverage": {
+        "expected_compute_graphs": 11,
+        "npu_confirmed_graphs": 11,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "wall_s": 19.35632349876687,
+      "group": "layernorm",
+      "evidence_root": "/root/fxbx_tclmachine_test/canonical-family"
+    },
+    {
+      "case": "fp32_strided",
+      "status": "passed",
+      "tolerance": {
+        "atol": 2e-06,
+        "rtol": 3e-05
+      },
+      "compile_and_package_s": 52.87035063887015,
+      "repeats": 5,
+      "max_abs_error": 2.384185791015625e-07,
+      "coverage": {
+        "expected_compute_graphs": 12,
+        "npu_confirmed_graphs": 12,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "wall_s": 52.91790999472141,
+      "group": "layernorm",
+      "evidence_root": "/root/fxbx_tclmachine_test/canonical-family"
+    },
+    {
+      "case": "c16_o16_t32_s1",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.0001,
+        "rtol": 0.01
+      },
+      "compile_and_package_s": 5.728429241105914,
+      "repeats": 5,
+      "max_abs_error": 0.0,
+      "npu_task_events": 10,
+      "wall_s": 5.800502328202128,
+      "group": "conv",
+      "evidence_root": "/root/fxbx_tclmachine_test/canonical-family"
+    },
+    {
+      "case": "c80_o384_t64_s2",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.0001,
+        "rtol": 0.01
+      },
+      "compile_and_package_s": 235.7018312891014,
+      "repeats": 5,
+      "max_abs_error": 0.125,
+      "npu_task_events": 10,
+      "wall_s": 235.71687299991027,
+      "group": "conv",
+      "evidence_root": "/root/fxbx_tclmachine_test/canonical-family"
+    },
+    {
+      "case": "c2_o3_t9_s1",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.0001,
+        "rtol": 0.01
+      },
+      "compile_and_package_s": 9.729894273914397,
+      "repeats": 5,
+      "max_abs_error": 0.0,
+      "npu_task_events": 10,
+      "wall_s": 9.740683479234576,
+      "group": "conv",
+      "evidence_root": "/root/fxbx_tclmachine_test/canonical-family"
+    }
+  ],
+  "total": 31,
+  "passed": 31,
+  "source_summaries": [
+    {
+      "path": "/root/fxbx_tclmachine_test/elementary-family/summary.json",
+      "sha256": "4774b16cc5d195e9b3855af248b05bfba3cf7216c2e6a4294a88f72bbeeb64ad"
+    },
+    {
+      "path": "/root/fxbx_tclmachine_test/reduction-family/summary.json",
+      "sha256": "c865d41d51c05e61a28781be2fbde48b111e481c9e73c2d86dd4c789244c7e2e"
+    },
+    {
+      "path": "/root/fxbx_tclmachine_test/reduction-multi/summary.json",
+      "sha256": "5b94b7ef67bdf4f9f44843d9d64fb1f6fb944c02b0aef768123f3d79b98aa8d0"
+    },
+    {
+      "path": "/root/fxbx_tclmachine_test/sigmoid-silu/summary.json",
+      "sha256": "ba7e72c72e78fb227512570e139f67b57cc82a5b9df1f83e4deb39c67b46b3cc"
+    },
+    {
+      "path": "/root/fxbx_tclmachine_test/silu-direct-div/summary.json",
+      "sha256": "f6e583e982bebc449f9abb18844492be1fe938d0a4f8359e54270ca99ad95f1d"
+    },
+    {
+      "path": "/root/fxbx_tclmachine_test/canonical-family/summary.json",
+      "sha256": "01253daf7a0e8fd674da5efe25f522a3a08daeccd1a70c72030aeabeafd51ab9"
+    }
+  ],
+  "model_preflight": [
+    {
+      "case": "minilm",
+      "status": "blocked",
+      "gaps": 54,
+      "groups": 13,
+      "parameters": 22713216,
+      "timings_s": {
+        "total": 4.307847043965012,
+        "fixture_and_import": 2.9865894778631628,
+        "preflight": 1.321259815711528
+      },
+      "first_op": "aten.gather.default",
+      "npu_execution": "not_run"
+    },
+    {
+      "case": "lfm2",
+      "status": "blocked",
+      "gaps": 273,
+      "groups": 91,
+      "parameters": 354483968,
+      "timings_s": {
+        "total": 5.804070903919637,
+        "fixture_and_import": 2.9890607530251145,
+        "preflight": 2.815010700840503
+      },
+      "first_op": "aten._to_copy.default",
+      "npu_execution": "not_run"
+    },
+    {
+      "case": "whisper",
+      "status": "blocked",
+      "gaps": 82,
+      "groups": 30,
+      "parameters": 37760640,
+      "timings_s": {
+        "total": 4.949549175798893,
+        "fixture_and_import": 3.0015797619707882,
+        "preflight": 1.9479699339717627
+      },
+      "first_op": "aten.permute.default",
+      "npu_execution": "not_run"
+    }
+  ]
+}

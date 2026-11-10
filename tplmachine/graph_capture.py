@@ -24,7 +24,8 @@ def normalize_exported(exported):
     """Inline grad-mode graphs and functionalize mutations; retain state semantics.
 
     An empty decomposition table functionalizes/inlines these wrappers without
-    opting into the default decomposition set (e.g. splitting linear/layer norm).
+    opting into the default decomposition set. Qualified layer norm uses its
+    explicit public decomposition; contractions remain intact.
     Remaining attributes are deliberately retained for the binding owner's guard.
     """
     import torch
@@ -33,6 +34,7 @@ def normalize_exported(exported):
     from .export import normalize_metadata_assertions
     normalize_metadata_assertions(exported)
     normalize_integer_identities(exported)
+    exported=normalize_layer_norm(exported)
     attrs=[n for n in exported.graph.nodes if n.op=='get_attr']
     mutable=any(n.op=='call_function' and getattr(getattr(n.target,'_schema',None),'is_mutable',False)
                 for n in exported.graph.nodes)
@@ -54,7 +56,7 @@ def normalize_exported(exported):
     from .export import normalize_metadata_assertions
     normalize_metadata_assertions(normalized)
     normalize_integer_identities(normalized)
-    return _eval_dropout(normalized)
+    return _eval_dropout(normalize_layer_norm(normalized))
 
 
 def capture_for_export(model,inputs):
@@ -91,3 +93,17 @@ def normalize_integer_identities(exported):
         node.replace_all_uses_with(x);exported.graph.erase_node(node);removed.append(node.name)
     exported.graph.lint();exported.graph_module.recompile()
     return removed
+
+
+def normalize_layer_norm(exported):
+    """One public PyTorch decomposition reuses sum/mean and pointwise families."""
+    import torch
+    target=torch.ops.aten.layer_norm.default
+    if not any(n.op=='call_function' and n.target==target for n in exported.graph.nodes):return exported
+    from .public_decompositions import inference_layer_norm
+    def layer_norm(input,normalized_shape,weight=None,bias=None,eps=1e-5,cudnn_enable=True):
+        return inference_layer_norm(input.contiguous(),normalized_shape,weight,bias,eps)[0].contiguous()
+    result=exported.run_decompositions({target:layer_norm})
+    from .export import normalize_metadata_assertions
+    normalize_metadata_assertions(result)
+    return result

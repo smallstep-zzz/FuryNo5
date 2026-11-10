@@ -1,9 +1,13 @@
 """Exact-contract compile failures are reusable; environment failures are not."""
 import tempfile,unittest
-import torch  # Load SDK entry points before mocking package-version queries.
+try:
+ import torch  # Load SDK entry points before mocking package-version queries.
+except ImportError:
+ torch=None
 from unittest.mock import patch
 from tplmachine.execution_plan import _compile_kernel
 from tplmachine.edf_export import EDFExportError
+@unittest.skipIf(torch is None,'optional PyTorch')
 class CompileRejectionCache(unittest.TestCase):
  def test_identical_local_rejection_is_not_recompiled(self):
   with tempfile.TemporaryDirectory() as d,patch('importlib.metadata.version',return_value='test'),patch('subprocess.check_output',return_value='test compiler'),patch('tplmachine.tcl_compiler.compile_source',side_effect=EDFExportError('TCL_COMPILE_FAILED','local unsupported lowering')) as compiler:

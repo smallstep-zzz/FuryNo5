@@ -1,5 +1,10 @@
 # Shared rule repair checkpoint
 
+**Historical checkpoint.** The elementary/reduction/LayerNorm and K3 Conv1d
+follow-up is recorded in [semantic-family progress](SEMANTIC_FAMILY_PROGRESS_20261110.md).
+Its new evidence supersedes the missing-family/Conv1d status below; the original
+failures remain here for reproducibility.
+
 **Six compute feature cases passed NPU acceptance; int64 layout and K3 Conv1d
 remain compiler-blocked, and no full-model success is established.**
 

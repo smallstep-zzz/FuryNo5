@@ -24,13 +24,25 @@ def classify(node):
     if hasattr(value,'shape'):row['output']={'shape':[n if type(n) is int else str(n) for n in value.shape],'dtype':str(value.dtype).removeprefix('torch.')}
     if op in TARGETS:
         try:
-            build_pointwise(TARGETS[op],inputs,pointwise_request(node)[1])
-            if len(inputs)!=len(pointwise_request(node)[0]):raise ValueError('scalar overload requires a separate rule')
+            operands,attrs=pointwise_request(node)
+            from .edf_export import _tensor
+            if any(not hasattr(v,'meta') or 'val' not in v.meta for v in operands):raise ValueError('tensor metadata required')
+            inputs=[_tensor(v.meta['val'],v.name) for v in operands]
+            build_pointwise(TARGETS[op],inputs,attrs);row['inputs']=inputs
             return row|{'status':'generatable_requires_exact_validation','family':'pointwise',
                         'reason':'shape/dtype/broadcast metadata accepted; compile/numerical/trace gates remain'}
         except (ValueError,TypeError):
             return row|{'status':'rule_extension_required','family':'pointwise',
                         'reason':'outside current dtype/rank/layout/attribute contract'}
+    from .reduction_rules import TARGETS as REDUCTIONS,attributes,build_reduction
+    if op in REDUCTIONS:
+        try:
+            build_reduction(REDUCTIONS[op],inputs,attributes(node))
+            return row|{'status':'generatable_requires_exact_validation','family':'axis_reduction',
+                        'reason':'sum/mean shared generator; exact compile/numerical/trace gates remain'}
+        except (ValueError,TypeError):
+            return row|{'status':'rule_extension_required','family':'axis_reduction',
+                        'reason':'outside current axes/dtype/layout contract'}
     families={'aten.embedding.default':'lookup',
               'aten.mm.default':'contraction','aten.bmm.default':'contraction','aten.linear.default':'contraction'}
     if op in families:

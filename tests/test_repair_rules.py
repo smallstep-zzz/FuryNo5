@@ -2,7 +2,10 @@
 import tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-import torch
+try:
+ import torch
+except ImportError:
+ torch=None
 from tplmachine.execution_plan import export_model
 from tplmachine.graph_rope import collect_partial_rope
 
@@ -13,7 +16,11 @@ def rotate(x,c,s):
     return torch.cat((a*c.unsqueeze(1)+half*s.unsqueeze(1),tail),-1)
 
 
+@unittest.skipIf(torch is None,'optional PyTorch')
 class RepairRules(unittest.TestCase):
+    def setUp(self):
+        try:import fxbx
+        except ImportError:self.skipTest("optional matching fxbX consumer")
     def compile(self,request):
         _,specs,*_=request
         return {'edf_path':'test-only.edf','edf_sha256':'a'*64,'abi':{'inputs':['arg']*len(specs),'outputs':['result']},
@@ -45,7 +52,7 @@ class RepairRules(unittest.TestCase):
     def test_iota_has_no_fake_runtime_input(self):
         class Model(torch.nn.Module):
             def forward(self):return torch.arange(16,dtype=torch.int64)
-        with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('fxbex.execution_fxb.export_execution_plan',return_value={}) as writer:
+        with patch('fxbx.ExecutionFXB.supports_zero_input_kernels',True,create=True),tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('fxbex.execution_fxb.export_execution_plan',return_value={}) as writer:
             export_model(Model(),(),Path(d)/'m.fxb',compile_workers=1)
             self.assertEqual(compile.call_args.args[0][0],'iota')
             self.assertEqual(writer.call_args.args[0]['entries']['forward']['inputs'],[])

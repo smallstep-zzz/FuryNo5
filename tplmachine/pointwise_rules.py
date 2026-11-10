@@ -3,11 +3,13 @@
 No tensor values, implicit BF16 downcasts, model names or host arithmetic.
 """
 from dataclasses import dataclass
-from math import prod
+from math import prod,isfinite
 
 TARGETS = {"aten.add.Tensor": "add", "aten.sub.Tensor": "sub",
            "aten.mul.Tensor": "mul", "aten.neg.default": "neg",
-           "aten.relu.default": "relu", "aten._to_copy.default": "cast", "aten.to.dtype": "cast"}
+           "aten.relu.default": "relu", "aten.silu.default":"silu", "aten.sigmoid.default":"sigmoid", "aten.rsqrt.default":"rsqrt",
+           "aten.gelu.default":"gelu", "aten.pow.Tensor_Scalar":"square",
+           "aten.add.Scalar":"add", "aten.sub.Scalar":"sub", "aten.mul.Scalar":"mul", "aten._to_copy.default": "cast", "aten.to.dtype": "cast"}
 DTYPES = {"bfloat16": "bf16", "float32": "f32"}
 
 @dataclass(frozen=True)
@@ -19,14 +21,21 @@ class PointwiseProgram:
 
 def build_pointwise(operation, specs, attrs=None):
     attrs = attrs or {}
-    arity = 1 if operation in ("neg", "relu", "cast") else 2
+    scalar=attrs.get("scalar") if "scalar" in attrs else None
+    has_scalar="scalar" in attrs
+    arity = 1 if operation in ("neg", "relu", "cast", "rsqrt", "gelu", "square", "silu", "sigmoid") or has_scalar else 2
     if operation not in TARGETS.values() or len(specs) != arity:
         raise ValueError("unsupported pointwise operation/arity")
     if operation=="cast":
         if set(attrs)!={"dtype"} or attrs["dtype"] not in DTYPES:
             raise ValueError("cast requires explicit BF16/FP32 dtype only")
-    elif set(attrs) - ({"alpha"} if operation in ("add", "sub") else set()) or attrs.get("alpha", 1) != 1:
-        raise ValueError("pointwise alpha must be one; no silent change of arithmetic")
+    else:
+        allowed={"alpha"} if operation in ("add","sub") else set()
+        if operation in ("add","sub","mul"):allowed.add("scalar")
+        if set(attrs)-allowed or attrs.get("alpha",1)!=1:
+            raise ValueError("unqualified pointwise attributes")
+        if has_scalar and (type(scalar) not in (int,float) or abs(scalar)>3.4028234663852886e38 or not isfinite(scalar)):
+            raise ValueError("scalar requires a finite FP32-representable Python number")
     shapes = [tuple(s["shape"]) for s in specs]
     if any(not 1 <= len(s) <= 5 or any(type(n) is not int or n <= 0 for n in s) for s in shapes):
         raise ValueError("pointwise requires positive static rank 1..5")
@@ -68,10 +77,31 @@ def build_pointwise(operation, specs, attrs=None):
     parameters += [f"    {a}: Axis" for a in sizes if a not in in_axes]
     body = [f"        %{i} = read({v})" for i,v in enumerate(values)]
     expr = {"add":"%0 + %1", "sub":"%0 - %1", "mul":"%0 * %1",
-            "cast":"%0", "neg":"neg_f %0", "relu":"if %0 < f0.0 { f0.0 } else { %0 }"}[operation]
-    if operation!="cast":body.append(f"        %{len(values)} = ve.exec({expr})")
+            "square":"%0 * %0", "rsqrt":"%0",
+            "gelu":"%0", "silu":"%0", "sigmoid":"%0", "cast":"%0", "neg":"neg_f %0", "relu":"if %0 < f0.0 { f0.0 } else { %0 }"}[operation]
+    if has_scalar:expr=expr.replace('%1','f'+repr(float(scalar)))
+    if operation in ('gelu','silu'):
+        body.append(f'        %1 = read({values[0]})')
+        # The VE's erf branch uses mainstream1; retain two VE reads
+        # from one ABI value. This is not a second user input or a CPU copy.
+    if operation=='gelu':
+        body += ['        %2 = ve.exec(%1 * f0.7071067811865476)',
+                 '        %3 = ve.exec(erf %2)',
+                 '        %4 = ve.exec(%3 + f1.0)',
+                 '        %5 = ve.exec(%0 * f0.5)',
+                 '        %6 = ve.exec(%5 * %4)']
+    elif operation=='silu':
+        body += ['        %2 = ve.exec(neg_f %1)','        %3 = ve.exec(exp %2)',
+                 '        %4 = ve.exec(%3 + f1.0)','        %5 = ve.exec(%0 / %4)']
+    elif operation=='sigmoid':
+        body += ['        %1 = ve.exec(neg_f %0)','        %2 = ve.exec(exp %1)',
+                 '        %3 = ve.exec(%2 + f1.0)','        %4 = ve.exec(f1.0 / %3)']
+    elif operation=='rsqrt':
+        body += ['        %1 = ve.exec(sqrt %0)','        %2 = ve.exec(f1.0 / %1)']
+    elif operation!="cast":body.append(f"        %{len(values)} = ve.exec({expr})")
     body.append(f"        write.to({typed(target,dtype)})")
-    lines.append(f"    y: {typed(target,dtype)} = tk.Elementwise(\n" + "\n".join(body) + "\n    )")
+    tactic="Interleaving" if operation in ("gelu","silu") else "Elementwise"
+    lines.append(f"    y: {typed(target,dtype)} = tk.{tactic}(\n" + "\n".join(body) + "\n    )")
     source = "def pointwise<" + ", ".join(f"{a}={n}" for a,n in sizes.items()) + ">(\n" + ",\n".join(parameters) + f"\n) -> {typed(target,dtype)}:\n"
     source += "".join(f"    assert {a} == {n}\n" for a,n in sizes.items()) + "\n".join(lines) + "\n    return y\n"
     return PointwiseProgram(source, output, dtype)
@@ -108,7 +138,21 @@ def pointwise_attributes(operation, attributes):
 def pointwise_request(node):
     """Canonicalize equivalent Torch overloads before generating one TCL family."""
     operation=TARGETS[str(node.target)]
-    if operation!='cast':return list(node.args),dict(node.kwargs)
+    if operation=='square':
+        if len(node.args)!=2 or type(node.args[1]) not in (int,float) or node.args[1]!=2 or node.kwargs:
+            raise ValueError('pow family currently qualifies exponent two only')
+        return [node.args[0]],{}
+    if operation=='gelu':
+        attrs=dict(node.kwargs)
+        if len(node.args)>1:attrs['approximate']=node.args[1]
+        if len(node.args)>2 or set(attrs)-{'approximate'} or attrs.get('approximate','none')!='none':
+            raise ValueError('GELU requires exact-mode contract')
+        return [node.args[0]],{}
+    if operation!='cast':
+        attrs=dict(node.kwargs)
+        if operation in ('add','sub','mul') and len(node.args)==2 and type(node.args[1]) in (int,float):
+            attrs['scalar']=node.args[1];return [node.args[0]],attrs
+        return list(node.args),attrs
     attrs=dict(node.kwargs)
     if str(node.target)=='aten.to.dtype':
         keys=('dtype','non_blocking','copy','memory_format')

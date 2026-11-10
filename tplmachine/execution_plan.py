@@ -15,7 +15,7 @@ def _compile_kernel(request):
     import torch
     from .edf_export import export_edf
     kind,specs,root,*extra=request
-    region=None;layout=None;value_kind=kind in ('partial_rope','iota','conv1d','pointwise')
+    region=None;layout=None;value_kind=kind in ('partial_rope','iota','conv1d','pointwise','reduction')
     if kind=='region':
         from .tcl_region import emit_region
         region=emit_region(extra[0])
@@ -25,7 +25,7 @@ def _compile_kernel(request):
     elif extra and not value_kind:raise ValueError('unexpected region payload')
     root=Path(root);index=root/'kernel-index';index.mkdir(parents=True,exist_ok=True)
     sources={}
-    for relative in ('execution_plan.py','graph_capture.py','edf_export.py','tcl_edf.py','tcl_compiler.py','tcl_pointwise.py','pointwise_rules.py','tcl_embedding.py','aten_kernels.py','research/tcl_linear.py'):
+    for relative in ('execution_plan.py','graph_capture.py','edf_export.py','tcl_edf.py','tcl_compiler.py','tcl_pointwise.py','pointwise_rules.py','reduction_rules.py','tcl_embedding.py','aten_kernels.py','research/tcl_linear.py'):
         p=Path(__file__).parent/relative
         if p.exists():sources[relative]=sha256(p.read_bytes()).hexdigest()
     if region is not None:
@@ -66,6 +66,9 @@ def _compile_kernel(request):
             if kind=='pointwise':
                 from .pointwise_rules import compile_pointwise
                 record=compile_candidate(lambda:compile_pointwise(specs,extra[0],artifact_root=root))
+            elif kind=='reduction':
+                from .reduction_rules import compile_reduction
+                record=compile_candidate(lambda:compile_reduction(specs,extra[0],artifact_root=root))
             else:
                 from .value_kernels import compile_value
                 record=compile_candidate(lambda:compile_value(kind,specs,extra[0],artifact_root=root))
@@ -152,7 +155,7 @@ def _closed_region(groups,outputs):
 
 def _compile_groups(groups,artifact_root,compile_workers):
     unique={g['key']:g for g in groups}
-    requests=[(g['kind'],g['specs'],str(artifact_root),g[g['kind']]) if g['kind'] in ('region','layout','partial_rope','iota','conv1d','pointwise')
+    requests=[(g['kind'],g['specs'],str(artifact_root),g[g['kind']]) if g['kind'] in ('region','layout','partial_rope','iota','conv1d','pointwise','reduction')
               else (g['kind'],g['specs'],str(artifact_root)) for g in unique.values()]
     if len(requests)>1 and compile_workers>1:
         import multiprocessing
@@ -164,12 +167,14 @@ def _compile_groups(groups,artifact_root,compile_workers):
 
 
 def export_model(model,example_inputs,output,*,source_metadata=None,artifact_root=None,
-                 state_inputs=None,state_updates=None,user_output_indices=None,compile_workers=4):
+                 state_inputs=None,state_updates=None,user_output_indices=None,compile_workers=4,preflight_only=False):
     """Generate one declarative plan from frozen Torch graphs, compile and package.
 
     state_inputs maps positional input indices to stable state IDs; state_updates
     maps those IDs to flat output indices. State tensors start at zero on device.
     Model-level context length is not inferred from these tensor annotations.
+    preflight_only writes admission diagnostics without compiling, packaging or
+    loading the NPU. Admission is not numerical/runtime qualification.
     """
     import torch
     from fxbx import ExecutionFXB  # Resolve the matching consumer before expensive work.
@@ -177,6 +182,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     from .graph_capture import capture_for_export,normalize_exported
     from .edf_export import bind_exported,_tensor,EDFExportError
     from .aten import lower_aten_node
+    if type(preflight_only) is not bool:raise ValueError('preflight_only must be bool')
     if type(compile_workers)!=int or not 1<=compile_workers<=8:raise ValueError('compile_workers must be 1..8')
     output=Path(output).absolute()
     if output.suffix!='.fxb':raise ValueError('native export output must end in .fxb')
@@ -274,6 +280,17 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                     'output':last.name,'output_spec':result,'layout':{'operations':layout['operations']}})
                 consumed.update(layout['consumed']);tensors[last.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[last.name]=last.name
                 continue
+            from .reduction_rules import TARGETS as REDUCTIONS,attributes as reduction_attributes,build_reduction
+            if target in REDUCTIONS:
+                operands=[node.args[0]];specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                attrs={'operation':REDUCTIONS[target],'attributes':reduction_attributes(node)}
+                program=build_reduction(attrs['operation'],specs,attrs['attributes']);result=_tensor(node.meta['val'],node.name)
+                if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('reduction output contract differs')
+                signature={'kind':'reduction','specs':specs,'attributes':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'reduction','reduction':attrs,
+                    'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
             from .pointwise_rules import TARGETS,build_pointwise,legacy_pointwise,pointwise_attributes,pointwise_request
             if target in TARGETS and not legacy_pointwise(target,node.args):
                 operands,attributes=pointwise_request(node)
@@ -347,6 +364,12 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         # The LLM summary stays bounded; code can queue every deduplicated cause.
         (work/'failure-groups.json').write_text(_json(list(grouped.values())))
         raise EDFExportError('EXECUTION_RULE_GAP',f"{len(gaps)} unresolved nodes; first={gaps[0]}; details={work/'preflight.json'}")
+    if preflight_only:
+        result=preflight|{'status':'admitted_not_compiled','regions':len(groups),
+            'unique_kernels':len({g['key'] for g in groups}),'npu_execution':'not_run',
+            'compilation':'not_run','output':None,'work':str(work)}
+        (work/'preflight.json').write_text(_json(result))
+        return result
     output_node=next(n for n in ep.graph.nodes if n.op=='output')
     raw_outputs=[n.name for n in output_node.args[0]]
     old_groups=groups;fused=_closed_region(groups,raw_outputs)
