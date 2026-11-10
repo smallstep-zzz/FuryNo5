@@ -19,9 +19,13 @@ def build(campaign,coverage=None):
     from .core_aten import inference_scope
     paths=sorted(Path(campaign).glob('*/model.fxb.plan/preflight.json'))
     if len(paths)>512:raise ValueError('repair intake exceeds 512 cases')
-    tasks={};incomplete=[];excluded=[]
+    tasks={};incomplete=[];excluded=[];models={}
     for path in paths:
         case=path.parent.parent.name;summary=read_json(path)
+        receipt=path.parent.parent/'result.json'
+        identity=read_json(receipt).get('identity',{}) if receipt.exists() else {}
+        model=identity.get('model_id') if isinstance(identity,dict) else None
+        models[case]=model if isinstance(model,str) and model else 'fixture:'+case
         if summary.get('status')!='blocked':continue
         all_groups=path.parent/'failure-groups.json'
         if all_groups.exists():groups=read_json(all_groups)
@@ -48,8 +52,12 @@ def build(campaign,coverage=None):
             row['cases'].append({'case':case,'preflight':str(path),'sha256':file_digest(path),
                 'representative_node':g.get('node'),'observed_reason':g['reason'],
                 'occurrences':g.get('occurrences',1)})
-    ordered=sorted(tasks.values(),key=lambda x:(x['priority'],-x['occurrences'],x['id']))
-    ordering='heuristic easy-to-hard, then occurrence count; not a performance estimate'
+    breadth={}
+    for task in tasks.values():
+        breadth.setdefault(task['operator'],set()).update(models[c['case']] for c in task['cases'])
+    for task in tasks.values():task['observed_model_count']=len(breadth[task['operator']])
+    ordered=sorted(tasks.values(),key=lambda x:(x['category']=='binding_dependency',-x['observed_model_count'],-x['occurrences'],x['priority'],x['id']))
+    ordering='observed model breadth, then direct frequency, then ease; model_id deduplicated, fixture IDs used when provenance is absent; not a performance estimate'
     if coverage is not None:
         profile=read_json(coverage)
         if profile.get('schema')!='tclmachine.core-aten-coverage.v1':raise ValueError('unknown coverage schema')

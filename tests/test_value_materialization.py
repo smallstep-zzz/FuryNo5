@@ -44,6 +44,19 @@ class ValueMaterialization(unittest.TestCase):
   for node in ep.graph.nodes:
    if str(node.target)=='aten.add.Tensor':self.assertTrue(node.meta['val'].is_contiguous())
   torch.testing.assert_close(ep.module()(*args),fn(*args),rtol=0,atol=0)
+ def test_independent_branches_do_not_replay_the_entire_graph_per_boundary(self):
+  from unittest.mock import patch
+  from torch.fx.passes.fake_tensor_prop import FakeTensorProp
+  class Model(torch.nn.Module):
+   def forward(self,x):return tuple(x.transpose(1,2)+i for i in range(12))
+  calls=[];original=FakeTensorProp.run_node
+  def observe(instance,node):calls.append(node.name);return original(instance,node)
+  x=torch.randn(2,8,4)
+  with patch.object(FakeTensorProp,'run_node',observe):
+   from tplmachine.graph_capture import capture_for_export
+   ep=capture_for_export(Model(),(x,))
+  self.assertLess(len(calls),60)
+  for a,b in zip(ep.module()(x),Model()(x)):torch.testing.assert_close(a,b,atol=0,rtol=0)
  def test_shared_escape_blocks_boundary_and_value_fanout_reuses_one(self):
   def escape(x,w):
    view=x.t();return view,view@w

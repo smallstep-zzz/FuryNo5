@@ -1,4 +1,5 @@
 """CPU graph-admission tests; these do not establish EDF or NPU acceptance."""
+from math import prod
 import unittest
 try:
     import torch
@@ -63,6 +64,61 @@ class GraphLayout(unittest.TestCase):
         self.assertEqual(found['output_spec']['shape'], [32])
         _, nodes = self.capture(lambda x: x.clone(), torch.randn(4, 8))
         self.assertEqual(collect_layout(nodes[0])['operations'], [{'op': 'clone'}])
+
+    def test_unsafe_view_reuses_contiguous_view_and_element_count_guards(self):
+        operation = lambda x: torch.ops.aten._unsafe_view.default(x, [2, -1])
+        for dtype in (torch.bfloat16, torch.float32, torch.int32, torch.int64):
+            with self.subTest(dtype=dtype):
+                x = torch.arange(24).reshape(2, 3, 4).to(dtype)
+                ep, nodes = self.capture(operation, x)
+                self.assertIs(nodes[0].target, torch.ops.aten._unsafe_view.default)
+                found = collect_layout(nodes[0])
+                self.assertEqual(found['operations'], [{'op': 'view', 'shape': [2, -1]}])
+                self.assertEqual(found['output_spec']['shape'], [2, 12])
+                self.assertEqual(found['output_spec']['dtype'], str(dtype).removeprefix('torch.'))
+                self.assertTrue(torch.equal(ep.module()(x), operation(x)))
+        _, nodes = self.capture(lambda x: torch.ops.aten._unsafe_view.default(x.permute(1, 0), [8, 4]),
+                                torch.randn(4, 8))
+        self.assertIsNone(collect_layout(nodes[0]))
+        self.assertIsNone(collect_layout(nodes[-1]))
+        _, nodes = self.capture(lambda x: torch.ops.aten._unsafe_view.default(
+            x.permute(1, 0).contiguous(), [32]), torch.randn(4, 8))
+        found = collect_layout(nodes[0])
+        self.assertEqual([s['op'] for s in found['operations']], ['permute', 'contiguous', 'view'])
+        _, nodes = self.capture(operation, torch.randn(2, 3, 4))
+        nodes[0].args = (nodes[0].args[0], [23])
+        with self.assertRaisesRegex(ValueError, 'preserve element count'):
+            collect_layout(nodes[0])
+
+    def test_squeeze_dim_removes_singletons_or_preserves_nonsingleton_values(self):
+        for shape, dim, expected in (((2, 1, 3), 1, [2, 3]),
+                                     ((2, 1, 3), -2, [2, 3]),
+                                     ((2, 3, 4), 1, [2, 3, 4])):
+            for dtype in (torch.bfloat16, torch.float32, torch.int32, torch.int64):
+                with self.subTest(shape=shape, dim=dim, dtype=dtype):
+                    x = torch.arange(prod(shape)).reshape(shape).to(dtype)
+                    ep, nodes = self.capture(lambda x: x.squeeze(dim), x)
+                    self.assertIs(nodes[0].target, torch.ops.aten.squeeze.dim)
+                    found = collect_layout(nodes[0])
+                    self.assertEqual(found['operations'], [{'op': 'reshape', 'shape': expected}])
+                    self.assertEqual(found['output_spec']['shape'], expected)
+                    self.assertEqual(found['output_spec']['dtype'], str(dtype).removeprefix('torch.'))
+                    self.assertTrue(torch.equal(ep.module()(x), x.squeeze(dim)))
+
+    def test_squeeze_dim_rejects_unqualified_axes_scalars_and_escaping_views(self):
+        _, nodes = self.capture(lambda x: x.squeeze(1), torch.randn(2, 1, 3))
+        for dim in (True, 1.0, 3, -4):
+            with self.subTest(dim=dim), self.assertRaisesRegex(ValueError, 'static in-range dimension'):
+                nodes[0].args = (nodes[0].args[0], dim)
+                collect_layout(nodes[0])
+        _, nodes = self.capture(lambda x: x.squeeze(0), torch.ones(1))
+        with self.assertRaisesRegex(ValueError, 'static integer shape'):
+            collect_layout(nodes[0])
+        _, nodes = self.capture(lambda x: x.permute(2, 1, 0).squeeze(1), torch.randn(2, 1, 4))
+        self.assertIsNone(collect_layout(nodes[0]))
+        self.assertIsNone(collect_layout(nodes[-1]))
+        _, nodes = self.capture(lambda x: x.permute(2, 1, 0).squeeze(1).view(4, 2), torch.randn(2, 1, 4))
+        self.assertIsNone(collect_layout(nodes[0]))
 
     def test_unsupported_attributes_fail_closed_and_do_not_consume_tail(self):
         _, nodes = self.capture(lambda x: x.unsqueeze(0).clone(memory_format=torch.contiguous_format), torch.randn(4, 8))

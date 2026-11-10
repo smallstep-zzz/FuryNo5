@@ -2,7 +2,7 @@
 import json,os,time,traceback
 from pathlib import Path
 
-def run_cases(cases,out,*,repeats=5):
+def run_cases(cases,out,*,repeats=5,compile_workers=4):
  import torch
  from fxbx import GraphFXB
  from furiosa.torch.profiler import Profiler
@@ -14,7 +14,7 @@ def run_cases(cases,out,*,repeats=5):
   root=out/case['name'];root.mkdir();r={'case':case['name'],'status':'failed','phase':'compile','tolerance':case['tolerance'],'evidence_root':str(out)};begin=time.perf_counter()
   try:
    model=case['model'].eval().requires_grad_(False);args=case['inputs']
-   built=export_model(model,args,root/'model.fxb',artifact_root=root/'artifacts',compile_workers=4)
+   built=export_model(model,args,root/'model.fxb',artifact_root=root/'artifacts',compile_workers=compile_workers)
    r['compile_and_package_s']=time.perf_counter()-begin
    variants=case.get('variants',[tuple(x+i*.03125 for x in args) for i in range(repeats)])
    assert len(variants)>=repeats

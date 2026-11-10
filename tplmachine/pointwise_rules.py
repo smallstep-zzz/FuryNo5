@@ -9,8 +9,11 @@ TARGETS = {"aten.add.Tensor": "add", "aten.sub.Tensor": "sub",
            "aten.mul.Tensor": "mul", "aten.neg.default": "neg",
            "aten.relu.default": "relu", "aten.silu.default":"silu", "aten.sigmoid.default":"sigmoid", "aten.rsqrt.default":"rsqrt",
            "aten.gelu.default":"gelu", "aten.pow.Tensor_Scalar":"square",
-           "aten.add.Scalar":"add", "aten.sub.Scalar":"sub", "aten.mul.Scalar":"mul", "aten._to_copy.default": "cast", "aten.to.dtype": "cast"}
+           "aten.add.Scalar":"add", "aten.sub.Scalar":"sub", "aten.mul.Scalar":"mul", "aten._to_copy.default": "cast", "aten.to.dtype": "cast", "aten.type_as.default":"cast"}
 DTYPES = {"bfloat16": "bf16", "float32": "f32"}
+# SDK2026.4 exp flushes subnormal outputs in the strict NPU probe. Keep its
+# candidate callable for research, but never select it in normal graph lowering.
+RESEARCH_TARGETS = {"aten.exp.default":"exp"}
 
 @dataclass(frozen=True)
 class PointwiseProgram:
@@ -23,8 +26,8 @@ def build_pointwise(operation, specs, attrs=None):
     attrs = attrs or {}
     scalar=attrs.get("scalar") if "scalar" in attrs else None
     has_scalar="scalar" in attrs
-    arity = 1 if operation in ("neg", "relu", "cast", "rsqrt", "gelu", "square", "silu", "sigmoid") or has_scalar else 2
-    if operation not in TARGETS.values() or len(specs) != arity:
+    arity = 1 if operation in ("neg", "relu", "cast", "rsqrt", "gelu", "square", "silu", "sigmoid", "exp") or has_scalar else 2
+    if operation not in set(TARGETS.values())|set(RESEARCH_TARGETS.values()) or len(specs) != arity:
         raise ValueError("unsupported pointwise operation/arity")
     if operation=="cast":
         if set(attrs)!={"dtype"} or attrs["dtype"] not in DTYPES:
@@ -78,7 +81,7 @@ def build_pointwise(operation, specs, attrs=None):
     body = [f"        %{i} = read({v})" for i,v in enumerate(values)]
     expr = {"add":"%0 + %1", "sub":"%0 - %1", "mul":"%0 * %1",
             "square":"%0 * %0", "rsqrt":"%0",
-            "gelu":"%0", "silu":"%0", "sigmoid":"%0", "cast":"%0", "neg":"neg_f %0", "relu":"if %0 < f0.0 { f0.0 } else { %0 }"}[operation]
+            "gelu":"%0", "silu":"%0", "sigmoid":"%0", "cast":"%0", "exp":"exp %0", "neg":"neg_f %0", "relu":"if %0 < f0.0 { f0.0 } else { %0 }"}[operation]
     if has_scalar:expr=expr.replace('%1','f'+repr(float(scalar)))
     if operation in ('gelu','silu'):
         body.append(f'        %1 = read({values[0]})')
@@ -137,7 +140,7 @@ def pointwise_attributes(operation, attributes):
 
 def pointwise_request(node):
     """Canonicalize equivalent Torch overloads before generating one TCL family."""
-    operation=TARGETS[str(node.target)]
+    operation=(TARGETS|RESEARCH_TARGETS)[str(node.target)]
     if operation=='square':
         if len(node.args)!=2 or type(node.args[1]) not in (int,float) or node.args[1]!=2 or node.kwargs:
             raise ValueError('pow family currently qualifies exponent two only')
@@ -154,6 +157,14 @@ def pointwise_request(node):
             attrs['scalar']=node.args[1];return [node.args[0]],attrs
         return list(node.args),attrs
     attrs=dict(node.kwargs)
+    if str(node.target)=='aten.type_as.default':
+        import torch
+        if len(node.args)!=2 or attrs:raise ValueError('type_as requires two tensor operands without attributes')
+        values=[getattr(v,'meta',{}).get('val') for v in node.args]
+        if any(not isinstance(v,torch.Tensor) or v.layout!=torch.strided or v.device.type!='cpu' for v in values):
+            raise ValueError('type_as requires strided CPU tensor metadata')
+        # Only the reference type affects the result; its values/shape are not kernel inputs.
+        return [node.args[0]],pointwise_attributes(operation,{'dtype':values[1].dtype})
     if str(node.target)=='aten.to.dtype':
         keys=('dtype','non_blocking','copy','memory_format')
         if len(node.args)>5:raise ValueError('unknown to.dtype attributes')

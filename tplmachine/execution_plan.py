@@ -11,6 +11,8 @@ _SEMANTIC_COMPILERS={
     'batched_matmul':('batched_matmul','compile_batched_matmul'),
     'attention_mask':('attention_mask','compile_attention_mask'),
     'prepared_constant':('prepared_constants','compile_prepared_constant'),
+    'functional_update':('functional_updates','compile_functional_update'),
+    'concat':('concat_rules','compile_concat'),
 }
 _VALUE_KINDS=frozenset(_SEMANTIC_COMPILERS)|{'partial_rope','iota','conv1d'}
 
@@ -363,6 +365,29 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 signature={'kind':'softmax','specs':specs,'attrs':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'softmax',
                     'softmax':attrs,'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
+            if target=='aten.cat.default':
+                from .concat_rules import concat_request,build_concat
+                operands,attrs=concat_request(node)
+                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                program=build_concat(specs,attrs);result=_tensor(node.meta['val'],node.name)
+                if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('concat output contract differs')
+                signature={'kind':'concat','specs':specs,'attributes':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'concat','concat':attrs,
+                    'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
+            from .functional_updates import TARGETS as UPDATES,build_functional_update,functional_update_request
+            if target in UPDATES:
+                operands,attributes=functional_update_request(node)
+                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                attrs={'operation':UPDATES[target],'attributes':attributes}
+                program=build_functional_update(attrs['operation'],specs,attributes);result=_tensor(node.meta['val'],node.name)
+                if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('functional update output contract differs')
+                signature={'kind':'functional_update','specs':specs,'attributes':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'functional_update','functional_update':attrs,
+                    'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
             from .graph_layout import collect_layout

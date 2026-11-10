@@ -13,6 +13,7 @@ def _operation(node, torch):
     aten = torch.ops.aten
     signatures = {
         aten.unsqueeze.default: ('unsqueeze', ('dim',), {}),
+        aten.squeeze.dim: ('squeeze', ('dim',), {}),
         aten.expand.default: ('expand', ('size', 'implicit'), {'implicit': False}),
         aten.slice.Tensor: ('slice', ('dim', 'start', 'end', 'step'),
                             {'dim': 0, 'start': None, 'end': None, 'step': 1}),
@@ -21,6 +22,7 @@ def _operation(node, torch):
         aten.transpose.int: ('transpose', ('dim0','dim1'), {}),
         aten.t.default: ('t', (), {}),
         aten.view.default: ('view', ('size',), {}),
+        aten._unsafe_view.default: ('view', ('size',), {}),
         aten.reshape.default: ('reshape', ('shape',), {}),
         aten.clone.default: ('clone', (), {'memory_format': None}),
         aten.contiguous.default: ('contiguous', (), {'memory_format': torch.contiguous_format}),
@@ -40,7 +42,18 @@ def _operation(node, torch):
     attrs.update(node.kwargs)
     if set(positional) - set(attrs):
         raise ValueError(f'missing {op} attributes')
-    if op == 't':
+    if op == 'squeeze':
+        shape = list(node.args[0].meta['val'].shape)
+        rank = len(shape)
+        if type(attrs['dim']) is not int or not -rank <= attrs['dim'] < rank:
+            raise ValueError('squeeze requires a static in-range dimension')
+        dim = attrs['dim'] % rank
+        if type(shape[dim]) is not int:
+            raise ValueError('squeeze requires static integer shape')
+        if shape[dim] == 1:
+            del shape[dim]
+        op = 'reshape';attrs = {'shape': shape}
+    elif op == 't':
         rank=len(node.args[0].meta['val'].shape)
         if rank not in (1,2):raise ValueError('t requires rank one or two')
         op='permute';attrs={'dims':list(reversed(range(rank)))}

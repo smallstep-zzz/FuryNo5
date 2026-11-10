@@ -26,8 +26,20 @@ class RepairQueue(unittest.TestCase):
                 write_json(p/'preflight.json',{'status':'blocked','failure_groups':[g],'distinct_failure_groups':2})
                 write_json(p/'failure-groups.json',[g,{'op':'aten.arange.default','reason':'static','occurrences':1}])
             q=build(root);self.assertEqual(q['root_cause_count'],2)
-            self.assertEqual(q['tasks'][0]['operator'],'aten.arange.default')
-            self.assertEqual(q['tasks'][1]['occurrences'],4);self.assertFalse(q['incomplete_group_cases'])
+            self.assertEqual(q['tasks'][0]['operator'],'aten.conv1d.default')
+            self.assertEqual(q['tasks'][0]['occurrences'],4);self.assertFalse(q['incomplete_group_cases'])
+    def test_default_frequency_uses_distinct_model_ids_not_repeated_shapes(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            for case,model,ops in [('one','A',[('aten.add.Tensor',1000),('aten.cat.default',1)]),
+                                  ('two','A',[('aten.add.Tensor',1000)]),('three','B',[('aten.cat.default',1)])]:
+                p=root/case/'model.fxb.plan';p.mkdir(parents=True)
+                write_json(p.parent/'result.json',{'identity':{'model_id':model}})
+                write_json(p/'preflight.json',{'status':'blocked'})
+                write_json(p/'failure-groups.json',[{'op':op,'reason':'missing','occurrences':n} for op,n in ops])
+            rows=build(root)['tasks']
+            self.assertEqual(rows[0]['operator'],'aten.cat.default')
+            self.assertEqual([r['observed_model_count'] for r in rows],[2,1])
     def test_truncated_legacy_and_binding_failures_remain_explicit(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);p=root/'one/model.fxb.plan';p.mkdir(parents=True)

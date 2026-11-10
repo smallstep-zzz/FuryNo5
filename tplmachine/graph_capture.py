@@ -34,6 +34,7 @@ def normalize_exported(exported):
     from .export import normalize_metadata_assertions
     normalize_metadata_assertions(exported)
     normalize_integer_identities(exported)
+    normalize_static_splits(exported)
     exported=normalize_layer_norm(exported)
     attrs=[n for n in exported.graph.nodes if n.op=='get_attr']
     mutable=any(n.op=='call_function' and getattr(getattr(n.target,'_schema',None),'is_mutable',False)
@@ -56,6 +57,7 @@ def normalize_exported(exported):
     from .export import normalize_metadata_assertions
     normalize_metadata_assertions(normalized)
     normalize_integer_identities(normalized)
+    normalize_static_splits(normalized)
     return materialize_value_inputs(_eval_dropout(normalize_layer_norm(normalized)))
 
 
@@ -120,9 +122,39 @@ def materialize_value_inputs(exported):
     from .pointwise_rules import TARGETS
     from .reduction_rules import TARGETS as REDUCTIONS
     from .aten import RULES
+    from .functional_updates import TARGETS as UPDATES
+    from .concat_rules import TARGETS as CONCAT
     from .graph_layout import _operation,collect_layout
-    value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|{'aten.conv1d.default','aten.convolution.default'}
+    value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|set(UPDATES)|set(CONCAT)|{'aten.conv1d.default','aten.convolution.default'}
     changed=False
+    propagator=None
+    order={n:i for i,n in enumerate(exported.graph.nodes)}
+    def metadata(value):
+        if isinstance(value,torch.Tensor):
+            return (value.dtype,value.device,value.layout,tuple(value.shape),tuple(value.stride()),value.storage_offset(),value.requires_grad)
+        if isinstance(value,(tuple,list)):return (type(value),tuple(metadata(x) for x in value))
+        return (type(value),str(value))
+    def refresh(packed,source,mode):
+        nonlocal propagator
+        import heapq
+        from torch.fx.passes.fake_tensor_prop import FakeTensorProp
+        if propagator is None:
+            propagator=FakeTensorProp(exported.graph_module,mode=mode)
+            propagator.env={n:n.meta.get('val') for n in exported.graph.nodes}
+        order[packed]=order[source]+.5
+        propagator.env[packed]=packed.meta['val']
+        queue=[];pending=set()
+        def enqueue(node):
+            if node not in pending:
+                heapq.heappush(queue,(order[node],node));pending.add(node)
+        for user in packed.users:enqueue(user)
+        with mode:
+            while queue:
+                _,node=heapq.heappop(queue);pending.remove(node)
+                before=metadata(node.meta.get('val'))
+                propagator.env[node]=propagator.run_node(node)
+                if metadata(node.meta.get('val'))!=before:
+                    for user in node.users:enqueue(user)
     for node in list(exported.graph.nodes):
         value=node.meta.get('val')
         if (node.op!='call_function' or not isinstance(value,torch.Tensor)
@@ -170,9 +202,58 @@ def materialize_value_inputs(exported):
         # Value-only consumers can preserve a noncanonical layout in eager
         # metadata. Recompute downstream metadata after inserting the explicit
         # boundary instead of treating that inherited layout as another gap.
-        from torch.fx.passes.fake_tensor_prop import FakeTensorProp
-        placeholders=[n.meta['val'] for n in exported.graph.nodes if n.op=='placeholder']
-        FakeTensorProp(exported.graph_module, mode=value.fake_mode).propagate_dont_convert_inputs(*placeholders)
+        refresh(packed,node,value.fake_mode)
     if changed:
         exported.graph.lint();exported.graph_module.recompile();exported.validate()
     return exported
+
+
+def normalize_static_splits(exported):
+    """Expose static split/getitem as ordinary slices, retaining output names.
+
+    Only closed tuple consumers and static positive chunks are rewritten. This
+    is value/layout normalization; global mutation/alias guards remain in force.
+    """
+    import operator
+    import torch
+    from .tcl_layout import _dim
+    changed=0
+    for node in list(exported.graph.nodes):
+        target=str(node.target)
+        if node.op!='call_function' or target not in ('aten.split.Tensor','aten.split_with_sizes.default'):
+            continue
+        if not 2<=len(node.args)<=3 or not isinstance(node.args[0],torch.fx.Node):continue
+        attrs=dict(node.kwargs)
+        if len(node.args)==3:
+            if 'dim' in attrs:continue
+            attrs['dim']=node.args[2]
+        if set(attrs)-{'dim'}:continue
+        source=node.args[0];value=source.meta.get('val')
+        if not isinstance(value,torch.Tensor) or any(type(n) is not int or n<=0 for n in value.shape):continue
+        try:dim=_dim(attrs.get('dim',0),value.ndim)
+        except ValueError:continue
+        size=value.shape[dim];chunks=node.args[1]
+        if target=='aten.split.Tensor':
+            if type(chunks) is not int or chunks<=0:continue
+            sizes=[min(chunks,size-start) for start in range(0,size,chunks)]
+        else:
+            if not isinstance(chunks,(tuple,list)) or any(type(n) is not int or n<=0 for n in chunks):continue
+            sizes=list(chunks)
+            if sum(sizes)!=size:continue
+        if not sizes or len(sizes)>256 or not node.users:continue
+        replacements=[]
+        for user in node.users:
+            if (user.op!='call_function' or user.target is not operator.getitem or user.kwargs
+                    or len(user.args)!=2 or user.args[0] is not node or type(user.args[1]) is not int
+                    or not -len(sizes)<=user.args[1]<len(sizes)):break
+            index=user.args[1]%len(sizes);start=sum(sizes[:index]);shape=list(value.shape);shape[dim]=sizes[index]
+            result=user.meta.get('val')
+            if not isinstance(result,torch.Tensor) or list(result.shape)!=shape or result.dtype!=value.dtype:break
+            replacements.append((user,start,start+sizes[index]))
+        else:
+            for user,start,end in replacements:
+                user.target=torch.ops.aten.slice.Tensor;user.args=(source,dim,start,end,1);user.kwargs={}
+            exported.graph.erase_node(node);changed+=1
+    if changed:
+        exported.graph.lint();exported.graph_module.recompile();exported.validate()
+    return changed
