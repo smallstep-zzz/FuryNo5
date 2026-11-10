@@ -38,7 +38,9 @@ def build_batched_matmul(specs, attrs=None):
             raise ValueError('batched matmul requires positive static rank 4/5 dimensions')
         if (spec['dtype'] != 'bfloat16' or not isinstance(stride, (list, tuple))
                 or any(type(n) is not int for n in stride)
-                or tuple(stride) != _strides(shape)):
+                or any(n != 1 and actual != dense
+                       for n, actual, dense in zip(shape, stride, _strides(shape)))
+                or len(stride) != len(shape)):
             raise ValueError('batched matmul requires dense contiguous BF16 inputs without casts')
         shapes.append(tuple(shape))
     left, right = shapes

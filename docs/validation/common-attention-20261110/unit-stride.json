@@ -1,0 +1,34 @@
+[
+  {
+    "case": "internal_unit_axis_stride",
+    "status": "passed",
+    "phase": "complete",
+    "tolerance": {
+      "atol": 0.002,
+      "rtol": 0.01
+    },
+    "evidence_root": "/root/fxbx_tclmachine_test/internal-unit-stride-file-evidence",
+    "compile_and_package_s": 14.806118858978152,
+    "load_s": 0.061727570835500956,
+    "repeats": 5,
+    "coverage": {
+      "expected_compute_graphs": 3,
+      "npu_confirmed_graphs": 3,
+      "unknown_graphs": 0,
+      "static_preparation_steps": [],
+      "npu_compute_status": "confirmed",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage"
+    },
+    "cpu_routes": 0,
+    "max_abs_error": 0.0,
+    "profiled_call_s": [
+      0.0012244642712175846,
+      0.001045370940119028,
+      0.001012127846479416,
+      0.0009865770116448402,
+      0.0009917370043694973
+    ],
+    "wall_s": 14.879650402348489
+  }
+]

@@ -89,6 +89,17 @@ class BatchedMatmul(unittest.TestCase):
         self.assertEqual(base['source_identity']['accumulator_dtype'], 'float32')
         self.assertEqual(compiler.call_args.kwargs, {'artifact_root': '/test/artifacts'})
 
+    def test_size_one_axis_stride_does_not_change_addresses(self):
+        values = operands()
+        baseline = build_batched_matmul(values).dsl
+        for spec in values:
+            for axis, size in enumerate(spec['shape']):
+                if size == 1:
+                    spec['stride'][axis] = 0
+        self.assertEqual(build_batched_matmul(values).dsl, baseline)
+        values[0]['stride'][-1] = 2
+        with self.assertRaises(ValueError):build_batched_matmul(values)
+
     def test_invalid_metadata_never_reaches_compiler(self):
         values = operands()
         values[1]['dtype'] = 'float32'
