@@ -1,0 +1,220 @@
+{
+  "status": "passed",
+  "scope": "bounded positive-step pure-layout functional slice_scatter; no whole model/full regression",
+  "cases": [
+    {
+      "case": "start0",
+      "dtype": "float32",
+      "attributes": {
+        "dim": 2,
+        "start": 0,
+        "end": 32,
+        "step": 3
+      },
+      "input_shapes": [
+        [
+          1,
+          16,
+          32
+        ],
+        [
+          1,
+          16,
+          11
+        ]
+      ],
+      "compile_and_package_s": 2.9936593659222126,
+      "source_cache_reused": false,
+      "edf_sha256": "3ec09b0afc68bad29ee7f827ae5b6901cd8aac1c0b0d68b8a4c16b7af3253ad9",
+      "source_sha256": "8371a00fd3cf203e03579e9fa90a084c8da7f9bd076d20182f1d20f1c04285fb",
+      "status": "passed",
+      "phase": "precompiled_reload",
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "total_calls": 4,
+      "changed_input_calls": 3,
+      "npu_task_events": 8,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "bit_patterns": "positive/negative subnormals, signed zeros, signed NaN payloads, infinities, finite values"
+    },
+    {
+      "case": "start1",
+      "dtype": "float32",
+      "attributes": {
+        "dim": 2,
+        "start": 1,
+        "end": 33,
+        "step": 3
+      },
+      "input_shapes": [
+        [
+          1,
+          16,
+          32
+        ],
+        [
+          1,
+          16,
+          11
+        ]
+      ],
+      "compile_and_package_s": 2.9137566471472383,
+      "source_cache_reused": false,
+      "edf_sha256": "66cd699339b37d5565a34871dce5c692d371279a1f158079e208eaa9ff44be84",
+      "source_sha256": "0d3ac52f19d61e8e2e2ecb78fd7af1e06353ac1063a154246c048c629dcda720",
+      "status": "passed",
+      "phase": "precompiled_reload",
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "total_calls": 4,
+      "changed_input_calls": 3,
+      "npu_task_events": 8,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "bit_patterns": "positive/negative subnormals, signed zeros, signed NaN payloads, infinities, finite values"
+    },
+    {
+      "case": "start2",
+      "dtype": "float32",
+      "attributes": {
+        "dim": 2,
+        "start": 2,
+        "end": 30,
+        "step": 3
+      },
+      "input_shapes": [
+        [
+          1,
+          16,
+          32
+        ],
+        [
+          1,
+          16,
+          10
+        ]
+      ],
+      "compile_and_package_s": 1.9868789026513696,
+      "source_cache_reused": false,
+      "edf_sha256": "254bc638b0099ce7b846316d72c47da2b3ddb8ae9d1cd8c8180e6368b99c71cc",
+      "source_sha256": "4fc78c6ee6f5795b45889d5ff760717a077cc3d938cbf8f2411f5508bbb40bf2",
+      "status": "passed",
+      "phase": "precompiled_reload",
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "total_calls": 4,
+      "changed_input_calls": 3,
+      "npu_task_events": 8,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "bit_patterns": "positive/negative subnormals, signed zeros, signed NaN payloads, infinities, finite values"
+    },
+    {
+      "case": "negative_clamp",
+      "dtype": "float32",
+      "attributes": {
+        "dim": 2,
+        "start": -31,
+        "end": 100,
+        "step": 3
+      },
+      "input_shapes": [
+        [
+          1,
+          16,
+          32
+        ],
+        [
+          1,
+          16,
+          11
+        ]
+      ],
+      "compile_and_package_s": 0.13094674795866013,
+      "source_cache_reused": true,
+      "edf_sha256": "66cd699339b37d5565a34871dce5c692d371279a1f158079e208eaa9ff44be84",
+      "source_sha256": "0d3ac52f19d61e8e2e2ecb78fd7af1e06353ac1063a154246c048c629dcda720",
+      "status": "passed",
+      "phase": "precompiled_reload",
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "total_calls": 4,
+      "changed_input_calls": 3,
+      "npu_task_events": 8,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "bit_patterns": "positive/negative subnormals, signed zeros, signed NaN payloads, infinities, finite values"
+    }
+  ],
+  "npu_calls": 16,
+  "changed_input_calls": 12,
+  "npu_task_events": 32,
+  "cpu_routes": 0,
+  "cpu_fallback_enabled": false,
+  "focused_cpu_tests_passed": 13,
+  "unit_step_source_hashes": "unchanged; asserted for copy/select_scatter/slice_scatter rank3/rank5",
+  "source_hashes": {
+    "tplmachine/evidence.py": "9b61b340b918c7c1934be31d3c31e3a95ed6a7ee0014128a0d965cdb1325ef66",
+    "tplmachine/static_slices.py": "99a491b58d0ac8ecdf3051d57e75c1e943b248aa8fa946b6fb548e6e98c4d74b",
+    "tplmachine/io.py": "42c941dfd89a9529d56edd009b66aed5e99158afb7e1eff1590adf67ab806774",
+    "tplmachine/edf_export.py": "aa5e8824772a6b1d47a38e9a9766044a438e35872c60ba683f0810d72426022e",
+    "tplmachine/tcl_layout.py": "c06a1a1cda570a4319d53718d87ad5c265835c985a34b3abf9383d0999b0d489",
+    "tplmachine/tcl_compiler.py": "7df4365ce0e109d7064b4ecbeeca236070c64f71fdcbf528d6024cf948858cde",
+    "tplmachine/__init__.py": "74ae2d8eb3239467018d8806c74284067ce7daf083908ecacd5f6f6947f75e18",
+    "tplmachine/functional_updates.py": "b6e737b25d2f36eeb9b9e1f7b33d9fd271140df365a8384ce48f4c61064fef2a"
+  },
+  "evidence": "/root/fxbx_tclmachine_test/positive-scatter-20261111.a2zYUT"
+}

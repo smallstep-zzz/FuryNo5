@@ -1,0 +1,250 @@
+{
+  "schema": "prepared-legacy-dsl-identity.v1",
+  "checked_cases": 21,
+  "byte_identical": true,
+  "before_source_sha256": "1200699e6bfb6c3fdadc57ac184a37b350e0fa0d3b7cd8a2e767525b0a70f053",
+  "after_source_sha256": "4347538a158c545152eaf038a8cd64279c93ca92b46aadb15acf9e959da094d4",
+  "unit_validation": {
+    "local_tests": 16,
+    "remote_torch_2_10_tests": 16,
+    "status": "passed"
+  },
+  "cases": [
+    {
+      "attrs": {
+        "mode": "full",
+        "shape": [],
+        "dtype": "int32",
+        "value": -7
+      },
+      "sha256": "1e96b5701f8789037b90e1b3232ab08d70c4ba9170e8d6eb741b3ed49cbcd47f"
+    },
+    {
+      "attrs": {
+        "mode": "full",
+        "shape": [
+          16
+        ],
+        "dtype": "int32",
+        "value": -7
+      },
+      "sha256": "ebd3f11b09650f6bcac4a6b77e43a58c73a237ba0016f28bc93182335b7d24e4"
+    },
+    {
+      "attrs": {
+        "mode": "full",
+        "shape": [
+          2,
+          3
+        ],
+        "dtype": "int32",
+        "value": -7
+      },
+      "sha256": "5a514d6a458f2005cc3508d449dd8d02eded49e72faea8db4f3010ae09972078"
+    },
+    {
+      "attrs": {
+        "mode": "full",
+        "shape": [],
+        "dtype": "int64",
+        "value": -7
+      },
+      "sha256": "695f1d0f876092c9bab25c01030e4e5e8662a3ec7065f21d8505e48479500a8d"
+    },
+    {
+      "attrs": {
+        "mode": "full",
+        "shape": [
+          16
+        ],
+        "dtype": "int64",
+        "value": -7
+      },
+      "sha256": "550765c0229ea9b7af277fb32ebe17c9c14a3b53a5cf7bbbafd018a81a24b279"
+    },
+    {
+      "attrs": {
+        "mode": "full",
+        "shape": [
+          2,
+          3
+        ],
+        "dtype": "int64",
+        "value": -7
+      },
+      "sha256": "9be7bf1b3e0fed2f41c398f1144a317aa68a3dd1fc0de9b9d2aa92dd5ec9e5e2"
+    },
+    {
+      "attrs": {
+        "mode": "full",
+        "shape": [],
+        "dtype": "float32",
+        "value": -0.0
+      },
+      "sha256": "daad84fdec243d850bb144b594913809ac5d69b4234643d18691bf537971cfa7"
+    },
+    {
+      "attrs": {
+        "mode": "full",
+        "shape": [
+          16
+        ],
+        "dtype": "float32",
+        "value": -0.0
+      },
+      "sha256": "e9ceffec76aff7351e4910d4a786955e10a71919956ee86fdeabb15e73070b87"
+    },
+    {
+      "attrs": {
+        "mode": "full",
+        "shape": [
+          2,
+          3
+        ],
+        "dtype": "float32",
+        "value": -0.0
+      },
+      "sha256": "c81decf2169c3d70eb904008dcb80da3f070b0a9bb41ef89e8af1672a26e6428"
+    },
+    {
+      "attrs": {
+        "mode": "full",
+        "shape": [],
+        "dtype": "bfloat16",
+        "value": -0.0
+      },
+      "sha256": "3180f20f44f5eb681c94c2bd73fab838fed8caef3441cc34dad76da6a3d46cb7"
+    },
+    {
+      "attrs": {
+        "mode": "full",
+        "shape": [
+          16
+        ],
+        "dtype": "bfloat16",
+        "value": -0.0
+      },
+      "sha256": "ec743133674fc4cad4d11a00504b50ebfe176048f526d8c4b71680b894b17052"
+    },
+    {
+      "attrs": {
+        "mode": "full",
+        "shape": [
+          2,
+          3
+        ],
+        "dtype": "bfloat16",
+        "value": -0.0
+      },
+      "sha256": "4cf5bc5686fa4f4d098f41898f94e74b9426e7517834fd9ff003db1e6badde6f"
+    },
+    {
+      "attrs": {
+        "mode": "iota",
+        "shape": [
+          16
+        ],
+        "dtype": "int32",
+        "start": -7
+      },
+      "sha256": "bf9b7a48388cc3a8225716a39a8e0a7dbb3e01376c9940bc2eda2ca4ab5dc481"
+    },
+    {
+      "attrs": {
+        "mode": "iota",
+        "shape": [
+          1,
+          16
+        ],
+        "dtype": "int32",
+        "start": -7
+      },
+      "sha256": "61b88014f9b60cc5af81e42a8a9e380c9934f47b2f6c81e4caa405402ee192b4"
+    },
+    {
+      "attrs": {
+        "mode": "iota",
+        "shape": [
+          2,
+          3,
+          4
+        ],
+        "dtype": "int32",
+        "start": -7
+      },
+      "sha256": "dfaa82d30fe39783303d7ffa9604a2aac640648579b91203eb7d914597965dc2"
+    },
+    {
+      "attrs": {
+        "mode": "iota",
+        "shape": [
+          16
+        ],
+        "dtype": "int64",
+        "start": -7
+      },
+      "sha256": "ceadaedc25c363af1122b39cf45941f377fb9002897390e4df409e071f2a8ad6"
+    },
+    {
+      "attrs": {
+        "mode": "iota",
+        "shape": [
+          1,
+          16
+        ],
+        "dtype": "int64",
+        "start": -7
+      },
+      "sha256": "41083dde4c3e5cfa0df9c492be074e1ea5bad4d1ef778ca42036ae16da3f8c9d"
+    },
+    {
+      "attrs": {
+        "mode": "iota",
+        "shape": [
+          2,
+          3,
+          4
+        ],
+        "dtype": "int64",
+        "start": -7
+      },
+      "sha256": "d2f6570e2095c12ee3ce59731f21450ec0a729678bf499fa5ba048d18124640c"
+    },
+    {
+      "attrs": {
+        "mode": "iota",
+        "shape": [
+          16
+        ],
+        "dtype": "float32",
+        "start": -7
+      },
+      "sha256": "dce6b7daeaaf4e26684c8cf0d277ec1e3c763b53ffc8efab31f12f91fa7411dd"
+    },
+    {
+      "attrs": {
+        "mode": "iota",
+        "shape": [
+          1,
+          16
+        ],
+        "dtype": "float32",
+        "start": -7
+      },
+      "sha256": "8213757a1426b14fc8c603166dc59a8af6aa13ce2829c7d79e8770e96deea82d"
+    },
+    {
+      "attrs": {
+        "mode": "iota",
+        "shape": [
+          2,
+          3,
+          4
+        ],
+        "dtype": "float32",
+        "start": -7
+      },
+      "sha256": "34285cd21aadb1436fb0f878613705e0fad667f3947f09644cbb3c11f86fda59"
+    }
+  ]
+}

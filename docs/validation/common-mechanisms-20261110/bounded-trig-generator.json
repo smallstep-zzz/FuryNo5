@@ -1,0 +1,72 @@
+[
+  {
+    "operation": "sin",
+    "status": "passed",
+    "shape": [
+      1,
+      16,
+      64
+    ],
+    "scope": "current bounded generator kernel-only; runtime frozen-buffer plan enforcement is a separate coordinator test",
+    "compile_s": 0.45421970216557384,
+    "comparisons": [
+      {
+        "mismatches": 0,
+        "unexpected_nonfinite": 0,
+        "max_abs": 1.1920928955078125e-07
+      },
+      {
+        "mismatches": 0,
+        "unexpected_nonfinite": 0,
+        "max_abs": 1.1920928955078125e-07
+      },
+      {
+        "mismatches": 0,
+        "unexpected_nonfinite": 0,
+        "max_abs": 1.1920928955078125e-07
+      }
+    ],
+    "npu_task_events": 6,
+    "cpu_routes": 0,
+    "cpu_fallback_enabled": false,
+    "trace": "/root/fxbx_tclmachine_test/current-bounded-trig-20261110-rxekcnd0/sin/trace-0.json",
+    "source_sha256": "36f983aa91173940815586d3ee4d78f1ad210ae2da84be30b2125a4597d491a6",
+    "trace_sha256": "361a28b20da4b5e57f1597a7c0409ac41898628e3f3280fca291f963f20d8429",
+    "changed_input_calls": 2
+  },
+  {
+    "operation": "cos",
+    "status": "passed",
+    "shape": [
+      1,
+      16,
+      64
+    ],
+    "scope": "current bounded generator kernel-only; runtime frozen-buffer plan enforcement is a separate coordinator test",
+    "compile_s": 0.5684950929135084,
+    "comparisons": [
+      {
+        "mismatches": 0,
+        "unexpected_nonfinite": 0,
+        "max_abs": 1.1920928955078125e-07
+      },
+      {
+        "mismatches": 0,
+        "unexpected_nonfinite": 0,
+        "max_abs": 1.1920928955078125e-07
+      },
+      {
+        "mismatches": 0,
+        "unexpected_nonfinite": 0,
+        "max_abs": 1.1920928955078125e-07
+      }
+    ],
+    "npu_task_events": 6,
+    "cpu_routes": 0,
+    "cpu_fallback_enabled": false,
+    "trace": "/root/fxbx_tclmachine_test/current-bounded-trig-20261110-rxekcnd0/cos/trace-0.json",
+    "source_sha256": "0cfd7044fe07183558077c290fa73f50fe80b49f9cce81080b28047861b0f5e3",
+    "trace_sha256": "a70fdc5fe987c6b47dc04c282a3bab6b4660a53db73519f11fc40c4f97f7727f",
+    "changed_input_calls": 2
+  }
+]

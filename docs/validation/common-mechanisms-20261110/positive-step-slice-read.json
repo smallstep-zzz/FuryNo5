@@ -1,0 +1,155 @@
+{
+  "schema": "tclmachine.positive-step-slice-read.v1",
+  "status": "passed",
+  "mechanism": "shared positive static slice geometry; leading-axis gather with packed other axes and dense restore",
+  "scope": "three F32 initialized value probes; no whole-model acceptance",
+  "input_shape": [
+    1,
+    16,
+    32
+  ],
+  "step": 3,
+  "cases": [
+    {
+      "start": 0,
+      "step": 3,
+      "status": "passed",
+      "input_shape": [
+        1,
+        16,
+        32
+      ],
+      "phase": "complete",
+      "scope": "dense output values; escaping Torch slice strides and aliases are not admitted",
+      "output_shape": [
+        1,
+        16,
+        11
+      ],
+      "bit_mismatches": [
+        0,
+        0,
+        0
+      ],
+      "changed_input_calls": 2,
+      "npu_task_events": 6,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "trace": "/root/fxbx_tclmachine_test/positive-step-slice-packed-20261111-zj9rjwoc/evidence/start-0/trace-0.json",
+      "trace_sha256": "9f91cee8b5574f32576f37fd724198b13ff8496c286b55ceb2b2c1e391da06fe",
+      "edf_sha256": "5a8bfe156ffa399c70241f881aa660f3624f91ff603032d5da3569f70485db7c",
+      "source_sha256": "a907c46006a773e50d79de3f035e34655645b0a2b8a98c767e51a7d8d133f059",
+      "special_values": [
+        "NaN_payload",
+        "signaling_NaN",
+        "positive_infinity",
+        "negative_infinity",
+        "positive_zero",
+        "negative_zero",
+        "positive_subnormal",
+        "negative_subnormal"
+      ]
+    },
+    {
+      "start": 1,
+      "step": 3,
+      "status": "passed",
+      "input_shape": [
+        1,
+        16,
+        32
+      ],
+      "phase": "complete",
+      "scope": "dense output values; escaping Torch slice strides and aliases are not admitted",
+      "output_shape": [
+        1,
+        16,
+        11
+      ],
+      "bit_mismatches": [
+        0,
+        0,
+        0
+      ],
+      "changed_input_calls": 2,
+      "npu_task_events": 6,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "trace": "/root/fxbx_tclmachine_test/positive-step-slice-packed-20261111-zj9rjwoc/evidence/start-1/trace-0.json",
+      "trace_sha256": "4ca1af9d0058a3a4d58dc7cc6862709b82471fe1ad86e817cfb85b42a1cc4a62",
+      "edf_sha256": "3b4e384778634cfe7ac7f4d6005abc03ba310c5076c134f4a89621c45edba658",
+      "source_sha256": "c37642ae42866fee88d543a9c72af381d0b40ab5e06fe6a3fd53f9ad8d1f6f78",
+      "special_values": [
+        "NaN_payload",
+        "signaling_NaN",
+        "positive_infinity",
+        "negative_infinity",
+        "positive_zero",
+        "negative_zero",
+        "positive_subnormal",
+        "negative_subnormal"
+      ]
+    },
+    {
+      "start": 2,
+      "step": 3,
+      "status": "passed",
+      "input_shape": [
+        1,
+        16,
+        32
+      ],
+      "phase": "complete",
+      "scope": "dense output values; escaping Torch slice strides and aliases are not admitted",
+      "output_shape": [
+        1,
+        16,
+        10
+      ],
+      "bit_mismatches": [
+        0,
+        0,
+        0
+      ],
+      "changed_input_calls": 2,
+      "npu_task_events": 6,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "trace": "/root/fxbx_tclmachine_test/positive-step-slice-packed-20261111-zj9rjwoc/evidence/start-2/trace-0.json",
+      "trace_sha256": "d94358d51fb0f772eeda02d296d2e896e8c3eddc51eb8fd62d3eecb3f2f1d3d1",
+      "edf_sha256": "f370c8aec0c55abdf865eb98fe6d877985fd1dc5a030082d796accfe5328ff47",
+      "source_sha256": "c479054a5d0a3579a150035c67ed7c2d57354e83577986b6a252e55a315b5ba2",
+      "special_values": [
+        "NaN_payload",
+        "signaling_NaN",
+        "positive_infinity",
+        "negative_infinity",
+        "positive_zero",
+        "negative_zero",
+        "positive_subnormal",
+        "negative_subnormal"
+      ]
+    }
+  ],
+  "working_set_limit_bytes": 134217728,
+  "index_dtype": "int32",
+  "supported_static_rank_range": [
+    1,
+    5
+  ],
+  "other1_guard": "unsupported: product of non-sliced dimensions must exceed1; no rank-one/all-singleton-row claim",
+  "alias_contract": "dense output values only; escaping noncontiguous Torch slices and observable aliases stay rejected",
+  "initial_failure": {
+    "phase": "compile_beforeNPU",
+    "npu_runs": 0,
+    "message": "there is no axis inside the row to pad",
+    "remote_summary": "/root/fxbx_tclmachine_test/positive-step-slice-20261111-t0wjghqj/evidence/summary.json"
+  },
+  "remote_evidence_root": "/root/fxbx_tclmachine_test/positive-step-slice-packed-20261111-zj9rjwoc/evidence",
+  "cpu_tests": {
+    "tcl_layout": 8,
+    "graph_layout": 19,
+    "failures": 0
+  },
+  "unit_step_identity_receipt": "unit-step-layout-identity.json"
+}

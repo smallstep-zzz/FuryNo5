@@ -1,0 +1,140 @@
+{
+  "status": "verified",
+  "scope": "one synthetic guarded native FXB; no whole HF model",
+  "output": "/root/fxbx_tclmachine_test/bounded-trig-fxb-20261110-tdqd2j6v/evidence/bounded-trig.fxb",
+  "fxb_sha256": "195fdae142ac0faf79465d8f24daf9d2ac3a150d0aa5ed0d0bb09734764b0b18",
+  "wall_s": 0.19982861308380961,
+  "native_format_version": 2,
+  "weightless": true,
+  "weights": "external model.state_dict(), phase buffer only",
+  "plan_schema": "tclmachine.execution-plan.v2",
+  "frozen_buffer_guard_count": 1,
+  "expected_compute_steps": 5,
+  "static_preparation_steps": [],
+  "static_preparation_kernel_count": 0,
+  "official_readers": {
+    "show": {
+      "returncode": 0,
+      "path": "/root/fxbx_tclmachine_test/bounded-trig-fxb-20261110-tdqd2j6v/evidence/fxb-show.txt",
+      "sha256": "e10884a8fdd7584a00f1857fae9626ae30fbe8d97f6a0abe4d28cb36b0ea8baa"
+    },
+    "inspect": {
+      "returncode": 0,
+      "path": "/root/fxbx_tclmachine_test/bounded-trig-fxb-20261110-tdqd2j6v/evidence/fxb-inspect.txt",
+      "sha256": "79c49fd687f9dc78f11ccf144f066c76afca4776a74ca31bb2f6571b3bca373e"
+    }
+  },
+  "bounded_trig_receipts": [
+    {
+      "kernel": "43872e6788366f47431dd148",
+      "operation": "cos",
+      "edf_sha256": "502b4975e50afe949e425045e8f828ee1b303ba8e7eedf5b9bf51fda7c7794e6",
+      "contract_path": "/root/fxbx_tclmachine_test/bounded-trig-fxb-20261110-tdqd2j6v/evidence/artifacts/edf/2d73ad417b7c26e105ea8d06a53cb07a27537eba6c6104c6113c4cff682bb09b/contract.json"
+    },
+    {
+      "kernel": "bfe898ffc9530d7b6786b9e2",
+      "operation": "sin",
+      "edf_sha256": "1b4fa9c73f7123187c486dbc3ebfff464558253731d21ffd75e5d7a3e57f4ee3",
+      "contract_path": "/root/fxbx_tclmachine_test/bounded-trig-fxb-20261110-tdqd2j6v/evidence/artifacts/edf/52c3d00c9be561d29685dd92f1d41fce0fedec1a02c60fa291afec787d065c19/contract.json"
+    }
+  ],
+  "independent_replay_calls": 7,
+  "producer_imports": [],
+  "compile_attempts_readback": {
+    "compile": 0,
+    "subprocess": 0
+  },
+  "readbacks": [
+    {
+      "reload": 0,
+      "calls": 4,
+      "changed_input_calls": 3,
+      "max_abs": [
+        [
+          1.1920928955078125e-07,
+          1.1920928955078125e-07
+        ],
+        [
+          2.384185791015625e-07,
+          1.1920928955078125e-07
+        ],
+        [
+          2.384185791015625e-07,
+          1.1920928955078125e-07
+        ],
+        [
+          1.1920928955078125e-07,
+          2.384185791015625e-07
+        ]
+      ],
+      "coverage": {
+        "expected_compute_graphs": 5,
+        "npu_confirmed_graphs": 5,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "npu_task_events": 40,
+      "trace": "/root/fxbx_tclmachine_test/bounded-trig-fxb-20261110-tdqd2j6v/evidence/readback-0.json",
+      "trace_sha256": "55407b9259cb03924a042b75032adbda8da91a3550a9523e3eb13fcce1a308e6"
+    },
+    {
+      "reload": 1,
+      "calls": 4,
+      "changed_input_calls": 3,
+      "max_abs": [
+        [
+          1.1920928955078125e-07,
+          1.1920928955078125e-07
+        ],
+        [
+          2.384185791015625e-07,
+          1.1920928955078125e-07
+        ],
+        [
+          2.384185791015625e-07,
+          1.1920928955078125e-07
+        ],
+        [
+          1.1920928955078125e-07,
+          2.384185791015625e-07
+        ]
+      ],
+      "coverage": {
+        "expected_compute_graphs": 5,
+        "npu_confirmed_graphs": 5,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "npu_task_events": 40,
+      "trace": "/root/fxbx_tclmachine_test/bounded-trig-fxb-20261110-tdqd2j6v/evidence/readback-1.json",
+      "trace_sha256": "c56c280aca37961672f7b678306b4d87b7139262dfd82674801837d938fb2101"
+    }
+  ],
+  "negative_guard": {
+    "rejected": true,
+    "error_type": "ExecutionPlanError",
+    "message": "Frozen buffer hash mismatch: phase",
+    "npu_program_construction": 0,
+    "predict": 0
+  },
+  "source_identity": {
+    "module_paths": {
+      "fxbx": "/root/fxbx_tclmachine_test/consumer-f4025ef/fxbx",
+      "fxbex": "/root/fxbx_tclmachine_test/consumer-f4025ef/fxbex",
+      "tclmachine": "/root/fxbx_tclmachine_test/finalstable-cpu-metadata-20261110T145504Z-682c32/source/tclmachine",
+      "tplmachine": "/root/fxbx_tclmachine_test/finalstable-cpu-metadata-20261110T145504Z-682c32/source/tplmachine"
+    },
+    "producer_manifest_sha256": "d2d0ce5e7f200b72ebb1bd6abdd1b77fcba79a8af981d735fee292cc5f7d56eb",
+    "producer_tree_sha256": "e653367cfed5e1f64a5c52faafebf5b4bcc5cade9b0d7f10e5e2966057e2f115",
+    "consumer_python_sha256": "0fc942e98329609d03b248ae64b17128c71132f07463fdf50e0ee7fbb850ffa0",
+    "probe_sha256": "ae6a0418a773bc27a9d842a2b9dd487304c8fa526bec8b3addc882aacfb778f5"
+  }
+}

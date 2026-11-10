@@ -1,0 +1,184 @@
+{
+  "status": "required_signatures_passed",
+  "module_sha256": "295ec7ca1bfa2f947f4870ffc43f61bee8245f0511453cf3be89e3a4c190e230",
+  "cpu_tests_passed": 8,
+  "dynamic_npu_compute_graphs": 2,
+  "static_preparation_graphs": 1,
+  "cases": [
+    {
+      "case": "tril_f32",
+      "shape": [
+        1,
+        16,
+        1,
+        64,
+        64
+      ],
+      "dtype": "float32",
+      "attributes": {
+        "operation": "tril",
+        "diagonal": -1
+      },
+      "compile_and_package_s": 19.906757183838636,
+      "execution_kind": "npu_compute",
+      "source_sha256": "9e87843b25f807ca9eb3b5f8353e6f852a5b90fd3edf4a7f48c7ade4391219d4",
+      "edf_sha256": "3f17c0cb52b2bda7c8011071c19efc85c2d0bb1ad40fa0b02e2b66c2b485b20d",
+      "status": "passed",
+      "phase": "precompiled_reload",
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "total_calls": 4,
+      "changed_input_calls": 3,
+      "npu_task_events": 8,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "profiled_call_s": [
+        0.0010432982817292213,
+        0.002776178065687418,
+        0.0008469340391457081,
+        0.0008621253073215485
+      ],
+      "diagnostic_host_work": "synthetic inputs and CPU oracle outside trace, final output comparison",
+      "trace_path": "/root/fxbx_tclmachine_test/structured-matrix-20261110.MwJGPD/evidence/tril_f32/trace.json",
+      "trace_sha256": "0b0122f94e630a881b8ed4ff8450de8157d50484bf9a1b2ce9ad8be525a60246"
+    },
+    {
+      "case": "masked_fill_f32",
+      "shape": [
+        1,
+        16,
+        1,
+        64,
+        64
+      ],
+      "dtype": "float32",
+      "attributes": {
+        "operation": "masked_fill",
+        "triangle": "triu",
+        "diagonal": 1,
+        "value": "-inf"
+      },
+      "compile_and_package_s": 20.106293921358883,
+      "execution_kind": "npu_compute",
+      "source_sha256": "fdfc7c8c79634fb66f6d87f855ad5eba2cf7ca45e91927f7a97e81eada167009",
+      "edf_sha256": "7f94f13fc5cb22b360d831810754d0b46d44f8770c5bb6e99d06aad14c0edb9c",
+      "status": "passed",
+      "phase": "precompiled_reload",
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "total_calls": 4,
+      "changed_input_calls": 3,
+      "npu_task_events": 8,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "profiled_call_s": [
+        0.0007281131111085415,
+        0.0006815711967647076,
+        0.0007306733168661594,
+        0.0007037422619760036
+      ],
+      "diagnostic_host_work": "synthetic inputs and CPU oracle outside trace, final output comparison",
+      "trace_path": "/root/fxbx_tclmachine_test/structured-matrix-20261110.MwJGPD/evidence/masked_fill_f32/trace.json",
+      "trace_sha256": "9a7257006c7de5bfea2166237707093e3ea564d86a22281b9424a30012b6cf0b"
+    },
+    {
+      "case": "eye_f32",
+      "shape": [
+        64,
+        64
+      ],
+      "dtype": "float32",
+      "attributes": {
+        "operation": "eye",
+        "shape": [
+          64,
+          64
+        ],
+        "dtype": "float32"
+      },
+      "compile_and_package_s": 0.3925429549999535,
+      "execution_kind": "static_value_preparation",
+      "source_sha256": "7f74e36ce925a5dc518c854d20a8780d8fc8048120de18221f6c24a4b43ae99a",
+      "edf_sha256": "cf334f2c1f52257b536103d7607f00355af59b797aec3d492ef97d45f45cf20d",
+      "status": "constant_preparation_verified",
+      "phase": "precompiled_reload",
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "total_calls": 4,
+      "changed_input_calls": 0,
+      "npu_task_events": 8,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "coverage": {
+        "expected_compute_graphs": 0,
+        "npu_confirmed_graphs": 0,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [
+          {
+            "step": "execution_plan::forward::0::structured",
+            "call_observed": true,
+            "compute_task_observed": true,
+            "scope": "prepared constant; not an NPU compute proof"
+          }
+        ],
+        "npu_compute_status": "not_established",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "profiled_call_s": [
+        0.0004110974259674549,
+        0.0003332551568746567,
+        0.00034243613481521606,
+        0.00033152615651488304
+      ],
+      "diagnostic_host_work": "synthetic inputs and CPU oracle outside trace, final output comparison",
+      "trace_path": "/root/fxbx_tclmachine_test/structured-matrix-20261110.MwJGPD/evidence/eye_f32/trace.json",
+      "trace_sha256": "32c9af15278df1aac959363ecd5eed4fe48cc6b56814afe5302aa35c681ec1ec"
+    }
+  ],
+  "bf16_aligned": {
+    "status": "compiled_not_runtime_verified",
+    "prepared": "/root/fxbx_tclmachine_test/structured-matrix-20261110.MwJGPD/evidence/triu_bf16_aligned/prepared.json"
+  },
+  "bf16_irregular_compile": {
+    "status": "active",
+    "processes": [
+      "3792841 3792839       03:05  1.5 /root/TCLMachine_test/.venv/bin/python probe_structured_matrix.py --phase prepare --case triu_bf16 --out /root/fxbx_tclmachine_test/structured-matrix-20261110.MwJGPD/durable-retry",
+      "3792845 3792841       03:02  198 furiosa-tcc --target-npu renegade-8pe --no-compiler-cache --output /tmp/tclmachine-edf-q3rfvqfd/model.edf /tmp/tclmachine-edf-q3rfvqfd/source.tc"
+    ],
+    "log_path": "/root/fxbx_tclmachine_test/structured-matrix-20261110.MwJGPD/durable-retry/worker.log",
+    "timeout": "none",
+    "npu_execution": "not_run"
+  },
+  "full_model_and_full_regression": "not_run as instructed"
+}

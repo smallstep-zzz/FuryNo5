@@ -1,0 +1,21 @@
+{
+  "status": "passed",
+  "tests": 11,
+  "failures": [],
+  "errors": [],
+  "skipped": [],
+  "seconds": 0.3260826519690454,
+  "test_modules": [
+    "test_bounded_trig",
+    "test_value_alias_binding"
+  ],
+  "tree_sha256": "e653367cfed5e1f64a5c52faafebf5b4bcc5cade9b0d7f10e5e2966057e2f115",
+  "source_unchanged": true,
+  "forbidden_execution_attempts": {
+    "tcl_compile": 0,
+    "native_compile": 0,
+    "npu_load": 0
+  },
+  "npu_execution": "not_run",
+  "model_preflight": "not_run"
+}

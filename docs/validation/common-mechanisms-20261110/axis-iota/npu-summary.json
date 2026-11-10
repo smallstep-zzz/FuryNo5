@@ -1,0 +1,58 @@
+[
+  {
+    "case": "positions",
+    "status": "preparation_verified",
+    "classification": "static_value_preparation",
+    "counted_npu_compute_graphs": 0,
+    "bitwise_reference": true,
+    "fresh_runtime_loads": 2,
+    "predictions": 6,
+    "cpu_routes": 0,
+    "coverage": {
+      "expected_compute_graphs": 0,
+      "npu_confirmed_graphs": 0,
+      "unknown_graphs": 0,
+      "static_preparation_steps": [
+        {
+          "step": "execution_plan::forward::0::constant",
+          "call_observed": true,
+          "compute_task_observed": true,
+          "scope": "prepared constant; not an NPU compute proof"
+        }
+      ],
+      "npu_compute_status": "not_established",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage"
+    },
+    "trace_scope": "static preparation only; not an NPU arithmetic proof",
+    "observed_npu_task_events": 2
+  },
+  {
+    "case": "negative_exact_edge",
+    "status": "preparation_verified",
+    "classification": "static_value_preparation",
+    "counted_npu_compute_graphs": 0,
+    "bitwise_reference": true,
+    "fresh_runtime_loads": 2,
+    "predictions": 6,
+    "cpu_routes": 0,
+    "coverage": {
+      "expected_compute_graphs": 0,
+      "npu_confirmed_graphs": 0,
+      "unknown_graphs": 0,
+      "static_preparation_steps": [
+        {
+          "step": "execution_plan::forward::0::constant",
+          "call_observed": true,
+          "compute_task_observed": true,
+          "scope": "prepared constant; not an NPU compute proof"
+        }
+      ],
+      "npu_compute_status": "not_established",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage"
+    },
+    "trace_scope": "static preparation only; not an NPU arithmetic proof",
+    "observed_npu_task_events": 2
+  }
+]

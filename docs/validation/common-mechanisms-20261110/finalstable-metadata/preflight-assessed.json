@@ -1,0 +1,518 @@
+{
+  "schema": "finalstable-two-model-metadata.v1",
+  "exit_code": 0,
+  "source_tree_sha256": "e653367cfed5e1f64a5c52faafebf5b4bcc5cade9b0d7f10e5e2966057e2f115",
+  "source_unchanged": true,
+  "fixture_identity": {
+    "original_path": "/root/hf_librarian_for_furiosa/hf_librarian/static_failures.py",
+    "snapshot_path": "/root/fxbx_tclmachine_test/finalstable-cpu-metadata-20261110T145504Z-682c32/fixture_snapshot.py",
+    "sha256": "56ddcd2b5727d21285d9dc6d0a4c91b4b62f1f2daa8e649453d4954e1bfe24fc"
+  },
+  "scope": "one CPU metadata-only preflight per cached fixture; no model numerical or NPU execution",
+  "cases": [
+    {
+      "case": "qwen35",
+      "status": "blocked",
+      "gaps": 129,
+      "groups": 16,
+      "counts": {
+        "aten._to_copy.default": 1,
+        "aten.copy.default": 4,
+        "aten.cumsum.default": 18,
+        "aten.exp.default": 72,
+        "aten.expand.default": 2,
+        "aten.slice.Tensor": 9,
+        "aten.slice_scatter.default": 4,
+        "aten.softplus.default": 18,
+        "aten.unsqueeze.default": 1
+      },
+      "failure_groups": [
+        {
+          "op": "aten.expand.default",
+          "reason": "no public EDF region rule",
+          "occurrences": 2,
+          "node": "expand"
+        },
+        {
+          "op": "aten.slice.Tensor",
+          "reason": "no public EDF region rule",
+          "occurrences": 1,
+          "node": "slice_1"
+        },
+        {
+          "op": "aten.unsqueeze.default",
+          "reason": "no public EDF region rule",
+          "occurrences": 1,
+          "node": "unsqueeze_12"
+        },
+        {
+          "op": "aten._to_copy.default",
+          "reason": "unsqueeze_12: explicit packing required for noncontiguous tensors",
+          "occurrences": 1,
+          "node": "_to_copy_1"
+        },
+        {
+          "op": "aten.slice.Tensor",
+          "reason": "layout slice supports positive unit step only",
+          "occurrences": 8,
+          "node": "slice_3"
+        },
+        {
+          "op": "aten.copy.default",
+          "reason": "slice_4: explicit packing required for noncontiguous tensors",
+          "occurrences": 1,
+          "node": "copy"
+        },
+        {
+          "op": "aten.slice_scatter.default",
+          "reason": "copy: explicit packing required for noncontiguous tensors",
+          "occurrences": 1,
+          "node": "slice_scatter"
+        },
+        {
+          "op": "aten.copy.default",
+          "reason": "slice_8: explicit packing required for noncontiguous tensors",
+          "occurrences": 1,
+          "node": "copy_1"
+        },
+        {
+          "op": "aten.slice_scatter.default",
+          "reason": "copy_1: explicit packing required for noncontiguous tensors",
+          "occurrences": 1,
+          "node": "slice_scatter_1"
+        },
+        {
+          "op": "aten.copy.default",
+          "reason": "slice_12: explicit packing required for noncontiguous tensors",
+          "occurrences": 1,
+          "node": "copy_2"
+        },
+        {
+          "op": "aten.slice_scatter.default",
+          "reason": "copy_2: explicit packing required for noncontiguous tensors",
+          "occurrences": 1,
+          "node": "slice_scatter_2"
+        },
+        {
+          "op": "aten.copy.default",
+          "reason": "slice_16: explicit packing required for noncontiguous tensors",
+          "occurrences": 1,
+          "node": "copy_3"
+        },
+        {
+          "op": "aten.slice_scatter.default",
+          "reason": "copy_3: explicit packing required for noncontiguous tensors",
+          "occurrences": 1,
+          "node": "slice_scatter_3"
+        },
+        {
+          "op": "aten.exp.default",
+          "reason": "no public EDF region rule",
+          "occurrences": 72,
+          "node": "exp"
+        },
+        {
+          "op": "aten.softplus.default",
+          "reason": "no public EDF region rule",
+          "occurrences": 18,
+          "node": "softplus"
+        },
+        {
+          "op": "aten.cumsum.default",
+          "reason": "no public EDF region rule",
+          "occurrences": 18,
+          "node": "cumsum"
+        }
+      ],
+      "repair_family_count": 3,
+      "typed_contract_variant_count": 16,
+      "repair_families": [
+        {
+          "mechanism": "unclassified_contract",
+          "node_count": 108,
+          "unique_signature_count": 5,
+          "metadata_hypothesis": "Unknown mechanism; a shared recipe is not established. Missing step/layout attributes are unknown; compile signature reuse is not established.",
+          "representatives": [
+            {
+              "nodes": 36,
+              "contract": {
+                "operator": "aten.exp.default",
+                "reason": "no public EDF region rule",
+                "inputs": [
+                  {
+                    "shape": [
+                      1,
+                      16,
+                      1,
+                      64
+                    ],
+                    "dtype": "float32",
+                    "stride": [
+                      1024,
+                      64,
+                      64,
+                      1
+                    ]
+                  }
+                ],
+                "output": {
+                  "shape": [
+                    1,
+                    16,
+                    1,
+                    64
+                  ],
+                  "dtype": "float32",
+                  "stride": "unknown"
+                },
+                "operation_attributes": "unknown"
+              }
+            },
+            {
+              "nodes": 18,
+              "contract": {
+                "operator": "aten.exp.default",
+                "reason": "no public EDF region rule",
+                "inputs": [
+                  {
+                    "shape": [
+                      1,
+                      16,
+                      1,
+                      64,
+                      64
+                    ],
+                    "dtype": "float32",
+                    "stride": [
+                      65536,
+                      4096,
+                      4096,
+                      64,
+                      1
+                    ]
+                  }
+                ],
+                "output": {
+                  "shape": [
+                    1,
+                    16,
+                    1,
+                    64,
+                    64
+                  ],
+                  "dtype": "float32",
+                  "stride": "unknown"
+                },
+                "operation_attributes": "unknown"
+              }
+            }
+          ]
+        },
+        {
+          "mechanism": "view_addressing_or_tuple_contract",
+          "node_count": 12,
+          "unique_signature_count": 6,
+          "metadata_hypothesis": "Candidate shared recipe. Missing step/layout attributes are unknown; compile signature reuse is not established.",
+          "representatives": [
+            {
+              "nodes": 4,
+              "contract": {
+                "operator": "aten.slice.Tensor",
+                "reason": "layout slice supports positive unit step only",
+                "inputs": [
+                  {
+                    "shape": [
+                      1,
+                      16,
+                      32
+                    ],
+                    "dtype": "float32",
+                    "stride": [
+                      512,
+                      32,
+                      1
+                    ]
+                  }
+                ],
+                "output": {
+                  "shape": [
+                    1,
+                    16,
+                    10
+                  ],
+                  "dtype": "float32",
+                  "stride": "unknown"
+                },
+                "operation_attributes": "unknown"
+              }
+            },
+            {
+              "nodes": 4,
+              "contract": {
+                "operator": "aten.slice.Tensor",
+                "reason": "layout slice supports positive unit step only",
+                "inputs": [
+                  {
+                    "shape": [
+                      1,
+                      16,
+                      32
+                    ],
+                    "dtype": "float32",
+                    "stride": [
+                      512,
+                      32,
+                      1
+                    ]
+                  }
+                ],
+                "output": {
+                  "shape": [
+                    1,
+                    16,
+                    11
+                  ],
+                  "dtype": "float32",
+                  "stride": "unknown"
+                },
+                "operation_attributes": "unknown"
+              }
+            }
+          ]
+        },
+        {
+          "mechanism": "layout_materialization",
+          "node_count": 9,
+          "unique_signature_count": 5,
+          "metadata_hypothesis": "Candidate shared recipe. Missing step/layout attributes are unknown; compile signature reuse is not established.",
+          "representatives": [
+            {
+              "nodes": 2,
+              "contract": {
+                "operator": "aten.slice_scatter.default",
+                "reason": "explicit packing required for noncontiguous tensors",
+                "inputs": [
+                  {
+                    "shape": [
+                      1,
+                      16,
+                      32
+                    ],
+                    "dtype": "float32",
+                    "stride": [
+                      512,
+                      32,
+                      1
+                    ]
+                  },
+                  {
+                    "shape": [
+                      1,
+                      16,
+                      10
+                    ],
+                    "dtype": "float32",
+                    "stride": [
+                      512,
+                      32,
+                      3
+                    ]
+                  }
+                ],
+                "output": {
+                  "shape": [
+                    1,
+                    16,
+                    32
+                  ],
+                  "dtype": "float32",
+                  "stride": "unknown"
+                },
+                "operation_attributes": "unknown"
+              }
+            },
+            {
+              "nodes": 2,
+              "contract": {
+                "operator": "aten.copy.default",
+                "reason": "explicit packing required for noncontiguous tensors",
+                "inputs": [
+                  {
+                    "shape": [
+                      1,
+                      16,
+                      10
+                    ],
+                    "dtype": "float32",
+                    "stride": [
+                      512,
+                      32,
+                      3
+                    ]
+                  },
+                  {
+                    "shape": [
+                      1,
+                      16,
+                      10
+                    ],
+                    "dtype": "float32",
+                    "stride": [
+                      512,
+                      32,
+                      3
+                    ]
+                  }
+                ],
+                "output": {
+                  "shape": [
+                    1,
+                    16,
+                    10
+                  ],
+                  "dtype": "float32",
+                  "stride": "unknown"
+                },
+                "operation_attributes": "unknown"
+              }
+            }
+          ]
+        }
+      ],
+      "dependency_status": "complete_dependencies",
+      "static_preparation": {
+        "constants": 36,
+        "consumer_capability_deferrals": {},
+        "frozen_buffer_guards": 1,
+        "metadata_only_constructors": 36,
+        "scope": "compile-time constants; not NPU compute coverage"
+      },
+      "bounded_trig": {
+        "proved_nodes": 2,
+        "scope": "finite static/frozen-buffer FP32 phases only; ancestors still require executable rules"
+      },
+      "implementation_identity": {
+        "schema": "tclmachine.preflight-implementation.v1",
+        "producer": {
+          "tplmachine": {
+            "path": "/root/fxbx_tclmachine_test/finalstable-cpu-metadata-20261110T145504Z-682c32/source/tplmachine/__init__.py",
+            "sha256": "74ae2d8eb3239467018d8806c74284067ce7daf083908ecacd5f6f6947f75e18"
+          },
+          "tplmachine.execution_plan": {
+            "path": "/root/fxbx_tclmachine_test/finalstable-cpu-metadata-20261110T145504Z-682c32/source/tplmachine/execution_plan.py",
+            "sha256": "ff9b164b4d65e865b3674416db565fe3238ce98b4035ba431c4264056b62843c"
+          },
+          "tplmachine.static_values": {
+            "path": "/root/fxbx_tclmachine_test/finalstable-cpu-metadata-20261110T145504Z-682c32/source/tplmachine/static_values.py",
+            "sha256": "50696dd19fd2a57cd2e5cb224529d73b2b51b536312d27737970c16ea36779db"
+          }
+        },
+        "consumer": {
+          "fxbx": {
+            "path": "/root/fxbx_tclmachine_test/consumer-f4025ef/fxbx/__init__.py",
+            "sha256": "397681651756086203cdfb052b568612371257acbffc94edc8a25b587ef9c7d6"
+          },
+          "fxbex.execution_fxb": {
+            "path": "/root/fxbx_tclmachine_test/consumer-f4025ef/fxbex/execution_fxb.py",
+            "sha256": "24eff70aead4443f2bcf0712cdc02b77514b7fdb7df29c29dd0448472cf587ca"
+          },
+          "execution_class": "fxbex.execution_fxb.ExecutionFXB",
+          "feature_flags": {
+            "supports_zero_input_kernels": {
+              "present": true,
+              "value": true
+            },
+            "supports_frozen_buffer_guards": {
+              "present": true,
+              "value": true
+            }
+          }
+        }
+      },
+      "model_identity": {
+        "model_id": "Qwen/Qwen3.5-0.8B",
+        "features": "gated delta/recurrent and attention hybrid",
+        "snapshot": "/root/.cache/huggingface/hub/models--Qwen--Qwen3.5-0.8B/snapshots/2fc06364715b967f1860aea9cf38778875588b17",
+        "revision": "2fc06364715b967f1860aea9cf38778875588b17",
+        "input_scope": "synthetic deterministic smoke input; not task accuracy",
+        "config_sha256": "b90b86f35c8e6925ef74ee04d0e758f0a845c83a42089ad82bbaa948de9b4204",
+        "scope": "text-only fixed-length prefill; no cache/decode or full-context claim"
+      },
+      "npu_execution": "not_run",
+      "compilation": "not_run"
+    },
+    {
+      "case": "lfm2",
+      "status": "admitted_not_compiled",
+      "gaps": 0,
+      "groups": 0,
+      "counts": {},
+      "failure_groups": [],
+      "repair_family_count": 0,
+      "typed_contract_variant_count": 0,
+      "repair_families": [],
+      "dependency_status": "not_blocked",
+      "static_preparation": {
+        "constants": 1,
+        "consumer_capability_deferrals": {},
+        "frozen_buffer_guards": 1,
+        "metadata_only_constructors": 0,
+        "scope": "compile-time constants; not NPU compute coverage"
+      },
+      "bounded_trig": {
+        "proved_nodes": 2,
+        "scope": "finite static/frozen-buffer FP32 phases only; ancestors still require executable rules"
+      },
+      "implementation_identity": {
+        "schema": "tclmachine.preflight-implementation.v1",
+        "producer": {
+          "tplmachine": {
+            "path": "/root/fxbx_tclmachine_test/finalstable-cpu-metadata-20261110T145504Z-682c32/source/tplmachine/__init__.py",
+            "sha256": "74ae2d8eb3239467018d8806c74284067ce7daf083908ecacd5f6f6947f75e18"
+          },
+          "tplmachine.execution_plan": {
+            "path": "/root/fxbx_tclmachine_test/finalstable-cpu-metadata-20261110T145504Z-682c32/source/tplmachine/execution_plan.py",
+            "sha256": "ff9b164b4d65e865b3674416db565fe3238ce98b4035ba431c4264056b62843c"
+          },
+          "tplmachine.static_values": {
+            "path": "/root/fxbx_tclmachine_test/finalstable-cpu-metadata-20261110T145504Z-682c32/source/tplmachine/static_values.py",
+            "sha256": "50696dd19fd2a57cd2e5cb224529d73b2b51b536312d27737970c16ea36779db"
+          }
+        },
+        "consumer": {
+          "fxbx": {
+            "path": "/root/fxbx_tclmachine_test/consumer-f4025ef/fxbx/__init__.py",
+            "sha256": "397681651756086203cdfb052b568612371257acbffc94edc8a25b587ef9c7d6"
+          },
+          "fxbex.execution_fxb": {
+            "path": "/root/fxbx_tclmachine_test/consumer-f4025ef/fxbex/execution_fxb.py",
+            "sha256": "24eff70aead4443f2bcf0712cdc02b77514b7fdb7df29c29dd0448472cf587ca"
+          },
+          "execution_class": "fxbex.execution_fxb.ExecutionFXB",
+          "feature_flags": {
+            "supports_zero_input_kernels": {
+              "present": true,
+              "value": true
+            },
+            "supports_frozen_buffer_guards": {
+              "present": true,
+              "value": true
+            }
+          }
+        }
+      },
+      "model_identity": {
+        "model_id": "LiquidAI/LFM2-350M",
+        "features": "short convolution and attention hybrid",
+        "snapshot": "/root/.cache/huggingface/hub/models--LiquidAI--LFM2-350M/snapshots/f37d3f5c8c5484bc01dad379a595cf4c68c4e70e",
+        "revision": "f37d3f5c8c5484bc01dad379a595cf4c68c4e70e",
+        "input_scope": "synthetic deterministic smoke input; not task accuracy",
+        "config_sha256": "fd3b3fba4e50e7b9a22bd41cbab59e9b28e319b2de19668d7fd9777c8d1a9ba1",
+        "scope": "text-only fixed-length prefill; no cache/decode or full-context claim"
+      },
+      "npu_execution": "not_run",
+      "compilation": "not_run"
+    }
+  ],
+  "metadata_assessment": "Admitted cases have zero blocked families; original capture is preserved separately. Later receipt/axis changes did not rerun these models."
+}

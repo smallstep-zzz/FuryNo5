@@ -1,6 +1,11 @@
-# TPLMachine
+# TCLMachine
 
 **0.5.1 소스:** [공통 native FXB 실행 계약](docs/NATIVE_EXECUTION_PLAN.md)과 [자동 영역 융합·layout 검증](docs/NATIVE_REGION_VALIDATION.md)을 제공합니다. 모델 이름별 예외 없이 TCLMachine이 그래프·EDF·상태 연결을 소유하고, fxbX가 검증·적재합니다. 전체 모델 지원 범위는 실제 NPU 증거와 구분합니다.
+
+[최신 공통 처리군·실제 FXB 재적재 결과](docs/COMMON_MECHANISM_REPAIR_20261110.md):
+의존성 기반 실패 분류, layout·FP32 contraction·정적 수열·stepped read/update를
+공통 규칙으로 처리합니다. 작은 실제 FXB3건의 NPU 실행과 CPU 폴백0을 확인했으며,
+전체 모델 승인과 수치 미통과 후보는 구분해 기록했습니다.
 
 [Core ATen 추론 지원표와 빈도 기반 구현 순서](docs/CORE_ATEN_WORKFLOW.md): 설치된 Torch의 Core 집합을 고정하고, 실제 모델의 직접 차단 빈도로 기존 수리 큐를 정렬합니다. 역전파는 제외하며 미검증·메타데이터 승인·NPU 증거를 구분합니다.
 

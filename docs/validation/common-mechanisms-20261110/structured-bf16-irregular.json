@@ -1,0 +1,50 @@
+{
+  "case": "triu_bf16",
+  "shape": [
+    2,
+    3,
+    7,
+    11
+  ],
+  "dtype": "bfloat16",
+  "attributes": {
+    "operation": "triu",
+    "diagonal": 2
+  },
+  "compile_and_package_s": 1169.0597731480375,
+  "execution_kind": "npu_compute",
+  "source_sha256": "9005b918594d75512d570dfc79cc14f5c49625bb70a4b16bb403c5a4f511d23f",
+  "edf_sha256": "b7c859f9f747953ce76926a9c481255d2e9aef689d6c7500154d18ed03d3734c",
+  "status": "passed",
+  "phase": "precompiled_reload",
+  "bit_mismatches": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "total_calls": 4,
+  "changed_input_calls": 3,
+  "npu_task_events": 8,
+  "cpu_routes": 0,
+  "cpu_fallback_enabled": false,
+  "coverage": {
+    "expected_compute_graphs": 1,
+    "npu_confirmed_graphs": 1,
+    "unknown_graphs": 0,
+    "static_preparation_steps": [],
+    "npu_compute_status": "confirmed",
+    "numerical_acceptance": "separate_gate",
+    "cpu_fallback": "not_established_by_compute_coverage"
+  },
+  "profiled_call_s": [
+    0.0009024413302540779,
+    0.0006041969172656536,
+    0.0005895881913602352,
+    0.0005849171429872513
+  ],
+  "diagnostic_host_work": "synthetic inputs and CPU oracle outside trace, final output comparison",
+  "trace_path": "/root/fxbx_tclmachine_test/structured-matrix-20261110.MwJGPD/durable-retry/triu_bf16/trace.json",
+  "trace_sha256": "56bb8e05a2699bfc63ec32f354f58680bb977938b98f7ea8ebc67d04275ccdb5",
+  "attempt_classification": "durable retry compiled successfully without timeout; original agent-interrupted attempt retained separately"
+}

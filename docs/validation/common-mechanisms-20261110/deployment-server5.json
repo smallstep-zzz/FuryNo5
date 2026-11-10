@@ -1,0 +1,9 @@
+{
+  "commit": "82b5daf",
+  "previous": "/root/fxbx_tclmachine_test/source-0f729dd42b9b4616",
+  "current": "/root/fxbx_tclmachine_test/source-82b5daf",
+  "archive_sha256": "62914c9036b723ac0368639b6c379358b72c3fd191aa2937301414607b721759",
+  "sdk_changed": false,
+  "consumer": "/root/fxbx_tclmachine_test/consumer-f4025ef",
+  "time_unix": 1794324080.5165892
+}

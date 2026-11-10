@@ -1,0 +1,12 @@
+{
+  "source_manifest": "/root/fxbx_tclmachine_test/layout-frontier-20261110.4p2w28/qwen35/graph-metadata.json",
+  "counts": {
+    "tril": 18,
+    "masked_fill": 18,
+    "eye": 18,
+    "consumed_static_triangles": 18,
+    "consumed_static_ones": 18
+  },
+  "expected_direct_nodes": 90,
+  "classification": "metadata signature effect only; full integration not run"
+}

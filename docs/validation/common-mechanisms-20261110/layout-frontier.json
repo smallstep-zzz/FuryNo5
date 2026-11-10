@@ -1,0 +1,354 @@
+{
+  "status": "passed",
+  "cpu_focused_tests_passed": 35,
+  "cases": [
+    {
+      "case": "qkv",
+      "plan": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/qkv/model.fxb.plan/execution-plan.json",
+      "compile_and_package_s": 47.017670491244644,
+      "input_shapes": [
+        [
+          1,
+          6144,
+          16
+        ]
+      ],
+      "dtype": "bfloat16",
+      "boundaries": [
+        {
+          "source": "transpose",
+          "users": 3
+        },
+        {
+          "source": "transpose_1",
+          "users": 1
+        },
+        {
+          "source": "transpose_2",
+          "users": 1
+        },
+        {
+          "source": "transpose_3",
+          "users": 1
+        }
+      ],
+      "status": "passed",
+      "phase": "precompiled_reload",
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "changed_input_calls": 3,
+      "total_calls": 4,
+      "npu_task_events": 80,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "coverage": {
+        "expected_compute_graphs": 10,
+        "npu_confirmed_graphs": 10,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "profiled_call_s": [
+        0.012800510041415691,
+        0.011373851913958788,
+        0.011558033991605043,
+        0.011359752155840397
+      ],
+      "diagnostic_host_work": "input preparation, CPU oracle before trace, final output comparison",
+      "trace_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/qkv/trace.json",
+      "trace_sha256": "d4345b9b4a94cc8fe30c6c24b30bd048f06592026f9f0ba241ba795aac3034f8",
+      "compiled_kernels": [
+        {
+          "kernel": "04f76468de9503effda9e5f3",
+          "edf_sha256": "d8af16f3787f286b8e06bb497da33e7d95f4eeb7d49ba4368dfbd15790d80c6a",
+          "source_sha256": "75aabbd057d8214d008a9854e4fa1b8dd951246dafa92fda0cde42e23ff79520",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/qkv/artifacts/edf/19fd9ffa6b8a7672fa3254004435a9c25defe9167e7163c9e74936e7bbe91194/contract.json"
+        },
+        {
+          "kernel": "064733d191898e4b56dc303c",
+          "edf_sha256": "17137be06e704c52cbf97d90ae7eb87f677b772e7463da15c657cbd2cedb6aa2",
+          "source_sha256": "96550ca1c00935caace1e14145646c94016663e38ba435d79b72f971f2b35e69",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/qkv/artifacts/edf/960e2efb54f6a698c0dc5cf8593d11806fd291b4e4e8b64e93340a30142755b5/contract.json"
+        },
+        {
+          "kernel": "240fc0610bc220d7b658da53",
+          "edf_sha256": "760fc067c9ba21c5e0c009bfd7198dfb9deb70d7749a4676df30d9c112dff296",
+          "source_sha256": "f37cfa667594b5ea96f73ac0dc1aa13c3873803f460209ebfcc089caa2a8b818",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/qkv/artifacts/edf/94ca50e8e7b9b284e15ece225875ab80fae9ba59609ff2c095a7b3dc96fd5715/contract.json"
+        },
+        {
+          "kernel": "709430f6ca9235d6fc27cf64",
+          "edf_sha256": "e5f543489259d1c1ae2ce3ae6339d0af78ca54788b0e25c2c90a6184e6241989",
+          "source_sha256": "8fa59dc036f913fbdf8ad78fa352eec6fdd11aed17beaffad74958c961970c67",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/qkv/artifacts/edf/19231a6837568c8616f355a4d89681d661157a32aa23b0c6b176ce3355d0ab89/contract.json"
+        },
+        {
+          "kernel": "8103625c4d29466e49669830",
+          "edf_sha256": "ef4d8ab583e4c828ace5e58aa16883a29dad3bf9c8297058253e03972a033929",
+          "source_sha256": "c5c985d30ee0b4a25fd535f77a11e3f0cf9f7a2a064c49b6acbc7f9c89baefb5",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/qkv/artifacts/edf/2d4b6ed3fcd759d560e43f9e2f8ed313b61a246632788bfc7b852be83990673a/contract.json"
+        },
+        {
+          "kernel": "cd7cd395ce86269717fce63b",
+          "edf_sha256": "5157d2d318c0cc9771ab9376a2e41aba18637d1aba0f5f3a6c44f84f9aff7891",
+          "source_sha256": "4b937cc0f3b2755bfcaa90c03f1f18e1edf1af53fd63d4a0fea6a2771317ea53",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/qkv/artifacts/edf/cf9d335871770d5e6e3c876bd1b05d733e9f4050ab64eedb0c975beeb69822b9/contract.json"
+        }
+      ],
+      "prepare_source_hashes": {
+        "graph_capture.py": "44b58e5c284c39a6d7e039ae983de78a87bf7fb9a3a3a107ccead201ce08f0f8",
+        "graph_layout.py": "d6380d837166006e80609dd28267d4e4062662876d88a551b1405b10126457f8"
+      }
+    },
+    {
+      "case": "rotary",
+      "plan": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/rotary/model.fxb.plan/execution-plan.json",
+      "compile_and_package_s": 10.687313209753484,
+      "input_shapes": [
+        [
+          1,
+          16,
+          8,
+          64
+        ],
+        [
+          1,
+          1,
+          16,
+          64
+        ],
+        [
+          1,
+          1,
+          16,
+          64
+        ]
+      ],
+      "dtype": "bfloat16",
+      "boundaries": [
+        {
+          "source": "transpose",
+          "users": 3
+        },
+        {
+          "source": "slice_1",
+          "users": 1
+        },
+        {
+          "source": "slice_2",
+          "users": 1
+        }
+      ],
+      "status": "passed",
+      "phase": "precompiled_reload",
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "changed_input_calls": 3,
+      "total_calls": 4,
+      "npu_task_events": 72,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "coverage": {
+        "expected_compute_graphs": 9,
+        "npu_confirmed_graphs": 9,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "profiled_call_s": [
+        0.002517721615731716,
+        0.0021550669334828854,
+        0.0021533267572522163,
+        0.002245937939733267
+      ],
+      "diagnostic_host_work": "input preparation, CPU oracle before trace, final output comparison",
+      "trace_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/rotary/trace.json",
+      "trace_sha256": "e7f29644b5be264438b721c59dc7f4e4dfc3da67a6464187b1c43b6089b81db1",
+      "compiled_kernels": [
+        {
+          "kernel": "366828d52e20842fd69eaac0",
+          "edf_sha256": "ac8a4cee40d0525a257c0c6bfb5bade867752dddcdc328c79d9848997019fdff",
+          "source_sha256": "c049a096f284b27469e622e301cb90f1c4841a79da4d0b3d7d5f17effb79762e",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/rotary/artifacts/edf/5160810147826467c4c02668c002e83557e5283f5e637fd0a89730b33704abf9/contract.json"
+        },
+        {
+          "kernel": "567a5d749c1fc337c749fd70",
+          "edf_sha256": "ce9a4564565398d82dd6e2861ae3cb2c75072bfeef1ace75f81f903f5ae8c8f7",
+          "source_sha256": "e8c7bcbeb0080a7b3f033b13348bef4e503d7a9d77496c365d493ece2ccfc6d4",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/rotary/artifacts/edf/79216d87cc6ad3294eb6139047a4523bf01e403d326d8dae8263271a80e2c83a/contract.json"
+        },
+        {
+          "kernel": "5f9134a2c56b445776e1f616",
+          "edf_sha256": "d938d1e5800b110ab84b0fc1179c2638c5f800581a3101f12b423a9668910087",
+          "source_sha256": "fe1dee8550c76defafac7e398b2d8acc803b16e2749def742c1217c664179dc3",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/rotary/artifacts/edf/68c5e0ce3ce9da157adb86bababc202117651910c44ff04d998273cc5d69ee21/contract.json"
+        },
+        {
+          "kernel": "864f96f12b6f9ea5dbdbded8",
+          "edf_sha256": "17f4dba502d7ed56c38bcd953729d9f334ea321b12ff59582ce6642fad19b3ab",
+          "source_sha256": "16764d5b278c71011081fdb71fc81252dfa4f1a9d7055eac813cd5b817118053",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/rotary/artifacts/edf/b1734792effbf696d272de59ff04109717990468e2bc6c021a172e150367ea6d/contract.json"
+        },
+        {
+          "kernel": "a08a13f726ab8757cbd7795e",
+          "edf_sha256": "33835669f7a4b10479dabfcfc127c8931d31197543a8e6d89d4c97b089dd27fe",
+          "source_sha256": "8832bf12ceb1b69ce4ae43fbc9fa30dd0aab39b531ff2b82c58ae33a9b8ff7c6",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/rotary/artifacts/edf/08bbc24e3a35753af8ac706f6ddd8107772e3562657df0466cbedca98ce369e4/contract.json"
+        },
+        {
+          "kernel": "b77626cf674fc9a2e8b82803",
+          "edf_sha256": "60a730db543a2a9841563cc9c8702caa3200cfe8799d733030306589bf25cb04",
+          "source_sha256": "895f78a343e5418c4155812cc3408380aa5afddfd9b774db9d345f05a61c5ea8",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/rotary/artifacts/edf/59f9a0127832df3679af049ea1803f0d5bd2f47f19706ee27c2b15f354b4d447/contract.json"
+        },
+        {
+          "kernel": "bebbea3f2c3a4f2ec8976220",
+          "edf_sha256": "fd83908a8d7062cf5e2231a88ea88895b32b508fee62a13e1414bb9ca86036b4",
+          "source_sha256": "8b74a8c4ccbb661b66f496e81baa7d8a59babe799b7283623aee484e1fe5d840",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/rotary/artifacts/edf/ff1936e834afe766696324a5706383bab07add0c253983072a893755e3ecc1af/contract.json"
+        },
+        {
+          "kernel": "ff1e921d338e5e18047d5359",
+          "edf_sha256": "b3c71cc388a63ce9cf309a81279616d3b0d4c09d5af6133a5359960922a0ca4f",
+          "source_sha256": "9514d5468e4034283fe844b1a7a302dbdd05cbf18b78cae88927bd0a96f1b98b",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/rotary/artifacts/edf/fb96805f41bdfc5d566aaeb05d3da590c664b5fbea139b8ada381bd3ecf58488/contract.json"
+        }
+      ],
+      "prepare_source_hashes": {
+        "graph_capture.py": "44b58e5c284c39a6d7e039ae983de78a87bf7fb9a3a3a107ccead201ce08f0f8",
+        "graph_layout.py": "d6380d837166006e80609dd28267d4e4062662876d88a551b1405b10126457f8"
+      }
+    },
+    {
+      "case": "split",
+      "plan": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/split/model.fxb.plan/execution-plan.json",
+      "compile_and_package_s": 7.712034930009395,
+      "input_shapes": [
+        [
+          1,
+          16,
+          3072
+        ]
+      ],
+      "dtype": "bfloat16",
+      "boundaries": [
+        {
+          "source": "transpose",
+          "users": 3
+        },
+        {
+          "source": "transpose_1",
+          "users": 1
+        }
+      ],
+      "status": "passed",
+      "phase": "precompiled_reload",
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "changed_input_calls": 3,
+      "total_calls": 4,
+      "npu_task_events": 64,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "coverage": {
+        "expected_compute_graphs": 8,
+        "npu_confirmed_graphs": 8,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "profiled_call_s": [
+        0.002073496114462614,
+        0.001717821229249239,
+        0.0016896110028028488,
+        0.0017538820393383503
+      ],
+      "diagnostic_host_work": "input preparation, CPU oracle before trace, final output comparison",
+      "trace_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/split/trace.json",
+      "trace_sha256": "397fcc0240fa53d3abd4c41c52ce14cde353396a4d04acd1377e7bac3e384ce3",
+      "compiled_kernels": [
+        {
+          "kernel": "288e433f71b92d16fb42dea7",
+          "edf_sha256": "e87c45da42e595b2e0fc557a2df44e62ea5cd781d919a3d3c34b32b0cd1953ef",
+          "source_sha256": "590daab2e62086f5496f2b431091c21d4fa71f2571b17457f46781b30fee09aa",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/split/artifacts/edf/b306a9d4d72cac51f82c94ebd4f3ce13e9d9917f14b329eb9e4dbe550061503a/contract.json"
+        },
+        {
+          "kernel": "395d454899af3f05e9764f29",
+          "edf_sha256": "e1cba0b1df06806d2ce7115c4c74aaa17fa872d8a62df5da887f54225ef23a6c",
+          "source_sha256": "8b6a9ff8291bcc75172493b5e83b89ef67e4431fd6740ad15df4d03e13a61d76",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/split/artifacts/edf/16186c494b2aecf6e959113ae4a79db428e7e4cb3980e3a8d41f0447250417ae/contract.json"
+        },
+        {
+          "kernel": "579e2fba6822896352a4b1ba",
+          "edf_sha256": "d47d3866d7a3874d1db3e7bdde917de71bbf0a0853fe5d0b1f36187b0d4e7d4d",
+          "source_sha256": "9e8f4a940c71f6631ddf385fe905e75fd20856996a9e85eeaf3129713fec69ea",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/split/artifacts/edf/7c8b1cabc07f5393380019db504a12efce0ee9e3dd1f95d0787bed5f6be871a4/contract.json"
+        },
+        {
+          "kernel": "8095ecb45660fd69aebae847",
+          "edf_sha256": "043408f22e5aea5fb8b31b820b1818b9206c5e379e290043e4614335535909c1",
+          "source_sha256": "53177ac8a8527f61aa3418944109911095ff2e815998bca77c0e80eeba390bc8",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/split/artifacts/edf/76d559aec3b0ef3eac98e10c408971af61fc2a67f1d54c64e6773785e0db7492/contract.json"
+        },
+        {
+          "kernel": "8ab24fcb167ca756e6b64ebd",
+          "edf_sha256": "44671d7ce7c56d7ad48e6d433d471452bf84681c6018021022c6a15b4d0c34e6",
+          "source_sha256": "ad53524cfb23a60ab12704734a13f52f23e49abeae65a41dc00c96c9fb1ce53c",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/split/artifacts/edf/2c0ec67239998d4185d626d824e7d30a0495e313a1ab9f0ea3e5c7490761bda1/contract.json"
+        },
+        {
+          "kernel": "93244f9f618071f553125a02",
+          "edf_sha256": "42a99b2aa0d788efab0b176d316c039f72f9960ccd50248bd553983562f64e6d",
+          "source_sha256": "4865a42c2ab9a21a027ac0a88cfd00c9b6fed595e3c367d35adc5771d8355b4e",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/split/artifacts/edf/c74554c2ef88f9ebc98fd8ec0c24fd5513aa3579e56683451c97d99f50855594/contract.json"
+        },
+        {
+          "kernel": "98c073e96d8d592dcfa13318",
+          "edf_sha256": "7e52ded582177cd5e33cdb1c0193a566ee2311407a513c010368f72ab8df25c5",
+          "source_sha256": "b8e1a55dadb467d4d13255b9f441d1fec619f149a3329408d00b7e97d8665132",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/split/artifacts/edf/45a43b23b78d6a7c3957f8a034c7128b6807331a16256e1a56e5cbddfbdf01ce/contract.json"
+        },
+        {
+          "kernel": "a6e6f0735478766ce21cdd2d",
+          "edf_sha256": "8542fae53ecf432dfc1ceb344bf742ef8ea7f61ad8bc87f81d8f1bf9c34f66cd",
+          "source_sha256": "d40b2218e0bbd89b06e7d58f1fb4eaf7291c2e4618af054e3f2717bab8af2f39",
+          "contract_path": "/root/fxbx_tclmachine_test/layout-frontier-npu-20261110.K2gG3d/evidence/split/artifacts/edf/575172c14e056529469c9b04184d1f6de5eba3cdc47da8a5d758679a983a4c7f/contract.json"
+        }
+      ],
+      "prepare_source_hashes": {
+        "graph_capture.py": "5c38564a63dd824c857d3aa8fe58ebc19cbaa43f7a69dc2207d7a27f641cda56",
+        "graph_layout.py": "d6380d837166006e80609dd28267d4e4062662876d88a551b1405b10126457f8"
+      }
+    }
+  ],
+  "total_calls": 12,
+  "npu_task_events": 216,
+  "npu_confirmed_graphs": 27,
+  "cpu_routes": 0,
+  "unknown_graphs": 0,
+  "scope": "exact synthetic frontier graphs; not full-model inference acceptance",
+  "current_source_hashes": {
+    "graph_capture.py": "5c38564a63dd824c857d3aa8fe58ebc19cbaa43f7a69dc2207d7a27f641cda56",
+    "graph_layout.py": "d6380d837166006e80609dd28267d4e4062662876d88a551b1405b10126457f8"
+  },
+  "source_note": "QKV/rotary preparation preceded added alias/escaping-output rollback guards; split preparation and focused CPU guards used the final source. Exact compiled TCL and EDF hashes are retained for every case."
+}

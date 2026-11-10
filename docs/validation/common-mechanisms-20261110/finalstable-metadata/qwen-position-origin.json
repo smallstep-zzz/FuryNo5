@@ -1,0 +1,197 @@
+{
+  "scope": "saved dependency graph only; scalar args/kwargs not recorded",
+  "ancestry": [
+    {
+      "node": "arange",
+      "operator": "aten.arange.default",
+      "parents": [],
+      "inputs": [],
+      "output": {
+        "dtype": "int64",
+        "shape": [
+          16
+        ]
+      }
+    },
+    {
+      "node": "view",
+      "operator": "aten.view.default",
+      "parents": [
+        "arange"
+      ],
+      "inputs": [
+        {
+          "dtype": "int64",
+          "shape": [
+            16
+          ],
+          "stride": [
+            1
+          ]
+        }
+      ],
+      "output": {
+        "dtype": "int64",
+        "shape": [
+          1,
+          1,
+          16
+        ]
+      }
+    },
+    {
+      "node": "expand",
+      "operator": "aten.expand.default",
+      "parents": [
+        "view"
+      ],
+      "inputs": [
+        {
+          "dtype": "int64",
+          "shape": [
+            1,
+            1,
+            16
+          ],
+          "stride": [
+            16,
+            16,
+            1
+          ]
+        }
+      ],
+      "output": {
+        "dtype": "int64",
+        "shape": [
+          4,
+          1,
+          16
+        ]
+      }
+    },
+    {
+      "node": "slice_1",
+      "operator": "aten.slice.Tensor",
+      "parents": [
+        "expand"
+      ],
+      "inputs": [
+        {
+          "dtype": "int64",
+          "shape": [
+            4,
+            1,
+            16
+          ],
+          "stride": [
+            0,
+            16,
+            1
+          ]
+        }
+      ],
+      "output": {
+        "dtype": "int64",
+        "shape": [
+          3,
+          1,
+          16
+        ]
+      }
+    },
+    {
+      "node": "expand_2",
+      "operator": "aten.expand.default",
+      "parents": [
+        "slice_1"
+      ],
+      "inputs": [
+        {
+          "dtype": "int64",
+          "shape": [
+            3,
+            1,
+            16
+          ],
+          "stride": [
+            0,
+            16,
+            1
+          ]
+        }
+      ],
+      "output": {
+        "dtype": "int64",
+        "shape": [
+          3,
+          1,
+          16
+        ]
+      }
+    },
+    {
+      "node": "unsqueeze_12",
+      "operator": "aten.unsqueeze.default",
+      "parents": [
+        "expand_2"
+      ],
+      "inputs": [
+        {
+          "dtype": "int64",
+          "shape": [
+            3,
+            1,
+            16
+          ],
+          "stride": [
+            0,
+            16,
+            1
+          ]
+        }
+      ],
+      "output": {
+        "dtype": "int64",
+        "shape": [
+          3,
+          1,
+          16,
+          1
+        ]
+      }
+    },
+    {
+      "node": "_to_copy_1",
+      "operator": "aten._to_copy.default",
+      "parents": [
+        "unsqueeze_12"
+      ],
+      "inputs": [
+        {
+          "dtype": "int64",
+          "shape": [
+            3,
+            1,
+            16,
+            1
+          ],
+          "stride": [
+            0,
+            16,
+            1,
+            1
+          ]
+        }
+      ],
+      "output": {
+        "dtype": "float32",
+        "shape": [
+          3,
+          1,
+          16,
+          1
+        ]
+      }
+    }
+  ]
+}

@@ -1,6 +1,10 @@
 # Model-frequency-driven shared rules
 
-**Nine additional feature contracts passed actual NPU and numerical checks on servers5/25. Qwen0.8B metadata gaps fell909→855 and LFM2 227→217. Whole Whisper remains blocked by LayerNorm rounding despite its prior596-step NPU replay.**
+**Follow-up common mechanisms and actual native-FXB reloads are recorded in [the newer report](COMMON_MECHANISM_REPAIR_20261110.md). Whole Whisper remains blocked by LayerNorm rounding.**
+
+Earlier stage: nine additional feature contracts passed actual NPU and numerical
+checks on servers5/25. Qwen0.8B metadata gaps fell909→855 and LFM2 227→217.
+The596-step Whisper replay below is execution evidence, not numerical acceptance.
 
 No model-name production branches, SDK upgrades, CPU inference fallbacks or new
 model downloads were introduced. Both servers use Torch2.10.0+cpu,

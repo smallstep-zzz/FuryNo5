@@ -1,0 +1,40 @@
+{
+  "schema": "tclmachine.preflight-implementation.v1",
+  "producer": {
+    "tplmachine": {
+      "path": "/root/fxbx_tclmachine_test/finalstable-cpu-metadata-20261110T145504Z-682c32/source/tplmachine/__init__.py",
+      "sha256": "74ae2d8eb3239467018d8806c74284067ce7daf083908ecacd5f6f6947f75e18"
+    },
+    "tplmachine.execution_plan": {
+      "path": "/root/fxbx_tclmachine_test/finalstable-cpu-metadata-20261110T145504Z-682c32/source/tplmachine/execution_plan.py",
+      "sha256": "ff9b164b4d65e865b3674416db565fe3238ce98b4035ba431c4264056b62843c"
+    },
+    "tplmachine.static_values": {
+      "path": "/root/fxbx_tclmachine_test/finalstable-cpu-metadata-20261110T145504Z-682c32/source/tplmachine/static_values.py",
+      "sha256": "50696dd19fd2a57cd2e5cb224529d73b2b51b536312d27737970c16ea36779db"
+    }
+  },
+  "consumer": {
+    "fxbx": {
+      "path": "/root/fxbx_tclmachine_test/consumer-f4025ef/fxbx/__init__.py",
+      "sha256": "397681651756086203cdfb052b568612371257acbffc94edc8a25b587ef9c7d6"
+    },
+    "fxbex.execution_fxb": {
+      "path": "/root/fxbx_tclmachine_test/consumer-f4025ef/fxbex/execution_fxb.py",
+      "sha256": "24eff70aead4443f2bcf0712cdc02b77514b7fdb7df29c29dd0448472cf587ca"
+    },
+    "execution_class": "fxbex.execution_fxb.ExecutionFXB",
+    "feature_flags": {
+      "supports_zero_input_kernels": {
+        "present": true,
+        "value": true
+      },
+      "supports_frozen_buffer_guards": {
+        "present": true,
+        "value": true
+      }
+    }
+  },
+  "torch": "2.10.0+cpu",
+  "python_executable": "/root/TCLMachine_test/.venv/bin/python"
+}

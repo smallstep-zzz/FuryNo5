@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "tests": 2,
+  "failures": [],
+  "errors": [],
+  "compiler_calls": 0,
+  "native_compile_calls": 0,
+  "npu_load_calls": 0,
+  "model_reruns": 0,
+  "source_identity_delta": {
+    "base_tree_sha256": "e653367cfed5e1f64a5c52faafebf5b4bcc5cade9b0d7f10e5e2966057e2f115",
+    "execution_plan_before": "ff9b164b4d65e865b3674416db565fe3238ce98b4035ba431c4264056b62843c",
+    "execution_plan_after": "d31d1d054507b16dc37fc735194f98375caa3e92d113ba00ee76d208ee70408b",
+    "test_sha256": "645fea06ef64dd4ff95c3109b635370ccdc9da2a63678a2ec4fc32f963ea8630",
+    "scope": "receipt-only diagnostics; no affected-model rerun"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "status": "passed",
+  "tests": 120,
+  "failures": [],
+  "errors": [],
+  "skipped": [
+    {
+      "test": "test_actual_exported_same_cpu_cast_preserves_source_and_output_metadata (test_pointwise_rules.LogicalDeviceCastTests.test_actual_exported_same_cpu_cast_preserves_source_and_output_metadata)",
+      "reason": "this PyTorch export uses a different cast overload"
+    }
+  ],
+  "seconds": 2.0357790258713067,
+  "test_modules": [
+    "test_attention_mask",
+    "test_graph_layout",
+    "test_value_materialization",
+    "test_operator_catalog",
+    "test_repair_queue",
+    "test_prepared_constants",
+    "test_constant_padding",
+    "test_structured_matrix",
+    "test_value_alias_binding",
+    "test_pointwise_rules",
+    "test_fp32_contraction"
+  ],
+  "tree_sha256": "8fc937ea9484e6823ac2e59271bcb5a7c1fd98425d01252deadbc99aebabd47d",
+  "source_unchanged": true,
+  "forbidden_execution_attempts": {
+    "tcl_compile": 0,
+    "native_compile": 0,
+    "npu_load": 0
+  },
+  "npu_execution": "not_run",
+  "model_preflight": "not_run"
+}

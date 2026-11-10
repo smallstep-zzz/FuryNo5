@@ -1,0 +1,30 @@
+{
+  "schema": "focused-cpu-scope.v1",
+  "checked_utc": "2026-11-10T14:48:26.998673+00:00",
+  "scope": "11 selected CPU test modules; not a full suite or model execution; snapshot identities are authoritative",
+  "snapshot_tree_sha256": "8fc937ea9484e6823ac2e59271bcb5a7c1fd98425d01252deadbc99aebabd47d",
+  "changed_after_snapshot": [
+    {
+      "file": "tplmachine/research/repair_queue.py",
+      "snapshot_sha256": "46a2abcdee71cf58e3329492cf4634592a6355baa4d2580dfca0fb135fce3546",
+      "current_sha256": "b27674c133847d71a98f1464afeee702f190141e140ea9adb6fd6634908fa5f9"
+    }
+  ],
+  "producer_files_added_after_snapshot": [
+    "tplmachine/bounded_trig.py"
+  ],
+  "coordinator_reported_followup": {
+    "module": "tests.test_repair_queue",
+    "tests": 16,
+    "status": "passed",
+    "change": "later compact dependency summary CLI; not covered by this earlier snapshot"
+  },
+  "cached_model_preflight": "not_run; awaiting coordinator final stable signal",
+  "receipt_only_followup": {
+    "summary": "admission-receipt-summary.json",
+    "tests": 2,
+    "status": "passed",
+    "base_tree_sha256": "e653367cfed5e1f64a5c52faafebf5b4bcc5cade9b0d7f10e5e2966057e2f115",
+    "scope": "newer private execution_plan overlay only; no model rerun"
+  }
+}

@@ -1,0 +1,44 @@
+[
+  {
+    "case": "positions",
+    "status": "compiled_loader_verified",
+    "seconds": 0.4301627026870847,
+    "abi": {
+      "inputs": [],
+      "outputs": [
+        "FlatDramShape { inner: FlatDramShapeInner { host_sizes: [3, 1, 16, 1], host_strides: [16, 16, 1, 1], intra_chip_sizes: [3, 1, 16, 1], intra_chip_strides: [16, 16, 1, 1], inter_chip_axes: [], raw_dtype: ftext_dtype(0) } }"
+      ],
+      "arity_verified": true,
+      "logical_to_physical_metadata": "unknown"
+    },
+    "execution_kind": "static_value_preparation"
+  },
+  {
+    "case": "negative_exact_edge",
+    "status": "compiled_loader_verified",
+    "seconds": 0.46026342269033194,
+    "abi": {
+      "inputs": [],
+      "outputs": [
+        "FlatDramShape { inner: FlatDramShapeInner { host_sizes: [3, 1, 16, 1], host_strides: [16, 16, 1, 1], intra_chip_sizes: [3, 1, 16, 1], intra_chip_strides: [16, 16, 1, 1], inter_chip_axes: [], raw_dtype: ftext_dtype(0) } }"
+      ],
+      "arity_verified": true,
+      "logical_to_physical_metadata": "unknown"
+    },
+    "execution_kind": "static_value_preparation"
+  },
+  {
+    "case": "integer_positions",
+    "status": "compiled_loader_verified",
+    "seconds": 0.4645844651386142,
+    "abi": {
+      "inputs": [],
+      "outputs": [
+        "FlatDramShape { inner: FlatDramShapeInner { host_sizes: [3, 1, 16, 1], host_strides: [16, 16, 1, 1], intra_chip_sizes: [3, 1, 16, 1], intra_chip_strides: [16, 16, 1, 1], inter_chip_axes: [], raw_dtype: ftext_dtype(9) } }"
+      ],
+      "arity_verified": true,
+      "logical_to_physical_metadata": "unknown"
+    },
+    "execution_kind": "static_value_preparation"
+  }
+]

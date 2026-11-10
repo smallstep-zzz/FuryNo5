@@ -1,0 +1,192 @@
+{
+  "schema": "final-affected-qwen-metadata.v1",
+  "exit_code": 0,
+  "source_tree_sha256": "4440301f7f7a295270ea35c714fa22122a1df17d6f8779c56017daed0c00e8ff",
+  "source_unchanged": true,
+  "fixture_identity": {
+    "original_path": "/root/hf_librarian_for_furiosa/hf_librarian/static_failures.py",
+    "snapshot_path": "/root/fxbx_tclmachine_test/final-qwen-metadata-20261110T152010Z-587c8a/fixture_snapshot.py",
+    "sha256": "56ddcd2b5727d21285d9dc6d0a4c91b4b62f1f2daa8e649453d4954e1bfe24fc",
+    "same_as_previous_capture": true
+  },
+  "scope": "one affected Qwen CPU metadata-only preflight; no LFM rerun or model numerical/NPU execution",
+  "cases": [
+    {
+      "case": "qwen35",
+      "status": "blocked",
+      "gaps": 108,
+      "groups": 3,
+      "counts": {
+        "aten.cumsum.default": 18,
+        "aten.exp.default": 72,
+        "aten.softplus.default": 18
+      },
+      "failure_groups": [
+        {
+          "op": "aten.exp.default",
+          "reason": "no public EDF region rule",
+          "occurrences": 72,
+          "node": "exp"
+        },
+        {
+          "op": "aten.softplus.default",
+          "reason": "no public EDF region rule",
+          "occurrences": 18,
+          "node": "softplus"
+        },
+        {
+          "op": "aten.cumsum.default",
+          "reason": "no public EDF region rule",
+          "occurrences": 18,
+          "node": "cumsum"
+        }
+      ],
+      "repair_family_count": 1,
+      "typed_contract_variant_count": 5,
+      "repair_families": [
+        {
+          "mechanism": "unclassified_contract",
+          "node_count": 108,
+          "unique_signature_count": 5,
+          "metadata_hypothesis": "Unknown mechanism; a shared recipe is not established. Missing step/layout attributes are unknown; compile signature reuse is not established.",
+          "representatives": [
+            {
+              "nodes": 36,
+              "contract": {
+                "operator": "aten.exp.default",
+                "reason": "no public EDF region rule",
+                "inputs": [
+                  {
+                    "shape": [
+                      1,
+                      16,
+                      1,
+                      64
+                    ],
+                    "dtype": "float32",
+                    "stride": [
+                      1024,
+                      64,
+                      64,
+                      1
+                    ]
+                  }
+                ],
+                "output": {
+                  "shape": [
+                    1,
+                    16,
+                    1,
+                    64
+                  ],
+                  "dtype": "float32",
+                  "stride": "unknown"
+                },
+                "operation_attributes": "unknown"
+              }
+            },
+            {
+              "nodes": 18,
+              "contract": {
+                "operator": "aten.exp.default",
+                "reason": "no public EDF region rule",
+                "inputs": [
+                  {
+                    "shape": [
+                      1,
+                      16,
+                      1,
+                      64,
+                      64
+                    ],
+                    "dtype": "float32",
+                    "stride": [
+                      65536,
+                      4096,
+                      4096,
+                      64,
+                      1
+                    ]
+                  }
+                ],
+                "output": {
+                  "shape": [
+                    1,
+                    16,
+                    1,
+                    64,
+                    64
+                  ],
+                  "dtype": "float32",
+                  "stride": "unknown"
+                },
+                "operation_attributes": "unknown"
+              }
+            }
+          ]
+        }
+      ],
+      "dependency_status": "complete_dependencies",
+      "static_preparation": {
+        "constants": 37,
+        "consumer_capability_deferrals": {},
+        "frozen_buffer_guards": 1,
+        "metadata_only_constructors": 36,
+        "scope": "compile-time constants; not NPU compute coverage"
+      },
+      "bounded_trig": {
+        "proved_nodes": 2,
+        "scope": "finite static/frozen-buffer FP32 phases only; ancestors still require executable rules"
+      },
+      "implementation_identity": {
+        "schema": "tclmachine.preflight-implementation.v1",
+        "producer": {
+          "tplmachine": {
+            "path": "/root/fxbx_tclmachine_test/final-qwen-metadata-20261110T152010Z-587c8a/source/tplmachine/__init__.py",
+            "sha256": "74ae2d8eb3239467018d8806c74284067ce7daf083908ecacd5f6f6947f75e18"
+          },
+          "tplmachine.execution_plan": {
+            "path": "/root/fxbx_tclmachine_test/final-qwen-metadata-20261110T152010Z-587c8a/source/tplmachine/execution_plan.py",
+            "sha256": "ed87e5a0bb69ff58461ce8057109238c6c74bef9e0063ad98e84f8f0b4d377ff"
+          },
+          "tplmachine.static_values": {
+            "path": "/root/fxbx_tclmachine_test/final-qwen-metadata-20261110T152010Z-587c8a/source/tplmachine/static_values.py",
+            "sha256": "50696dd19fd2a57cd2e5cb224529d73b2b51b536312d27737970c16ea36779db"
+          }
+        },
+        "consumer": {
+          "fxbx": {
+            "path": "/root/fxbx_tclmachine_test/consumer-f4025ef/fxbx/__init__.py",
+            "sha256": "397681651756086203cdfb052b568612371257acbffc94edc8a25b587ef9c7d6"
+          },
+          "fxbex.execution_fxb": {
+            "path": "/root/fxbx_tclmachine_test/consumer-f4025ef/fxbex/execution_fxb.py",
+            "sha256": "24eff70aead4443f2bcf0712cdc02b77514b7fdb7df29c29dd0448472cf587ca"
+          },
+          "execution_class": "fxbex.execution_fxb.ExecutionFXB",
+          "feature_flags": {
+            "supports_zero_input_kernels": {
+              "present": true,
+              "value": true
+            },
+            "supports_frozen_buffer_guards": {
+              "present": true,
+              "value": true
+            }
+          }
+        }
+      },
+      "model_identity": {
+        "model_id": "Qwen/Qwen3.5-0.8B",
+        "features": "gated delta/recurrent and attention hybrid",
+        "snapshot": "/root/.cache/huggingface/hub/models--Qwen--Qwen3.5-0.8B/snapshots/2fc06364715b967f1860aea9cf38778875588b17",
+        "revision": "2fc06364715b967f1860aea9cf38778875588b17",
+        "input_scope": "synthetic deterministic smoke input; not task accuracy",
+        "config_sha256": "b90b86f35c8e6925ef74ee04d0e758f0a845c83a42089ad82bbaa948de9b4204",
+        "scope": "text-only fixed-length prefill; no cache/decode or full-context claim"
+      },
+      "npu_execution": "not_run",
+      "compilation": "not_run"
+    }
+  ]
+}

@@ -1,0 +1,264 @@
+{
+  "schema": "tclmachine.common-mechanism-evidence.v1",
+  "sdk": {
+    "torch": "2.10.0+cpu",
+    "furiosa-torch": "2026.4.0",
+    "furiosa-tcc": "2026.4.0",
+    "compiler": "ae27d44cd8",
+    "fusion": 8,
+    "mesh": "single",
+    "cpu_fallback": false
+  },
+  "scope": "small feature graphs; no final whole-model execution or full regression",
+  "features": [
+    {
+      "family": "layout frontiers and late tuple normalization",
+      "evidence": "layout-frontier.json",
+      "compute_graphs": 27,
+      "task_events": 216,
+      "cpu_routes": 0,
+      "unknown_graphs": 0
+    },
+    {
+      "family": "causal plus padding masks",
+      "host": "server25",
+      "root": "/root/fxbx_tclmachine_test/causal-mask-next",
+      "summary": "npu25-summary.json",
+      "cases": 3,
+      "cpu_routes": 0
+    },
+    {
+      "family": "constant padding",
+      "host": "server5",
+      "root": "/root/fxbx_tclmachine_test/constant-padding-npu-_y1pxkj0",
+      "summary": "summary.json",
+      "cases": 3,
+      "changed_calls_per_case": 4,
+      "cpu_routes": 0,
+      "comparison": "bitwise"
+    },
+    {
+      "family": "same-dtype floating copy",
+      "host": "server5",
+      "root": "/root/fxbx_tclmachine_test/tensor-cast-edsl-20261110-nug3ghvh",
+      "cases": 2,
+      "patterns_per_case": 65536,
+      "cpu_routes": 0,
+      "comparison": "bitwise including nonfinite and subnormal patterns"
+    },
+    {
+      "family": "cross-broadcast FP32 multiply",
+      "host": "server5",
+      "root": "/root/fxbx_tclmachine_test/cross-broadcast-return-20261110-3f8ierkj",
+      "cases": 2,
+      "cpu_routes": 0,
+      "comparison": "bitwise"
+    },
+    {
+      "family": "FP32 vector contraction",
+      "host": "server5",
+      "cases": [
+        {
+          "root": "/root/fxbx_tclmachine_test/fp32-vector-contract-v4-20261110/tiny",
+          "strategy": "materialized",
+          "shapes": [
+            [
+              1,
+              2,
+              3,
+              4
+            ],
+            [
+              1,
+              2,
+              4,
+              5
+            ]
+          ],
+          "source_sha256": "02ab49dcde290755cab1aa3e86f3fe6840432287e999b2a187dd1e19f258a515",
+          "max_abs_error": 0.0,
+          "calls": 5,
+          "confirmed_compute_steps": 1
+        },
+        {
+          "root": "/root/fxbx_tclmachine_test/fp32-vector-contract-v5-20261110/actual_recurrence",
+          "strategy": "fused",
+          "shapes": [
+            [
+              1,
+              16,
+              1,
+              64,
+              128
+            ],
+            [
+              1,
+              16,
+              1,
+              128,
+              64
+            ]
+          ],
+          "source_sha256": "3ef6633ae67be1cc5a25c10c9d0acbcaca3bbdb92942158e257da506ed610448",
+          "max_abs_error": 3.0517578125e-05,
+          "calls": 5,
+          "confirmed_compute_steps": 1
+        }
+      ],
+      "comparison": {
+        "atol": 3e-05,
+        "rtol": 3e-05
+      },
+      "current_generator_matches_tested_source_bytes": true,
+      "cpu_routes": 0
+    },
+    {
+      "family": "structured matrix",
+      "evidence": "structured-matrix.json",
+      "dynamic_compute_cases": 2,
+      "static_eye_case": 1
+    },
+    {
+      "family": "FP32 iota",
+      "host": "server5",
+      "root": "/root/fxbx_tclmachine_test/fp32-iota-next",
+      "summary": "npu-summary-assessment.json",
+      "cases": 2,
+      "classification": "static preparation; not compute proof"
+    },
+    {
+      "family": "large metadata-only full constructors",
+      "host": "server25",
+      "root": "/root/fxbx_tclmachine_test/metadata-full-next",
+      "summary": "npu-summary.json",
+      "cases": 2,
+      "classification": "static preparation; not model compute"
+    },
+    {
+      "family": "bounded range-reduced sin/cos",
+      "host": "server5",
+      "root": "/root/fxbx_tclmachine_test/range-reduced-trig-20261110-46u93z_t",
+      "summary": "summary.json",
+      "operations": 2,
+      "values_per_operation": 16384,
+      "max_abs_error": 1.862645149230957e-07,
+      "comparison": {
+        "atol": 3e-06,
+        "rtol": 3e-06
+      },
+      "mismatches": 0,
+      "cpu_routes": 0,
+      "condition": "finite FP32 |x|<=10000, static/frozen-buffer proof required"
+    },
+    {
+      "family": "positive stepped read",
+      "receipt": "positive-step-slice-read.json",
+      "cases": 3,
+      "cpu_routes": 0,
+      "bit_mismatches": 0,
+      "bounds": "positive static step, non-singleton inner row,128MiB"
+    },
+    {
+      "family": "positive stepped write",
+      "receipt": "positive-step-slice-write.json",
+      "cases": 4,
+      "calls": 16,
+      "task_events": 32,
+      "cpu_routes": 0,
+      "bit_mismatches": 0,
+      "bounds": "D<=128,dense matchingdtype,128MiB"
+    },
+    {
+      "family": "broadcast axis_iota",
+      "receipt": "axis-iota/npu-summary.json",
+      "classification": "static preparation, not compute",
+      "cases": 2
+    }
+  ],
+  "rejected": [
+    {
+      "family": "cumsum prefix reduce",
+      "root": "/root/fxbx_tclmachine_test/prefix-sum-candidate-next/attempt-02",
+      "summary": "run-summary.json",
+      "status": "numerical_rejected",
+      "fact": "cancellation oracle expected last1, observed2;992/1024 mismatches",
+      "hypothesis": "different accumulation order/precision",
+      "action": "research only; no registration/tolerance relaxation"
+    },
+    {
+      "family": "unbounded primitive sin/cos",
+      "status": "numerical_rejected",
+      "fact": "primitive generates NaNs outside qualified reduction range",
+      "action": "RESEARCH_TARGETS only"
+    },
+    {
+      "family": "strict exp subnormals",
+      "status": "numerical_rejected",
+      "fact": "FTZ disagrees with CPU subnormal outputs",
+      "action": "RESEARCH_TARGETS only"
+    },
+    {
+      "family": "irregular BF16 structured matrix",
+      "root": "/root/fxbx_tclmachine_test/structured-matrix-20261110.MwJGPD/durable-retry",
+      "status": "superseded_by_qualified_retry",
+      "fact": "prior attempt was agent-interrupted after132s despite activeCPU; not an SDK failure",
+      "action": "Durable retry compiled1169.06s;4 changed NPU calls/8Tasks/bitwise/CPU0 passed. See structured-bf16-irregular.json."
+    }
+  ],
+  "actual_native_fxb": [
+    {
+      "receipt": "common-family-fxb.json",
+      "bytes": 580765,
+      "compute_steps": 6,
+      "static_preparation_steps": 1,
+      "fresh_loaders": 3,
+      "verified_calls": 14,
+      "npu_task_events": 196,
+      "cpu_routes": 0,
+      "bit_mismatches": 0
+    },
+    {
+      "receipt": "bounded-trig-fxb.json",
+      "bytes": 230771,
+      "compute_steps": 5,
+      "plan_schema": "v2",
+      "frozen_buffer_guards": 1,
+      "unknown_graphs": 0,
+      "cpu_routes": 0,
+      "negative_guard_rejected_before_npu": true
+    },
+    {
+      "receipt": "stepped-family-fxb.json",
+      "bytes": 363978,
+      "compute_steps": 6,
+      "static_preparation_steps": 1,
+      "independent_replay_calls": 6,
+      "fresh_reload_calls": 8,
+      "fresh_reload_npu_task_events": 112,
+      "cpu_routes": 0,
+      "bit_mismatches": 0
+    }
+  ],
+  "matched_metadata_result": {
+    "lfm2": {
+      "before": 217,
+      "after": 0
+    },
+    "qwen35": {
+      "before": 855,
+      "intermediate": 129,
+      "after": 108,
+      "remaining": {
+        "exp": 72,
+        "softplus": 18,
+        "cumsum": 18
+      }
+    },
+    "compilation": "not_run",
+    "npu_execution": "not_run"
+  },
+  "metadata_receipts": {
+    "final_qwen": "final-qwen-metadata/preflight-compact.json",
+    "earlier_matched_lfm_and_qwen": "finalstable-metadata/preflight-assessed.json"
+  }
+}

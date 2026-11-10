@@ -1,0 +1,148 @@
+{
+  "status": "verified",
+  "output": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/evidence/stepped-families.fxb",
+  "fxb_sha256": "3cfdad6209d2bf780c58b53c4db7786bb09b92f007266696f9fcc940f21b8f9d",
+  "native_format_version": 2,
+  "official_readers": {
+    "show": {
+      "returncode": 0,
+      "path": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/evidence/fxb-show.txt",
+      "sha256": "fa9853b2cd16207afb5f806dcc367cbfb13fa8d585e93a2e60173320a7e06160"
+    },
+    "inspect": {
+      "returncode": 0,
+      "path": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/evidence/fxb-inspect.txt",
+      "sha256": "e649beec29f68cd3d28a168a4c8633467d71f47c58daa128eb165268c4bec2a8"
+    }
+  },
+  "kernel_receipts": [
+    {
+      "kernel": "05bcf0951e8f0ddeb7fec6c4",
+      "source_identity": {
+        "kind": "public-pointwise-family",
+        "operation": "add"
+      },
+      "source_sha256": "c088b7edc0a45d70f62728dbf3fb1f74593d3280ebe572f4dac3b03d7a1dfef5",
+      "edf_sha256": "722c408c5a896c8ad8bea693d5142bba53499743bd551aed67ceb24c4a833a89",
+      "contract_path": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/evidence/artifacts/edf/de3ba517daa34a845b0fc2e2e18ae39439d9542da3a91db0e05723f2a5d466d9/contract.json",
+      "execution_kind": "npu_compute"
+    },
+    {
+      "kernel": "35ec9ece738615cd44d77ff4",
+      "source_identity": {
+        "kind": "public-functional-update-family",
+        "operation": "copy"
+      },
+      "source_sha256": "f4f51e2c38c6242f40928027b109c23c34c7167fe76145f5ffeea4a0385a65a5",
+      "edf_sha256": "39df785c8efb61841a5c52b5349fffdd73621f83e86a795b3a75e6246983563f",
+      "contract_path": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/evidence/artifacts/edf/937eabc92e99ce84331b7baebd91d40ffe49b9d1c0d3a063461d87fb6af12343/contract.json",
+      "execution_kind": "npu_compute"
+    },
+    {
+      "kernel": "3d6ae738548e5aa64d434761",
+      "source_identity": {
+        "kind": "closed-static-layout",
+        "source_sha256": "b71c687048d9b323e0967a79d4e22dbfa19b0f198d5729fb191b29e4127bee9c"
+      },
+      "source_sha256": "b71c687048d9b323e0967a79d4e22dbfa19b0f198d5729fb191b29e4127bee9c",
+      "edf_sha256": "77fe2539f74fd11c82debfeb883a3aef5f8b1c75512bb9d1a55921df081d3081",
+      "contract_path": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/evidence/artifacts/edf/75dfa8a45088181e8ffbbae4cf460a83e7794b13137db1f7f68fab4e21fec0ed/contract.json",
+      "execution_kind": "npu_compute"
+    },
+    {
+      "kernel": "6958ec86ff646fe4a9b755df",
+      "source_identity": {
+        "kind": "public-functional-update-family",
+        "operation": "slice_scatter"
+      },
+      "source_sha256": "0d3ac52f19d61e8e2e2ecb78fd7af1e06353ac1063a154246c048c629dcda720",
+      "edf_sha256": "af540101c119d307db7efb8158c5f9ef82e935ce667bc58f75ff7a343bf794c8",
+      "contract_path": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/evidence/artifacts/edf/a72794732bf4f18bae1f02d350fe59746aa722b5a71676c961904d4672aee939/contract.json",
+      "execution_kind": "npu_compute"
+    },
+    {
+      "kernel": "92ed4a315d825833f252aed9",
+      "source_identity": {
+        "kind": "public-prepared-constant",
+        "operation": "prepared_constant",
+        "attributes": {
+          "shape": [
+            3,
+            1,
+            16,
+            1
+          ],
+          "dtype": "float32",
+          "mode": "axis_iota",
+          "axis": 2,
+          "start": 0
+        }
+      },
+      "source_sha256": "ea2fb8014153d534b6bd0738beccffa7262ffdfeb906d6ca90a3d674a82c4132",
+      "edf_sha256": "e024194022e656708e15cc9bfa9cc8d0e25dbdabf3bca960c6c9d5a0a1f724da",
+      "contract_path": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/evidence/artifacts/edf/f0446ffdedd9e87f795b2367219cbb82c0a1c3092335a2f564ad8cce6621f435/contract.json",
+      "execution_kind": "static_value_preparation"
+    },
+    {
+      "kernel": "fc76d761e618f081f0e64c93",
+      "source_identity": {
+        "kind": "public-pointwise-family",
+        "operation": "add"
+      },
+      "source_sha256": "c131891b57c0d5cbcdb455b0ffbdcc8b84ccea2d86e012a45ebd10ebb9ac8087",
+      "edf_sha256": "c42aab2e37240c3e431422c1954d0606ff114fc0d3881d47eec463991d506743",
+      "contract_path": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/evidence/artifacts/edf/244112ec0f4b3e3fe0113cb890930ee0806ba17808c3a15564d7fd4b2fa405dd/contract.json",
+      "execution_kind": "npu_compute"
+    }
+  ],
+  "noncomputational_aliases": [
+    "alias"
+  ],
+  "independent_replay_calls": 6,
+  "fresh_readbacks": [
+    {
+      "reload": 0,
+      "calls": 4,
+      "changed_inputs": 3,
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "npu_confirmed_compute_steps": 6,
+      "npu_task_events": 56,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "trace_path": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/evidence/readback-trace-0.json",
+      "trace_sha256": "003006eee5b37d9a67abfac135bdad790e7e209e82aef3a5e871c00a7db4f747"
+    },
+    {
+      "reload": 1,
+      "calls": 4,
+      "changed_inputs": 3,
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "npu_confirmed_compute_steps": 6,
+      "npu_task_events": 56,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "trace_path": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/evidence/readback-trace-1.json",
+      "trace_sha256": "71700abe309970d92cdfb4f7f6a98eceb095ee6dfcff29e8e0c04a307203fc03"
+    }
+  ],
+  "source_identity": {
+    "module_paths": {
+      "fxbx": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/snapshot/consumer/fxbx",
+      "fxbex": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/snapshot/consumer/fxbex",
+      "tclmachine": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/snapshot/producer/tclmachine",
+      "tplmachine": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/snapshot/producer/tplmachine"
+    },
+    "source_manifest_sha256": "a74eaa8b418b1c2129b5886d57c37fddd0470a0a4675ae95d43407dc820a6924"
+  },
+  "full_hf_model_and_full_validation": "not_run; small common-family fixture only"
+}
