@@ -42,7 +42,7 @@ def classify(node):
             specs=[_tensor(v.meta['val'],v.name) for v in operands]
             validate_exp_family(specs,attrs)
             return row|{'status':'generatable_requires_exact_validation','family':'exp_family',
-                        'reason':'qualified BF16 exp metadata; this exact graph still needs compile/numerical/trace gates'}
+                        'reason':'qualified typed exp metadata; this exact graph still needs compile/numerical/trace gates'}
         except (ValueError,TypeError,KeyError) as exc:
             return row|{'status':'rule_extension_required','family':'exp_family','reason':str(exc)[:250]}
     from .reduction_rules import TARGETS as REDUCTIONS,attributes,build_reduction

@@ -1,0 +1,61 @@
+{
+  "status": "passed",
+  "scope": "one small captured exp graph; whole models not run",
+  "dtype": "float32",
+  "shape": [
+    1,
+    16,
+    64
+  ],
+  "fusion": 8,
+  "mesh": "single",
+  "fxb": "evidence-f32/exp.fxb",
+  "fxb_sha256": "bae794070fbe84da5587de05fe53e723b345e848a4d816d63f32432522e5353f",
+  "compile_package_s": 26.32883023796603,
+  "timings": {
+    "capture": 0.1693874429911375,
+    "binding_and_preflight": 0.005878524389117956,
+    "parallel_compile": 26.138093586079776,
+    "package": 0.013255809899419546,
+    "total": 26.326736584305763
+  },
+  "reloads": [
+    {
+      "reload": 0,
+      "calls": 3,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "npu_tasks": 6,
+      "trace": "evidence-f32/trace-0.json"
+    },
+    {
+      "reload": 1,
+      "calls": 3,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "npu_tasks": 6,
+      "trace": "evidence-f32/trace-1.json"
+    }
+  ],
+  "tolerance": {
+    "atol": 0.0,
+    "rtol": 3e-05
+  },
+  "cpu_fallback": false
+}

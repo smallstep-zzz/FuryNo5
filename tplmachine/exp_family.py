@@ -1,7 +1,7 @@
-"""Qualified BF16 exp candidate and separate FP32/softplus precision research.
+"""Qualified BF16 and bounded-size FP32 exp, plus softplus precision research.
 
-Only the typed BF16 build/compile API is qualified; no default registration
-is performed here. The FP32/softplus probes remain unregistered.
+Only the typed build/compile admission API is qualified; no default registration
+is performed here. Small FP32 and softplus probes remain unregistered.
 
 The existing exp tolerances remain fixed: zero absolute tolerance, relative
 3e-5 for FP32 and .01 for BF16, with nonzero subnormal outputs required.
@@ -473,7 +473,7 @@ class ExpFamilyProgram:
 
 
 def exp_family_request(node):
-    """Canonical BF16-exp request; metadata validation separately enforces dtype."""
+    """Canonical exp request; metadata validation separately enforces dtype/size."""
     if str(node.target) != 'aten.exp.default' or len(node.args) != 1 or node.kwargs:
         raise ValueError('only the qualified unary aten.exp.default request is admitted')
     return [node.args[0]], {'operation': 'exp'}
@@ -483,20 +483,22 @@ def validate_exp_family(specs, attrs):
     """Cheap pure metadata admission; imports neither Torch nor the public SDK."""
     if (not isinstance(specs, (list, tuple)) or len(specs) != 1
             or not isinstance(specs[0], dict) or attrs != {'operation': 'exp'}):
-        raise ValueError('qualified exp requires one BF16 tensor and operation=exp')
+        raise ValueError('qualified exp requires one tensor and operation=exp')
     spec = specs[0]
-    shape, stride = spec.get('shape'), spec.get('stride')
-    if (spec.get('dtype') != 'bfloat16' or not isinstance(shape, (list, tuple))
+    shape, stride, dtype = spec.get('shape'), spec.get('stride'), spec.get('dtype')
+    if (type(dtype) is not str or dtype not in ('bfloat16','float32') or not isinstance(shape, (list, tuple))
             or not 1 <= len(shape) <= 5 or any(type(n) is not int or n < 1 for n in shape)
             or not 16 <= prod(shape) <= 65536):
-        raise ValueError('qualified exp requires static rank1..5 BF16 and16..65536 elements; FP32/softplus remain research')
+        raise ValueError('qualified exp requires static rank1..5 BF16/FP32 and16..65536 elements')
+    if dtype=='float32' and prod(shape)<1024:
+        raise ValueError('direct FP32 exp below1024 elements is unqualified: official compiler memory explosion at16')
     if (not isinstance(stride, (list, tuple)) or len(stride) != len(shape)
             or any(type(n) is not int or n < 0 for n in stride)
             or any(n != 1 and a != b for n, a, b in zip(shape, stride, (prod(shape[i+1:]) for i in range(len(shape)))))):
-        raise ValueError('qualified BF16 exp requires dense input; pack views explicitly')
+        raise ValueError('qualified exp requires dense input; pack views explicitly')
     if spec.get('requires_grad', False) is not False:
-        raise ValueError('qualified BF16 exp is inference only')
-    return {'shape': tuple(shape), 'dtype': 'bfloat16', 'operation': 'exp'}
+        raise ValueError('qualified exp is inference only')
+    return {'shape': tuple(shape), 'dtype': dtype, 'operation': 'exp'}
 
 
 def _ranked_bf16_source(shape):
@@ -544,7 +546,8 @@ def _ranked_bf16_source(shape):
 
 def build_exp_family(specs, attrs):
     metadata = validate_exp_family(specs, attrs)
-    return ExpFamilyProgram(_ranked_bf16_source(metadata['shape']), metadata['shape'], metadata['dtype'])
+    builder=_ranked_bf16_source if metadata['dtype']=='bfloat16' else _ranked_float32_source
+    return ExpFamilyProgram(builder(metadata['shape']),metadata['shape'],metadata['dtype'])
 
 
 def compile_exp_family(specs, attrs, *, artifact_root=None):
@@ -555,8 +558,12 @@ def compile_exp_family(specs, attrs, *, artifact_root=None):
                          'stride': [prod(program.shape[i+1:]) for i in range(len(program.shape))]}],
             'source_identity': {'kind': 'public-bf16-exp-integer-reconstruction',
                                 'strategy': 've-normal-exp-and-integer-rne-v1', 'operation': 'exp'},
-            'numerical_contract': dict(TOLERANCES['bfloat16'], inference_only=True, subnormal_nonzeros_required=True),
+            'numerical_contract': dict(TOLERANCES[program.dtype], inference_only=True, subnormal_nonzeros_required=True),
             'tcl_rule': 'bf16_exp_integer_reconstruction_v1'}
+    if program.dtype=='float32':
+        base['source_identity']={'kind':'public-fp32-exp-double-float-integer-reconstruction',
+            'strategy':'double-float-range-reduction-horner-rne-v1','operation':'exp'}
+        base['tcl_rule']='fp32_exp_double_float_integer_reconstruction_v1'
     return compile_source(program.dsl, base, artifact_root=artifact_root).contract
 
 

@@ -46,7 +46,7 @@ class ExpBitsCPUResearch(unittest.TestCase):
         # Its half-boundary rounding is profile dependent and has failed the
         # device gate. The production metadata API must continue rejecting it.
         from tplmachine.exp_family import validate_exp_family
-        with self.assertRaises(ValueError):validate_exp_family([{'shape':[len(values)],'stride':[1],'dtype':'float32'}],{'operation':'exp'})
+        with self.assertRaises(ValueError):validate_exp_family([{'shape':[len(values)],'stride':[1],'dtype':'float32'}],{'operation':'exp','strategy':'ve'})
 
     def test_all_bf16_patterns_keep_subnormal_nonzeros_and_special_classes(self):
         torch=self.torch
@@ -97,7 +97,9 @@ class ExpQualifiedMetadata(unittest.TestCase):
         for shape in ([16], [1,16,64], [1,1,2,2,4]):
             stride=[math.prod(shape[i+1:]) for i in range(len(shape))]
             self.assertEqual(validate_exp_family([{'shape':shape,'stride':stride,'dtype':'bfloat16'}],{'operation':'exp'})['shape'],tuple(shape))
+        self.assertEqual(validate_exp_family([{'shape':[1,16,64],'stride':[1024,64,1],'dtype':'float32'}],{'operation':'exp'})['dtype'],'float32')
         invalid=[{'shape':[16],'stride':[1],'dtype':'float32'},
+                 {'shape':[1024],'stride':[1],'dtype':'float64'},
                  {'shape':[16],'stride':[2],'dtype':'bfloat16'},
                  {'shape':[15],'stride':[1],'dtype':'bfloat16'},
                  {'shape':[65537],'stride':[1],'dtype':'bfloat16'},
@@ -131,6 +133,43 @@ class ExpQualifiedMetadata(unittest.TestCase):
         self.assertEqual(base['outputs'][0]['stride'],[1024,64,1])
         self.assertEqual(base['inputs'][0]['user_index'],0)
         self.assertEqual(compile.call_args.kwargs,{'artifact_root':'cache'})
+
+
+    def test_fp32_build_selects_compensated_recipe_and_contract(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from tplmachine.exp_family import build_exp_family,compile_exp_family
+        spec={'shape':[1,16,64],'stride':[1024,64,1],'dtype':'float32'}
+        with patch('tplmachine.exp_family._ranked_float32_source',return_value='compensated DSL') as f32, patch('tplmachine.exp_family._ranked_bf16_source') as bf16:
+            program=build_exp_family([spec],{'operation':'exp'})
+            self.assertEqual(program.dtype,'float32');self.assertEqual(program.dsl,'compensated DSL')
+            f32.assert_called_once_with((1,16,64));bf16.assert_not_called()
+            with patch('tplmachine.tcl_compiler.compile_source',return_value=SimpleNamespace(contract={})) as compile:
+                compile_exp_family([spec],{'operation':'exp'})
+        base=compile.call_args.args[1]
+        self.assertEqual(base['numerical_contract']['atol'],0)
+        self.assertEqual(base['numerical_contract']['rtol'],3e-5)
+        self.assertEqual(base['source_identity']['strategy'],'double-float-range-reduction-horner-rne-v1')
+
+
+class PreparedProbeEvidence(unittest.TestCase):
+    def test_persisted_metadata_derives_local_edf_path_and_checks_source_abi_hash(self):
+        import importlib.util,json,hashlib,tempfile
+        from pathlib import Path
+        path=Path(__file__).parent/'hardware/probe_exp_family.py'
+        spec=importlib.util.spec_from_file_location('exp_probe_evidence',path)
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as root:
+            root=Path(root);edf=root/'model.edf';edf.write_bytes(b'evidence-test-only')
+            metadata={'graph_metadata':'source','inputs':[{'shape':[16]}],'outputs':[{'shape':[16]}],
+                      'edf_bytes':edf.stat().st_size,'edf_sha256':hashlib.sha256(edf.read_bytes()).hexdigest()}
+            path=root/'contract.json';path.write_text(json.dumps(metadata))
+            restored=module.load_prepared_contract(path,'source',metadata['inputs'],metadata['outputs'])
+            self.assertEqual(restored['edf_path'],str(edf.resolve()))
+            with self.assertRaises(ValueError):module.load_prepared_contract(path,'changed',metadata['inputs'],metadata['outputs'])
+            with self.assertRaises(ValueError):module.load_prepared_contract(path,'source',[],metadata['outputs'])
+            edf.write_bytes(b'changed')
+            with self.assertRaises(ValueError):module.load_prepared_contract(path,'source',metadata['inputs'],metadata['outputs'])
 
 
 if __name__ == '__main__':unittest.main()

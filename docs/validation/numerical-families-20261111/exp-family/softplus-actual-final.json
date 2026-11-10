@@ -1,0 +1,131 @@
+[
+  {
+    "candidate": "softplus_float32",
+    "status": "passed_mechanism_probe",
+    "phase": "complete",
+    "research_only": true,
+    "reference_profile": {
+      "torch_version": "2.10.0+cpu",
+      "cpu_capability": "AVX512",
+      "num_threads": 2
+    },
+    "corpus": "F32 half-subnormal counts0..4096 plus both nextafter neighbors, full range and special values",
+    "cpu_softplus_preflight": [
+      {
+        "original_strict_mismatches": 6326,
+        "original_strict_passed": false,
+        "user_tolerance_mismatches": 0,
+        "user_tolerance_passed": true,
+        "user_atol_minimum_f32_units": 4,
+        "normal_rtol": 3e-05,
+        "normal_strict_mismatches": 0,
+        "normal_strict_passed": true,
+        "max_normal_relative": 1.8636577787584758e-07,
+        "max_tiny_absolute_minimum_f32_units": 1.0,
+        "max_tiny_math_absolute_minimum_f32_units": 0.0,
+        "mathematical_nonzero_flushed": 0,
+        "mathematical_zero_nonzero_outputs": 0,
+        "nonfinite_class_mismatches": 0,
+        "negative_output_violations": 0
+      },
+      {
+        "original_strict_mismatches": 6326,
+        "original_strict_passed": false,
+        "user_tolerance_mismatches": 0,
+        "user_tolerance_passed": true,
+        "user_atol_minimum_f32_units": 4,
+        "normal_rtol": 3e-05,
+        "normal_strict_mismatches": 0,
+        "normal_strict_passed": true,
+        "max_normal_relative": 1.8636577787584758e-07,
+        "max_tiny_absolute_minimum_f32_units": 1.0,
+        "max_tiny_math_absolute_minimum_f32_units": 0.0,
+        "mathematical_nonzero_flushed": 0,
+        "mathematical_zero_nonzero_outputs": 0,
+        "nonfinite_class_mismatches": 0,
+        "negative_output_violations": 0
+      },
+      {
+        "original_strict_mismatches": 6326,
+        "original_strict_passed": false,
+        "user_tolerance_mismatches": 0,
+        "user_tolerance_passed": true,
+        "user_atol_minimum_f32_units": 4,
+        "normal_rtol": 3e-05,
+        "normal_strict_mismatches": 0,
+        "normal_strict_passed": true,
+        "max_normal_relative": 1.8636577787584758e-07,
+        "max_tiny_absolute_minimum_f32_units": 1.0,
+        "max_tiny_math_absolute_minimum_f32_units": 0.0,
+        "mathematical_nonzero_flushed": 0,
+        "mathematical_zero_nonzero_outputs": 0,
+        "nonfinite_class_mismatches": 0,
+        "negative_output_violations": 0
+      }
+    ],
+    "reused_official_edf": "/root/fxbx_tclmachine_test/softplus-independent-20261111-xhazd78v/prepared/softplus_float32/artifacts/edf/cbf245c756ed11a9896d7e77082ed4e09a57c5f3da1e478bbcbed061759b0086/contract.json",
+    "npu_admission": {
+      "wait_s": 0.005546871107071638,
+      "source": "canonical kernel lease"
+    },
+    "comparisons": [
+      {
+        "original_strict_mismatches": 6326,
+        "original_strict_passed": false,
+        "user_tolerance_mismatches": 0,
+        "user_tolerance_passed": true,
+        "user_atol_minimum_f32_units": 4,
+        "normal_rtol": 3e-05,
+        "normal_strict_mismatches": 0,
+        "normal_strict_passed": true,
+        "max_normal_relative": 2.2307931774759937e-07,
+        "max_tiny_absolute_minimum_f32_units": 1.0,
+        "max_tiny_math_absolute_minimum_f32_units": 0.0,
+        "mathematical_nonzero_flushed": 0,
+        "mathematical_zero_nonzero_outputs": 0,
+        "nonfinite_class_mismatches": 0,
+        "negative_output_violations": 0
+      },
+      {
+        "original_strict_mismatches": 6326,
+        "original_strict_passed": false,
+        "user_tolerance_mismatches": 0,
+        "user_tolerance_passed": true,
+        "user_atol_minimum_f32_units": 4,
+        "normal_rtol": 3e-05,
+        "normal_strict_mismatches": 0,
+        "normal_strict_passed": true,
+        "max_normal_relative": 2.2307931774759937e-07,
+        "max_tiny_absolute_minimum_f32_units": 1.0,
+        "max_tiny_math_absolute_minimum_f32_units": 0.0,
+        "mathematical_nonzero_flushed": 0,
+        "mathematical_zero_nonzero_outputs": 0,
+        "nonfinite_class_mismatches": 0,
+        "negative_output_violations": 0
+      },
+      {
+        "original_strict_mismatches": 6326,
+        "original_strict_passed": false,
+        "user_tolerance_mismatches": 0,
+        "user_tolerance_passed": true,
+        "user_atol_minimum_f32_units": 4,
+        "normal_rtol": 3e-05,
+        "normal_strict_mismatches": 0,
+        "normal_strict_passed": true,
+        "max_normal_relative": 2.2307931774759937e-07,
+        "max_tiny_absolute_minimum_f32_units": 1.0,
+        "max_tiny_math_absolute_minimum_f32_units": 0.0,
+        "mathematical_nonzero_flushed": 0,
+        "mathematical_zero_nonzero_outputs": 0,
+        "nonfinite_class_mismatches": 0,
+        "negative_output_violations": 0
+      }
+    ],
+    "npu_task_events": 6,
+    "cpu_routes": 0,
+    "cpu_fallback_enabled": false,
+    "trace": "/root/fxbx_tclmachine_test/softplus-metrics2-20261111-htbbuj6u/evidence-final/softplus_float32/trace-0.json",
+    "trace_sha256": "091ec38f94a22003779dcb1fd2629b0d1aba3f0d0421ea8d07e1334411580d15",
+    "edf_sha256": "b969455e1c099fbc0e1af8a6a24543be22f5afb27e350c989a8b118151d3d286"
+  }
+]

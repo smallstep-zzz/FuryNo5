@@ -1,0 +1,41 @@
+[
+  {
+    "candidate": "exp_float32_rank3",
+    "status": "passed_mechanism_probe",
+    "phase": "complete",
+    "research_only": true,
+    "cpu_preflight_mismatches": 0,
+    "comparisons": [
+      {
+        "mismatches": 0,
+        "subnormal_references": 342,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      },
+      {
+        "mismatches": 0,
+        "subnormal_references": 342,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      },
+      {
+        "mismatches": 0,
+        "subnormal_references": 342,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      }
+    ],
+    "npu_task_events": 6,
+    "cpu_routes": 0,
+    "cpu_fallback_enabled": false,
+    "trace": "/root/fxbx_tclmachine_test/exp-family-qualification2-20261111-hef3s2wq/wrapper-evidence/exp_float32_rank3/trace-0.json",
+    "trace_sha256": "ab03c2fa0419412bc11b7618a6b3c6d3118c4902d3c10a2eb6914049b76823d9",
+    "edf_sha256": "263a33457e0b492da30529a80255c129860c912738d77044e35358c430dcad63"
+  }
+]

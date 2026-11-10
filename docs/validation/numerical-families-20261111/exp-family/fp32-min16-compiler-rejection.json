@@ -1,0 +1,16 @@
+[
+  {
+    "candidate": "exp_float32_min16",
+    "status": "failed",
+    "phase": "compile_beforeNPU",
+    "research_only": true,
+    "reference_profile": {
+      "torch_version": "2.10.0+cpu",
+      "cpu_capability": "AVX512",
+      "num_threads": 2
+    },
+    "cpu_preflight_mismatches": 0,
+    "error_type": "EDFExportError",
+    "error": "[1/13] \ud83d\udd0d   Compiling from tcl to dfg\nDone in 0.04371348s\n[2/13] \ud83d\udd0d   Compiling from dfg to primitive\nDone in 0.02588044s\n[3/13] \ud83d\udd0d   Compiling from primitive to kernelized\nDone in 0.023393909s\n[4/13] \ud83d\udd0d   Compiling from kernelized to prelower\nDone in 0.02322434s\n[5/13] \ud83d\udd0d   Compiling from prelower to postlower\nCompilation failed: memory explosion ([5, 5, 5, 5, 5, 5, 1, 5, 5, 5, 5, 5, 5], [5, 5, 5, 5, 5, 5, 5, 5, 5] -> [5, 5, 5, 5, 1, 5, 5, 5, 5, 5, 5, 5, 5, 5])\n"
+  }
+]

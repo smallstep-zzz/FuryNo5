@@ -1,5 +1,6 @@
 """Opt-in public exp precision mechanism probes; no default-rule activation."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -33,6 +34,32 @@ def reference(name, value):
     if name == 'converted_subnormal':return value.to(torch.int32).view(torch.float32)
     return torch.exp(value)
 
+
+
+def load_prepared_contract(path, source, inputs, outputs):
+    """Restore path bindings absent from persisted metadata and verify evidence."""
+    path=Path(path)
+    record=json.loads(path.read_text())
+    if record['graph_metadata']!=source or record['inputs']!=inputs or record['outputs']!=outputs:
+        raise ValueError('prepared source/ABI bindings changed')
+    edf=path.parent/'model.edf'
+    raw=edf.read_bytes()
+    if len(raw)!=record['edf_bytes'] or hashlib.sha256(raw).hexdigest()!=record['edf_sha256']:
+        raise ValueError('prepared EDF hash/length changed')
+    return dict(record,edf_path=str(edf.resolve()),contract_path=str(path.resolve()))
+
+
+@contextmanager
+def runtime_lease():
+    """Let GraphFXB adopt the existing canonical lease instead of reacquiring."""
+    from tplmachine.research.npu_lease import npu_lease
+    with npu_lease() as admission:
+        previous=os.environ.get('FXBEX_NPU_LOCK_FD')
+        os.environ['FXBEX_NPU_LOCK_FD']=str(admission['fd'])
+        try:yield admission
+        finally:
+            if previous is None:os.environ.pop('FXBEX_NPU_LOCK_FD',None)
+            else:os.environ['FXBEX_NPU_LOCK_FD']=previous
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -147,9 +174,7 @@ def main():
                     'default_rule_eligible': False}
             row['phase'] = 'compile_beforeNPU'
             if args.prepared_contract:
-                record=json.loads(args.prepared_contract.read_text())
-                assert record['graph_metadata']==source['dsl'],'prepared source changed'
-                assert hashlib.sha256(Path(record['edf_path']).read_bytes()).hexdigest()==record['edf_sha256']
+                record=load_prepared_contract(args.prepared_contract,source['dsl'],base['inputs'],base['outputs'])
                 row['reused_official_edf']=str(args.prepared_contract)
             else:record = compile_source(source['dsl'], base, artifact_root=case/'artifacts').contract
             helper.package(record, case/'model.fxb')
@@ -157,10 +182,10 @@ def main():
                 row.update(status='prepared_not_executed',phase='compiled',contract_path=record['contract_path'],edf_sha256=record['edf_sha256'],model_fxb=str(case/'model.fxb'))
                 rows.append(row);(args.out/'summary.json').write_text(json.dumps(rows,indent=2,allow_nan=False));print(json.dumps(row),flush=True)
                 continue
-            row['phase'] = 'npu_execution'
-            from tplmachine.research.npu_lease import npu_lease
-            with npu_lease() as admission, GraphFXB(case/'model.fxb') as runtime:
+            row['phase'] = 'resource_admission'
+            with runtime_lease() as admission, GraphFXB(case/'model.fxb') as runtime:
                 row['npu_admission']={key:value for key,value in admission.items() if key!='fd'}
+                row['phase']='npu_execution'
                 for attempt in range(3):
                     trace = case/f'trace-{attempt}.json'
                     with Profiler(str(trace)):

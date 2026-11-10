@@ -1,0 +1,58 @@
+[
+  {
+    "candidate": "exp_float32",
+    "status": "passed_mechanism_probe",
+    "phase": "complete",
+    "research_only": true,
+    "corpus": "F32 half-subnormal counts0..33334 plus both nextafter neighbors, full range and special values",
+    "cpu_preflight_mismatches": 0,
+    "comparisons": [
+      {
+        "mismatches": 0,
+        "subnormal_references": 32767,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      },
+      {
+        "mismatches": 0,
+        "subnormal_references": 32768,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      },
+      {
+        "mismatches": 0,
+        "subnormal_references": 32768,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      },
+      {
+        "mismatches": 0,
+        "subnormal_references": 2411,
+        "flushed_nonzero": 0,
+        "max_relative": 1.1894378395622013e-07,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      },
+      {
+        "mismatches": 0,
+        "subnormal_references": 32767,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      }
+    ],
+    "npu_task_events": 10,
+    "cpu_routes": 0,
+    "cpu_fallback_enabled": false,
+    "trace": "/root/fxbx_tclmachine_test/exp-family-qualification2-20261111-hef3s2wq/extended-evidence/exp_float32/trace-0.json",
+    "trace_sha256": "cf4f39b4d64e92fffc7adfd217a25bead9be26bf29650afbd32a4dc029e48a7a",
+    "edf_sha256": "9171d4733da546a59c621e56822071fbda4cf23309b4a8008532165287e9cc43"
+  }
+]
