@@ -1,0 +1,94 @@
+{
+  "scope": "small public LayerNorm precision research only; no whole-model or full-regression work",
+  "production_registration": false,
+  "hypotheses": {
+    "rust_fma": {
+      "public_operand_proof": {
+        "phase": "public_operand_trait_check",
+        "rows": [
+          {
+            "case": "two_dynamic",
+            "returncode": 0,
+            "wall_s": 0.4754684679210186
+          },
+          {
+            "case": "three_dynamic",
+            "returncode": 101,
+            "wall_s": 0.2744601350277662
+          }
+        ],
+        "two_dynamic_admitted": true,
+        "three_dynamic_rejected": true,
+        "scope": "Rust public type contract only; no numerical or NPU claim"
+      },
+      "rust_to_dfg": "passed",
+      "tcl_visa_call_import": "failed symbolic/matching-axis/concrete-DRAM mappings",
+      "dfg_binary_inspected": false,
+      "npu_execution": "not_reached"
+    },
+    "compensated": {
+      "cpu_cached_layers": 22,
+      "cpu_nonidentical": {
+        "native_fma": {
+          "output": 0,
+          "mean": 0,
+          "rstd": 0
+        },
+        "compensated": {
+          "output": 0,
+          "mean": 0,
+          "rstd": 0
+        },
+        "separate": {
+          "output": 719,
+          "mean": 1986,
+          "rstd": 1597
+        }
+      },
+      "primitive_npu_calls": 4,
+      "primitive_npu_tasks": 8,
+      "primitive_cpu_routes": 0,
+      "primitive_gate": "numerical_rejected",
+      "primitive_mismatches": [
+        20,
+        20,
+        0,
+        0
+      ],
+      "direct_layer_norm_status": "temporarily_unobserved_after_server5_transport_reset; last_observed_CPU_active_27m11s; no_timeout_or_termination",
+      "direct_layer_norm_job": "/root/fxbx_tclmachine_test/direct-layer-norm-fetch-broadcast-20261111.iwd4gns9",
+      "direct_layer_norm_source_sha256": "498d2288df7d5f598ca1e190ff8b3e2cd5c82edf30226c161d349466dff807a8",
+      "direct_layer_norm_nonfinite_repairs": "active baseline uses compensated core; CPU wrapper nonfinite/zero where repairs are not yet in direct TCL"
+    },
+    "f64": {
+      "status": "not_established",
+      "our_public_builder_result": "three RHS fetches rejected by public builder",
+      "other_agent_scan_result": "F64fetch and nativeF32 scan observed identical failures; not evidence ofFP64 arithmetic"
+    }
+  },
+  "focused_cpu_tests_passed": 8,
+  "source_hashes": {
+    "tplmachine/accurate_layer_norm.py": "c0db965e2200feac67695fd7aa74995b737bffb8a8120a9f95c35a2befe27c57",
+    "tests/test_accurate_layer_norm.py": "5922e1fab1f323fe4db90e4148624e10fca13c1779c3d3420fd4b6226da6a022",
+    "tests/hardware/probe_accurate_layer_norm_device.py": "14c9c03a14280573aadf584d6f304188a1e262a658ba6a625be9313d64123a0d",
+    "tests/hardware/probe_rust_fma_bridge.py": "69c22fa3d9128a13fb885ea13fb614eed091e77222271f09cc338b62987f6021",
+    "tests/hardware/rust_fma_bridge/src/lib.rs": "68cc5e49100f41a8147af82b96119410c84f3f25375f00c27e9e6a6b1ad8806a",
+    "tplmachine/fp32_compensation.py": "1083eed845efc2b409e91d915090897c86178169cdd39951552673defd620276"
+  },
+  "active_cpu_compilers_interrupted": 0,
+  "shared_helpers": {
+    "cpu": [
+      "two_sum",
+      "two_product"
+    ],
+    "public_edsl_factory": "public_precision_primitives",
+    "existing_npu_compensated_primitive_dsl_byte_identical": true,
+    "validation": "/root/fxbx_tclmachine_test/fp32-compensation-extracted-20261111.ogd2rjgl/summary.json",
+    "module": "tplmachine.fp32_compensation"
+  },
+  "transport": {
+    "server5": "root owns reconnect/resource check; no independent retries",
+    "server25": "root small BF16 exp integration window; own activation held",
+    "duplicate_compiles_started": 0
+  }
+}

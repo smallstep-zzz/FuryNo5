@@ -1,0 +1,18 @@
+{
+  "phase": "public_operand_trait_check",
+  "rows": [
+    {
+      "case": "two_dynamic",
+      "returncode": 0,
+      "wall_s": 0.4754684679210186
+    },
+    {
+      "case": "three_dynamic",
+      "returncode": 101,
+      "wall_s": 0.2744601350277662
+    }
+  ],
+  "two_dynamic_admitted": true,
+  "three_dynamic_rejected": true,
+  "scope": "Rust public type contract only; no numerical or NPU claim"
+}

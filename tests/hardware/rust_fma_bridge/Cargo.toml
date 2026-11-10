@@ -1,0 +1,13 @@
+[package]
+name = "public-layer-norm-fma-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[package.metadata.furiosa-opt]
+
+[features]
+three-dynamic-trait = []
+
+[dependencies]
+furiosa-opt-std = "=0.10.0"

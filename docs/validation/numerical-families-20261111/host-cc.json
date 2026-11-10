@@ -1,0 +1,60 @@
+{
+  "status": "passed",
+  "root": "/root/.cache/TCLMachine/build-tools/host-cc-20261111",
+  "cc": "/root/.cache/TCLMachine/build-tools/host-cc-20261111/bin/cc",
+  "path_prepend": [
+    "/root/.cache/TCLMachine/build-tools/host-cc-20261111/bin",
+    "/root/.cache/TCLMachine/build-tools/host-cc-20261111/sysroot/usr/bin"
+  ],
+  "packages": [
+    {
+      "file": "binutils-x86-64-linux-gnu_2.38-4ubuntu2.12_amd64.deb",
+      "sha256": "6752566855c79448f8173e61eacde2ef582299480f1abcf4c2ba7ce84718ef32",
+      "bytes": 2323634
+    },
+    {
+      "file": "cpp-11_11.4.0-1ubuntu1~22.04.3_amd64.deb",
+      "sha256": "5243177370b810cc40341801a3b8def6cdd7477ac765862f7727a868629947a3",
+      "bytes": 10000304
+    },
+    {
+      "file": "gcc-11_11.4.0-1ubuntu1~22.04.3_amd64.deb",
+      "sha256": "5422307110e695d62a2574c8b765bf38d48b2ed520206e5b7d2b9081a68008f3",
+      "bytes": 20143406
+    },
+    {
+      "file": "libbinutils_2.38-4ubuntu2.12_amd64.deb",
+      "sha256": "c5a7c354cf986126edc80ec615c0041c19e5b554433857cc66858803d4552296",
+      "bytes": 662922
+    },
+    {
+      "file": "libc6-dev_2.35-0ubuntu3.15_amd64.deb",
+      "sha256": "ce51ae233a9f800a040de2d0cd5983ef86f558c623b342c80942301d7f453f48",
+      "bytes": 2100232
+    },
+    {
+      "file": "libctf-nobfd0_2.38-4ubuntu2.12_amd64.deb",
+      "sha256": "3e4ce8f782bb8dc6f53f7fb6100d1278d5f68949a47cd62455399e576e35dae8",
+      "bytes": 108424
+    },
+    {
+      "file": "libctf0_2.38-4ubuntu2.12_amd64.deb",
+      "sha256": "fc893da8cdbbb5770eb382a0e63fde1e7aafdc948addefe80f285fb213307c5c",
+      "bytes": 102954
+    },
+    {
+      "file": "libgcc-11-dev_11.4.0-1ubuntu1~22.04.3_amd64.deb",
+      "sha256": "35ed68622daf796ac010f63c73abd8aff851fc6d862038461b053b55dbec93a6",
+      "bytes": 2517422
+    },
+    {
+      "file": "linux-libc-dev_5.15.0-202.212_amd64.deb",
+      "sha256": "3af9a45f616e3676827c31a9b7c43b78ea5c92f37af23d1c09db2a8f5ce294b2",
+      "bytes": 1432014
+    }
+  ],
+  "c_smoke": "isolated-host-cc-ok",
+  "rust_smoke": "isolated-host-rust-ok",
+  "system_install": false,
+  "sdk_changed": false
+}

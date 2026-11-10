@@ -1,0 +1,1847 @@
+{
+  "scope": "CPU-only cached per-layer inputs; no full model, compile or NPU calls",
+  "fixture_count": 22,
+  "rows": [
+    {
+      "fixture": "layer-00.safetensors",
+      "fixture_sha256": "5aa99961d2f042d542c97ee0369e3e8f7715fc3cee5819e7a21caf90d9aa2bfa",
+      "shape": [
+        1,
+        1500,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 34,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.015625
+          },
+          "mean": {
+            "nonidentical": 315,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 5.960464477539063e-08
+          },
+          "rstd": {
+            "nonidentical": 168,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 2.384185791015625e-07
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-01.safetensors",
+      "fixture_sha256": "45048505a82709bd6de02ec80096f68d8b48b0de4e3629cdcef83c6d542b6989",
+      "shape": [
+        1,
+        1500,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 161,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.03125
+          },
+          "mean": {
+            "nonidentical": 118,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 5.960464477539063e-08
+          },
+          "rstd": {
+            "nonidentical": 192,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 9.5367431640625e-07
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-02.safetensors",
+      "fixture_sha256": "b84ac1896fa466cc75be162bb54f132c601609417c95dd404211d00d674b6de4",
+      "shape": [
+        1,
+        1500,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 128,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0078125
+          },
+          "mean": {
+            "nonidentical": 133,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 5.960464477539063e-08
+          },
+          "rstd": {
+            "nonidentical": 172,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 9.5367431640625e-07
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-03.safetensors",
+      "fixture_sha256": "f6d94b318fdeb5f74e348ee0768f482e78ffe8e3fec7b75676d7fa823accf21f",
+      "shape": [
+        1,
+        1500,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 96,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.015625
+          },
+          "mean": {
+            "nonidentical": 150,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 5.960464477539063e-08
+          },
+          "rstd": {
+            "nonidentical": 170,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 9.5367431640625e-07
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-04.safetensors",
+      "fixture_sha256": "31ea43cbf668791238747641e5e7397909d637d6c7bfe400f4dc895526369b48",
+      "shape": [
+        1,
+        1500,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 75,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0078125
+          },
+          "mean": {
+            "nonidentical": 196,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 5.960464477539063e-08
+          },
+          "rstd": {
+            "nonidentical": 175,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 4.76837158203125e-07
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-05.safetensors",
+      "fixture_sha256": "f7615437a8e4834e65e7e50975b115b2fa910865296e013988cf1d287a57176e",
+      "shape": [
+        1,
+        1500,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 58,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0078125
+          },
+          "mean": {
+            "nonidentical": 182,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 5.960464477539063e-08
+          },
+          "rstd": {
+            "nonidentical": 211,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 4.76837158203125e-07
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-06.safetensors",
+      "fixture_sha256": "3802b722210b8d67693aac1ab726f3b188ae6d8e4b3591bd3da545b8c949f5f6",
+      "shape": [
+        1,
+        1500,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 62,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0078125
+          },
+          "mean": {
+            "nonidentical": 224,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 8.940696716308594e-08
+          },
+          "rstd": {
+            "nonidentical": 147,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 3.5762786865234375e-07
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-07.safetensors",
+      "fixture_sha256": "ff8d406c373e4f89a453ac6cb1a589ae8860db2c6e4b916b1ca3bb26aeca9993",
+      "shape": [
+        1,
+        1500,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 43,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.03125
+          },
+          "mean": {
+            "nonidentical": 235,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 5.960464477539063e-08
+          },
+          "rstd": {
+            "nonidentical": 162,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 2.384185791015625e-07
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-08.safetensors",
+      "fixture_sha256": "b5ae5ad1529096f2aec9971ff24337921837915cef04389a792e4ff3f28a6cc7",
+      "shape": [
+        1,
+        1500,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 61,
+            "numel": 576000,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.001953125
+          },
+          "mean": {
+            "nonidentical": 424,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 1.1920928955078125e-07
+          },
+          "rstd": {
+            "nonidentical": 200,
+            "numel": 1500,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 1.7881393432617188e-07
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-09.safetensors",
+      "fixture_sha256": "f8f2fb2a05302126cd8cafbe28d442cba74f3c3013f1384f3b6d89363eba6fe6",
+      "shape": [
+        1,
+        1,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-10.safetensors",
+      "fixture_sha256": "4ff3eca0e5c29a3e4b749e3046c88bc27204c3a471e7ec1ad9b1870b765ec634",
+      "shape": [
+        1,
+        1,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 1,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 9.313225746154785e-10
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-11.safetensors",
+      "fixture_sha256": "2aeaa6977fcf374e4f9386780d8242267d79bb9ef5b08e0f2a4a1959779c06e2",
+      "shape": [
+        1,
+        1,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-12.safetensors",
+      "fixture_sha256": "9979aaf582494bce11fa42ee5e8b16684058c12899d97a9a11f27685482d4b16",
+      "shape": [
+        1,
+        1,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 1,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 1.862645149230957e-09
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-13.safetensors",
+      "fixture_sha256": "55988e5e526e480bbd1f2c0018144ac0121d80fee4103150105968c3f48ae8ac",
+      "shape": [
+        1,
+        1,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 1,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 9.313225746154785e-10
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-14.safetensors",
+      "fixture_sha256": "f3d5a49cdd0e72a9fddff54e00711f334c2efcb4a76cb6bd26e146479ca8912b",
+      "shape": [
+        1,
+        1,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 1,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 9.313225746154785e-10
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-15.safetensors",
+      "fixture_sha256": "7e247b87a208c54ab9efb98d04f17f20bf734b60ab76b7a945bf7b6e055b0c3d",
+      "shape": [
+        1,
+        1,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 1,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 9.313225746154785e-10
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-16.safetensors",
+      "fixture_sha256": "cb32c717d4c0e31798d450e137067a48169a7d68b77826b6d7cb7b30c729215a",
+      "shape": [
+        1,
+        1,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 1,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 5.587935447692871e-09
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-17.safetensors",
+      "fixture_sha256": "656066268650f3fde6443598070ba3ae18a30ad97bd32b91aa61497c09e6ee4e",
+      "shape": [
+        1,
+        1,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 1,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.00390625
+          },
+          "mean": {
+            "nonidentical": 1,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 2.7939677238464355e-09
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-18.safetensors",
+      "fixture_sha256": "68f698be7a936d851570142912e3bb27d03afdffb606729c43cd7ce51d94b689",
+      "shape": [
+        1,
+        1,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 1,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 7.450580596923828e-09
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-19.safetensors",
+      "fixture_sha256": "730d1c20bda2bfa3587b175c47302747e15639b8ae6a3575b01851a3b98821ee",
+      "shape": [
+        1,
+        1,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-20.safetensors",
+      "fixture_sha256": "d3b1ec06a3b99edc4a535677660ba9d8253c5bf272f871bb2fee3b99b0d04501",
+      "shape": [
+        1,
+        1,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 1,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 3.725290298461914e-09
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        }
+      }
+    },
+    {
+      "fixture": "layer-21.safetensors",
+      "fixture_sha256": "7304a9d546ba7e933067adaa34dc380efe58068f1170c33d1ef582372a4f075c",
+      "shape": [
+        1,
+        1,
+        384
+      ],
+      "variants": {
+        "native_fma": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "compensated": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        },
+        "separate": {
+          "output": {
+            "nonidentical": 0,
+            "numel": 384,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "mean": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          },
+          "rstd": {
+            "nonidentical": 0,
+            "numel": 1,
+            "nan_mask_mismatches": 0,
+            "infinity_mismatches": 0,
+            "max_finite_abs": 0.0
+          }
+        }
+      }
+    }
+  ],
+  "special_cases": [
+    {
+      "eps": 1e-12,
+      "metrics": {
+        "output": {
+          "nonidentical": 0,
+          "numel": 6144,
+          "nan_mask_mismatches": 0,
+          "infinity_mismatches": 0,
+          "max_finite_abs": 0.0
+        },
+        "mean": {
+          "nonidentical": 0,
+          "numel": 16,
+          "nan_mask_mismatches": 0,
+          "infinity_mismatches": 0,
+          "max_finite_abs": 0.0
+        },
+        "rstd": {
+          "nonidentical": 0,
+          "numel": 16,
+          "nan_mask_mismatches": 0,
+          "infinity_mismatches": 0,
+          "max_finite_abs": 0.0
+        }
+      }
+    },
+    {
+      "eps": 1e-05,
+      "metrics": {
+        "output": {
+          "nonidentical": 0,
+          "numel": 6144,
+          "nan_mask_mismatches": 0,
+          "infinity_mismatches": 0,
+          "max_finite_abs": 0.0
+        },
+        "mean": {
+          "nonidentical": 0,
+          "numel": 16,
+          "nan_mask_mismatches": 0,
+          "infinity_mismatches": 0,
+          "max_finite_abs": 0.0
+        },
+        "rstd": {
+          "nonidentical": 0,
+          "numel": 16,
+          "nan_mask_mismatches": 0,
+          "infinity_mismatches": 0,
+          "max_finite_abs": 0.0
+        }
+      }
+    },
+    {
+      "eps": 0.125,
+      "metrics": {
+        "output": {
+          "nonidentical": 0,
+          "numel": 6144,
+          "nan_mask_mismatches": 0,
+          "infinity_mismatches": 0,
+          "max_finite_abs": 0.0
+        },
+        "mean": {
+          "nonidentical": 0,
+          "numel": 16,
+          "nan_mask_mismatches": 0,
+          "infinity_mismatches": 0,
+          "max_finite_abs": 0.0
+        },
+        "rstd": {
+          "nonidentical": 0,
+          "numel": 16,
+          "nan_mask_mismatches": 0,
+          "infinity_mismatches": 0,
+          "max_finite_abs": 0.0
+        }
+      }
+    }
+  ],
+  "candidate": "unregistered compensated TwoProduct/TwoSum; not universal correctly rounded FMA"
+}

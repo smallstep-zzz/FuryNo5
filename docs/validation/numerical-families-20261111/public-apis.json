@@ -1,0 +1,48 @@
+{
+  "schema": "tclmachine.public-sdk-api.v1",
+  "operations": [
+    {
+      "name": "cumsum",
+      "available": true,
+      "compiled": false,
+      "npu_verified": false,
+      "signature": "(value: 'Union[Tensor, FetchedTensor, OperatedTensor]', *, axes: 'List[Axis]') -> 'OperatedTensor'",
+      "doc_summary": "Cumulative sum of `value` along the given `axes`."
+    },
+    {
+      "name": "exp",
+      "available": true,
+      "compiled": false,
+      "npu_verified": false,
+      "signature": "(x: 'Union[Tensor, FetchedTensor, OperatedTensor]') -> 'OperatedTensor'",
+      "doc_summary": "Exponential e^x."
+    },
+    {
+      "name": "softplus",
+      "available": false,
+      "compiled": false,
+      "npu_verified": false
+    },
+    {
+      "name": "reinterpret_as_int",
+      "available": true,
+      "compiled": false,
+      "npu_verified": false,
+      "signature": "(x: 'Union[Tensor, FetchedTensor, OperatedTensor]') -> 'OperatedTensor'",
+      "doc_summary": "Reinterpret bits as i32 (no value conversion)."
+    },
+    {
+      "name": "reinterpret_as_float",
+      "available": true,
+      "compiled": false,
+      "npu_verified": false,
+      "signature": "(x: 'Union[Tensor, FetchedTensor, OperatedTensor]') -> 'OperatedTensor'",
+      "doc_summary": "Reinterpret bits as f32 (no value conversion)."
+    }
+  ],
+  "policy": "named public API metadata only; presence is not supported dtype, compilation or NPU proof",
+  "sdk": {
+    "furiosa-torch": "2026.4.0",
+    "furiosa-tcc": "2026.4.0"
+  }
+}

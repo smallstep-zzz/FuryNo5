@@ -87,6 +87,18 @@ BF16 softplus는 허용하지 않는다.
 큰 생성 TCL의 컴파일 계획 비용을 줄이는 작은 단계 분할과 원래 계산 순서의
 보존을 별도로 검증한다. 전체 Whisper는 실행하지 않는다.
 
+분리한 `mul`·`add` Welford CPU 대조군의 BF16 비트 차이는
+5,188,992원소 중719개였지만, 기존 `atol=0.03, rtol=0.02` 실패와
+비유한·0·부호 실패는 없었다. 부분 보상도 허용오차는 만족했으나 비트 차이는
+통계만 보상527개, affine만 보상260개였다. 과거 전체 모델 대조 실패가 있어
+이 결과만으로 단순 경로를 기본 적용하지 않는다.
+
+64-tactic 분할의 첫 단계는482.21초 후 공식 컴파일러의
+`prelower→postlower: memory explosion`으로 거부됐다. EDF와 NPU 실행은
+없었다. 32-tactic 분할은 첫 EDF/공식 로더/manifest 메타정보를
+99.44초에 통과했고 나머지는 병렬 준비 중이다. 이는 LayerNorm 전체의
+NPU 수치 통과가 아니다. 새 수치 증거가 생길 때까지 자동 등록을 보류한다.
+
 ## 재현 및 중단 구분
 
 `tests/hardware/probe_exp_capture.py --out UNIQUE_DIR`는 작은 캡처 그래프의

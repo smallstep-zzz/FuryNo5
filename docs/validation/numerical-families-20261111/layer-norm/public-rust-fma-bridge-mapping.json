@@ -1,0 +1,16 @@
+[
+  {
+    "case": "matching_axis",
+    "status": "failed",
+    "error_type": "EDFExportError",
+    "error": "[1/13]  Compiling from tcl to dfg\nCompilation failed: in fn 'bridge<A=2048>', stmt: \ny: [A]/f32 = visa_call(path=\"/root/fxbx_tclmachine_test/rust-fma-way4-20261111.y781cto5/source/tests/hardware/rust_fma_bridge/dfg/fma_two_dynamic-c1564c38c674.dfg\", inputs=[p0, p1], lowered_inputs=[dram([1] | [A]) @ original=[A], dram([1] | [A]) @ original=[A]], lowered_outputs=[dram([1] | [A]) @ original=[A]])\n",
+    "wall_s": 0.21847444400191307
+  },
+  {
+    "case": "concrete_dram",
+    "status": "failed",
+    "error_type": "EDFExportError",
+    "error": "[1/13]  Compiling from tcl to dfg\nCompilation failed: in fn 'bridge<N=2048>', stmt: \ny: [N]/f32 = visa_call(path=\"/root/fxbx_tclmachine_test/rust-fma-way4-20261111.y781cto5/source/tests/hardware/rust_fma_bridge/dfg/fma_two_dynamic-c1564c38c674.dfg\", inputs=[p0, p1], lowered_inputs=[dram([1] | [2048]) @ original=[], dram([1] | [2048]) @ original=[]], lowered_outputs=[dram([1] | [2048]) @ original=[]])\n",
+    "wall_s": 0.2059948779642582
+  }
+]
