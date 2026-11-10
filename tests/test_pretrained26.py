@@ -9,6 +9,17 @@ from tplmachine.io import InputError
 
 
 class FixedModelTests(unittest.TestCase):
+    def test_optional_library_absence_is_recorded_without_blocking_other_models(self):
+        from importlib.metadata import PackageNotFoundError
+        from tplmachine.research.model_rotation import _library_versions
+        def version(name):
+            if name=='diffusers':raise PackageNotFoundError(name)
+            return 'recorded-version'
+        with patch('importlib.metadata.version',side_effect=version):
+            versions=_library_versions()
+        self.assertIsNone(versions['diffusers'])
+        self.assertEqual(versions['torch'],'recorded-version')
+
     def test_exact_count_order_and_priorities(self):
         self.assertEqual(len(MODELS),26)
         self.assertEqual(len({v[2] for v in MODELS}),26)

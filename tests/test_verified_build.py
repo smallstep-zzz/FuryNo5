@@ -36,9 +36,26 @@ class TraceTests(unittest.TestCase):
 
     def test_constant_exception_cannot_hide_inputful_step(self):
         marker = 'execution_plan::forward::0::k'
-        self.assertEqual(trace_evidence([{'name': marker}], 'forward', {'steps': [{'kernel': 'k', 'inputs': []}]})['constant_steps_without_task'], [marker])
+        entry = {'steps': [{'kernel': 'k', 'inputs': []}]}
         with self.assertRaises(ValueError):
-            trace_evidence([{'name': marker}], 'forward', {'steps': [{'kernel': 'k', 'inputs': ['x']}]})
+            trace_evidence([{'name': marker}], 'forward', entry)
+        kernels = {'k': {'execution_kind': 'static_value_preparation'}}
+        self.assertEqual(trace_evidence([{'name': marker}], 'forward', entry, kernels=kernels)['constant_steps_without_task'], [marker])
+        with self.assertRaises(ValueError):
+            trace_evidence([{'name': marker}], 'forward', {'steps': [{'kernel': 'k', 'inputs': ['x']}]}, kernels=kernels)
+
+    def test_task_from_another_call_cannot_fill_missing_evidence(self):
+        entry = {'steps': [{'kernel': 'k', 'inputs': ['x']}]}
+        marker = 'execution_plan::forward::0::k'
+        events = [{'name': 'qualification_call::0', 'ph': 'X', 'ts': 0, 'dur': 10},
+                  {'name': marker, 'ph': 'X', 'ts': 1, 'dur': 2},
+                  {'name': 'x::Task::' + marker, 'ph': 'X', 'ts': 20, 'dur': 2}]
+        with self.assertRaises(ValueError):trace_evidence(events, 'forward', entry, call_label='qualification_call::0')
+        events[2]['ts'] = 2
+        self.assertEqual(trace_evidence(events, 'forward', entry, call_label='qualification_call::0')['npu_steps'], [marker])
+        events.append(dict(events[0]))
+        with self.assertRaisesRegex(ValueError, 'ambiguous'):
+            trace_evidence(events, 'forward', entry, call_label='qualification_call::0')
 
 
 @unittest.skipIf(torch is None, 'optional torch is unavailable')
@@ -66,7 +83,7 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(receipt['status'], 'failed')
             self.assertEqual(receipt['stage'], 'export')
 
-    def exercise_replay(self, replay):
+    def exercise_replay(self, replay, *, supply_evidence=True):
         from tplmachine.verified_build import build_verified_model
         class Cell(torch.nn.Module):
             def forward(self, x, state):
@@ -79,12 +96,25 @@ class BuildTests(unittest.TestCase):
             def export(model, inputs, candidate, **options):
                 candidate.write_bytes(b'qualified-edf-package')
                 return {'status': 'built_not_runtime_validated'}
-            with patch('tplmachine.execution_plan.export_model', side_effect=export), patch('fxbex.execution_fxb.read_execution_plan', return_value=plan), patch('tplmachine.verified_build._run_worker', side_effect=replay):
+            def worker(spec, timeout):
+                from tplmachine.verified_build import _sha
+                result = replay(spec, timeout)
+                if supply_evidence:
+                    trace = spec.parent / 'qualification-trace.json'; trace.write_text('{"traceEvents":[]}')
+                    result.update(qualification_bindings={'offline_fixture': True}, fixture_readonly_checks=True,
+                                  trace_sha256=_sha(trace),
+                                  calls=[{'fixture_readonly_checks': True, 'cpu_routes': 0} for _ in json.loads(spec.read_text())['calls']])
+                (spec.parent / 'replay.json').write_text(json.dumps(result))
+                return result
+            with patch('tplmachine.execution_plan.export_model', side_effect=export), patch('fxbex.execution_fxb.read_execution_plan', return_value=plan), patch('tplmachine.verified_build._run_worker', side_effect=worker), patch('fxbex.qualification.qualification_bindings', return_value={'offline_fixture': True}):
                 result = build_verified_model(model, (torch.ones(1, 2), torch.zeros(1, 2)), path,
                     validation_inputs=[(torch.full((1, 2), 2.),)], atol=0, rtol=0, repeats=1,
                     state_inputs={1: 's'}, state_updates={'s': 1})
                 self.assertTrue(path.exists())
                 self.assertEqual(result['status'], 'verified')
+                receipt = json.loads(Path(result['qualification']).read_text())
+                self.assertEqual(receipt['schema'], 'tclmachine.qualification-receipt.v1')
+                self.assertEqual(receipt['evidence']['call_count'], 4)
                 return result
 
     def test_reference_tracks_state_and_reset(self):
@@ -101,6 +131,26 @@ class BuildTests(unittest.TestCase):
         from tplmachine.verified_build import VerifiedBuildError
         with self.assertRaises(VerifiedBuildError):
             self.exercise_replay(lambda spec, timeout: (_ for _ in ()).throw(RuntimeError('numerical mismatch')))
+
+    def test_missing_readonly_and_trace_evidence_never_publishes(self):
+        from tplmachine.verified_build import VerifiedBuildError
+        with self.assertRaisesRegex(VerifiedBuildError, 'matching qualification evidence'):
+            self.exercise_replay(lambda spec, timeout: {'status': 'verified'}, supply_evidence=False)
+
+    def test_cpu_reference_input_mutation_is_rejected(self):
+        from tplmachine.verified_build import build_verified_model, VerifiedBuildError
+        class Mutates(torch.nn.Module):
+            def forward(self, x):return x.add_(1)
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / 'bad.fxb'
+            def export(model, inputs, candidate, **options):
+                candidate.write_bytes(b'package')
+                return {}
+            with patch('tplmachine.execution_plan.export_model', side_effect=export), patch('fxbex.execution_fxb.read_execution_plan', return_value={'tensors': {}}):
+                with self.assertRaisesRegex(VerifiedBuildError, 'read-only input/state'):
+                    build_verified_model(Mutates().eval(), (torch.ones(1, 2),), output,
+                                         validation_inputs=[(torch.zeros(1, 2),)], atol=0, rtol=0)
+            self.assertFalse(output.exists())
 
     def test_changed_weights_or_package_after_replay_never_publishes(self):
         from tplmachine.verified_build import VerifiedBuildError
