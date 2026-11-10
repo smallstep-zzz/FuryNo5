@@ -79,3 +79,9 @@ def prepare_model_direct(model, example_inputs, *, artifact_root, device='furios
     from tplmachine.direct_runtime import prepare_model
     return prepare_model(model, tuple(example_inputs), artifact_root=artifact_root, device=device,
                          defer_device=defer_device,spatial_convolutions=spatial_convolutions,cast_all_activations=cast_all_activations)
+
+
+def build_verified_model(*args, **kwargs):
+    """Compile, package and qualify in a compiler-free fresh runtime process."""
+    from tplmachine.verified_build import build_verified_model as build
+    return build(*args, **kwargs)
