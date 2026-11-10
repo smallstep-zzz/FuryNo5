@@ -176,7 +176,7 @@ time, not model inference speed, and the timed-out baseline has no exact latency
 
 The [matched-consumer recheck](validation/shared-families-20261110/cohort-next.json)
 uses the same pinned cached fixtures and consumer source as the preceding report.
-The last step reduces Qwen909→855 and LFM2227→217; DeiT63, MiniLM0 and Whisper0
+The last step reduces Qwen909→855 and LFM2 227→217; DeiT63, MiniLM0 and Whisper0
 metadata gaps remain. None of these counts establish whole-model numerical/NPU
 acceptance. The [next repair ledger](validation/shared-families-20261110/repair-queue-next.json)
 deduplicates remaining reports into43 operator/reason triage groups, not43 proven
