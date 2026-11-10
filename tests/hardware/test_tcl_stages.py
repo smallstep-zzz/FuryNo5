@@ -73,6 +73,19 @@ class TclStages(unittest.TestCase):
         self.assertEqual([stage['source_sha256'] for stage in original['stages']],
                          [stage['source_sha256'] for stage in alternate['stages']])
 
+    def test_refine_one_cut_without_changing_adjacent_stage_sources(self):
+        source=fixture()
+        before=partition_tcl(source,max_tactics=8,required_cuts=(1,3))
+        after=partition_tcl(source,max_tactics=8,required_cuts=(1,2,3))
+        self.assertEqual(validate_partition(source,after)['stages'],4)
+        self.assertEqual(before['stages'][0]['source'],after['stages'][0]['source'])
+        self.assertEqual(before['stages'][-1]['source'],after['stages'][-1]['source'])
+        self.assertEqual(after['stages'][1]['outputs'],['b'])
+        self.assertIn('a',after['stages'][2]['inputs'])
+        for cut in (False,0,4,1.5):
+            with self.subTest(cut=cut),self.assertRaisesRegex(ValueError,'required cuts'):
+                partition_tcl(source,required_cuts=(cut,))
+
     def test_changed_math_or_boundary_dtype_is_rejected_by_validation(self):
         source=fixture();partition=partition_tcl(source,max_tactics=4)
         altered=copy.deepcopy(partition)

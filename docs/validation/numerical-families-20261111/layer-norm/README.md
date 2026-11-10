@@ -13,6 +13,13 @@ existing job, verifies the retained native FXB and EDF hashes, then uses the
 canonical device lease. It does not compile during replay or retry a failed
 preparation. Do not launch a second copy of either live job.
 
+The original 32-tactic preparation ended with seven `No producer` rejections;
+its dependent run correctly skipped NPU. A minimal constant/bit-reinterpret
+probe reproduced the rejection. `probe_layer_norm_frontier_repair.py` inserts
+typed cuts only in those failed stages and authenticates all 65 retained stage
+bindings. The refined 79-stage FXB executed on RNGD but failed numerical
+acceptance. `frontier-repair-receipt.json` records both outcomes and hashes.
+
 Use `python -m tplmachine.research.jobs status RUNTIME_JOB` for a one-time
 snapshot, or `wait RUNTIME_JOB` for the completion event. Read the compact
 `deferred-runtime.json` and `replay-summary.json` under the stage root. A

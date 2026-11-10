@@ -47,13 +47,16 @@ def fixture_cases(directory):
     synthetic.append(('near_constant',x,ones,zeros))
     x=torch.zeros(1,16,384,dtype=torch.bfloat16);x[...,::2]=torch.finfo(torch.bfloat16).max/4
     synthetic.append(('finite_variance_overflow',x,ones,zeros))
-    x=torch.zeros(1,16,384,dtype=torch.bfloat16);x[...,::2]=2**-133
-    synthetic.append(('subnormal_amplified',x,torch.full_like(ones,2.**126),zeros))
+    # Keep even the regrouped gamma*rstd finite while amplifying an input subnormal.
+    x=torch.zeros(1,16,384,dtype=torch.bfloat16);x[...,::2]=2**-128
+    synthetic.append(('subnormal_amplified',x,torch.full_like(ones,2.**118),zeros))
     x=torch.zeros(1,16,384,dtype=torch.bfloat16)
     x[0,0,0]=float('nan');x[0,1,0]=float('inf');x[0,2,0]=-float('inf');x[0,3]=-0.
     synthetic.append(('nonfinite_signed_zero',x,ones,zeros))
     for name,x,w,b in synthetic:
         expected=_native_reference((x,w,b))
+        if name=='subnormal_amplified':
+            assert expected[0].isfinite().all() and expected[0].abs().min()>.03
         yield name,(x,w,b),expected,'in_place_torch_native_layer_norm'
 
 

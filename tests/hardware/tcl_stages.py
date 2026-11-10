@@ -129,12 +129,17 @@ def rename_statement(statement, names):
     return re.sub(r'(=\s*\w+\(\s*)('+_NAME+r')',lambda m:m[1]+names[m[2]],raw,count=1)
 
 
-def partition_tcl(source, *, max_tactics=32, max_inputs=64, max_outputs=32, max_bytes=128 << 20):
-    """Cut between original typed statements, counting added dense copies too."""
+def partition_tcl(source, *, max_tactics=32, max_inputs=64, max_outputs=32,
+                  max_bytes=128 << 20, required_cuts=()):
+    """Cut between typed statements; retain requested original statement boundaries."""
     if any(type(value) is not int or value<1 for value in (max_tactics,max_inputs,max_outputs,max_bytes)) or max_tactics>64:
         raise ValueError('stage bounds require positive integers and at most64 tactics')
     parsed=parse_generated_tcl(source,max_tensor_bytes=max_bytes)
     statements=parsed['statements'];tensors=parsed['tensors'];sizes=parsed['axes']
+    cuts=tuple(required_cuts)
+    if any(type(index) is not int or not 0<index<len(statements) for index in cuts):
+        raise ValueError('required cuts must be interior original statement indices')
+    stops=sorted(set(cuts)|{len(statements)})
     definitions={name:-1 for name in parsed['inputs']}
     definitions.update({statement['name']:i for i,statement in enumerate(statements)})
     last={name:-1 for name in tensors}
@@ -144,7 +149,8 @@ def partition_tcl(source, *, max_tactics=32, max_inputs=64, max_outputs=32, max_
     stages=[];start=0
     while start<len(statements):
         tactics=0;best=None
-        for stop in range(start+1,len(statements)+1):
+        next_required=next(index for index in stops if index>start)
+        for stop in range(start+1,next_required+1):
             tactics+=statements[stop-1]['tactics']
             if tactics>max_tactics:break
             required={dep for statement in statements[start:stop] for dep in statement['deps'] if definitions[dep]<start}

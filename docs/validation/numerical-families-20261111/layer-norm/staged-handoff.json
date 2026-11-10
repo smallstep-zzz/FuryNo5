@@ -3,7 +3,11 @@
   "sdk": "2026.4.0",
   "fusion": 8,
   "mesh": "single",
-  "shape": [1, 16, 384],
+  "shape": [
+    1,
+    16,
+    384
+  ],
   "production_registration": false,
   "cap64": {
     "server": 25,
@@ -29,6 +33,38 @@
     "runner_sha256": "81d5c042850ef0319eda5f7fcb02de8a7804bea9ef5f9a2396d98c8ea25c66d2",
     "completion_dependency": "pidfd; run only after successful preparation and hash checks",
     "npu_execution_at_last_observation": "not_run",
-    "numerical_status_source": "replay-summary.json status, not process exit or deferred-runtime runtime_completed"
+    "numerical_status_source": "replay-summary.json status, not process exit or deferred-runtime runtime_completed",
+    "terminal_status": "preparation_rejected",
+    "prepare_wall_s": 1193.96,
+    "retained_stage_contracts": 65,
+    "unique_retained_edfs": 45,
+    "rejected_stages": [
+      54,
+      56,
+      58,
+      60,
+      62,
+      64,
+      66
+    ],
+    "rejection_phase": "dfg to primitive",
+    "grouped_rejection": "No producer for T37/T38",
+    "runtime_status": "not_run_preparation_not_completed",
+    "npu_execution": "not_run"
+  },
+  "native_fp32": {
+    "server": 25,
+    "shape": [
+      1,
+      16,
+      384
+    ],
+    "status": "rejected_before_npu",
+    "exception": "UnsupportedOpError",
+    "phase": "DFG import native_layer_norm",
+    "detail": "Not importable",
+    "wall_s": 3.64,
+    "cpu_fallback_enabled": false,
+    "npu_execution": "not_run"
   }
 }

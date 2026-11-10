@@ -1,0 +1,432 @@
+{
+  "scope": "LayerNorm and tiny compiler research only; no whole model or production registration.",
+  "original_source_sha256": "498d2288df7d5f598ca1e190ff8b3e2cd5c82edf30226c161d349466dff807a8",
+  "shape": [
+    1,
+    16,
+    384
+  ],
+  "eps": 1e-05,
+  "bf16_tolerance": {
+    "atol": 0.03,
+    "rtol": 0.02
+  },
+  "monolithic": {
+    "status": "infrastructure_interrupted_compiler_verdict_unknown",
+    "path": "/root/fxbx_tclmachine_test/direct-layer-norm-fetch-broadcast-20261111.iwd4gns9",
+    "npu_execution": "not_run"
+  },
+  "cap64": {
+    "path": "/root/fxbx_tclmachine_test/staged-ln-20261111.c5nh1o23/payload/stages",
+    "source_proof": {
+      "original_tactics": 1874,
+      "stages": 33,
+      "boundary_copies": 224,
+      "max_working_set_bytes": 1398336
+    },
+    "job": {
+      "status": "failed",
+      "started": 1794347038.0266716,
+      "returncode": 1,
+      "signal": null,
+      "finished": 1794347854.74209,
+      "wall_s": 816.7154183387756,
+      "job": "/root/fxbx_tclmachine_test/staged-ln-20261111.c5nh1o23/job"
+    },
+    "first_failure": {
+      "index": 0,
+      "source_sha256": "12743f25eaebcad1d076d2c328e3ab958382d3a10f2b3e8dc577c07e64b07ac9",
+      "status": "compile_rejected",
+      "error_type": "EDFExportError",
+      "error": "[1/13]  Compiling from tcl to dfg\nDone in 0.006797835s\n[2/13]  Compiling from dfg to primitive\nDone in 0.00718538s\n[3/13]  Compiling from primitive to kernelized\nDone in 0.004755715s\n[4/13]  Compiling from kernelized to prelower\nDone in 0.002910203s\n[5/13]  Compiling from prelower to postlower\nCompilation failed: memory explosion ([66, 66, 66], [66, 66, 66] -> [66, 66, 66, 66, 66])\n",
+      "wall_s": 482.13887076079845,
+      "npu_execution": "not_run",
+      "registration": false
+    },
+    "native_fxb_created": false,
+    "npu_execution": "not_run"
+  },
+  "cap32": {
+    "path": "/root/fxbx_tclmachine_test/staged-ln32-20261111.ej26qidl/payload/stages",
+    "source_proof": {
+      "status": "source_invariants_passed",
+      "stages": 72,
+      "original_tactics": 1874,
+      "boundary_copies": 377,
+      "max_tactics": 32,
+      "max_inputs": 9,
+      "max_outputs": 10,
+      "max_working_set_bytes": 795712
+    },
+    "first_stage": {
+      "index": 0,
+      "status": "compiled_official_loader_verified",
+      "wall_s": 99.43500735005364,
+      "source_sha256": "457bb4fd871147f3d560cb8f7cd3c1cd8d8f72cae4e3a86fa39aa4dabbee0433",
+      "edf_sha256": "cd01aedc6f93a88c38f989d443c05e264908306842e2bcc897ac89c246f7b649",
+      "source_cache_reused": false,
+      "npu_execution": "not_run",
+      "peak_subprocess_rss_bytes": 608649216,
+      "native_format_version": 2,
+      "input_count": 3,
+      "output_count": 10
+    },
+    "prepared_stage_contracts": 65,
+    "unique_official_loader_successes": 45,
+    "deduplicated_sources": 20,
+    "prepare_result": {
+      "status": "failed",
+      "started": 1794348121.3905199,
+      "returncode": 1,
+      "signal": null,
+      "finished": 1794349315.3481748,
+      "wall_s": 1193.95765542984,
+      "job": "/root/fxbx_tclmachine_test/staged-ln32-20261111.ej26qidl/job"
+    },
+    "runtime_worker_result": {
+      "status": "completed",
+      "started": 1794348894.0211308,
+      "returncode": 0,
+      "signal": null,
+      "finished": 1794349315.3850484,
+      "wall_s": 421.3639178276062,
+      "job": "/root/fxbx_tclmachine_test/staged-ln32-20261111.ej26qidl/runtime-job"
+    },
+    "runtime_gate": {
+      "status": "not_run_preparation_not_completed",
+      "prepare_result": {
+        "status": "failed",
+        "started": 1794348121.3905199,
+        "returncode": 1,
+        "signal": null,
+        "finished": 1794349315.3481748,
+        "wall_s": 1193.95765542984,
+        "job": "/root/fxbx_tclmachine_test/staged-ln32-20261111.ej26qidl/job"
+      },
+      "first_stage_rejection": {
+        "index": 54,
+        "source_sha256": "67e9e33cbe6d015561c70d31cfd39d7c86208b1297cae46f2e05ea4441fd3c6b",
+        "status": "compile_rejected",
+        "error_type": "EDFExportError",
+        "error": "[1/13] 🔍   Compiling from tcl to dfg\nDone in 0.003687493s\n[2/13] 🔍   Compiling from dfg to primitive\nCompilation failed: No producer for T37\n",
+        "wall_s": 0.2336629508063197,
+        "npu_execution": "not_run",
+        "registration": false
+      },
+      "npu_execution": "not_run",
+      "registration": false
+    },
+    "stage_rejections": [
+      {
+        "index": 54,
+        "source_sha256": "67e9e33cbe6d015561c70d31cfd39d7c86208b1297cae46f2e05ea4441fd3c6b",
+        "status": "compile_rejected",
+        "error_type": "EDFExportError",
+        "error": "[1/13] 🔍   Compiling from tcl to dfg\nDone in 0.003687493s\n[2/13] 🔍   Compiling from dfg to primitive\nCompilation failed: No producer for T37\n",
+        "wall_s": 0.2336629508063197,
+        "npu_execution": "not_run",
+        "registration": false
+      },
+      {
+        "index": 56,
+        "source_sha256": "6b592ffa32f8636ea4d13cbd1fc13507639d019d804e65a0507755808760ca6e",
+        "status": "compile_rejected",
+        "error_type": "EDFExportError",
+        "error": "[1/13] 🔍   Compiling from tcl to dfg\nDone in 0.003603645s\n[2/13] 🔍   Compiling from dfg to primitive\nCompilation failed: No producer for T38\n",
+        "wall_s": 0.22976208804175258,
+        "npu_execution": "not_run",
+        "registration": false
+      },
+      {
+        "index": 58,
+        "source_sha256": "aab7d8e1b1131b1028bcf6d8907884a5b2ecd4d5ff6708ab4c2cc6b37dde5480",
+        "status": "compile_rejected",
+        "error_type": "EDFExportError",
+        "error": "[1/13] 🔍   Compiling from tcl to dfg\nDone in 0.003736374s\n[2/13] 🔍   Compiling from dfg to primitive\nCompilation failed: No producer for T38\n",
+        "wall_s": 0.23049240512773395,
+        "npu_execution": "not_run",
+        "registration": false
+      },
+      {
+        "index": 60,
+        "source_sha256": "14975cd6d2c5c09532bee23f70de4fd0b2245830f428a6e199a15a417d620ed0",
+        "status": "compile_rejected",
+        "error_type": "EDFExportError",
+        "error": "[1/13] 🔍   Compiling from tcl to dfg\nDone in 0.003493426s\n[2/13] 🔍   Compiling from dfg to primitive\nCompilation failed: No producer for T37\n",
+        "wall_s": 0.24948403285816312,
+        "npu_execution": "not_run",
+        "registration": false
+      },
+      {
+        "index": 62,
+        "source_sha256": "b95ba1b3ce6b2a02901d2f1d9b303d4acd8bee7c874dbb3becd56ce64364eb5f",
+        "status": "compile_rejected",
+        "error_type": "EDFExportError",
+        "error": "[1/13] 🔍   Compiling from tcl to dfg\nDone in 0.004828911s\n[2/13] 🔍   Compiling from dfg to primitive\nCompilation failed: No producer for T37\n",
+        "wall_s": 0.2373723080381751,
+        "npu_execution": "not_run",
+        "registration": false
+      },
+      {
+        "index": 64,
+        "source_sha256": "d432ab3d6b2ea6da345b427e8e267d73f39046264c2c9b03cc16c2f8cf5327b9",
+        "status": "compile_rejected",
+        "error_type": "EDFExportError",
+        "error": "[1/13] 🔍   Compiling from tcl to dfg\nDone in 0.004894132s\n[2/13] 🔍   Compiling from dfg to primitive\nCompilation failed: No producer for T37\n",
+        "wall_s": 0.2973796632140875,
+        "npu_execution": "not_run",
+        "registration": false
+      },
+      {
+        "index": 66,
+        "source_sha256": "586f8a22cef0d26c9070eb5658d36c612d578101267010f82b746e0ff278969d",
+        "status": "compile_rejected",
+        "error_type": "EDFExportError",
+        "error": "[1/13] 🔍   Compiling from tcl to dfg\nDone in 0.003847606s\n[2/13] 🔍   Compiling from dfg to primitive\nCompilation failed: No producer for T37\n",
+        "wall_s": 0.2301712753251195,
+        "npu_execution": "not_run",
+        "registration": false
+      }
+    ],
+    "native_full_fxb_created": false,
+    "npu_execution": "not_run"
+  },
+  "cpu_controls": {
+    "layer-norm-unfused-declared-20261111": {
+      "scope": "existing cached per-layer native oracles; no whole model or NPU",
+      "method": "unfused Welford, not two-pass",
+      "torch_version": "2.10.0+cpu",
+      "cpu_capability": "AVX512",
+      "fixture_count": 22,
+      "declared_bf16_tolerance": {
+        "atol": 0.03,
+        "rtol": 0.02,
+        "equal_nan": true
+      },
+      "aggregate": {
+        "declared_tolerance_mismatches": 0,
+        "nonfinite_class_mismatches": 0,
+        "zero_membership_mismatches": 0,
+        "signed_zero_mismatches": 0,
+        "output_bit_nonidentical": 719,
+        "mean_bit_nonidentical": 1986,
+        "rstd_bit_nonidentical": 1597,
+        "output_numel": 5188992
+      },
+      "registration": false
+    },
+    "layer-norm-partial-compensation-20261111": {
+      "scope": "existing cached per-layer native oracles; no whole model or NPU",
+      "fixture_count": 22,
+      "torch_version": "2.10.0+cpu",
+      "cpu_capability": "AVX512",
+      "declared_bf16_tolerance": {
+        "atol": 0.03,
+        "rtol": 0.02,
+        "equal_nan": true
+      },
+      "compensation_calls_per_fixture": {
+        "stats_only": [
+          68
+        ],
+        "affine_only": [
+          2
+        ]
+      },
+      "aggregate": {
+        "stats_only": {
+          "output_bit_nonidentical": 527,
+          "mean_bit_nonidentical": 0,
+          "rstd_bit_nonidentical": 0,
+          "declared_tolerance_mismatches": 0,
+          "nonfinite_class_mismatches": 0,
+          "zero_membership_mismatches": 0,
+          "signed_zero_mismatches": 0
+        },
+        "affine_only": {
+          "output_bit_nonidentical": 260,
+          "mean_bit_nonidentical": 1986,
+          "rstd_bit_nonidentical": 1597,
+          "declared_tolerance_mismatches": 0,
+          "nonfinite_class_mismatches": 0,
+          "zero_membership_mismatches": 0,
+          "signed_zero_mismatches": 0
+        }
+      },
+      "registration": false
+    }
+  },
+  "official_native_fp32": {
+    "path": "/root/fxbx_tclmachine_test/native-fp32-ln-20261111.fRjUKa7C",
+    "result": {
+      "status": "completed",
+      "started": 1794353406.9613814,
+      "returncode": 0,
+      "signal": null,
+      "finished": 1794353410.6039722,
+      "wall_s": 3.6425909996032715,
+      "job": "/root/fxbx_tclmachine_test/native-fp32-ln-20261111.fRjUKa7C/job"
+    },
+    "status": "compile_rejected",
+    "error": "UnsupportedOpError: native_layer_norm not importable in the DFG importer",
+    "shape": [
+      1,
+      16,
+      384
+    ],
+    "project_normalization_used": false,
+    "npu_execution": "not_run"
+  },
+  "static_reinterpret_isolation": {
+    "path": "/root/fxbx_tclmachine_test/ln-static-reinterpret-20261111.OAlG5JdK",
+    "same_stage": "dfg→primitive missing producer T2",
+    "separate_typed_frontier": "both stages compile and pass official loader",
+    "npu_execution": "not_run"
+  },
+  "refined": {
+    "path": "/root/fxbx_tclmachine_test/ln-frontier-repair-20261111-01",
+    "source_proof": {
+      "stages": 79,
+      "preserved_stages": 65,
+      "replacement_stages": 14,
+      "original_tactics": 1874,
+      "boundary_copies": 377,
+      "max_working_set_bytes": 795712
+    },
+    "status": "executed_npu_numerical_rejected",
+    "prepare": {
+      "status": "prepared_native_fxb_cpu_only",
+      "stages": 79,
+      "native_format_version": 2,
+      "unchanged_stages_reused": 65,
+      "rejected_stages_refined": 7,
+      "new_compiles": 10,
+      "fxb_sha256": "726a78ecadaf19a61d129cc64c57ba7af96663587e7b58fd937fa04e8d70b98b",
+      "compiler_timeout": "none",
+      "npu_execution": "not_run",
+      "registration": false
+    },
+    "runtime": {
+      "status": "runtime_completed",
+      "returncode": 0,
+      "verified_edfs": 55,
+      "fxb_sha256": "726a78ecadaf19a61d129cc64c57ba7af96663587e7b58fd937fa04e8d70b98b",
+      "lease_adopted": true,
+      "registration": false,
+      "runtime_summary": "/root/fxbx_tclmachine_test/ln-frontier-repair-20261111-01/stages/replay-summary.json"
+    },
+    "numerical_totals": {
+      "output": {
+        "mismatches": 262338,
+        "numel": 331776,
+        "nonfinite_class_mismatches": 0,
+        "zero_membership_mismatches": 12288,
+        "signed_zero_mismatches": 0,
+        "declared_tolerance_mismatches": 25380
+      },
+      "mean": {
+        "mismatches": 32,
+        "numel": 864,
+        "nonfinite_class_mismatches": 0,
+        "zero_membership_mismatches": 32,
+        "signed_zero_mismatches": 0
+      },
+      "rstd": {
+        "mismatches": 768,
+        "numel": 864,
+        "nonfinite_class_mismatches": 0,
+        "zero_membership_mismatches": 0,
+        "signed_zero_mismatches": 0
+      }
+    },
+    "per_family": {
+      "cached_22": {
+        "calls": 44,
+        "tolerance_misses": 804,
+        "output_mismatches": 229098,
+        "output_max_abs": 3.0,
+        "mean_mismatches": 0,
+        "rstd_mismatches": 704,
+        "rstd_max_abs": 0.16033935546875
+      },
+      "random": {
+        "calls": 2,
+        "tolerance_misses": 0,
+        "output_mismatches": 8664,
+        "output_max_abs": 0.046875,
+        "mean_mismatches": 0,
+        "rstd_mismatches": 32,
+        "rstd_max_abs": 0.011886000633239746
+      },
+      "near_constant": {
+        "calls": 2,
+        "tolerance_misses": 12288,
+        "output_mismatches": 12288,
+        "output_max_abs": 0.26171875,
+        "mean_mismatches": 0,
+        "rstd_mismatches": 32,
+        "rstd_max_abs": 66.77748107910156
+      },
+      "finite_variance_overflow": {
+        "calls": 2,
+        "tolerance_misses": 0,
+        "output_mismatches": 0,
+        "output_max_abs": 0.0,
+        "mean_mismatches": 0,
+        "rstd_mismatches": 0,
+        "rstd_max_abs": 0.0
+      },
+      "subnormal_amplified": {
+        "calls": 2,
+        "tolerance_misses": 12288,
+        "output_mismatches": 12288,
+        "output_max_abs": 0.154296875,
+        "mean_mismatches": 32,
+        "rstd_mismatches": 0,
+        "rstd_max_abs": 0.0
+      },
+      "nonfinite_signed_zero": {
+        "calls": 2,
+        "tolerance_misses": 0,
+        "output_mismatches": 0,
+        "output_max_abs": 0.0,
+        "mean_mismatches": 0,
+        "rstd_mismatches": 0,
+        "rstd_max_abs": 0.0
+      }
+    },
+    "trace": [
+      {
+        "tasks": 4266,
+        "cpu_routes": 0,
+        "sha256": "7e1053abcd2a6fbf793a7fdb5c6810a4ea7d78f7613c2937ba3cd35aa9fd74c5",
+        "coverage": {
+          "expected_compute_graphs": 79,
+          "npu_confirmed_graphs": 79,
+          "unknown_graphs": 0,
+          "static_preparation_steps": [],
+          "npu_compute_status": "confirmed",
+          "numerical_acceptance": "separate_gate",
+          "cpu_fallback": "not_established_by_compute_coverage"
+        }
+      },
+      {
+        "tasks": 4266,
+        "cpu_routes": 0,
+        "sha256": "bf4bac6002ca20bdca11bf7d3313bd2da64f7d29c5792a3fb5b3558f4b50c54d",
+        "coverage": {
+          "expected_compute_graphs": 79,
+          "npu_confirmed_graphs": 79,
+          "unknown_graphs": 0,
+          "static_preparation_steps": [],
+          "npu_compute_status": "confirmed",
+          "numerical_acceptance": "separate_gate",
+          "cpu_fallback": "not_established_by_compute_coverage"
+        }
+      }
+    ],
+    "npu_execution": "confirmed",
+    "cpu_fallback_enabled": false,
+    "registration": false
+  }
+}
