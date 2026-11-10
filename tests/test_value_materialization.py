@@ -36,6 +36,14 @@ class ValueMaterialization(unittest.TestCase):
     if hasattr(n,'meta') and not n.meta['val'].is_contiguous():
      self.assertNotIn('tclmachine_layout_boundary',n.meta)
    torch.testing.assert_close(ep.module()(*args),fn(*args),rtol=0,atol=0)
+ def test_inherited_pointwise_layout_is_recomputed(self):
+  fn=lambda x,b:(x.transpose(1,2)+b)+b
+  args=(torch.randn(2,8,4),torch.randn(8))
+  ep=self.capture(fn,args)
+  self.assertEqual(len(self.boundaries(ep)),1)
+  for node in ep.graph.nodes:
+   if str(node.target)=='aten.add.Tensor':self.assertTrue(node.meta['val'].is_contiguous())
+  torch.testing.assert_close(ep.module()(*args),fn(*args),rtol=0,atol=0)
  def test_shared_escape_blocks_boundary_and_value_fanout_reuses_one(self):
   def escape(x,w):
    view=x.t();return view,view@w
@@ -51,6 +59,6 @@ class ValueMaterialization(unittest.TestCase):
   ep=self.capture(lambda x,w:x@w,(torch.randn(8,4).t(),torch.randn(8,6)))
   self.assertEqual(len(self.boundaries(ep)),0)
   ep=self.capture(lambda x,w:(x.t()*2)@w,(torch.randn(8,4),torch.randn(8,6)))
-  self.assertEqual(len(self.boundaries(ep)),0)
+  self.assertEqual(len(self.boundaries(ep)),1)
   ep=self.capture(lambda x,w:x[:,::2]@w,(torch.randn(4,16),torch.randn(8,6)))
   self.assertEqual(len(self.boundaries(ep)),0)

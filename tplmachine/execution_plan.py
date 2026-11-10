@@ -257,7 +257,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         value=static_values[node.name]
         # Exact small static index narrowing is a compilation specialization,
         # never a runtime int64->int32 cast or a floating-point conversion.
-        index_only=all(str(u.target) in ('aten.embedding.default','aten.index_select.default') for u in users)
+        index_only=all(str(u.target) in ('aten.embedding.default','aten.index_select.default','aten.index.Tensor') for u in users)
         if index_only and value.dtype==torch.int64 and value.numel() and value.min().item()>=-(2**31) and value.max().item()<2**31:
             value=value.to(torch.int32)
         try:attrs=canonical_constant(value)
@@ -407,7 +407,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
             elif target in ('aten.add.Tensor','aten.relu.default'):
                 if node.kwargs and node.kwargs!={'alpha':1}:raise ValueError('non-default pointwise attributes')
                 kind='add' if target=='aten.add.Tensor' else 'relu'
-            elif target in ('aten.embedding.default','aten.index_select.default'):
+            elif target in ('aten.embedding.default','aten.index_select.default','aten.index.Tensor'):
                 if target=='aten.embedding.default':
                     defaults={'padding_idx':-1,'scale_grad_by_freq':False,'sparse':False}
                     keys=list(defaults);positional=dict(zip(keys,node.args[2:]))
@@ -416,10 +416,15 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                     if type(padding) is not int or not -vocab<=padding<vocab or any(type(attrs[k]) is not bool for k in keys[1:]):raise ValueError('invalid embedding inference attributes')
                     # Padding/frequency/sparsity change backward only. The frozen
                     # inference contract and external index range remain mandatory.
+                elif target=='aten.index.Tensor':
+                    if (node.kwargs or len(node.args)!=2 or not isinstance(node.args[1],(tuple,list))
+                            or len(node.args[1])!=1 or node.args[1][0] not in prepared):
+                        raise ValueError('advanced lookup requires one proved static nonnegative index')
                 elif node.kwargs or len(node.args)!=3 or node.args[1]!=0:raise ValueError('lookup requires index_select axis0')
                 kind='embedding'
             else:raise ValueError('no public EDF region rule')
             operands=([node.args[0],node.args[2]] if target=='aten.index_select.default' else list(node.args[:2])) if kind=='embedding' else [v for v in node.args if v is not None]
+            if target=='aten.index.Tensor':operands=[node.args[0],node.args[1][0]]
             if not operands or any(not isinstance(v,torch.fx.Node) for v in operands):raise ValueError('only tensor operands are supported')
             specs=[_tensor(v.meta['val'],v.name) for v in operands];result=_tensor(last.meta['val'],last.name)
             if kind=='embedding':

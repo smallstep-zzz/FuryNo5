@@ -100,6 +100,8 @@ def collect_static_values(ep, binding, *, with_provenance=False):
         'view': ('default',), 'reshape': ('default',), 'permute': ('default',),
         'transpose': ('int',), 't': ('default',), 'clone': ('default',),
         'contiguous': ('default',), 'detach': ('default',),
+        'alias': ('default',), 'repeat': ('default',),
+        'sub': ('Tensor', 'Scalar'), 'diff': ('default',), 'cumsum': ('default',),
         'gather': ('default',), 'index_select': ('default',), 'index': ('Tensor',),
         '_to_copy': ('default',), 'to': ('dtype',),
         'ge': ('Scalar', 'Tensor'), 'gt': ('Scalar', 'Tensor'),
@@ -155,6 +157,10 @@ def collect_static_values(ep, binding, *, with_provenance=False):
             else:
                 real_args = tuple(resolve(x) for x in arguments)
             kwargs = {key: resolve(value) for key, value in node.kwargs.items()}
+            if str(node.target) in ('aten.sub.Tensor','aten.sub.Scalar','aten.diff.default','aten.cumsum.default'):
+                if any(isinstance(x,torch.Tensor) and x.dtype not in
+                       (torch.bool,torch.int32,torch.int64) for x in real_args):
+                    continue
             if kwargs.get('pin_memory') not in (None, False):
                 continue
             # Prove the actual operation's shape before any real allocation.

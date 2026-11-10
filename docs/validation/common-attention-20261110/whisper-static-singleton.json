@@ -1,0 +1,41 @@
+[
+  {
+    "case": "static_mask",
+    "status": "passed",
+    "phase": "complete",
+    "tolerance": {
+      "atol": 0,
+      "rtol": 0
+    },
+    "evidence_root": "/root/fxbx_tclmachine_test/whisper-static-singleton-evidence",
+    "compile_and_package_s": 4.043876905925572,
+    "load_s": 0.062436135951429605,
+    "repeats": 5,
+    "coverage": {
+      "expected_compute_graphs": 1,
+      "npu_confirmed_graphs": 1,
+      "unknown_graphs": 0,
+      "static_preparation_steps": [
+        {
+          "step": "execution_plan::forward::0::7afc558c31ce633c5ac531b6",
+          "call_observed": true,
+          "compute_task_observed": true,
+          "scope": "prepared constant; not an NPU compute proof"
+        }
+      ],
+      "npu_compute_status": "confirmed",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage"
+    },
+    "cpu_routes": 0,
+    "max_abs_error": 0.0,
+    "profiled_call_s": [
+      0.0009205369278788567,
+      0.000698417890816927,
+      0.0006724684499204159,
+      0.0006677783094346523,
+      0.0006761578842997551
+    ],
+    "wall_s": 4.113590970169753
+  }
+]

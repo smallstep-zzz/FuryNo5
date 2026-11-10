@@ -139,7 +139,7 @@ def materialize_value_inputs(exported):
             result=user.meta.get('val')
             return (user.op=='call_function' and str(user.target) in value_ops
                     and not getattr(getattr(user.target,'_schema',None),'is_mutable',True)
-                    and isinstance(result,torch.Tensor) and result.is_contiguous())
+                    and isinstance(result,torch.Tensor))
         if not all(eligible(user) for user in users):continue
         # FakeTensor metadata only; no real activation allocation/evaluation.
         from torch._subclasses.fake_tensor import FakeTensor
@@ -167,6 +167,12 @@ def materialize_value_inputs(exported):
             exported.graph.erase_node(packed)
             continue
         changed=True
+        # Value-only consumers can preserve a noncanonical layout in eager
+        # metadata. Recompute downstream metadata after inserting the explicit
+        # boundary instead of treating that inherited layout as another gap.
+        from torch.fx.passes.fake_tensor_prop import FakeTensorProp
+        placeholders=[n.meta['val'] for n in exported.graph.nodes if n.op=='placeholder']
+        FakeTensorProp(exported.graph_module, mode=value.fake_mode).propagate_dont_convert_inputs(*placeholders)
     if changed:
         exported.graph.lint();exported.graph_module.recompile();exported.validate()
     return exported

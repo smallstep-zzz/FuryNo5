@@ -1,0 +1,86 @@
+[
+  {
+    "case": "layout",
+    "status": "passed",
+    "phase": "complete",
+    "tolerance": {
+      "atol": 0,
+      "rtol": 0
+    },
+    "evidence_root": "/root/fxbx_tclmachine_test/whisper-shared-features",
+    "compile_and_package_s": 13.109379688743502,
+    "load_s": 0.07134233461692929,
+    "repeats": 5,
+    "coverage": {
+      "expected_compute_graphs": 3,
+      "npu_confirmed_graphs": 3,
+      "unknown_graphs": 0,
+      "static_preparation_steps": [],
+      "npu_compute_status": "confirmed",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage"
+    },
+    "cpu_routes": 0,
+    "max_abs_error": 0.0,
+    "profiled_call_s": [
+      0.001211042981594801,
+      0.0009329039603471756,
+      0.0009011351503431797,
+      0.0008880649693310261,
+      0.0008965339511632919
+    ],
+    "wall_s": 13.190753305796534
+  },
+  {
+    "case": "lookup",
+    "status": "passed",
+    "phase": "complete",
+    "tolerance": {
+      "atol": 0,
+      "rtol": 0
+    },
+    "evidence_root": "/root/fxbx_tclmachine_test/whisper-shared-features",
+    "compile_and_package_s": 5.412659048102796,
+    "load_s": 0.0056650880724191666,
+    "repeats": 5,
+    "coverage": {
+      "expected_compute_graphs": 2,
+      "npu_confirmed_graphs": 2,
+      "unknown_graphs": 0,
+      "static_preparation_steps": [
+        {
+          "step": "execution_plan::forward::0::e5b647433c2548b6726b0988",
+          "call_observed": true,
+          "compute_task_observed": true,
+          "scope": "prepared constant; not an NPU compute proof"
+        }
+      ],
+      "npu_compute_status": "confirmed",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage"
+    },
+    "cpu_routes": 0,
+    "max_abs_error": 0.0,
+    "profiled_call_s": [
+      0.0012194430455565453,
+      0.000977944117039442,
+      0.000888465903699398,
+      0.0008857445791363716,
+      0.0008559250272810459
+    ],
+    "wall_s": 5.427896094042808
+  },
+  {
+    "case": "static_mask",
+    "status": "failed",
+    "phase": "compile",
+    "tolerance": {
+      "atol": 0,
+      "rtol": 0
+    },
+    "evidence_root": "/root/fxbx_tclmachine_test/whisper-shared-features",
+    "error_type": "EDFExportError",
+    "error": "10 unresolved nodes; first={'node': 'repeat', 'op': 'aten.repeat.default', 'reason': 'no public EDF region rule', 'category': 'rule_or_contract_gap', 'detail': 'no public EDF region rule', 'module_stack': \"{'L__self__': ('', '__main__.StaticMask')}\", 'source': 'File \"/root/fxbx_tclmachine_test/probe_static_layout_lookup.py\", line 16, in forward\\n    ids=torch.arange(4).unsqueeze(0).repeat(1,1)'}; details=/root/fxbx_tclmachine_test/whisper-shared-features/static_mask/model.fxb.plan/preflight.json",
+    "wall_s": 0.05623554904013872
+  }
+]

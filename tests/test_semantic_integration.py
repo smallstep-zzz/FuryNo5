@@ -53,3 +53,12 @@ class SemanticIntegration(unittest.TestCase):
   from tplmachine.edf_export import EDFExportError
   with tempfile.TemporaryDirectory() as d,patch.object(ExecutionFXB,'supports_frozen_buffer_guards',True,create=True),patch.object(ExecutionFXB,'supports_zero_input_kernels',True,create=True):
    with self.assertRaisesRegex(EDFExportError,'prepared embedding indices outside'):self.export(Bad(),(torch.ones(1,8,dtype=torch.int32),),Path(d)/'bad.fxb')
+ def test_static_advanced_lookup_does_not_silently_wrap_negative_ids(self):
+  class Lookup(torch.nn.Module):
+   def __init__(self):
+    super().__init__();self.weight=torch.nn.Parameter(torch.ones(4,8,dtype=torch.bfloat16),requires_grad=False)
+   def forward(self,x):return self.weight[torch.arange(1)-1]+x
+  from tplmachine.edf_export import EDFExportError
+  with tempfile.TemporaryDirectory() as d:
+   with self.assertRaisesRegex(EDFExportError,'prepared embedding indices outside'):
+    self.export(Lookup(),(torch.ones(1,8,dtype=torch.bfloat16),),Path(d)/'bad.fxb')
