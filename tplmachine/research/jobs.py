@@ -4,6 +4,42 @@ from pathlib import Path
 from ..io import write_json,read_json,InputError
 
 
+def _process_identity(pid):
+ text=Path('/proc/'+str(pid)+'/stat').read_text()
+ fields=text.rsplit(') ',1)[1].split()
+ return fields[19],fields[0]
+
+
+def _boot_id():
+ try:return Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+ except OSError:return None
+
+
+def status(root):
+ """A stale receipt after a host/process restart is never a compiler verdict."""
+ root=Path(root)
+ if (root/'result.json').exists():return read_json(root/'result.json')
+ if not (root/'running.json').exists():return {'status':'starting','job':str(root)}
+ meta=read_json(root/'running.json')
+ reason=None
+ if meta['host']!=os.uname().nodename:
+  return dict(meta,status='unknown',reason='receipt belongs to another host',job=str(root))
+ if meta.get('boot_id') and meta['boot_id']!=_boot_id():reason='host restarted'
+ else:
+  try:
+   started,state=_process_identity(meta['supervisor_pid'])
+   if started!=meta['proc_start']:reason='supervisor PID reused'
+   elif state=='Z':reason='supervisor exited without a completion receipt'
+  except (FileNotFoundError,ProcessLookupError):reason='supervisor vanished without a completion receipt'
+  except OSError as error:
+   return dict(meta,status='unknown',reason=str(error)[:200],job=str(root))
+ if reason:
+  if (root/'result.json').exists():return read_json(root/'result.json')
+  return dict(meta,status='infrastructure_interrupted',reason=reason,job=str(root),
+              compiler_verdict='unknown',resume_request=str(root/'request.json'))
+ return dict(meta,status='running',job=str(root))
+
+
 def pidfd_open(pid):
  if hasattr(os,'pidfd_open'):return os.pidfd_open(pid)
  import ctypes
@@ -49,7 +85,7 @@ def worker(root):
  try:
   with (root/'worker.log').open('ab',buffering=0) as log:
    child=subprocess.Popen(request['command'],cwd=request['cwd'],stdout=log,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,start_new_session=True)
-   write_json(root/'running.json',{'supervisor_pid':os.getpid(),'child_pid':child.pid,'started':started,'host':os.uname().nodename,'proc_start':Path('/proc/self/stat').read_text().split()[21]})
+   write_json(root/'running.json',{'supervisor_pid':os.getpid(),'child_pid':child.pid,'started':started,'host':os.uname().nodename,'proc_start':_process_identity(os.getpid())[0],'boot_id':_boot_id()})
    ready=os.environ.pop('TPL_READY_FD',None)
    if ready is not None:
     try:os.write(int(ready),b'ready\n')
@@ -82,14 +118,20 @@ def wait(root):
    while not (root/'running.json').exists() and not (root/'result.json').exists():os.read(fd,4096)
   finally:os.close(fd)
  if (root/'result.json').exists():return read_json(root/'result.json')
+ snapshot=status(root)
+ if snapshot['status']!='running':return snapshot
  meta=read_json(root/'running.json');pid=meta['supervisor_pid']
  try:fd=pidfd_open(pid)
  except ProcessLookupError:
-  if (root/'result.json').exists():return read_json(root/'result.json')
-  raise InputError('supervisor vanished without completion receipt; inspect crash and resume checkpoint')
- try:select.select([fd],[],[])
+  return status(root)
+ try:
+  # Recheck after opening pidfd so a reused PID cannot make us wait for an
+  # unrelated process that appeared between the first check and pidfd_open.
+  snapshot=status(root)
+  if snapshot['status']!='running':return snapshot
+  select.select([fd],[],[])
  finally:os.close(fd)
- return read_json(root/'result.json')
+ return status(root)
 
 
 def main():
@@ -98,10 +140,11 @@ def main():
  elif a.action=='worker':return worker(root)
  elif a.action=='wait':result=wait(root)
  elif a.action=='stop':
+  if status(root)['status']!='running':raise InputError('supervisor is not verified running; refusing to signal')
   meta=read_json(root/'running.json');pid=meta['supervisor_pid']
-  if meta['host']!=os.uname().nodename or Path('/proc/'+str(pid)+'/stat').read_text().split()[21]!=meta['proc_start']:raise InputError('supervisor identity changed; refusing to signal')
+  if meta['host']!=os.uname().nodename or _process_identity(pid)[0]!=meta['proc_start']:raise InputError('supervisor identity changed; refusing to signal')
   (root/'stop.requested').touch();os.kill(pid,signal.SIGTERM);result={'stop_requested':True}
- else:result=read_json(root/'result.json') if (root/'result.json').exists() else read_json(root/'running.json')
+ else:result=status(root)
  print(json.dumps(result),flush=True);return 0
 
 if __name__=='__main__':raise SystemExit(main())
