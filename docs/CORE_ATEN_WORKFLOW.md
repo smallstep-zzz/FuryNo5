@@ -10,6 +10,16 @@ PyTorch의 [Core ATen IR 설명](https://docs.pytorch.org/docs/stable/user_guide
 
 ## 현재 기록
 
+2026-11-10 후속 [공통 attention 검증](COMMON_ATTENTION_20261110.md)에서 MiniLM
+인코더 BF16 `[1,16]`의 native FXB가 실제 NPU·새 프로세스8회·수치 기준을
+통과했다. 아래 Core 오버로드 표는 앞선 signature별 기준선이며, 이 모델
+성공을 근거로 모든 shape/dtype 또는 정적 준비 노드를 NPU compute로 승격하지 않는다.
+최신 [7모델 CPU 사전검사와 중복 제거 큐](validation/common-attention-20261110/cohort.json)는
+105.34초에 완료됐다. MiniLM gap30→0, LFM2267→254, Whisper74→48,
+Qwen3.5-0.8B7907→7888이다. 61개 연산/이유 triage 그룹이 남았으며
+독립적인 근본 원인61개로 확정한 것은 아니다. LFM2의 causal mask/short-conv,
+Whisper의 layout·전처리, Qwen의 recurrent select/scatter 영역은 아직 전체 NPU 검증 전이다.
+
 [전체 192개 상태표](validation/core-aten-20261110/CORE_ATEN_SUPPORT.md), [기계식 결과](validation/core-aten-20261110/coverage.json), [고정 기준 목록](validation/core-aten-20261110/baseline.json).
 
 | Core 상태 | 오버로드 수 | 의미 |

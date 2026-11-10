@@ -1,0 +1,29 @@
+"""Unrelated model-admission changes must not invalidate expensive kernels."""
+import tempfile,unittest
+from pathlib import Path
+from unittest.mock import patch
+from tplmachine.execution_plan import _compiler_source_identity
+
+class SourceDependencies(unittest.TestCase):
+ def tree(self,root):
+  for name in ('edf_export.py','tcl_compiler.py','pointwise_rules.py','tcl_layout.py','graph_capture.py','tcl_edf.py','aten.py','aten_kernels.py','research/tcl_linear.py','attention_mask.py'):
+   p=root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(name)
+ def test_unrelated_kernel_and_export_metadata_do_not_rebuild_linear(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);self.tree(root);linear=_compiler_source_identity('batch_linear',root)
+   pointwise=_compiler_source_identity('pointwise',root)
+   (root/'attention_mask.py').write_text('updated predicate recipe')
+   (root/'execution_plan.py').write_text('new admission metadata only')
+   self.assertEqual(linear,_compiler_source_identity('batch_linear',root))
+   self.assertEqual(pointwise,_compiler_source_identity('pointwise',root))
+   (root/'pointwise_rules.py').write_text('different elementwise code')
+   self.assertEqual(linear,_compiler_source_identity('batch_linear',root))
+   self.assertNotEqual(pointwise,_compiler_source_identity('pointwise',root))
+ def test_actual_compiler_helpers_and_dispatch_entrypoint_invalidate(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);self.tree(root);before=_compiler_source_identity('pointwise',root)
+   (root/'tcl_compiler.py').write_text('different compiler flags')
+   self.assertNotEqual(before,_compiler_source_identity('pointwise',root))
+   before=_compiler_source_identity('pointwise',root)
+   with patch.dict('tplmachine.execution_plan._SEMANTIC_COMPILERS',{'pointwise':('pointwise_rules','new_compile_function')}):
+    self.assertNotEqual(before,_compiler_source_identity('pointwise',root))

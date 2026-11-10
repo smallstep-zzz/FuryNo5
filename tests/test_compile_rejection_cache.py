@@ -9,6 +9,12 @@ from tplmachine.execution_plan import _compile_kernel
 from tplmachine.edf_export import EDFExportError
 @unittest.skipIf(torch is None,'optional PyTorch')
 class CompileRejectionCache(unittest.TestCase):
+ def test_legacy_linear_rejection_is_cached_too(self):
+  with tempfile.TemporaryDirectory() as d,patch('importlib.metadata.version',return_value='test'),patch('subprocess.check_output',return_value='test compiler'),patch('torch.export.export',return_value=object()),patch('tplmachine.edf_export.export_edf',side_effect=EDFExportError('TCL_COMPILE_FAILED','local unsupported linear lowering')) as compiler:
+   x={'shape':[2,8],'stride':[8,1],'dtype':'bfloat16'};w={'shape':[12,8],'stride':[8,1],'dtype':'bfloat16'}
+   for i in range(2):
+    with self.assertRaises(EDFExportError):_compile_kernel(('linear',[x,w],d))
+   self.assertEqual(compiler.call_count,1)
  def test_identical_local_rejection_is_not_recompiled(self):
   with tempfile.TemporaryDirectory() as d,patch('importlib.metadata.version',return_value='test'),patch('subprocess.check_output',return_value='test compiler'),patch('tplmachine.tcl_compiler.compile_source',side_effect=EDFExportError('TCL_COMPILE_FAILED','local unsupported lowering')) as compiler:
    spec={'shape':[2,8],'stride':[8,1],'dtype':'float32'};request=('pointwise',[spec],d,{'operation':'neg'})

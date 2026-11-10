@@ -1,0 +1,1116 @@
+{
+  "schema": "tclmachine.common-attention-cohort.v1",
+  "campaign": "/root/.cache/hf-librarian/static-failures/20261110-common-attention-final",
+  "cpu_only": true,
+  "models": [
+    {
+      "case": "minilm",
+      "status": "admitted_not_compiled",
+      "parameters": 22713216,
+      "gaps": 0,
+      "groups": 0,
+      "timings_s": {
+        "total": 4.333830908872187,
+        "fixture_and_import": 2.9974448699504137,
+        "preflight": 1.3363865092396736
+      },
+      "model_id": "sentence-transformers/all-MiniLM-L6-v2",
+      "first_failures": []
+    },
+    {
+      "case": "lfm2",
+      "status": "blocked",
+      "parameters": 354483968,
+      "gaps": 254,
+      "groups": 93,
+      "timings_s": {
+        "total": 5.840965053997934,
+        "fixture_and_import": 2.963583935983479,
+        "preflight": 2.8773817978799343
+      },
+      "model_id": "LiquidAI/LFM2-350M",
+      "first_failures": [
+        {
+          "category": "rule_or_contract_gap",
+          "node": "_to_copy",
+          "op": "aten._to_copy.default",
+          "reason": "cast requires explicit BF16/FP32 dtype only"
+        },
+        {
+          "category": "rule_or_contract_gap",
+          "node": "new_ones",
+          "op": "aten.new_ones.default",
+          "reason": "no public EDF region rule"
+        }
+      ]
+    },
+    {
+      "case": "whisper",
+      "status": "blocked",
+      "parameters": 37760640,
+      "gaps": 48,
+      "groups": 25,
+      "timings_s": {
+        "total": 5.055966825224459,
+        "fixture_and_import": 3.000753995962441,
+        "preflight": 2.0552136190235615
+      },
+      "model_id": "openai/whisper-tiny",
+      "first_failures": [
+        {
+          "category": "rule_or_contract_gap",
+          "node": "permute",
+          "op": "aten.permute.default",
+          "reason": "no public EDF region rule"
+        },
+        {
+          "category": "rule_or_contract_gap",
+          "node": "add",
+          "op": "aten.add.Tensor",
+          "reason": "permute: explicit packing required for noncontiguous tensors"
+        }
+      ]
+    },
+    {
+      "case": "deit",
+      "status": "blocked",
+      "parameters": 5717416,
+      "gaps": 65,
+      "groups": 6,
+      "timings_s": {
+        "total": 4.838359122164547,
+        "fixture_and_import": 2.991804600227624,
+        "preflight": 1.8465552018024027
+      },
+      "model_id": "facebook/deit-tiny-patch16-224",
+      "first_failures": [
+        {
+          "category": "rule_or_contract_gap",
+          "node": "conv2d",
+          "op": "aten.conv2d.default",
+          "reason": "no public EDF region rule"
+        },
+        {
+          "category": "rule_or_contract_gap",
+          "node": "transpose",
+          "op": "aten.transpose.int",
+          "reason": "no public EDF region rule"
+        }
+      ]
+    },
+    {
+      "case": "resnet",
+      "status": "blocked",
+      "parameters": 11689512,
+      "gaps": 62,
+      "groups": 5,
+      "timings_s": {
+        "total": 3.776352487038821,
+        "fixture_and_import": 2.9816807876341045,
+        "preflight": 0.7946722190827131
+      },
+      "model_id": "microsoft/resnet-18",
+      "first_failures": [
+        {
+          "category": "rule_or_contract_gap",
+          "node": "conv2d",
+          "op": "aten.conv2d.default",
+          "reason": "no public EDF region rule"
+        },
+        {
+          "category": "rule_or_contract_gap",
+          "node": "_native_batch_norm_legit_no_training",
+          "op": "aten._native_batch_norm_legit_no_training.default",
+          "reason": "no public EDF region rule"
+        }
+      ]
+    },
+    {
+      "case": "segformer",
+      "status": "blocked",
+      "parameters": 3752694,
+      "gaps": null,
+      "groups": 0,
+      "timings_s": {
+        "total": 5.334725816734135,
+        "fixture_and_import": 3.000822558067739,
+        "preflight": 2.3339037587866187
+      },
+      "model_id": "nvidia/segformer-b0-finetuned-ade-512-512",
+      "first_failures": []
+    },
+    {
+      "case": "qwen35",
+      "status": "blocked",
+      "parameters": 752393024,
+      "gaps": 7888,
+      "groups": 138,
+      "timings_s": {
+        "total": 69.83616644423455,
+        "fixture_and_import": 3.033146012108773,
+        "preflight": 66.803021451924
+      },
+      "model_id": "Qwen/Qwen3.5-0.8B",
+      "first_failures": [
+        {
+          "category": "rule_or_contract_gap",
+          "node": "expand",
+          "op": "aten.expand.default",
+          "reason": "no public EDF region rule"
+        },
+        {
+          "category": "rule_or_contract_gap",
+          "node": "slice_1",
+          "op": "aten.slice.Tensor",
+          "reason": "no public EDF region rule"
+        }
+      ]
+    }
+  ],
+  "repair_queue": {
+    "groups": 61,
+    "ordering": "heuristic easy-to-hard, then occurrence count; not a performance estimate",
+    "hypotheses_not_proven_causes": true,
+    "tasks": [
+      {
+        "id": "0593735a67a1a6511822",
+        "operator": "binding",
+        "reason": "LAYOUT_UNSUPPORTED: conv2d_19: explicit packing required for noncontiguous tensors",
+        "priority": 0,
+        "status": "needs_shared_rule_or_guard",
+        "category": "unclassified_legacy",
+        "occurrences": 1,
+        "cases": [
+          "segformer"
+        ]
+      },
+      {
+        "id": "22cf67f0bda8b963f827",
+        "operator": "aten.select.int",
+        "reason": "no public EDF region rule",
+        "priority": 2,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 2268,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "7f8a79b914d24b41a916",
+        "operator": "aten.slice.Tensor",
+        "reason": "no public EDF region rule",
+        "priority": 2,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 1217,
+        "cases": [
+          "lfm2",
+          "qwen35"
+        ]
+      },
+      {
+        "id": "526ef81d8fbae4ebf157",
+        "operator": "aten.transpose.int",
+        "reason": "no public EDF region rule",
+        "priority": 2,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 183,
+        "cases": [
+          "deit",
+          "lfm2",
+          "qwen35"
+        ]
+      },
+      {
+        "id": "610c314d54521148ba42",
+        "operator": "aten.view.default",
+        "reason": "no public EDF region rule",
+        "priority": 2,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 60,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "8aec49bf35007b5e5627",
+        "operator": "aten._unsafe_view.default",
+        "reason": "no public EDF region rule",
+        "priority": 2,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 30,
+        "cases": [
+          "lfm2",
+          "qwen35"
+        ]
+      },
+      {
+        "id": "0a7a17db13b129572991",
+        "operator": "aten.clone.default",
+        "reason": "no public EDF region rule",
+        "priority": 2,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 22,
+        "cases": [
+          "lfm2",
+          "qwen35",
+          "whisper"
+        ]
+      },
+      {
+        "id": "3e9dd2b8fbd1e89dc3d1",
+        "operator": "aten.expand.default",
+        "reason": "no public EDF region rule",
+        "priority": 2,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 12,
+        "cases": [
+          "deit",
+          "lfm2",
+          "qwen35",
+          "whisper"
+        ]
+      },
+      {
+        "id": "c68da813198ecc35ea52",
+        "operator": "aten.slice.Tensor",
+        "reason": "layout slice supports positive unit step only",
+        "priority": 2,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 8,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "3ced892a58c89f4c1c9f",
+        "operator": "aten.unsqueeze.default",
+        "reason": "no public EDF region rule",
+        "priority": 2,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 7,
+        "cases": [
+          "lfm2",
+          "qwen35"
+        ]
+      },
+      {
+        "id": "ad6eb629fc026b9e2b5d",
+        "operator": "aten.permute.default",
+        "reason": "no public EDF region rule",
+        "priority": 2,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 1,
+        "cases": [
+          "whisper"
+        ]
+      },
+      {
+        "id": "0d517d10624c12b31cc2",
+        "operator": "aten.matmul.default",
+        "reason": "batched matmul requires dense contiguous BF16 inputs without casts",
+        "priority": 4,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 138,
+        "cases": [
+          "qwen35",
+          "whisper"
+        ]
+      },
+      {
+        "id": "8ea83e5c3763a84d01a5",
+        "operator": "aten.mul.Tensor",
+        "reason": "explicit packing required for noncontiguous tensors",
+        "priority": 4,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 44,
+        "cases": [
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35"
+        ]
+      },
+      {
+        "id": "5d4830ab64b346fcb51d",
+        "operator": "aten.add.Tensor",
+        "reason": "explicit packing required for noncontiguous tensors",
+        "priority": 4,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 33,
+        "cases": [
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "whisper",
+          "whisper",
+          "whisper",
+          "whisper",
+          "whisper",
+          "whisper",
+          "whisper",
+          "whisper",
+          "whisper"
+        ]
+      },
+      {
+        "id": "55006054422282e82fd6",
+        "operator": "aten.mul.Tensor",
+        "reason": "pointwise requires BF16/FP32; integer arithmetic needs a separate precision contract",
+        "priority": 4,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 28,
+        "cases": [
+          "lfm2",
+          "qwen35"
+        ]
+      },
+      {
+        "id": "38a6ea76a5d0ec9737d7",
+        "operator": "aten.neg.default",
+        "reason": "explicit packing required for noncontiguous tensors",
+        "priority": 4,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 24,
+        "cases": [
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35"
+        ]
+      },
+      {
+        "id": "86891166d33e4766b23b",
+        "operator": "aten.matmul.default",
+        "reason": "explicit packing required for noncontiguous tensors",
+        "priority": 4,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 6,
+        "cases": [
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2"
+        ]
+      },
+      {
+        "id": "2b55830530c095632b7c",
+        "operator": "aten.sub.Tensor",
+        "reason": "pointwise requires BF16/FP32; integer arithmetic needs a separate precision contract",
+        "priority": 4,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 1,
+        "cases": [
+          "whisper"
+        ]
+      },
+      {
+        "id": "2dc37f956dc8e9d1000f",
+        "operator": "aten.conv2d.default",
+        "reason": "no public EDF region rule",
+        "priority": 5,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 21,
+        "cases": [
+          "deit",
+          "resnet"
+        ]
+      },
+      {
+        "id": "64e9927bc9d1d3fe4776",
+        "operator": "aten.conv1d.default",
+        "reason": "qualified Conv1d is K3/pad1/dilation1/groups1/stride1-or-2",
+        "priority": 5,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 18,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "e3e72728ef67adf43d1d",
+        "operator": "aten.conv1d.default",
+        "reason": "explicit packing required for noncontiguous tensors",
+        "priority": 5,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 10,
+        "cases": [
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2",
+          "lfm2"
+        ]
+      },
+      {
+        "id": "5a76d0f65c3dd770c776",
+        "operator": "aten._native_batch_norm_legit_no_training.default",
+        "reason": "no public EDF region rule",
+        "priority": 6,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 20,
+        "cases": [
+          "resnet"
+        ]
+      },
+      {
+        "id": "4789080599ef4daa8cd2",
+        "operator": "aten.index.Tensor",
+        "reason": "no public EDF region rule",
+        "priority": 7,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 5,
+        "cases": [
+          "lfm2",
+          "qwen35",
+          "whisper"
+        ]
+      },
+      {
+        "id": "7ca83e7584153d59f34c",
+        "operator": "aten.copy.default",
+        "reason": "no public EDF region rule",
+        "priority": 8,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 1156,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "a91c775d4166ee3d9f58",
+        "operator": "aten.select_scatter.default",
+        "reason": "no public EDF region rule",
+        "priority": 8,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 1156,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "aa0123127122e4c14e87",
+        "operator": "aten.slice_scatter.default",
+        "reason": "no public EDF region rule",
+        "priority": 8,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 1138,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "7ab1f5efa1a7a0761512",
+        "operator": "aten._to_copy.default",
+        "reason": "explicit packing required for noncontiguous tensors",
+        "priority": 8,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 61,
+        "cases": [
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35",
+          "qwen35"
+        ]
+      },
+      {
+        "id": "8dd9da86f86b778d9373",
+        "operator": "aten._to_copy.default",
+        "reason": "cast requires explicit BF16/FP32 dtype only",
+        "priority": 8,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 4,
+        "cases": [
+          "lfm2",
+          "qwen35"
+        ]
+      },
+      {
+        "id": "ca7609ac280c30c86f8c",
+        "operator": "aten._to_copy.default",
+        "reason": "pointwise requires BF16/FP32; integer arithmetic needs a separate precision contract",
+        "priority": 8,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 1,
+        "cases": [
+          "lfm2"
+        ]
+      },
+      {
+        "id": "b667d23719870a3df02f",
+        "operator": "<built-in function getitem>",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 116,
+        "cases": [
+          "lfm2",
+          "qwen35",
+          "resnet"
+        ]
+      },
+      {
+        "id": "2e5d1e89b2175985102e",
+        "operator": "aten.pad.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 90,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "e80610e51bfd9ef53924",
+        "operator": "aten.exp.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 72,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "78b2acfcae9e8d4c5c10",
+        "operator": "aten.type_as.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 61,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "8955c8615cf4dcd68892",
+        "operator": "aten.cat.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 40,
+        "cases": [
+          "deit",
+          "lfm2",
+          "qwen35"
+        ]
+      },
+      {
+        "id": "078ea8fae7594667334e",
+        "operator": "aten.squeeze.dim",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 28,
+        "cases": [
+          "lfm2",
+          "qwen35"
+        ]
+      },
+      {
+        "id": "66db83a92503c023261e",
+        "operator": "aten.cumsum.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 19,
+        "cases": [
+          "qwen35",
+          "whisper"
+        ]
+      },
+      {
+        "id": "19e2bbb34972ba10f71e",
+        "operator": "aten.tril.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 18,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "1fe343b670c974c0333b",
+        "operator": "aten.eye.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 18,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "588f085cc916d2864253",
+        "operator": "aten.masked_fill.Scalar",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 18,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "6a86cd6e92329e5bfaea",
+        "operator": "aten.zeros_like.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 18,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "7f30383a99d3d3518dc9",
+        "operator": "aten.zeros.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 18,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "8a4cbb607f99d24fed67",
+        "operator": "aten.softplus.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 18,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "995b29ff50082feba13b",
+        "operator": "aten.triu.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 18,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "a38a7d91d7501a6712ef",
+        "operator": "aten.split_with_sizes.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 18,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "a52e7bdb907787f3db7d",
+        "operator": "aten.ones.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 18,
+        "cases": [
+          "qwen35"
+        ]
+      },
+      {
+        "id": "7ed6dda8c6a1efe7d74f",
+        "operator": "aten.split.Tensor",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 16,
+        "cases": [
+          "lfm2",
+          "qwen35"
+        ]
+      },
+      {
+        "id": "609f5c405a38e2ddb3c4",
+        "operator": "aten.scaled_dot_product_attention.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 12,
+        "cases": [
+          "deit"
+        ]
+      },
+      {
+        "id": "3a2317e69ab56f82c8c7",
+        "operator": "aten.__and__.Tensor",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 6,
+        "cases": [
+          "lfm2",
+          "qwen35",
+          "whisper"
+        ]
+      },
+      {
+        "id": "53d014b4e7b5b1a25e02",
+        "operator": "aten.le.Tensor",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 3,
+        "cases": [
+          "lfm2",
+          "qwen35",
+          "whisper"
+        ]
+      },
+      {
+        "id": "6071c4614bef419bd77e",
+        "operator": "aten.new_ones.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 3,
+        "cases": [
+          "lfm2",
+          "qwen35",
+          "whisper"
+        ]
+      },
+      {
+        "id": "acd12753dfcde06bdd9d",
+        "operator": "aten.alias.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 3,
+        "cases": [
+          "lfm2",
+          "qwen35",
+          "whisper"
+        ]
+      },
+      {
+        "id": "baa079483540533118c0",
+        "operator": "aten.where.ScalarOther",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 3,
+        "cases": [
+          "lfm2",
+          "qwen35",
+          "whisper"
+        ]
+      },
+      {
+        "id": "9a270589d9e8e5f7ec22",
+        "operator": "aten.cos.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 2,
+        "cases": [
+          "lfm2",
+          "qwen35"
+        ]
+      },
+      {
+        "id": "fc390862b6dec4e4096d",
+        "operator": "aten.sin.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 2,
+        "cases": [
+          "lfm2",
+          "qwen35"
+        ]
+      },
+      {
+        "id": "201a97b31d3837cc1bbc",
+        "operator": "aten.eq.Tensor",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 1,
+        "cases": [
+          "whisper"
+        ]
+      },
+      {
+        "id": "3d9d138256174a5e72dd",
+        "operator": "aten.adaptive_avg_pool2d.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 1,
+        "cases": [
+          "resnet"
+        ]
+      },
+      {
+        "id": "4b56045db9c747695617",
+        "operator": "aten.repeat.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 1,
+        "cases": [
+          "whisper"
+        ]
+      },
+      {
+        "id": "60361073ba3ffbcc116a",
+        "operator": "aten.max_pool2d.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 1,
+        "cases": [
+          "resnet"
+        ]
+      },
+      {
+        "id": "6302d366cc2b4a872665",
+        "operator": "aten.ne.Scalar",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 1,
+        "cases": [
+          "whisper"
+        ]
+      },
+      {
+        "id": "6df62fda4544d5410bcc",
+        "operator": "aten.diff.default",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 1,
+        "cases": [
+          "whisper"
+        ]
+      },
+      {
+        "id": "ea06f67f486ddbfe2b1e",
+        "operator": "aten.ge.Scalar",
+        "reason": "no public EDF region rule",
+        "priority": 9,
+        "status": "needs_shared_rule_or_guard",
+        "category": "rule_or_contract_gap",
+        "occurrences": 1,
+        "cases": [
+          "deit"
+        ]
+      }
+    ]
+  }
+}

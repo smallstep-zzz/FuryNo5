@@ -1,0 +1,600 @@
+{
+  "schema": "tclmachine.common-attention-validation.v1",
+  "date": "2026-11-10",
+  "server": "server5",
+  "sdk": {
+    "furiosa-tcc": "2026.4.0",
+    "furiosa-torch": "2026.4.0",
+    "torch": "2.10.0+cpu"
+  },
+  "compiler": {
+    "revision": "ae27d44cd8",
+    "version": "2026.4.0"
+  },
+  "device": {
+    "fusion": 8,
+    "mesh": "single"
+  },
+  "source_scope": "Private validation snapshot before the separately tested cache bookkeeping changes; no released package claim",
+  "tested_source_sha256": {
+    "tplmachine/execution_plan.py": "96c76cd902f9f9537e73eccf35d220a37ad38844b8490b9bd00bebed8bb4c889",
+    "tplmachine/attention_mask.py": "d9deb7308c8fb1f51d46e5015a70c65f8a3ea17daf0e528cd4375831154dff99",
+    "tplmachine/batched_matmul.py": "06bee98d195d4175808924179900178fb0b23f88e4afc990aa2f940b65ea5388",
+    "tplmachine/softmax_rules.py": "b30a8d3d8cd38c77460c6ebad2cd4a3a81488c5004e496fc4e6efe351ccbea8e",
+    "tplmachine/static_values.py": "dd84b1dc4d1524fc696b7e76d29e284891e58235e5f503be44b3d10fe92daca1",
+    "tplmachine/prepared_constants.py": "c33b144b4064c089eed81bb8ad6935d74f786371286062b8a220b6a0de187f07",
+    "tplmachine/tcl_compiler.py": "b140b33ea5408c90256552fbf861d6dc663e5cb642d822816b7e1e1f70701cc3",
+    "fxbex/execution_fxb.py": "24eff70aead4443f2bcf0712cdc02b77514b7fdb7df29c29dd0448472cf587ca"
+  },
+  "features": [
+    {
+      "case": "qk",
+      "status": "passed",
+      "phase": "complete",
+      "tolerance": {
+        "atol": 0.002,
+        "rtol": 0.01
+      },
+      "evidence_root": "/root/fxbx_tclmachine_test/attention-primitives-evidence",
+      "compile_and_package_s": 1.1798951271921396,
+      "load_s": 0.06321107223629951,
+      "repeats": 5,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "max_abs_error": 0.0,
+      "profiled_call_s": [
+        0.0009785289876163006,
+        0.0007564849220216274,
+        0.0007249750196933746,
+        0.0007067639380693436,
+        0.0007011238485574722
+      ],
+      "wall_s": 1.2516960729844868,
+      "source_summary": "/root/fxbx_tclmachine_test/attention-primitives-evidence/summary.json",
+      "source_sha256": "0e646273ed88b5976de0ee267d533cdf29ccd85e142c443c57f65b1349e78bbf"
+    },
+    {
+      "case": "av",
+      "status": "passed",
+      "phase": "complete",
+      "tolerance": {
+        "atol": 0.002,
+        "rtol": 0.01
+      },
+      "evidence_root": "/root/fxbx_tclmachine_test/attention-primitives-evidence",
+      "compile_and_package_s": 1.1894651390612125,
+      "load_s": 0.0031286338344216347,
+      "repeats": 5,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "max_abs_error": 0.0,
+      "profiled_call_s": [
+        0.0009475802071392536,
+        0.0007392354309558868,
+        0.000767895020544529,
+        0.0007638446986675262,
+        0.0007478548213839531
+      ],
+      "wall_s": 1.20123490691185,
+      "source_summary": "/root/fxbx_tclmachine_test/attention-primitives-evidence/summary.json",
+      "source_sha256": "0e646273ed88b5976de0ee267d533cdf29ccd85e142c443c57f65b1349e78bbf"
+    },
+    {
+      "case": "rank5",
+      "status": "passed",
+      "phase": "complete",
+      "tolerance": {
+        "atol": 0.002,
+        "rtol": 0.01
+      },
+      "evidence_root": "/root/fxbx_tclmachine_test/attention-primitives-evidence",
+      "compile_and_package_s": 7.650909079238772,
+      "load_s": 0.0038015772588551044,
+      "repeats": 5,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "max_abs_error": 0.0,
+      "profiled_call_s": [
+        0.0009584091603755951,
+        0.0006978739984333515,
+        0.0006731436587870121,
+        0.0006537525914609432,
+        0.0006735939532518387
+      ],
+      "wall_s": 7.661490364000201,
+      "source_summary": "/root/fxbx_tclmachine_test/attention-primitives-evidence/summary.json",
+      "source_sha256": "0e646273ed88b5976de0ee267d533cdf29ccd85e142c443c57f65b1349e78bbf"
+    },
+    {
+      "case": "softmax_bf16",
+      "status": "passed",
+      "phase": "complete",
+      "tolerance": {
+        "atol": 0.002,
+        "rtol": 0.01
+      },
+      "evidence_root": "/root/fxbx_tclmachine_test/attention-primitives-evidence",
+      "compile_and_package_s": 0.6371588376350701,
+      "load_s": 0.0034089586697518826,
+      "repeats": 5,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "max_abs_error": 0.0,
+      "profiled_call_s": [
+        0.0007345238700509071,
+        0.0005689519457519054,
+        0.0005700322799384594,
+        0.0005662310868501663,
+        0.0005559409037232399
+      ],
+      "wall_s": 0.6467892238870263,
+      "source_summary": "/root/fxbx_tclmachine_test/attention-primitives-evidence/summary.json",
+      "source_sha256": "0e646273ed88b5976de0ee267d533cdf29ccd85e142c443c57f65b1349e78bbf"
+    },
+    {
+      "case": "softmax_to_fp32",
+      "status": "passed",
+      "phase": "complete",
+      "tolerance": {
+        "atol": 2e-06,
+        "rtol": 3e-05
+      },
+      "evidence_root": "/root/fxbx_tclmachine_test/attention-primitives-evidence",
+      "compile_and_package_s": 0.6810082257725298,
+      "load_s": 0.002826077863574028,
+      "repeats": 5,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "max_abs_error": 1.1920928955078125e-07,
+      "profiled_call_s": [
+        0.0006631128489971161,
+        0.000539769884198904,
+        0.0005442509427666664,
+        0.0005185813643038273,
+        0.0005440413951873779
+      ],
+      "wall_s": 0.6892151120118797,
+      "source_summary": "/root/fxbx_tclmachine_test/attention-primitives-evidence/summary.json",
+      "source_sha256": "0e646273ed88b5976de0ee267d533cdf29ccd85e142c443c57f65b1349e78bbf"
+    },
+    {
+      "case": "softmax_fp32",
+      "status": "passed",
+      "phase": "complete",
+      "tolerance": {
+        "atol": 2e-06,
+        "rtol": 3e-05
+      },
+      "evidence_root": "/root/fxbx_tclmachine_test/attention-primitives-evidence",
+      "compile_and_package_s": 8.502875052858144,
+      "load_s": 0.0028167273849248886,
+      "repeats": 5,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "max_abs_error": 5.960464477539063e-08,
+      "profiled_call_s": [
+        0.0006665829569101334,
+        0.0005147499032318592,
+        0.000510179903358221,
+        0.0005050613544881344,
+        0.0005055209621787071
+      ],
+      "wall_s": 8.510719432961196,
+      "source_summary": "/root/fxbx_tclmachine_test/attention-primitives-evidence/summary.json",
+      "source_sha256": "0e646273ed88b5976de0ee267d533cdf29ccd85e142c443c57f65b1349e78bbf"
+    },
+    {
+      "case": "softmax_rounding",
+      "status": "passed",
+      "phase": "complete",
+      "tolerance": {
+        "atol": 0.002,
+        "rtol": 0.01
+      },
+      "evidence_root": "/root/fxbx_tclmachine_test/attention-primitives-evidence",
+      "compile_and_package_s": 11.496757206972688,
+      "load_s": 0.002768126782029867,
+      "repeats": 5,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "max_abs_error": 0.0,
+      "profiled_call_s": [
+        0.0006158831529319286,
+        0.0004950501024723053,
+        0.0005012401379644871,
+        0.0004913900047540665,
+        0.00047629931941628456
+      ],
+      "wall_s": 11.504302620422095,
+      "source_summary": "/root/fxbx_tclmachine_test/attention-primitives-evidence/summary.json",
+      "source_sha256": "0e646273ed88b5976de0ee267d533cdf29ccd85e142c443c57f65b1349e78bbf"
+    },
+    {
+      "case": "mask_bfloat16",
+      "status": "passed",
+      "phase": "complete",
+      "tolerance": {
+        "atol": 0,
+        "rtol": 0
+      },
+      "evidence_root": "/root/fxbx_tclmachine_test/static-attention-mask-retry-evidence",
+      "compile_and_package_s": 2.5132284299470484,
+      "load_s": 0.06645177211612463,
+      "repeats": 5,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "max_abs_error": 0.0,
+      "profiled_call_s": [
+        0.0007383120246231556,
+        0.000536999199539423,
+        0.0005142181180417538,
+        0.0005134278908371925,
+        0.0004983078688383102
+      ],
+      "wall_s": 2.585460440721363,
+      "source_summary": "/root/fxbx_tclmachine_test/static-attention-mask-retry-evidence/summary.json",
+      "source_sha256": "41dcbc1d103ffd875cb68043042274b71001669b23a98dc69311ffbc8108a9c8"
+    },
+    {
+      "case": "mask_float32",
+      "status": "passed",
+      "phase": "complete",
+      "tolerance": {
+        "atol": 0,
+        "rtol": 0
+      },
+      "evidence_root": "/root/fxbx_tclmachine_test/static-attention-mask-retry-evidence",
+      "compile_and_package_s": 2.6581455008126795,
+      "load_s": 0.004533051047474146,
+      "repeats": 5,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "max_abs_error": 0.0,
+      "profiled_call_s": [
+        0.0007563410326838493,
+        0.0005454490892589092,
+        0.0005658282898366451,
+        0.0005261087790131569,
+        0.0005006776191294193
+      ],
+      "wall_s": 2.6687093558721244,
+      "source_summary": "/root/fxbx_tclmachine_test/static-attention-mask-retry-evidence/summary.json",
+      "source_sha256": "41dcbc1d103ffd875cb68043042274b71001669b23a98dc69311ffbc8108a9c8"
+    },
+    {
+      "case": "guarded_embedding",
+      "status": "passed",
+      "phase": "complete",
+      "tolerance": {
+        "atol": 0,
+        "rtol": 0
+      },
+      "evidence_root": "/root/fxbx_tclmachine_test/static-attention-evidence",
+      "compile_and_package_s": 5.824772690422833,
+      "load_s": 0.0784087898209691,
+      "changed_buffer_rejected": true,
+      "repeats": 5,
+      "coverage": {
+        "expected_compute_graphs": 3,
+        "npu_confirmed_graphs": 3,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [
+          {
+            "step": "execution_plan::forward::1::ea096bda2ba79d2dea1a984e",
+            "call_observed": true,
+            "compute_task_observed": true,
+            "scope": "prepared constant; not an NPU compute proof"
+          }
+        ],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "max_abs_error": 0.0,
+      "profiled_call_s": [
+        0.001231097150593996,
+        0.0008871722966432571,
+        0.0008629322983324528,
+        0.0008521219715476036,
+        0.0008502821438014507
+      ],
+      "wall_s": 5.914687030017376,
+      "source_summary": "/root/fxbx_tclmachine_test/static-attention-evidence/summary.json",
+      "source_sha256": "d2aae4a23847659b76630662901ef27c4b0ef506ba2c7d4dd0ed96e7e99af11d"
+    },
+    {
+      "case": "scalar_preparation",
+      "status": "passed",
+      "phase": "complete",
+      "tolerance": {
+        "atol": 0,
+        "rtol": 0
+      },
+      "evidence_root": "/root/fxbx_tclmachine_test/static-attention-evidence",
+      "compile_and_package_s": 3.9551266031339765,
+      "load_s": 0.004627094138413668,
+      "repeats": 5,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [
+          {
+            "step": "execution_plan::forward::1::024b97faebbb8160adaf2b81",
+            "call_observed": true,
+            "compute_task_observed": true,
+            "scope": "prepared constant; not an NPU compute proof"
+          }
+        ],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "max_abs_error": 0.0,
+      "profiled_call_s": [
+        0.0009687631390988827,
+        0.0007639299146831036,
+        0.0007352600805461407,
+        0.000741870142519474,
+        0.0006893188692629337
+      ],
+      "wall_s": 3.967501524835825,
+      "source_summary": "/root/fxbx_tclmachine_test/static-attention-evidence/summary.json",
+      "source_sha256": "d2aae4a23847659b76630662901ef27c4b0ef506ba2c7d4dd0ed96e7e99af11d"
+    }
+  ],
+  "historical_failures": [
+    {
+      "case": "mask_bfloat16",
+      "status": "failed",
+      "phase": "compile",
+      "tolerance": {
+        "atol": 0,
+        "rtol": 0
+      },
+      "evidence_root": "/root/fxbx_tclmachine_test/static-attention-evidence",
+      "error_type": "EDFExportError",
+      "error": "8 unresolved nodes; first={'node': 'to', 'op': 'aten.to.dtype', 'reason': 'cast requires explicit BF16/FP32 dtype only', 'category': 'rule_or_contract_gap', 'detail': 'cast requires explicit BF16/FP32 dtype only', 'module_stack': \"{'L__self__': ('', '__main__.Mask')}\", 'source': 'File \"/root/fxbx_tclmachine_test/probe_static_attention.py\", line 7, in forward\\n    b,k=mask.shape;boolean=mask.to(torch.bool)'}; details=/root/fxbx_tclmachine_test/static-attention-evidence/mask_bfloat16/model.fxb.plan/preflight.json",
+      "wall_s": 0.1845565070398152,
+      "source_summary": "/root/fxbx_tclmachine_test/static-attention-evidence/summary.json",
+      "source_sha256": "d2aae4a23847659b76630662901ef27c4b0ef506ba2c7d4dd0ed96e7e99af11d"
+    },
+    {
+      "case": "mask_float32",
+      "status": "failed",
+      "phase": "compile",
+      "tolerance": {
+        "atol": 0,
+        "rtol": 0
+      },
+      "evidence_root": "/root/fxbx_tclmachine_test/static-attention-evidence",
+      "error_type": "EDFExportError",
+      "error": "8 unresolved nodes; first={'node': 'to', 'op': 'aten.to.dtype', 'reason': 'cast requires explicit BF16/FP32 dtype only', 'category': 'rule_or_contract_gap', 'detail': 'cast requires explicit BF16/FP32 dtype only', 'module_stack': \"{'L__self__': ('', '__main__.Mask')}\", 'source': 'File \"/root/fxbx_tclmachine_test/probe_static_attention.py\", line 7, in forward\\n    b,k=mask.shape;boolean=mask.to(torch.bool)'}; details=/root/fxbx_tclmachine_test/static-attention-evidence/mask_float32/model.fxb.plan/preflight.json",
+      "wall_s": 0.02201509429141879,
+      "source_summary": "/root/fxbx_tclmachine_test/static-attention-evidence/summary.json",
+      "source_sha256": "d2aae4a23847659b76630662901ef27c4b0ef506ba2c7d4dd0ed96e7e99af11d"
+    }
+  ],
+  "feature_case_count": 11,
+  "passed_feature_cases": 11,
+  "minilm": {
+    "status": "verified_fixed_shape",
+    "identity": {
+      "model_id": "sentence-transformers/all-MiniLM-L6-v2",
+      "features": "encoder attention, layer norm, embedding",
+      "snapshot": "/root/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "input_scope": "synthetic deterministic smoke input; not task accuracy",
+      "config_sha256": "953f9c0d463486b10a6871cc2fd59f223b2c70184f49815e7efbcab5d8908b41",
+      "scope": "text-only fixed-length prefill; no cache/decode or full-context claim"
+    },
+    "shape": [
+      1,
+      16
+    ],
+    "dtype": "bfloat16",
+    "total_s": 387.94871324812993,
+    "build_and_replay_s": 387.67249414976686,
+    "reload_s": 0.1602572319097817,
+    "warm_call_s": [
+      0.012944131158292294,
+      0.01295345975086093,
+      0.013026702217757702,
+      0.012848949059844017,
+      0.012949720956385136
+    ],
+    "warm_median_s": 0.012949720956385136,
+    "max_abs_error": 0.03125,
+    "cosine_similarity": 0.9999654293060303,
+    "fxb": "/root/fxbx_tclmachine_test/minilm-native-qualification/minilm.fxb",
+    "weights": "/root/fxbx_tclmachine_test/minilm-native-qualification/minilm.fxb.verified/weights",
+    "fresh_process_calls": [
+      {
+        "npu_step_count": 330,
+        "static_steps_without_task": 0,
+        "cpu_routes": 0,
+        "trace": "trace-0000.json",
+        "trace_sha256": "63ec31bb127ff41dfcaa46e9483b8730ff62607a5bae88d19c963bd6ebca5f0f"
+      },
+      {
+        "npu_step_count": 330,
+        "static_steps_without_task": 0,
+        "cpu_routes": 0,
+        "trace": "trace-0001.json",
+        "trace_sha256": "bf102b404015961f79dd0c901c182e3ed7356e53f2ff33bd02b1dfd94288e92c"
+      },
+      {
+        "npu_step_count": 330,
+        "static_steps_without_task": 0,
+        "cpu_routes": 0,
+        "trace": "trace-0002.json",
+        "trace_sha256": "b84441c6836e04f930face2e33e2e1a363989ed6fba75fb87a78bcab57baeeae"
+      },
+      {
+        "npu_step_count": 330,
+        "static_steps_without_task": 0,
+        "cpu_routes": 0,
+        "trace": "trace-0003.json",
+        "trace_sha256": "150faaa851f3061f4df9fe2c38c1214798e53f3fb60bfb3cdd4a724b38ed8ccf"
+      },
+      {
+        "npu_step_count": 330,
+        "static_steps_without_task": 0,
+        "cpu_routes": 0,
+        "trace": "trace-0004.json",
+        "trace_sha256": "c83be8b88788ba152e0291a0ea4d92b496e6619f31ff35349766e5d2e5e3649e"
+      },
+      {
+        "npu_step_count": 330,
+        "static_steps_without_task": 0,
+        "cpu_routes": 0,
+        "trace": "trace-0005.json",
+        "trace_sha256": "372a25b64f5713dfa1502bf76b29c4945af966d249f13b134319e71a67c24bfb"
+      },
+      {
+        "npu_step_count": 330,
+        "static_steps_without_task": 0,
+        "cpu_routes": 0,
+        "trace": "trace-0006.json",
+        "trace_sha256": "78add1438e0bd48e3173e56ee7c46c6ef06813727b04dce2e9e59877d8ed4b90"
+      },
+      {
+        "npu_step_count": 330,
+        "static_steps_without_task": 0,
+        "cpu_routes": 0,
+        "trace": "trace-0007.json",
+        "trace_sha256": "141a5b7bead82be6da82206d91b5ad8fe433ac11fb817ae22c64fbbd380d3e90"
+      }
+    ],
+    "producer_imports": [],
+    "compile_attempts": [],
+    "scope": "text encoder hidden states; fixed shape; not all lengths or sentence pooling",
+    "numerical_tolerance": {
+      "atol": 0.03,
+      "rtol": 0.02,
+      "minimum_global_hidden_cosine": 0.9999
+    },
+    "build_timings_s": {
+      "capture": 1.2846851446665823,
+      "binding_and_preflight": 0.04846791410818696,
+      "parallel_compile": 381.4486186755821,
+      "package": 0.05003911163657904,
+      "total": 382.8337903916836
+    },
+    "execution_steps_by_role": {
+      "static_value_preparation": 2,
+      "npu_compute": 328
+    },
+    "unique_edfs": 33,
+    "unique_edfs_by_role": {
+      "static_value_preparation": 2,
+      "npu_compute": 31
+    },
+    "execution_plan_schema": "tclmachine.execution-plan.v2",
+    "frozen_buffer_guards": 2,
+    "runtime_versions": {
+      "torch": "2.10.0+cpu",
+      "fxbx": "0.8.3",
+      "furiosa-torch": "2026.4.0"
+    },
+    "producer_source_sha256": "3bdffce6a4452e96a8e29a6f7024b076c43dcd44044361299f2d9fa15fa892cf",
+    "runtime_source_sha256": "927175e5146fce6183f894d484233fc16b2c172db7838941f44d700aa3e7b467",
+    "fxb_sha256": "44fd2ba81a395e3ea561ead43b81048febbc5ad9faf55125bf43c406ba3e71c1",
+    "timing_limit": "Observed completed calls, not an isolated benchmark: experimental CPU compilation may have overlapped.",
+    "physical_hbm_allocated_bytes": null,
+    "physical_hbm_note": "Not measured; SMI zero is inconclusive."
+  },
+  "source_cache": {
+    "status": "passed",
+    "scope": "legacy exact TCL metadata seeding and direct source cache hit; public EDF ABI reloaded; no NPU compute claim",
+    "compiler_calls": 0,
+    "calls_s": [
+      2.88324651774019,
+      0.11994627304375172
+    ],
+    "total_s": 3.003358092159033,
+    "rule": "bf16_dense_linear_fused_bias_v1",
+    "edf_sha256": "f591bc6bbcc7082c0a7bfc7b28936a1504c73ee6ade0f78c10a49eb60a8cf8cb",
+    "sdk_cache_enabled": false
+  },
+  "limitations": [
+    "Fixed [1,16] BF16 encoder hidden states only, not all lengths, sentence pooling, task accuracy or FP32-source parity.",
+    "No statement of universal Core ATen, broadcasted contraction, causal masks or unsupported-model completion.",
+    "CPU reference, export-time static preparation and host guards are diagnostic/preparation work, not inference fallback.",
+    "Compiled external weights are separate from this native FXB; distribution remains a separate gate."
+  ]
+}

@@ -4,6 +4,37 @@ from hashlib import sha256
 import json,os,time
 from pathlib import Path
 
+_SEMANTIC_COMPILERS={
+    'pointwise':('pointwise_rules','compile_pointwise'),
+    'reduction':('reduction_rules','compile_reduction'),
+    'softmax':('softmax_rules','compile_softmax'),
+    'batched_matmul':('batched_matmul','compile_batched_matmul'),
+    'attention_mask':('attention_mask','compile_attention_mask'),
+    'prepared_constant':('prepared_constants','compile_prepared_constant'),
+}
+_VALUE_KINDS=frozenset(_SEMANTIC_COMPILERS)|{'partial_rope','iota','conv1d'}
+
+def _compiler_source_identity(kind,root=None):
+    """Fingerprint compiler dependencies, not unrelated capture/rule edits."""
+    import inspect
+    root=Path(root or Path(__file__).parent)
+    files={'edf_export.py','tcl_compiler.py'}
+    entrypoint=_SEMANTIC_COMPILERS.get(kind)
+    if entrypoint:
+        files.update((entrypoint[0]+'.py','tcl_layout.py'))
+    elif kind=='layout':files.add('tcl_layout.py')
+    elif kind=='region':files.add('tcl_region.py')
+    elif kind in _VALUE_KINDS:
+        files.update(('value_kernels.py','tcl_primitives.py'))
+        if kind=='conv1d':files.add('tcl_conv1d.py')
+    else:
+        files.update(('graph_capture.py','tcl_edf.py','aten.py','aten_kernels.py','research/tcl_linear.py'))
+        if kind=='embedding':files.add('tcl_embedding.py')
+        if kind in ('add','relu') or kind.endswith('_relu'):files.update(('pointwise_rules.py','tcl_pointwise.py'))
+    return {'schema':'compiler-source-dependencies.v2','entrypoint':entrypoint,
+            'recipe_sha256':sha256(inspect.getsource(_compile_kernel).encode()).hexdigest(),
+            'files':{p:sha256((root/p).read_bytes()).hexdigest() for p in sorted(files)}}
+
 
 def _json(value):return json.dumps(value,sort_keys=True,separators=(',',':'),allow_nan=False)
 
@@ -15,7 +46,7 @@ def _compile_kernel(request):
     import torch
     from .edf_export import export_edf
     kind,specs,root,*extra=request
-    region=None;layout=None;value_kind=kind in ('partial_rope','iota','conv1d','pointwise','reduction')
+    region=None;layout=None;value_kind=kind in _VALUE_KINDS
     if kind=='region':
         from .tcl_region import emit_region
         region=emit_region(extra[0])
@@ -24,20 +55,7 @@ def _compile_kernel(request):
         layout=build_layout(specs[0]['shape'],specs[0]['dtype'],extra[0]['operations'])
     elif extra and not value_kind:raise ValueError('unexpected region payload')
     root=Path(root);index=root/'kernel-index';index.mkdir(parents=True,exist_ok=True)
-    sources={}
-    for relative in ('execution_plan.py','graph_capture.py','edf_export.py','tcl_edf.py','tcl_compiler.py','tcl_pointwise.py','pointwise_rules.py','reduction_rules.py','tcl_embedding.py','aten_kernels.py','research/tcl_linear.py'):
-        p=Path(__file__).parent/relative
-        if p.exists():sources[relative]=sha256(p.read_bytes()).hexdigest()
-    if region is not None:
-        for relative in ('tcl_region.py','tcl_compiler.py'):
-            sources[relative]=sha256((Path(__file__).parent/relative).read_bytes()).hexdigest()
-    if layout is not None:
-        for relative in ('tcl_layout.py','graph_layout.py'):
-            sources[relative]=sha256((Path(__file__).parent/relative).read_bytes()).hexdigest()
-    if value_kind:
-        for relative in ('tcl_primitives.py','value_kernels.py','graph_rope.py','tcl_conv1d.py'):
-            sources[relative]=sha256((Path(__file__).parent/relative).read_bytes()).hexdigest()
-    scope={'kind':kind,'specs':specs,'sources':sources,
+    scope={'kind':kind,'specs':specs,'sources':_compiler_source_identity(kind),
            'sdk':{p:version(p) for p in ('torch','furiosa-torch','furiosa-tcc')},
            'compiler':subprocess.check_output(['furiosa-tcc','--version'],text=True,timeout=15).strip()}
     if region is not None:scope['semantic_region']=region.semantic_digest
@@ -50,6 +68,10 @@ def _compile_kernel(request):
             record=json.loads(receipt.read_text());p=Path(record['edf_path'])
             if sha256(p.read_bytes()).hexdigest()!=record['edf_sha256']:raise ValueError('retained EDF checksum changed')
             return record|{'compile_reused':True}
+        def retain_record(record):
+            record=record|{'compile_cache_key':key,'compile_cache_scope':scope}
+            staged=index/(key+'.'+str(os.getpid())+'.tmp');staged.write_text(_json(record));os.replace(staged,receipt)
+            return record|{'compile_reused':bool(record.get('source_cache_reused'))}
         def compile_candidate(call):
             from .edf_export import EDFExportError
             rejected=receipt.with_suffix('.rejected.json')
@@ -63,17 +85,15 @@ def _compile_kernel(request):
                     staged.write_text(_json({'code':error.code,'error':str(error)[:1800]}));os.replace(staged,rejected)
                 raise
         if value_kind:
-            if kind=='pointwise':
-                from .pointwise_rules import compile_pointwise
-                record=compile_candidate(lambda:compile_pointwise(specs,extra[0],artifact_root=root))
-            elif kind=='reduction':
-                from .reduction_rules import compile_reduction
-                record=compile_candidate(lambda:compile_reduction(specs,extra[0],artifact_root=root))
+            if kind in _SEMANTIC_COMPILERS:
+                from importlib import import_module
+                module,function=_SEMANTIC_COMPILERS[kind]
+                compile_family=getattr(import_module('.'+module,__package__),function)
+                record=compile_candidate(lambda:compile_family(specs,extra[0],artifact_root=root))
             else:
                 from .value_kernels import compile_value
                 record=compile_candidate(lambda:compile_value(kind,specs,extra[0],artifact_root=root))
-            staged=index/(key+'.'+str(os.getpid())+'.tmp');staged.write_text(_json(record));os.replace(staged,receipt)
-            return record|{'compile_reused':False}
+            return retain_record(record)
         if layout is not None:
             from .tcl_compiler import compile_source
             base={'inputs':[dict(specs[0],name='p0',kind='user_input',user_index=0)],
@@ -81,8 +101,7 @@ def _compile_kernel(request):
                   'source_identity':{'kind':'closed-static-layout','source_sha256':scope['layout_sha256']},
                   'tcl_rule':'typed_dense_layout_v1','storage_contract':layout.storage_contract}
             record=compile_candidate(lambda:compile_source(layout.dsl,base,artifact_root=root).contract)
-            staged=index/(key+'.'+str(os.getpid())+'.tmp');staged.write_text(_json(record));os.replace(staged,receipt)
-            return record|{'compile_reused':False}
+            return retain_record(record)
         if region is not None:
             from .tcl_compiler import compile_source
             from .edf_export import EDFExportError
@@ -99,8 +118,7 @@ def _compile_kernel(request):
                 if error.code in ('TCL_COMPILE_FAILED','ABI_ARITY_MISMATCH','ABI_METADATA_MISMATCH'):
                     rejected.write_text(_json({'code':error.code,'error':str(error)[:1200]}))
                 raise
-            staged=index/(key+'.'+str(os.getpid())+'.tmp');staged.write_text(_json(record));os.replace(staged,receipt)
-            return record|{'compile_reused':False}
+            return retain_record(record)
         class Region(torch.nn.Module):
             def forward(self,*v):
                 if kind=='mm':return torch.mm(*v)
@@ -114,9 +132,8 @@ def _compile_kernel(request):
                 raise ValueError('unregistered region '+kind)
         args=tuple(torch.empty(s['shape'],dtype=getattr(torch,s['dtype'])) for s in specs)
         with torch.no_grad():ep=torch.export.export(Region(),args,strict=False)
-        record=export_edf(ep,args,artifact_root=root).contract
-        staged=index/(key+'.'+str(os.getpid())+'.tmp');staged.write_text(_json(record));os.replace(staged,receipt)
-        return record|{'compile_reused':False}
+        record=compile_candidate(lambda:export_edf(ep,args,artifact_root=root).contract)
+        return retain_record(record)
 
 
 def _closed_region(groups,outputs):
@@ -155,7 +172,7 @@ def _closed_region(groups,outputs):
 
 def _compile_groups(groups,artifact_root,compile_workers):
     unique={g['key']:g for g in groups}
-    requests=[(g['kind'],g['specs'],str(artifact_root),g[g['kind']]) if g['kind'] in ('region','layout','partial_rope','iota','conv1d','pointwise','reduction')
+    requests=[(g['kind'],g['specs'],str(artifact_root),g[g['kind']]) if g['kind'] in _VALUE_KINDS|{'region','layout'}
               else (g['kind'],g['specs'],str(artifact_root)) for g in unique.values()]
     if len(requests)>1 and compile_workers>1:
         import multiprocessing
@@ -222,12 +239,67 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         old=user[i]['name'];spec=tensors.pop(old);spec.update(kind='state',initial='zeros');tensors[state]=spec;names[old]=state;states[state]=spec
     from .graph_rope import collect_partial_rope
     rope_records,consumed=collect_partial_rope(ep.graph)
+    from .attention_mask import collect_attention_masks
+    mask_records,mask_consumed=collect_attention_masks(ep.graph)
+    consumed.update(mask_consumed)
+    from .static_values import collect_static_values
+    from .prepared_constants import canonical_constant
+    static_values,static_provenance=collect_static_values(ep,binding,with_provenance=True)
+    static_nodes={n for n in ep.graph.nodes if n.name in static_values}
+    prepared={};buffer_guards={}
+    for node in ep.graph.nodes:
+        if node not in static_nodes or node in consumed or node in mask_records:continue
+        if not getattr(ExecutionFXB,'supports_zero_input_kernels',False):continue
+        if str(node.target)=='aten.arange.default' and any(u.op=='output' for u in node.users):
+            continue  # Keep the already qualified standalone iota route.
+        users=set(node.users)-static_nodes-consumed-set(mask_records)
+        if not users:continue
+        value=static_values[node.name]
+        # Exact small static index narrowing is a compilation specialization,
+        # never a runtime int64->int32 cast or a floating-point conversion.
+        index_only=all(str(u.target) in ('aten.embedding.default','aten.index_select.default') for u in users)
+        if index_only and value.dtype==torch.int64 and value.numel() and value.min().item()>=-(2**31) and value.max().item()<2**31:
+            value=value.to(torch.int32)
+        try:attrs=canonical_constant(value)
+        except ValueError:continue
+        dependencies=static_provenance[node.name]['buffer_dependencies']
+        if dependencies and not getattr(ExecutionFXB,'supports_frozen_buffer_guards',False):
+            continue
+        prepared[node]=dict(value=value,attributes=attrs)
+        for dependency in dependencies:
+            guard={k:dependency[k] for k in ('target','shape','dtype','sha256')}
+            old=buffer_guards.setdefault(guard['target'],guard)
+            if old!=guard:raise ValueError('static buffer changed during preparation')
+    # Drop only constant ancestors whose every use is already represented.
+    for node in reversed(list(ep.graph.nodes)):
+        if node in static_nodes and node not in prepared and set(node.users)<=consumed|set(prepared)|set(mask_records):
+            consumed.add(node)
+    preflight['static_preparation']={'constants':len(prepared),'frozen_buffer_guards':len(buffer_guards),
+        'scope':'compile-time constants; not NPU compute coverage'}
     groups=[];gaps=[]
     for node in ep.graph.nodes:
         if node.op!='call_function' or node in consumed:continue
         last=node;kind=None
         try:
             target=str(node.target)
+            if node in prepared:
+                from .tcl_layout import _strides
+                p=prepared[node];attrs=p['attributes'];value=p['value']
+                result={'name':node.name,'shape':list(value.shape),'stride':list(_strides(value.shape)),
+                        'dtype':str(value.dtype).removeprefix('torch.')}
+                signature={'kind':'prepared_constant','attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'prepared_constant',
+                    'prepared_constant':attrs,'operands':[],'specs':[],'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
+            if node in mask_records:
+                r=mask_records[node];specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in r['specs']]
+                signature={'kind':'attention_mask','specs':specs,'attrs':r['attributes']}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'attention_mask',
+                    'attention_mask':r['attributes'],'operands':[v.name for v in r['operands']],
+                    'specs':specs,'output':node.name,'output_spec':r['output_spec']})
+                tensors[node.name]={k:v for k,v in r['output_spec'].items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
             if node in rope_records:
                 r=rope_records[node];specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in r['specs']]
                 signature={'kind':'partial_rope','specs':specs};key=sha256(_json(signature).encode()).hexdigest()[:24]
@@ -269,6 +341,28 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 signature={'kind':'conv1d','specs':specs,'attrs':attrs};key=sha256(_json(signature).encode()).hexdigest()[:24]
                 groups.append({'key':key,'kind':'conv1d','conv1d':attrs,'operands':[v.name for v in operands],
                     'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
+            if target=='aten.matmul.default' and len(node.args[0].meta['val'].shape)>3:
+                from .batched_matmul import build_batched_matmul
+                if node.kwargs or len(node.args)!=2:raise ValueError('batched matmul needs two tensor operands')
+                operands=list(node.args);specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                program=build_batched_matmul(specs,{});result=_tensor(node.meta['val'],node.name)
+                if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('batched matmul output contract differs')
+                signature={'kind':'batched_matmul','specs':specs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'batched_matmul',
+                    'batched_matmul':{},'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
+            if target in ('aten.softmax.int','aten._softmax.default'):
+                from .softmax_rules import softmax_request,build_softmax
+                operands,attrs=softmax_request(node)
+                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                program=build_softmax(specs,attrs);result=_tensor(node.meta['val'],node.name)
+                if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('softmax output contract differs')
+                signature={'kind':'softmax','specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'softmax',
+                    'softmax':attrs,'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
             from .graph_layout import collect_layout
@@ -329,14 +423,20 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
             if not operands or any(not isinstance(v,torch.fx.Node) for v in operands):raise ValueError('only tensor operands are supported')
             specs=[_tensor(v.meta['val'],v.name) for v in operands];result=_tensor(last.meta['val'],last.name)
             if kind=='embedding':
+                if operands[1] in prepared:
+                    specs[1]=dict(tensors[names[operands[1].name]],name=operands[1].name)
                 weight,indices=specs
                 if (len(weight['shape'])!=2 or weight['dtype']!='bfloat16' or indices['dtype']!='int32'
                         or len(indices['shape']) not in (1,2) or result['dtype']!='bfloat16'
                         or result['shape']!=indices['shape']+[weight['shape'][1]]):raise ValueError('embedding requires BF16 table and 1D/2D int32 indices')
                 index_tensor=tensors[names[operands[1].name]]
-                if index_tensor['kind'] not in ('user_input','parameter','buffer'):raise ValueError('embedding indices require an externally checked value range')
-                old=index_tensor.get('value_range',{}).get('max_exclusive',weight['shape'][0])
-                index_tensor['value_range']={'min':0,'max_exclusive':min(old,weight['shape'][0])}
+                if operands[1] in prepared:
+                    value=prepared[operands[1]]['value']
+                    if value.numel() and (value.min().item()<0 or value.max().item()>=weight['shape'][0]):raise ValueError('prepared embedding indices outside table range')
+                else:
+                    if index_tensor['kind'] not in ('user_input','parameter','buffer'):raise ValueError('embedding indices require an externally checked value range')
+                    old=index_tensor.get('value_range',{}).get('max_exclusive',weight['shape'][0])
+                    index_tensor['value_range']={'min':0,'max_exclusive':min(old,weight['shape'][0])}
             elif any(s['dtype']!='bfloat16' for s in [*specs,result]) or len(specs[0]['shape']) not in (2,3) or len(result['shape'])!=len(specs[0]['shape']):
                 raise ValueError('qualified region requires BF16 tensors and 2D/3D activations')
             if kind=='add' and (len(specs)!=2 or specs[0]['shape']!=specs[1]['shape']):raise ValueError('broadcast add is not qualified')
@@ -394,7 +494,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     compile_s=time.perf_counter()-compile_started;kernels={};by_key=dict(zip(unique,records))
     for key,record in by_key.items():
         kernels[key]={k:record[k] for k in ('edf_path','edf_sha256','abi','expected_num_fusion')}
-        kernels[key]['execution_kind']='static_value_preparation' if record.get('source_identity',{}).get('operation')=='iota' else 'npu_compute'
+        kernels[key]['execution_kind']='static_value_preparation' if record.get('source_identity',{}).get('operation') in ('iota','prepared_constant') else 'npu_compute'
     if not records:raise ValueError('graph has no executable regions')
     first=records[0]
     if any(r['compatibility']!=first['compatibility'] or r['compiler_identity']!=first['compiler_identity'] for r in records):raise ValueError('mixed SDK/compiler outputs')
@@ -410,11 +510,14 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     updates={state:outputs[i] for state,i in state_updates.items()}
     for state,target in updates.items():
         if any(states[state][k]!=tensors[target][k] for k in ('shape','dtype','stride')):raise ValueError('state update metadata differs')
-    plan={'schema':'tclmachine.execution-plan.v1','source_metadata':metadata,
+    plan={'schema':'tclmachine.execution-plan.v2' if buffer_guards else 'tclmachine.execution-plan.v1','source_metadata':metadata,
           'source_identity':binding.contract['source_identity'],'compatibility':first['compatibility'],
           'compiler_identity':first['compiler_identity'],'device_config':{'fusion':8,'mesh':'single'},
           'tensors':tensors,'kernels':kernels,'entries':{'forward':{'inputs':[s['name'] for i,s in enumerate(user) if i not in state_inputs],
               'steps':steps,'outputs':[outputs[i] for i in visible],'state_updates':updates}}}
+    if buffer_guards:
+        plan['frozen_buffer_guards']=[buffer_guards[k] for k in sorted(buffer_guards)]
+        plan['source_identity']=dict(plan['source_identity'],compile_time_buffer_specialization=True)
     (work/'execution-plan.json').write_text(_json(plan))
     package_started=time.perf_counter()
     result=export_execution_plan(plan,output)

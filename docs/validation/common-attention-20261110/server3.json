@@ -1,0 +1,124 @@
+{
+  "schema": "tclmachine.server-compatibility-probe.v1",
+  "server": "server3",
+  "date": "2026-11-10",
+  "status": "blocked_before_npu_compute",
+  "sdk_changed": false,
+  "existing_service_stopped_with_user_approval": true,
+  "restoration_record": "/root/TCLMachine_test/server3-validation/service-restoration.json",
+  "environment": {
+    "interpreter": "/root/TCLMachine_test/server3-validation/.venv/bin/python",
+    "python": "3.10.12",
+    "versions": {
+      "torch": "2.10.0+cpu",
+      "furiosa-torch": "2026.2.0",
+      "furiosa-tcc": "2026.4.0",
+      "transformers": "5.20.2",
+      "safetensors": "0.8.0"
+    },
+    "sdk_compatibility": "2026.2 runtime accepts bool/int32/int64/BF16 transfer; shared 2026.4 compute/EDF ABI not yet tested",
+    "device_mapping": {
+      "visible_physical": [
+        "npu2"
+      ],
+      "installed_sdk_logical": "rngd:0",
+      "furiosa_0_available": false,
+      "mapping_proof": "four exact dtype transfers plus SMI correlation PID166307 to npu2:0",
+      "shared_new_sdk_device_name": "furiosa:0 requires newer SDK; unavailable in installed 2026.2 backend"
+    },
+    "disk_free_bytes": {
+      "/root": 117346639872,
+      "/tmp": 418576609280
+    },
+    "service_stopped": true,
+    "source_archive": "awaiting parent frozen source; no current tree copied",
+    "installations": "none; venv uses existing system site packages",
+    "compiler_identity": "tcc v2026.4.0 (b1baffa75), furiosa-compiler 2026.4.0 (ae27d44cd8)",
+    "api_gaps": [
+      "furiosa.torch.profiler.Profiler absent; RNGDProfiler available",
+      "config.set_cpu_fallback absent",
+      "new set_fusion/set_mesh_kind facade absent",
+      "backend is rngd rather than furiosa"
+    ],
+    "transfer_control": "passed",
+    "smi_ps_after": "+-----+----------+-----+\n| PID | NPU core | CMD |\n+-----+----------+-----+\n",
+    "device_available_now": "no SMI owners",
+    "npu_lock": "/root/TCLMachine_test/server3-validation/.npu-lock",
+    "transfer_trace_names": {
+      "process_sort_index": 18,
+      "process_name": 17,
+      "process_labels": 17,
+      "aten::to": 12,
+      "aten::_to_copy": 8,
+      "aten::empty_strided": 8,
+      "aten::copy_": 8,
+      "aten::_copy_from": 8,
+      "aten::empty": 4,
+      "aten::lift_fresh": 4
+    }
+  },
+  "environment_sha256": "5b4ba4151655d1d369bb28c9ee6ce7fd7e4bd0ccb2c6c6d371e0077647581c29",
+  "transfer-control": {
+    "status": "passed",
+    "scope": "official tiny dtype H2D/D2H transfer only; no model arithmetic, inference, or benchmark",
+    "requested_logical_device": "furiosa:0",
+    "installed_sdk_logical_device": "rngd:0",
+    "physical_device": "npu2",
+    "profiler_api": "RNGDProfiler",
+    "cpu_fallback": "not applicable to explicit device transfer; strict compute fallback API absent",
+    "smi_ps_during": "+--------+----------+-------------------------------------------------------------+\n| PID    | NPU core | CMD                                                         |\n+--------+----------+-------------------------------------------------------------+\n| 166307 | npu2:0   | /root/TCLMachine_test/server3-validation/.venv/bin/python - |\n+--------+----------+-------------------------------------------------------------+\n",
+    "physical_mapping_confirmed": true,
+    "pid": 166307,
+    "rows": [
+      {
+        "dtype": "torch.int32",
+        "elements": 4,
+        "device": "rngd:0",
+        "bit_exact": true
+      },
+      {
+        "dtype": "torch.int64",
+        "elements": 4,
+        "device": "rngd:0",
+        "bit_exact": true
+      },
+      {
+        "dtype": "torch.bool",
+        "elements": 4,
+        "device": "rngd:0",
+        "bit_exact": true
+      },
+      {
+        "dtype": "torch.bfloat16",
+        "elements": 4,
+        "device": "rngd:0",
+        "bit_exact": true
+      }
+    ],
+    "npu_execution_claim": "device transfer only; shared compute/EDF runtime compatibility untested"
+  },
+  "transfer-control_sha256": "0d8cdf4da5eded42b070b3b7c71bcb75d7d4283a16989366ccb2fd81fd67e672",
+  "edf-control": {
+    "status": "blocked",
+    "stage": "public_loader",
+    "scope": "one fresh BF16[8] scalar add EDF; local tcc2026.4/public Edf2026.2 compatibility only",
+    "npu_execution": "not_run",
+    "versions": {
+      "torch": "2.10.0+cpu",
+      "furiosa-torch": "2026.2.0",
+      "furiosa-tcc": "2026.4.0"
+    },
+    "source_sha256": "041a3b1e88d78cec7eaf688bdef5469d8ca55878664cb06589abe37aa2ef14d0",
+    "compiler_pid": 166587,
+    "compile_s": 0.32222920656204224,
+    "compiler_returncode": 0,
+    "edf_sha256": "c9dd8f8994794e2bb76c47d409c928de6b0dfa152b1ca30da7abc7bdad60c0c8",
+    "edf_bytes": 40442,
+    "public_loader": "furiosa.native_torch.ir.Edf.deserialize(bytes)",
+    "error_type": "ValueError",
+    "error": "failed to deserialize IR: Semantic(None, \"missing field `data`\")\n\nLocation:\n    /root/.cargo/git/checkouts/npu-tools-dec42ebd45bb55cf/3f23a71/crates/npu-ir/src/furiosa_ir/mod.rs:859:12"
+  },
+  "edf-control_sha256": "7c40609f7efef192f9e1cb0c0828c9baf68a41a380e896d874473f685b703ba9",
+  "smi_ps_final": "+-----+----------+-----+\n| PID | NPU core | CMD |\n+-----+----------+-----+\n",
+  "conclusion": "tcc2026.4 EDF compilation succeeded; Torch2026.2 public loader rejected missing IR field data. No EdfModule or compute was executed. Transfer control is not compute support."
+}
