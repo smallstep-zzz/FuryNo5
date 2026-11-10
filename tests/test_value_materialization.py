@@ -66,6 +66,84 @@ class ValueMaterialization(unittest.TestCase):
    view=x.t();return view@w,view@(w+1)
   ep=self.capture(fanout,args);self.assertEqual(len(self.boundaries(ep)),1)
   torch.testing.assert_close(ep.module()(*args),fanout(*args),rtol=0,atol=0)
+ def test_closed_qkv_layout_fanout_shares_one_upstream_boundary(self):
+  def operation(x):
+   y=x.transpose(1,2)
+   return tuple(torch.ops.aten.slice.Tensor(y,2,i*2048,(i+1)*2048).view(1,16,16,128)
+                .transpose(1,2).float().contiguous() for i in range(3))
+  x=torch.arange(6144*16).reshape(1,6144,16).to(torch.bfloat16)
+  ep=self.capture(operation,(x,));boundaries=self.boundaries(ep)
+  self.assertEqual(len(boundaries),4)
+  shared=[n for n in boundaries if len(n.users)==3]
+  self.assertEqual(len(shared),1)
+  self.assertTrue(all(user.args[0] is shared[0] for user in shared[0].users))
+  for actual,expected in zip(ep.module()(x),operation(x)):torch.testing.assert_close(actual,expected,rtol=0,atol=0)
+ def test_rotary_fanout_closes_layout_and_value_consumers(self):
+  def operation(x,c,s):
+   y=x.transpose(1,2);a=torch.ops.aten.slice.Tensor(y,3,0,32);b=torch.ops.aten.slice.Tensor(y,3,32,64)
+   return (y*c+torch.cat((-b,a),-1)*s).contiguous()
+  args=(torch.randn(1,16,8,64,dtype=torch.bfloat16),torch.randn(1,1,16,64,dtype=torch.bfloat16),torch.randn(1,1,16,64,dtype=torch.bfloat16))
+  ep=self.capture(operation,args);self.assertEqual(len(self.boundaries(ep)),3)
+  torch.testing.assert_close(ep.module()(*args),operation(*args),rtol=0,atol=0)
+ def test_decomposition_exposed_split_is_normalized_before_frontier_packing(self):
+  def operation(x):
+   y=torch.nn.functional.layer_norm(x,(24,))
+   a,b,c=y.transpose(1,2).chunk(3,dim=1)
+   return ((a*b+c).transpose(1,2)*1.5).contiguous()
+  x=torch.randn(1,16,24);ep=self.capture(operation,(x,))
+  self.assertFalse(any('split' in str(n.target) or str(n.target)=='<built-in function getitem>' for n in ep.graph.nodes))
+  self.assertEqual(sum(len(n.users)==3 for n in self.boundaries(ep)),1)
+  self.assertLessEqual(len(self.boundaries(ep)),2)
+  torch.testing.assert_close(ep.module()(x),operation(x),rtol=2e-5,atol=2e-5)
+ def test_existing_shared_boundary_is_reused_for_a_new_value_consumer(self):
+  def operation(x,w):
+   y=x.t();return y@w,y@(w+1)
+  args=(torch.randn(8,4),torch.randn(8,6));ep=self.capture(operation,args)
+  packed=self.boundaries(ep)[0];source=packed.args[0];user=list(packed.users)[-1]
+  user.replace_input_with(packed,source)
+  from tplmachine.graph_capture import materialize_value_inputs
+  materialize_value_inputs(ep)
+  self.assertEqual(self.boundaries(ep),[packed]);self.assertEqual(len(packed.users),2)
+  torch.testing.assert_close(ep.module()(*args),operation(*args),rtol=0,atol=0)
+ def test_identity_cast_does_not_hide_an_escaping_view_alias(self):
+  def operation(x,reference):
+   y=x.t();return y[:2].type_as(reference),(y[2:]+1).contiguous()
+  x=torch.randn(8,4);reference=torch.empty(1,dtype=x.dtype)
+  ep=self.capture(operation,(x,reference));self.assertEqual(len(self.boundaries(ep)),0)
+  source=next(n for n in ep.graph.nodes if str(n.target)=='aten.t.default')
+  self.assertEqual(source.meta['tclmachine_layout_skip_reason'],'aliasing_consumer')
+  alias,_=ep.module()(x,reference);alias.zero_()
+  self.assertTrue(torch.equal(x[:,:2],torch.zeros_like(x[:,:2])))
+ def test_value_frontier_cannot_change_a_later_escaping_layout(self):
+  def operation(x):
+   a,b,c=x.transpose(1,2).split(8,dim=1)
+   return (a*b+c).transpose(1,2).contiguous()
+  x=torch.randn(1,16,24);expected=operation(x);ep=self.capture(operation,(x,))
+  self.assertEqual(len(self.boundaries(ep)),0)
+  source=next(n for n in ep.graph.nodes if str(n.target)=='aten.transpose.int')
+  self.assertEqual(source.meta['tclmachine_layout_skip_reason'],'escaping_output_layout')
+  actual=ep.module()(x)
+  self.assertEqual(actual.stride(),expected.stride())
+  torch.testing.assert_close(actual,expected,atol=0,rtol=0)
+ def test_deep_escape_unknown_stride_and_bad_metadata_prevent_fanout_packing(self):
+  def escape(x):
+   y=x.t();return y[:2],(y[2:]+1).contiguous()
+  def stride(x):
+   y=x.t();return y.as_strided((2,8),(1,4)),(y+1).contiguous()
+  for fn in (escape,stride):
+   ep=self.capture(fn,(torch.randn(8,4),));self.assertEqual(len(self.boundaries(ep)),0)
+   source=next(n for n in ep.graph.nodes if str(n.target)=='aten.t.default')
+   self.assertIn(source.meta['tclmachine_layout_skip_reason'],('escaping_output','stride_sensitive_or_unknown_consumer'))
+  class Bad(torch.nn.Module):
+   def forward(self,x):
+    y=x.t();return (y[:2]+1).contiguous(),(y[2:]+1).contiguous()
+  ep=torch.export.export(Bad(),(torch.randn(8,4),),strict=False)
+  source=next(n for n in ep.graph.nodes if str(n.target)=='aten.t.default')
+  branch=next(n for n in source.users if str(n.target)=='aten.slice.Tensor')
+  branch.meta['val']=torch.empty(branch.meta['val'].shape)
+  from tplmachine.graph_capture import materialize_value_inputs
+  materialize_value_inputs(ep);self.assertEqual(len(self.boundaries(ep)),0)
+  self.assertEqual(source.meta['tclmachine_layout_skip_reason'],'layout_metadata')
  def test_boolean_and_noncontiguous_external_inputs_stay_guarded(self):
   ep=self.capture(lambda x:x.expand(2,4)&True,(torch.ones(1,4,dtype=torch.bool),))
   self.assertEqual(len(self.boundaries(ep)),0)

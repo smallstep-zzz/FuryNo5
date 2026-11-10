@@ -13,6 +13,9 @@ _SEMANTIC_COMPILERS={
     'prepared_constant':('prepared_constants','compile_prepared_constant'),
     'functional_update':('functional_updates','compile_functional_update'),
     'concat':('concat_rules','compile_concat'),
+    'constant_padding':('constant_padding','compile_padding'),
+    'structured_matrix':('structured_matrix','compile_structured'),
+    'fp32_contraction':('fp32_contraction','compile_fp32_contraction'),
 }
 _VALUE_KINDS=frozenset(_SEMANTIC_COMPILERS)|{'partial_rope','iota','conv1d'}
 
@@ -39,6 +42,28 @@ def _compiler_source_identity(kind,root=None):
 
 
 def _json(value):return json.dumps(value,sort_keys=True,separators=(',',':'),allow_nan=False)
+
+
+def _bind_value_alias(node,names,tensors):
+    """Reuse a proven ATen storage alias; no copy, kernel or CPU computation."""
+    import torch
+    if (str(node.target)!='aten.alias.default' or len(node.args)!=1 or node.kwargs
+            or not isinstance(node.args[0],torch.fx.Node)):
+        raise ValueError('alias requires one tensor input without attributes')
+    source=node.args[0];before=source.meta.get('val');after=node.meta.get('val')
+    if (not isinstance(before,torch.Tensor) or not isinstance(after,torch.Tensor)
+            or before.requires_grad or after.requires_grad
+            or before.layout!=torch.strided or after.layout!=torch.strided
+            or before.device.type!='cpu' or before.device!=after.device
+            or before.dtype!=after.dtype or tuple(before.shape)!=tuple(after.shape)
+            or tuple(before.stride())!=tuple(after.stride())
+            or before.storage_offset()!=after.storage_offset()):
+        raise ValueError('alias requires identical shape/dtype/stride/offset metadata')
+    target=names[source.name];spec=tensors[target]
+    if (list(after.shape)!=spec['shape'] or list(after.stride())!=spec['stride']
+            or str(after.dtype).removeprefix('torch.')!=spec['dtype']):
+        raise ValueError('alias differs from its bound tensor contract')
+    names[node.name]=target
 
 
 def _compile_kernel(request):
@@ -246,8 +271,16 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     from .attention_mask import collect_attention_masks
     mask_records,mask_consumed=collect_attention_masks(ep.graph)
     consumed.update(mask_consumed)
+    from .structured_matrix import TARGETS as STRUCTURED,structured_request,build_structured
+    structured_records={}
+    for node in ep.graph.nodes:
+        if node.op!='call_function' or str(node.target) not in STRUCTURED:continue
+        try:operands,attrs,static_nodes=structured_request(node)
+        except (ValueError,KeyError,EDFExportError):continue
+        structured_records[node]=(operands,attrs)
+        consumed.update(static_nodes)
     from .static_values import collect_static_values
-    from .prepared_constants import canonical_constant
+    from .prepared_constants import canonical_constant,metadata_full_request,METADATA_FULL_TARGETS
     static_values,static_provenance=collect_static_values(ep,binding,with_provenance=True)
     static_nodes={n for n in ep.graph.nodes if n.name in static_values}
     prepared={};buffer_guards={};consumer_deferrals=Counter()
@@ -276,27 +309,54 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
             guard={k:dependency[k] for k in ('target','shape','dtype','sha256')}
             old=buffer_guards.setdefault(guard['target'],guard)
             if old!=guard:raise ValueError('static buffer changed during preparation')
+    metadata_constructors=0
+    for node in ep.graph.nodes:
+        if node in consumed or node in prepared or node in structured_records:continue
+        if node.op!='call_function' or str(node.target) not in METADATA_FULL_TARGETS:continue
+        try:attrs=metadata_full_request(node)
+        except ValueError:continue
+        if not getattr(ExecutionFXB,'supports_zero_input_kernels',False):
+            consumer_deferrals['supports_zero_input_kernels']+=1;continue
+        prepared[node]={'value':None,'attributes':attrs}
+        metadata_constructors+=1
     # Drop only constant ancestors whose every use is already represented.
     for node in reversed(list(ep.graph.nodes)):
         if node in static_nodes and node not in prepared and set(node.users)<=consumed|set(prepared)|set(mask_records):
             consumed.add(node)
     preflight['static_preparation']={'constants':len(prepared),'frozen_buffer_guards':len(buffer_guards),
+        'metadata_only_constructors':metadata_constructors,
         'consumer_capability_deferrals':dict(consumer_deferrals),
         'scope':'compile-time constants; not NPU compute coverage'}
-    groups=[];gaps=[]
+    groups=[];gaps=[];value_aliases=[]
     for node in ep.graph.nodes:
         if node.op!='call_function' or node in consumed:continue
         last=node;kind=None
         try:
             target=str(node.target)
+            if target=='aten.alias.default':
+                _bind_value_alias(node,names,tensors);value_aliases.append(node.name)
+                continue
             if node in prepared:
                 from .tcl_layout import _strides
-                p=prepared[node];attrs=p['attributes'];value=p['value']
-                result={'name':node.name,'shape':list(value.shape),'stride':list(_strides(value.shape)),
-                        'dtype':str(value.dtype).removeprefix('torch.')}
+                attrs=prepared[node]['attributes']
+                result={'name':node.name,'shape':list(attrs['shape']),'stride':list(_strides(attrs['shape'])),
+                        'dtype':attrs['dtype']}
                 signature={'kind':'prepared_constant','attrs':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'prepared_constant',
                     'prepared_constant':attrs,'operands':[],'specs':[],'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
+            if node in structured_records:
+                operands,attrs=structured_records[node]
+                if not operands and not getattr(ExecutionFXB,'supports_zero_input_kernels',False):
+                    raise ValueError('matching fxbX consumer needs zero-input EDF support')
+                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                program=build_structured(specs,attrs);result=_tensor(node.meta['val'],node.name)
+                if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('structured output contract differs')
+                signature={'kind':'structured_matrix','specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':'structured_matrix','structured_matrix':attrs,'operands':[v.name for v in operands],
+                    'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
             if node in mask_records:
@@ -350,6 +410,26 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                     'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
+            if (target in ('aten.mm.default','aten.bmm.default','aten.matmul.default')
+                    and len(node.args)==2 and not node.kwargs
+                    and all(isinstance(v,torch.fx.Node) and isinstance(v.meta.get('val'),torch.Tensor)
+                            and v.meta['val'].dtype==torch.float32 for v in node.args)):
+                from .fp32_contraction import build_fp32_contraction
+                operands=list(node.args)
+                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                rank=len(specs[0]['shape'])
+                if target=='aten.mm.default' and rank!=2 or target=='aten.bmm.default' and rank!=3:
+                    raise ValueError('mm/bmm rank contract differs')
+                program=build_fp32_contraction(specs);result=_tensor(node.meta['val'],node.name)
+                if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:
+                    raise ValueError('FP32 contraction output contract differs')
+                attrs={'strategy':program.strategy}
+                signature={'kind':'fp32_contraction','specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':'fp32_contraction','fp32_contraction':attrs,'operands':[v.name for v in operands],
+                    'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
             if target=='aten.matmul.default' and len(node.args[0].meta['val'].shape)>3:
                 from .batched_matmul import build_batched_matmul
                 if node.kwargs or len(node.args)!=2:raise ValueError('batched matmul needs two tensor operands')
@@ -393,6 +473,18 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 signature={'kind':'functional_update','specs':specs,'attributes':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'functional_update','functional_update':attrs,
                     'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
+            from .constant_padding import TARGETS as PADDING,padding_request,build_padding
+            if target in PADDING:
+                operands,attrs=padding_request(node)
+                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                program=build_padding(specs,attrs);result=_tensor(node.meta['val'],node.name)
+                if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('constant padding output contract differs')
+                signature={'kind':'constant_padding','specs':specs,'attributes':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':'constant_padding','constant_padding':attrs,'operands':[v.name for v in operands],
+                    'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
             from .graph_layout import collect_layout
@@ -486,6 +578,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                          'detail':str(e)[:250],
                          'module_stack':str(node.meta.get('nn_module_stack',{}))[-500:],
                          'source':str(node.meta.get('stack_trace',''))[-800:]})
+    preflight['noncomputational_value_aliases']=value_aliases
     # Metadata admission includes consumed subgraph nodes, but never certifies
     # compilation or NPU execution. Preserve dependency failures separately.
     node_gaps={g['node']:g for g in gaps}

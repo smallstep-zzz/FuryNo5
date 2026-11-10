@@ -262,3 +262,149 @@ class GeluBindingTests(unittest.TestCase):
             self.assertIs(export_single_aten(ep,args),token)
             self.assertEqual(len(compile.call_args.args[1]['inputs']),1)
             self.assertEqual(compile.call_args.args[0].count('read(p0)'),2)
+
+@unittest.skipIf(torch is None,'optional PyTorch')
+class LogicalDeviceCastTests(unittest.TestCase):
+    def node(self, *, device='cpu', source=None, output=None, **kwargs):
+        from types import SimpleNamespace
+        source=torch.empty(2,7,dtype=torch.bfloat16) if source is None else source
+        output=torch.empty(2,7,dtype=torch.float32) if output is None else output
+        return SimpleNamespace(target='aten._to_copy.default',
+            args=(SimpleNamespace(meta={'val':source}),),
+            kwargs={'dtype':torch.float32,'device':device,**kwargs},meta={'val':output})
+
+    def test_same_logical_cpu_device_normalizes_only_proved_redundant_attribute(self):
+        from tplmachine.pointwise_rules import pointwise_request
+        for device in ('cpu',torch.device('cpu')):
+            node=self.node(device=device)
+            operands,attrs=pointwise_request(node)
+            self.assertEqual(operands,[node.args[0]])
+            self.assertEqual(attrs,{'dtype':'float32'})
+            program=build_pointwise('cast',[_tensor(operands[0].meta['val'],'x')],attrs)
+            self.assertEqual(program.dtype,'float32')
+            self.assertEqual(program.shape,(2,7))
+            self.assertNotIn('ve.exec',program.dsl)
+            self.assertIn('device',node.kwargs)
+
+    def test_actual_exported_same_cpu_cast_preserves_source_and_output_metadata(self):
+        from tplmachine.pointwise_rules import pointwise_request
+        class Model(torch.nn.Module):
+            def forward(self,x):return x.to(dtype=torch.float32,device='cpu')
+        exported=torch.export.export(Model(),(torch.ones(2,7,dtype=torch.bfloat16),),strict=False)
+        nodes=[n for n in exported.graph.nodes if str(n.target)=='aten._to_copy.default']
+        if not nodes:self.skipTest('this PyTorch export uses a different cast overload')
+        node,=nodes
+        self.assertEqual(pointwise_request(node)[1],{'dtype':'float32'})
+        self.assertEqual(node.args[0].meta['val'].device,node.meta['val'].device)
+
+    def test_requested_transfers_unknown_devices_and_missing_metadata_remain_rejected(self):
+        from tplmachine.pointwise_rules import pointwise_request
+        for device in ('cuda:0','meta','cpu:0',None,True,0,'unknown-device'):
+            with self.subTest(device=device),self.assertRaises(ValueError):
+                pointwise_request(self.node(device=device))
+        sparse=torch.sparse_coo_tensor(torch.tensor([[0]]),torch.ones(1),(3,))
+        for field in ('source','output'):
+            for value in (torch.empty(2,7,device='meta'),sparse,object()):
+                with self.subTest(field=field,value=type(value)),self.assertRaises(ValueError):
+                    pointwise_request(self.node(**{field:value}))
+        for field in ('source','output'):
+            node=self.node()
+            if field=='source':node.args[0].meta={}
+            else:node.meta={}
+            with self.assertRaises(ValueError):pointwise_request(node)
+
+    def test_async_and_unknown_attributes_are_not_hidden_by_same_device_normalization(self):
+        from tplmachine.pointwise_rules import pointwise_request
+        for value in (True,1,None):
+            with self.assertRaisesRegex(ValueError,'asynchronous'):
+                pointwise_request(self.node(non_blocking=value))
+        for attributes in ({'pin_memory':False},{'layout':torch.strided},{'unknown':0}):
+            operands,attrs=pointwise_request(self.node(**attributes))
+            self.assertTrue(set(attributes)<=set(attrs))
+            with self.assertRaisesRegex(ValueError,'explicit BF16/FP32'):
+                build_pointwise('cast',[_tensor(operands[0].meta['val'],'x')],attrs)
+
+
+@unittest.skipIf(torch is None,'optional PyTorch')
+class TrigonometricCandidates(unittest.TestCase):
+    def test_fp32_sin_cos_use_the_existing_shape_and_dtype_contract_and_public_ve_ops(self):
+        from tplmachine.pointwise_rules import TARGETS,RESEARCH_TARGETS,pointwise_request
+        from types import SimpleNamespace
+        for operation,rank in itertools.product(('sin','cos'),range(1,6)):
+            value=torch.empty((2,)*rank,dtype=torch.float32)
+            operand=SimpleNamespace(meta={'val':value})
+            node=SimpleNamespace(target='aten.'+operation+'.default',args=(operand,),kwargs={})
+            operands,attrs=pointwise_request(node)
+            program=build_pointwise((TARGETS|RESEARCH_TARGETS)[str(node.target)],[_tensor(v.meta['val'],'x') for v in operands],attrs)
+            self.assertEqual(program.shape,tuple(value.shape));self.assertEqual(program.dtype,'float32')
+            self.assertIn('ve.exec('+operation+' %0)',program.dsl)
+            for specs,attributes in (([_tensor(value,'x')],{'approximate':True}),
+                                     ([_tensor(value.to(torch.bfloat16),'x')],{}),
+                                     ([_tensor(value.to(torch.int32),'x')],{}),
+                                     ([_tensor(value,'x'),_tensor(value,'x')],{})):
+                with self.assertRaises(ValueError):build_pointwise(operation,specs,attributes)
+        self.assertNotIn('aten.softplus.default',TARGETS)
+        self.assertNotIn('aten.exp.default',TARGETS)
+        self.assertNotIn('aten.sin.default',TARGETS)
+        self.assertNotIn('aten.cos.default',TARGETS)
+
+
+@unittest.skipIf(torch is None,'optional PyTorch')
+class FloatingCastMaterializationTests(unittest.TestCase):
+    def test_same_dtype_copies_materialize_and_cross_dtype_conversions_keep_existing_route(self):
+        for source,target,rank in itertools.product((torch.float32,torch.bfloat16),
+                                                    (torch.float32,torch.bfloat16),range(1,6)):
+            value=torch.empty((2,)*rank,dtype=source)
+            attrs={'dtype':str(target).removeprefix('torch.')}
+            program=build_pointwise('cast',[_tensor(value,'x')],attrs)
+            self.assertEqual(program.shape,tuple(value.shape))
+            self.assertEqual(program.dtype,attrs['dtype'])
+            expected='TensorOperation' if source==target else 'Elementwise'
+            self.assertIn('tk.'+expected+'(',program.dsl)
+            self.assertEqual(program.dsl.count('read(p0)'),1)
+            self.assertNotIn('ve.exec',program.dsl)
+            if source==target:self.assertNotIn('tk.Elementwise(',program.dsl)
+            else:self.assertNotIn('tk.TensorOperation(',program.dsl)
+
+    def test_integer_cast_and_existing_arithmetic_tactics_remain_unchanged(self):
+        integer=_tensor(torch.empty(2,7,dtype=torch.int32),'i')
+        floating=_tensor(torch.empty(2,7,dtype=torch.bfloat16),'f')
+        for target in ('bfloat16','float32'):
+            program=build_pointwise('cast',[integer],{'dtype':target})
+            self.assertIn('tk.Elementwise(',program.dsl)
+            self.assertIn('ve.exec(%0 to_f31)',program.dsl)
+            self.assertNotIn('tk.TensorOperation(',program.dsl)
+        for operation,specs,tactic in (('add',[floating,floating],'Elementwise'),
+                                      ('mul',[floating,integer],'Elementwise'),
+                                      ('gelu',[floating],'Interleaving'),
+                                      ('silu',[floating],'Interleaving')):
+            program=build_pointwise(operation,specs)
+            self.assertIn('tk.'+tactic+'(',program.dsl)
+            self.assertNotIn('tk.TensorOperation(',program.dsl)
+
+
+@unittest.skipIf(torch is None,'optional PyTorch')
+class CrossBroadcastTacticTests(unittest.TestCase):
+    def test_only_mutual_missing_axes_select_the_public_rank_growing_tactic(self):
+        for operation,dtype in itertools.product(('add','sub','mul'),(torch.float32,torch.bfloat16)):
+            left=torch.empty(2,3,1,7,dtype=dtype);right=torch.empty(2,1,5,7,dtype=dtype)
+            for args in ((left,right),(right,left)):
+                program=build_pointwise(operation,[_tensor(v,str(i)) for i,v in enumerate(args)])
+                self.assertEqual(program.shape,(2,3,5,7))
+                self.assertEqual(program.dtype,str(dtype).removeprefix('torch.'))
+                self.assertIn('tk.EinsumByVe(',program.dsl)
+                self.assertEqual(program.dsl.count('ve.exec('),1)
+        for shapes in (((2,3,5,7),(2,1,1,7)),((2,3,5,7),(2,3,5,7)),((2,3,5,7),(7,)),
+                       ((2,3,1,7),(2,3,1,7)),((1,),(2,3,5,7))):
+            program=build_pointwise('mul',[_tensor(torch.empty(shape),str(i)) for i,shape in enumerate(shapes)])
+            self.assertIn('tk.Elementwise(',program.dsl)
+            self.assertNotIn('tk.EinsumByVe(',program.dsl)
+
+    def test_rank_growth_still_preserves_precision_broadcast_and_memory_guards(self):
+        left=_tensor(torch.empty(1,2,1,4),'left');right=_tensor(torch.empty(1,1,3,4),'right')
+        for args in ([left|{'stride':[8,1,8,2]},right],[left|{'dtype':'float16'},right],
+                     [left,right|{'shape':[1,1,3,5],'stride':[15,15,5,1]}]):
+            with self.assertRaises(ValueError):build_pointwise('mul',args)
+        large=[{'shape':[16,128,1,256],'stride':[32768,256,256,1],'dtype':'float32'},
+               {'shape':[16,1,128,256],'stride':[32768,32768,256,1],'dtype':'float32'}]
+        with self.assertRaisesRegex(ValueError,'128 MiB'):build_pointwise('mul',large)

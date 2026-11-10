@@ -1,4 +1,4 @@
-"""Prove closed numeric padding masks and keep boolean values inside one TCL kernel."""
+"""Prove closed numeric padding/causal masks without a boolean tensor ABI."""
 from math import isfinite, prod
 
 from .edf_export import EDFExportError, _tensor
@@ -9,7 +9,8 @@ def collect_attention_masks(graph, *, max_elements=1048576):
 
     Integer coordinate labels prove indexing/broadcast semantics without reading
     model inputs or buffers. Constant evaluation accepts literal-only operations.
-    Causal masks and escaping boolean intermediates remain ordinary graph nodes.
+    A causal guard must match the exact lower triangle of the query/key grid.
+    Escaping boolean intermediates remain ordinary graph nodes.
     """
     import torch
 
@@ -19,7 +20,7 @@ def collect_attention_masks(graph, *, max_elements=1048576):
         'aten.arange.default', 'aten.arange.start', 'aten.arange.start_step',
         'aten.zeros.default', 'aten.ones.default', 'aten.unsqueeze.default',
         'aten.view.default', 'aten.reshape.default', 'aten.expand.default',
-        'aten.ge.Scalar', 'aten.ge.Tensor', 'aten.__and__.Tensor',
+        'aten.ge.Scalar', 'aten.ge.Tensor', 'aten.le.Tensor', 'aten.__and__.Tensor',
         'aten.add.Scalar', 'aten.sub.Scalar', 'aten.add.Tensor', 'aten.sub.Tensor',
     }
     layouts = {'aten.unsqueeze.default', 'aten.view.default',
@@ -116,9 +117,10 @@ def collect_attention_masks(graph, *, max_elements=1048576):
                 try:
                     source, labels, dynamic, constants = expression(dynamic_arg)
                     other, deps = constant(static_arg)
-                    if other.dtype != torch.bool or not bool(other.all()):
-                        raise ValueError('AND side must be provably all True')
+                    if other.dtype != torch.bool:
+                        raise ValueError('AND side must be a static predicate')
                     labels = labels.expand(torch.broadcast_shapes(labels.shape, other.shape))
+                    labels = torch.where(other, labels, -1)
                     constants.update(deps)
                     break
                 except (ValueError, KeyError, IndexError, TypeError, RuntimeError, EDFExportError):
@@ -154,8 +156,12 @@ def collect_attention_masks(graph, *, max_elements=1048576):
                     or tuple(labels.shape) != tuple(shape)):
                 continue
             expected = torch.arange(b*k).reshape(b, 1, 1, k).expand(shape)
+            causal = False
             if not torch.equal(labels, expected):
-                continue
+                lower = torch.arange(shape[2]).reshape(1, 1, -1, 1) >= torch.arange(k)
+                if not torch.equal(labels, torch.where(lower, expected, -1)) or shape[2] > 1024:
+                    continue
+                causal = True
             constants.update(zero_deps)
             core = dynamic | constants | {root}
             if any(set(n.users) - core for n in dynamic):
@@ -165,6 +171,8 @@ def collect_attention_masks(graph, *, max_elements=1048576):
                              'dynamic': dynamic, 'constants': constants,
                              'attributes': {'queries': shape[2], 'dtype': result['dtype'],
                                             'masked_value': float(masked)}}
+            if causal:
+                records[root]['attributes']['causal'] = True
         except (ValueError, KeyError, IndexError, TypeError, RuntimeError, EDFExportError):
             continue
     consumed = set().union(*(r['dynamic'] for r in records.values())) if records else set()
@@ -182,7 +190,8 @@ def build_attention_mask(specs, attrs):
             or len(specs[0]['shape']) != 2
             or tuple(specs[0]['stride']) != _strides(specs[0]['shape'])
             or any(type(n) is not int or n < 1 for n in specs[0]['shape'])
-            or set(attrs) != {'queries', 'dtype', 'masked_value'}
+            or set(attrs) - {'causal'} != {'queries', 'dtype', 'masked_value'}
+            or type(attrs.get('causal', False)) is not bool
             or type(attrs['queries']) is not int or attrs['queries'] < 1
             or attrs['dtype'] not in ('bfloat16', 'float32')
             or type(attrs['masked_value']) not in (int, float)
@@ -192,18 +201,47 @@ def build_attention_mask(specs, attrs):
     b, k = specs[0]['shape']; q = attrs['queries']
     if b*q*k > 1048576:
         raise ValueError('padding mask exceeds bounded output budget')
+    if attrs.get('causal') and q > 1024:
+        raise ValueError('causal mask exceeds bounded query template')
     dtype = {'bfloat16': 'bf16', 'float32': 'f32'}[attrs['dtype']]
     masked = repr(float(attrs['masked_value']))
-    return (f'def padding_mask<B={b}, K={k}, Q={q}, H=1>(\n'
-            f'    p0: [B, K]/i32, Q: Axis, H: Axis\n) -> [B, H, Q, K]/{dtype}:\n'
-            f'    assert B == {b}\n    assert K == {k}\n    assert Q == {q}\n    assert H == 1\n'
+    bindings = {'B': b, 'K': k, 'Q': q, 'H': 1}
+    template = []
+    if attrs.get('causal'):
+        bindings['Row'] = 1
+        rows = []
+        for i in range(min(q, k - 1)):
+            bindings[f'Keep{i}'], bindings[f'Hide{i}'] = i + 1, k - i - 1
+            template += [f'    keep{i}: [Row, Keep{i}]/i32 = full(1)',
+                         f'    hide{i}: [Row, Hide{i}]/i32 = full(0)',
+                         f'    row{i}: [Row, K]/i32 = concat([keep{i}, hide{i}])']
+            rows.append(f'row{i}')
+        if q >= k:
+            bindings['Tail'] = q - k + 1
+            template.append('    tail: [Tail, K]/i32 = full(1)')
+            rows.append('tail')
+        operation = 'reshape(' + rows[0] + ')' if len(rows) == 1 else 'concat([' + ', '.join(rows) + '])'
+        template.append('    causal: [Q, K]/i32 = ' + operation)
+    source = ('def padding_mask<' + ', '.join(f'{a}={n}' for a, n in bindings.items()) + '>(\n'
+            '    p0: [B, K]/i32, ' + ', '.join(f'{a}: Axis' for a in bindings if a not in ('B', 'K')) +
+            f'\n) -> [B, H, Q, K]/{dtype}:\n'
+            + ''.join(f'    assert {a} == {n}\n' for a, n in bindings.items()) +
             # The public VE select needs a floating mainstream and integer substream.
             '    zero: [B, H, Q, K]/f32 = full(0.0)\n'
             f'    y: [B, H, Q, K]/{dtype} = tk.Elementwise(\n'
             '        %0 = read(zero)\n'
             '        %1 = read(p0)\n'
             f'        %2 = ve.exec(if %1 != i0 {{ %0 }} else {{ f{masked} }})\n'
-            f'        write.to([B, H, Q, K]/{dtype})\n    )\n    return y\n')
+            f'        write.to([B, H, Q, K]/{dtype})\n    )\n')
+    if template:
+        source += '\n'.join(template) + '\n'
+        source += (f'    result: [B, H, Q, K]/{dtype} = tk.Elementwise(\n'
+                   '        %0 = read(y)\n        %1 = read(causal)\n'
+                   f'        %2 = ve.exec(if %1 != i0 {{ %0 }} else {{ f{masked} }})\n'
+                   f'        write.to([B, H, Q, K]/{dtype})\n    )\n    return result\n')
+    else:
+        source += '    return y\n'
+    return source
 
 
 def compile_attention_mask(specs, attrs, *, artifact_root=None):

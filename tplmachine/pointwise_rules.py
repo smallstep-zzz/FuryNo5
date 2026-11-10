@@ -15,7 +15,9 @@ DTYPES = {"bfloat16": "bf16", "float32": "f32"}
 INTEGER_DTYPES = {"int32": "i32"}
 # SDK2026.4 exp flushes subnormal outputs in the strict NPU probe. Keep its
 # candidate callable for research, but never select it in normal graph lowering.
-RESEARCH_TARGETS = {"aten.exp.default":"exp"}
+# Standalone sin/cos also failed finite-input NPU accuracy; range/port behavior
+# needs a validated common rule before either primitive becomes a default.
+RESEARCH_TARGETS = {"aten.exp.default":"exp", "aten.sin.default":"sin", "aten.cos.default":"cos"}
 
 @dataclass(frozen=True)
 class PointwiseProgram:
@@ -24,11 +26,18 @@ class PointwiseProgram:
     dtype: str
 
 
+def _cross_broadcast(operand_axes, output_axes):
+    """Match the public EDSL's rank-growing binary EinsumByVe case."""
+    full=set(output_axes)
+    return (len(operand_axes)==2 and all(set(axes)<full for axes in operand_axes)
+            and set(operand_axes[0])|set(operand_axes[1])==full)
+
+
 def build_pointwise(operation, specs, attrs=None):
     attrs = attrs or {}
     scalar=attrs.get("scalar") if "scalar" in attrs else None
     has_scalar="scalar" in attrs
-    arity = 1 if operation in ("neg", "relu", "cast", "rsqrt", "gelu", "square", "silu", "sigmoid", "exp") or has_scalar else 2
+    arity = 1 if operation in ("neg", "relu", "cast", "rsqrt", "gelu", "square", "silu", "sigmoid", "exp", "sin", "cos") or has_scalar else 2
     if operation not in set(TARGETS.values())|set(RESEARCH_TARGETS.values()) or len(specs) != arity:
         raise ValueError("unsupported pointwise operation/arity")
     if operation=="cast":
@@ -51,6 +60,8 @@ def build_pointwise(operation, specs, attrs=None):
     if (any(s["dtype"] not in DTYPES | INTEGER_DTYPES for s in specs)
             or integers and not (operation == "cast" or mixed_mul)):
         raise ValueError("pointwise requires BF16/FP32; integers need explicit float casts or nonscalar mixed multiplication")
+    if operation in ('sin','cos') and any(s['dtype']!='float32' for s in specs):
+        raise ValueError('trigonometric candidates currently require explicit FP32 input/output')
     for s, shape in zip(specs, shapes):
         expected = 1
         for size, stride in zip(reversed(shape), reversed(s["stride"])):
@@ -70,7 +81,7 @@ def build_pointwise(operation, specs, attrs=None):
     if working > 128 << 20:
         raise ValueError("pointwise working-set budget exceeds 128 MiB")
     sizes = {f"A{i}": n for i, n in enumerate(output)}
-    target = list(sizes); parameters = []; lines = []; values = []; in_axes = set()
+    target = list(sizes); parameters = []; lines = []; values = []; in_axes = set(); operand_axes = []
     def typed(axes, dt): return "[" + ", ".join(axes) + "]/" + (DTYPES | INTEGER_DTYPES)[dt]
     for i, (spec, shape) in enumerate(zip(specs, shapes)):
         offset = rank-len(shape); axes = []; kept = []
@@ -95,11 +106,12 @@ def build_pointwise(operation, specs, attrs=None):
                          f"        write.to({typed(kept, dtype)})\n    )")
             value = promoted
         values.append(value)
+        operand_axes.append(kept)
     parameters += [f"    {a}: Axis" for a in sizes if a not in in_axes]
     body = [f"        %{i} = read({v})" for i,v in enumerate(values)]
     expr = {"add":"%0 + %1", "sub":"%0 - %1", "mul":"%0 * %1",
             "square":"%0 * %0", "rsqrt":"%0",
-            "gelu":"%0", "silu":"%0", "sigmoid":"%0", "cast":"%0", "exp":"exp %0", "neg":"neg_f %0", "relu":"if %0 < f0.0 { f0.0 } else { %0 }"}[operation]
+            "gelu":"%0", "silu":"%0", "sigmoid":"%0", "cast":"%0", "exp":"exp %0", "sin":"sin %0", "cos":"cos %0", "neg":"neg_f %0", "relu":"if %0 < f0.0 { f0.0 } else { %0 }"}[operation]
     if has_scalar:expr=expr.replace('%1','f'+repr(float(scalar)))
     if operation in ('gelu','silu'):
         body.append(f'        %1 = read({values[0]})')
@@ -122,7 +134,14 @@ def build_pointwise(operation, specs, attrs=None):
     elif operation=="cast" and integers:body.append("        %1 = ve.exec(%0 to_f31)")
     elif operation!="cast":body.append(f"        %{len(values)} = ve.exec({expr})")
     body.append(f"        write.to({typed(target,dtype)})")
-    tactic="Interleaving" if operation in ("gelu","silu") else "Elementwise"
+    # Pure floating copies preserve NaN payloads/subnormals without VE arithmetic.
+    # Cross-dtype conversions retain their existing route and precision limits.
+    if operation=="cast" and not integers and specs[0]["dtype"]==dtype:
+        tactic="TensorOperation"
+    elif _cross_broadcast(operand_axes,target):
+        tactic="EinsumByVe"
+    else:
+        tactic="Interleaving" if operation in ("gelu","silu") else "Elementwise"
     lines.append(f"    y: {typed(target,dtype)} = tk.{tactic}(\n" + "\n".join(body) + "\n    )")
     source = "def pointwise<" + ", ".join(f"{a}={n}" for a,n in sizes.items()) + ">(\n" + ",\n".join(parameters) + f"\n) -> {typed(target,dtype)}:\n"
     source += "".join(f"    assert {a} == {n}\n" for a,n in sizes.items()) + "\n".join(lines) + "\n    return y\n"
@@ -154,6 +173,25 @@ def pointwise_attributes(operation, attributes):
     attrs=dict(attributes)
     if operation=='cast' and 'dtype' in attrs:
         attrs['dtype']=str(attrs['dtype']).removeprefix('torch.')
+    return attrs
+
+
+def _same_device_cast_attributes(node, attributes):
+    """Drop only a redundant captured CPU device, never an actual transfer."""
+    attrs=dict(attributes)
+    if 'device' not in attrs:return attrs
+    import torch
+    if str(node.target)!='aten._to_copy.default' or type(attrs['device']) is not str and not isinstance(attrs['device'],torch.device):
+        raise ValueError('cast device requires an explicit same-device CPU metadata contract')
+    try:requested=torch.device(attrs['device'])
+    except (TypeError,ValueError,RuntimeError):
+        raise ValueError('cast device requires an explicit same-device CPU metadata contract') from None
+    source=getattr(node.args[0],'meta',{}).get('val')
+    output=getattr(node,'meta',{}).get('val')
+    if (any(not isinstance(value,torch.Tensor) or value.layout!=torch.strided or value.device.type!='cpu'
+            for value in (source,output)) or requested!=source.device or requested!=output.device):
+        raise ValueError('cast device differs from captured strided CPU source/output metadata; transfers are not qualified')
+    attrs.pop('device')
     return attrs
 
 
@@ -197,4 +235,5 @@ def pointwise_request(node):
     memory_format=attrs.pop('memory_format',None)
     if memory_format is not None and str(memory_format) not in ('torch.preserve_format','torch.contiguous_format'):
         raise ValueError('cast memory format not qualified')
+    attrs=_same_device_cast_attributes(node,attrs)
     return [node.args[0]],pointwise_attributes(operation,attrs)

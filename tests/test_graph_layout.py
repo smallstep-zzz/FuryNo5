@@ -5,7 +5,7 @@ try:
     import torch
 except ImportError:
     torch = None
-from tplmachine.graph_layout import collect_layout
+from tplmachine.graph_layout import collect_layout,layout_boundary_reason,layout_frontier_reason
 
 
 @unittest.skipIf(torch is None, 'optional Torch')
@@ -144,6 +144,43 @@ class GraphLayout(unittest.TestCase):
         source = torch.ops.aten.slice.Tensor(x.transpose(1, 2), 2, 1, 5)
         _, nodes = self.capture(lambda x: x.view(2, 4, 2, 2).contiguous(), source)
         self.assertIsNone(collect_layout(nodes[0]))
+
+    def test_layout_metadata_proof_uses_public_strides_offsets_and_static_attributes(self):
+        _,nodes=self.capture(lambda x:torch.ops.aten.slice.Tensor(x.transpose(1,2),2,1,5).view(2,4,2,2),
+                             torch.empty(2,12,4))
+        for node in nodes:self.assertIsNone(layout_boundary_reason(node))
+        view=nodes[-1];original=view.meta['val']
+        view.meta['val']=torch.empty(original.shape,dtype=original.dtype)
+        self.assertEqual(layout_boundary_reason(view),'layout_metadata')
+        view.meta['val']=original
+        nodes[1].args=(*nodes[1].args,2)
+        self.assertEqual(layout_boundary_reason(nodes[1]),'layout_attributes')
+
+    def test_frontier_reports_escape_stride_sensitive_and_mutable_uses(self):
+        from tplmachine.graph_capture import _value_consumer_reason
+        reason=lambda n:_value_consumer_reason(n,{'aten.add.Tensor'})
+        def operation(x):
+            y=x.t();return (y[:2]+1).contiguous(),(y[2:]+1).contiguous()
+        ep,nodes=self.capture(operation,torch.empty(8,4))
+        self.assertIsNone(layout_frontier_reason(nodes[0],reason))
+        def escape(x):
+            y=x.t();return y[:2],(y[2:]+1).contiguous()
+        _,nodes=self.capture(escape,torch.empty(8,4))
+        self.assertEqual(layout_frontier_reason(nodes[0],reason),'escaping_output')
+        def stride(x):
+            y=x.t();return y.as_strided((2,8),(1,4)),(y+1).contiguous()
+        _,nodes=self.capture(stride,torch.empty(8,4))
+        self.assertEqual(layout_frontier_reason(nodes[0],reason),'stride_sensitive_or_unknown_consumer')
+        graph=torch.fx.Graph();x=graph.placeholder('x');mutation=graph.call_function(torch.ops.aten.copy_.default,(x,x))
+        self.assertEqual(_value_consumer_reason(mutation,{'aten.copy_.default'}),'mutable_or_unknown_consumer')
+
+    def test_frontier_keeps_a_bounded_layout_graph(self):
+        from tplmachine.graph_capture import _value_consumer_reason
+        def operation(x):
+            y=x.t();return tuple(y.select(0,i)+1 for i in range(65))
+        _,nodes=self.capture(operation,torch.empty(4,65))
+        reason=lambda n:_value_consumer_reason(n,{'aten.add.Tensor'})
+        self.assertEqual(layout_frontier_reason(nodes[0],reason),'layout_frontier_limit')
 
     def test_squeeze_dim_removes_singletons_or_preserves_nonsingleton_values(self):
         for shape, dim, expected in (((2, 1, 3), 1, [2, 3]),

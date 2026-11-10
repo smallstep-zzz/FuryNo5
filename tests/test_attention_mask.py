@@ -16,7 +16,7 @@ from tplmachine.attention_mask import (
 @unittest.skipIf(torch is None, 'optional PyTorch')
 class AttentionMaskTests(unittest.TestCase):
     def capture(self, *, dtype=None, mask_dtype=None, causal=False, reverse=False,
-                escape=False, static_escape=False, false_guard=False,use_to_dtype=False):
+                escape=False, static_escape=False, false_guard=False,use_to_dtype=False,queries=3):
         dtype = dtype or torch.bfloat16
         mask_dtype = mask_dtype or torch.int32
 
@@ -29,10 +29,10 @@ class AttentionMaskTests(unittest.TestCase):
                 key = torch.arange(k).view(1, 1, 1, k)
                 if reverse:
                     key = (k-1)-key
-                query = torch.arange(3).view(1, 1, 3, 1)
+                query = torch.arange(queries).view(1, 1, queries, 1)
                 guard = query.new_ones([], dtype=torch.bool) & (
                     key <= query if causal else query >= (1 if false_guard else 0))
-                condition = (guard & boolean[batch, key]).expand(b, -1, 3, k)
+                condition = (guard & boolean[batch, key]).expand(b, -1, queries, k)
                 result = torch.ops.aten.where.ScalarOther(
                     condition, torch.zeros([], dtype=dtype), torch.finfo(dtype).min)
                 if escape:
@@ -64,8 +64,26 @@ class AttentionMaskTests(unittest.TestCase):
             self.assertIn('if %1 != i0', source)
             self.assertNotIn('/bool', source)
 
-    def test_causal_reordered_and_escaping_masks_remain_unconsumed(self):
-        for options in ({'causal': True}, {'false_guard': True}, {'reverse': True}, {'escape': True},
+    def test_causal_padding_mask_is_one_closed_region_with_exact_coordinate_proof(self):
+        for dtype, queries in ((torch.bfloat16, 1), (torch.bfloat16, 3), (torch.float32, 6)):
+            ep, mask = self.capture(dtype=dtype, causal=True, queries=queries)
+            records, consumed = collect_attention_masks(ep.graph)
+            self.assertEqual(len(records), 1)
+            root, record = next(iter(records.items()))
+            self.assertTrue(record['attributes']['causal'])
+            self.assertEqual(consumed, {n for n in ep.graph.nodes if n.op == 'call_function'} - {root})
+            for changed in (mask, torch.zeros_like(mask), -mask):
+                lower = torch.arange(queries).reshape(1, 1, queries, 1) >= torch.arange(4)
+                expected = torch.where(lower & changed[:, None, None, :].ne(0),
+                                       torch.zeros([], dtype=dtype), torch.finfo(dtype).min)
+                torch.testing.assert_close(ep.module()(changed), expected, atol=0, rtol=0)
+            source = build_attention_mask(record['specs'], record['attributes'])
+            self.assertIn('causal: [Q, K]/i32', source)
+            self.assertNotIn('/bool', source)
+
+    def test_reordered_and_escaping_masks_remain_unconsumed(self):
+        for options in ({'false_guard': True}, {'reverse': True}, {'escape': True},
+                        {'causal': True, 'reverse': True}, {'causal': True, 'escape': True},
                         {'mask_dtype': torch.int64}):
             with self.subTest(options=options):
                 ep, _ = self.capture(**options)

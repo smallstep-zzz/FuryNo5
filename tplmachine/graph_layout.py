@@ -107,6 +107,73 @@ def _operation(node, torch):
     return {'op': op, **attrs}
 
 
+def layout_boundary_reason(node):
+    """Return a rejection tag, or prove a static layout using public metadata."""
+    import torch
+    try:
+        operation = _operation(node, torch)
+    except (ValueError, KeyError, TypeError):
+        return 'layout_attributes'
+    if operation is None:
+        return 'not_layout'
+    source, result = node.args[0].meta.get('val'), node.meta.get('val')
+    if (not isinstance(source, torch.Tensor) or not isinstance(result, torch.Tensor)
+            or source.layout != torch.strided or result.layout != torch.strided
+            or source.device.type != 'cpu' or result.device.type != 'cpu'
+            or source.dtype != result.dtype or source.requires_grad or result.requires_grad
+            or any(type(x) is not int or x <= 0 for x in (*source.shape, *result.shape))
+            or any(type(x) is not int or x < 0 for x in (*source.stride(), *result.stride(),
+                                                       source.storage_offset(), result.storage_offset()))):
+        return 'layout_metadata'
+    try:
+        program = build_layout(source.shape, str(source.dtype).removeprefix('torch.'), [operation])
+        if tuple(result.shape) != program.output_shape:
+            return 'layout_metadata'
+        if max(prod(source.shape), prod(result.shape)) * source.element_size() > 64 << 20:
+            return 'layout_value_limit'
+        replay_input = torch.empty_strided(source.shape, source.stride(), dtype=source.dtype, device='meta')
+        replay = node.target(replay_input, *node.args[1:], **node.kwargs)
+        if (tuple(replay.shape) != tuple(result.shape) or replay.dtype != result.dtype
+                or any(size != 1 and actual != expected for size, actual, expected
+                       in zip(replay.shape, result.stride(), replay.stride()))
+                or replay.storage_offset() != result.storage_offset() - source.storage_offset()):
+            return 'layout_metadata'
+    except (ValueError, RuntimeError, KeyError, TypeError):
+        return 'layout_attributes'
+    return None
+
+
+def layout_frontier_reason(node, value_consumer_reason):
+    """Prove all uses reach value consumers through bounded static layouts.
+
+    Outputs, mutations and unknown/stride-sensitive consumers retain their guard
+    tags. A shared frontier can then use one dense packing operation.
+    """
+    pending = [(node, user) for user in node.users]
+    seen = set()
+    reached_value = False
+    while pending:
+        source, user = pending.pop()
+        reason = value_consumer_reason(user)
+        if reason is None:
+            reached_value = True
+            continue
+        if not user.args or user.args[0] is not source:
+            return reason
+        if user in seen:
+            continue
+        if len(seen) >= 64:
+            return 'layout_frontier_limit'
+        seen.add(user)
+        proof = layout_boundary_reason(user)
+        if proof is not None:
+            return reason if proof == 'not_layout' else proof
+        if not user.users:
+            return 'unconsumed_layout'
+        pending.extend((user, following) for following in user.users)
+    return None if reached_value else 'no_value_frontier'
+
+
 def collect_layout(node, *, max_ops=8, max_value_bytes=64 << 20):
     """Return the furthest qualified dense prefix, or ``None`` at an unsafe edge.
 

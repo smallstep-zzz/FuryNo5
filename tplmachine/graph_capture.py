@@ -111,6 +111,25 @@ def normalize_layer_norm(exported):
     return result
 
 
+def _value_consumer_reason(node, value_ops):
+    """Pure eligibility check; do not cross observable layout or mutation uses."""
+    import torch
+    if node.op == 'output':return 'escaping_output'
+    if node.op != 'call_function':return 'unknown_consumer'
+    if getattr(getattr(node.target,'_schema',None),'is_mutable',True):return 'mutable_or_unknown_consumer'
+    if str(node.target) not in value_ops:return 'stride_sensitive_or_unknown_consumer'
+    result=node.meta.get('val')
+    if not isinstance(result,torch.Tensor):return 'non_tensor_consumer'
+    # Identity casts can retain view aliases, including type_as whose ATen
+    # schema does not annotate that alias. A changed dtype proves a copy.
+    if str(node.target) in ('aten.to.dtype','aten.type_as.default'):
+        source=getattr(node.args[0],'meta',{}).get('val') if node.args else None
+        if not isinstance(source,torch.Tensor) or source.dtype==result.dtype:return 'aliasing_consumer'
+    elif any(result.alias_info is not None for result in node.target._schema.returns):
+        return 'aliasing_consumer'
+    return None
+
+
 def materialize_value_inputs(exported):
     """Explicit NPU layout boundaries, only before value-oriented dense consumers.
 
@@ -118,14 +137,17 @@ def materialize_value_inputs(exported):
     unknown/stride-sensitive consumers, external ABI strides or mutation rules.
     This is a metadata graph rewrite, not a host tensor copy.
     """
+    # Later public decompositions can expose split/getitem after the first pass.
+    normalize_static_splits(exported)
     import torch
     from .pointwise_rules import TARGETS
     from .reduction_rules import TARGETS as REDUCTIONS
     from .aten import RULES
     from .functional_updates import TARGETS as UPDATES
     from .concat_rules import TARGETS as CONCAT
-    from .graph_layout import _operation,collect_layout
-    value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|set(UPDATES)|set(CONCAT)|{'aten.conv1d.default','aten.convolution.default'}
+    from .graph_layout import _operation,layout_frontier_reason,collect_layout
+    value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|set(UPDATES)|set(CONCAT)|{
+        'aten.conv1d.default','aten.convolution.default','aten.pad.default','aten.constant_pad_nd.default'}
     changed=False
     propagator=None
     order={n:i for i,n in enumerate(exported.graph.nodes)}
@@ -143,7 +165,7 @@ def materialize_value_inputs(exported):
             propagator.env={n:n.meta.get('val') for n in exported.graph.nodes}
         order[packed]=order[source]+.5
         propagator.env[packed]=packed.meta['val']
-        queue=[];pending=set()
+        queue=[];pending=set();previous={}
         def enqueue(node):
             if node not in pending:
                 heapq.heappush(queue,(order[node],node));pending.add(node)
@@ -151,10 +173,59 @@ def materialize_value_inputs(exported):
         with mode:
             while queue:
                 _,node=heapq.heappop(queue);pending.remove(node)
-                before=metadata(node.meta.get('val'))
+                old=node.meta.get('val');before=metadata(old)
                 propagator.env[node]=propagator.run_node(node)
                 if metadata(node.meta.get('val'))!=before:
+                    previous[node]=old
                     for user in node.users:enqueue(user)
+        return previous
+    escaping_layouts={}
+    for node in exported.graph.nodes:
+        if any(user.op=='output' for user in node.users):
+            try:operation=_operation(node,torch)
+            except (ValueError,KeyError):operation=None
+            if operation is not None:escaping_layouts[node]=metadata(node.meta.get('val'))
+    def pack(node,users):
+        value=node.meta['val']
+        packed=next((user for user in users if user.target is torch.ops.aten.clone.default
+                     and user.args==(node,) and user.kwargs=={'memory_format':torch.contiguous_format}
+                     and user.meta.get('tclmachine_layout_boundary',{}).get('source')==node.name),None)
+        created=packed is None
+        if created:
+            with exported.graph.inserting_after(node):
+                packed=exported.graph.call_function(torch.ops.aten.clone.default,(node,),
+                                                    {'memory_format':torch.contiguous_format})
+            packed.meta=dict(node.meta);packed.meta['val']=value.contiguous()
+            packed.meta.pop('tclmachine_layout_skip_reason',None)
+            packed.meta['tclmachine_layout_boundary']={'source':node.name,'logical_stride':list(value.stride())}
+        redirected=[user for user in users if user is not packed]
+        for user in redirected:user.replace_input_with(node,packed)
+        first=node
+        while first.args and isinstance(first.args[0],torch.fx.Node):
+            previous=first.args[0]
+            if len(previous.users)!=1:break
+            try:operation=_operation(previous,torch)
+            except (ValueError,KeyError):break
+            if operation is None:break
+            first=previous
+        try:region=collect_layout(first)
+        except ValueError:region=None
+        if region is None or region['last'] is not packed:
+            for user in redirected:user.replace_input_with(packed,node)
+            if created:exported.graph.erase_node(packed)
+            source=first.args[0].meta.get('val')
+            return 'unpacked_source' if isinstance(source,torch.Tensor) and not source.is_contiguous() else 'region_not_closed'
+        # Propagate the explicit dense boundary through value-only descendants.
+        previous=refresh(packed,node,value.fake_mode)
+        if any(metadata(output.meta.get('val'))!=contract for output,contract in escaping_layouts.items()):
+            for user in redirected:user.replace_input_with(packed,node)
+            for changed,old in previous.items():
+                changed.meta['val']=old;propagator.env[changed]=old
+            if created:
+                exported.graph.erase_node(packed);propagator.env.pop(packed,None);order.pop(packed,None)
+            return 'escaping_output_layout'
+        return None
+    def consumer_reason(node):return _value_consumer_reason(node,value_ops)
     for node in list(exported.graph.nodes):
         value=node.meta.get('val')
         if (node.op!='call_function' or not isinstance(value,torch.Tensor)
@@ -167,42 +238,20 @@ def materialize_value_inputs(exported):
         try:
             if _operation(node,torch) is None:continue
         except (ValueError,KeyError):continue
-        def eligible(user):
-            result=user.meta.get('val')
-            return (user.op=='call_function' and str(user.target) in value_ops
-                    and not getattr(getattr(user.target,'_schema',None),'is_mutable',True)
-                    and isinstance(result,torch.Tensor))
-        if not all(eligible(user) for user in users):continue
+        node.meta.pop('tclmachine_layout_skip_reason',None)
+        if not all(consumer_reason(user) is None for user in users):
+            reason=layout_frontier_reason(node,consumer_reason) if len(users)>1 else consumer_reason(users[0])
+            if reason is not None:
+                node.meta['tclmachine_layout_skip_reason']=reason
+                continue
         # FakeTensor metadata only; no real activation allocation/evaluation.
         from torch._subclasses.fake_tensor import FakeTensor
         if not isinstance(value,FakeTensor):continue
-        with exported.graph.inserting_after(node):
-            packed=exported.graph.call_function(torch.ops.aten.clone.default,(node,),
-                                                {'memory_format':torch.contiguous_format})
-        packed.meta=dict(node.meta);packed.meta['val']=value.contiguous()
-        packed.meta['tclmachine_layout_boundary']={'source':node.name,'logical_stride':list(value.stride())}
-        for user in users:user.replace_input_with(node,packed)
-        # Accept only a region the existing layout emitter can actually admit;
-        # do not add a new failing clone after an unsupported/strided producer.
-        first=node
-        while first.args and isinstance(first.args[0],torch.fx.Node):
-            previous=first.args[0]
-            if len(previous.users)!=1:break
-            try:operation=_operation(previous,torch)
-            except (ValueError,KeyError):break
-            if operation is None:break
-            first=previous
-        try:region=collect_layout(first)
-        except ValueError:region=None
-        if region is None or region['last'] is not packed:
-            for user in users:user.replace_input_with(packed,node)
-            exported.graph.erase_node(packed)
+        reason=pack(node,users)
+        if reason is not None:
+            node.meta['tclmachine_layout_skip_reason']=reason
             continue
         changed=True
-        # Value-only consumers can preserve a noncanonical layout in eager
-        # metadata. Recompute downstream metadata after inserting the explicit
-        # boundary instead of treating that inherited layout as another gap.
-        refresh(packed,node,value.fake_mode)
     if changed:
         exported.graph.lint();exported.graph_module.recompile();exported.validate()
     return exported

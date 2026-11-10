@@ -8,7 +8,7 @@ try:
 except ImportError:
     torch = None
 
-from tplmachine.prepared_constants import canonical_constant, build_prepared_constant, compile_prepared_constant
+from tplmachine.prepared_constants import canonical_constant, build_prepared_constant, compile_prepared_constant, metadata_full_request
 
 
 @unittest.skipIf(torch is None, 'optional PyTorch')
@@ -29,17 +29,38 @@ class PreparedConstants(unittest.TestCase):
                 if value == 0:
                     self.assertEqual(math.copysign(1, attrs['value']), -1)
 
-    def test_only_exact_integer_unit_aranges_are_supported(self):
+    def test_exact_integer_unit_aranges_are_supported(self):
         for dtype in (torch.int32, torch.int64):
             tensor = torch.arange(-7, 9, dtype=dtype).reshape(1, 16)
             attrs = canonical_constant(tensor)
             self.assertEqual(attrs, {'shape': [1, 16], 'dtype': str(dtype).removeprefix('torch.'),
                                      'mode': 'iota', 'start': -7})
             self.assertEqual(build_prepared_constant([], attrs).shape, (1, 16))
-        for value in (torch.tensor([0., 1., 2.]), torch.tensor([0, 2, 4]),
+        for value in (torch.tensor([0, 2, 4]),
                       torch.tensor([0.0, -0.0]), torch.tensor([0, 1, 0])):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 canonical_constant(value)
+
+    def test_fp32_integer_aranges_preserve_bits_and_use_explicit_tcl_conversion(self):
+        for start, length in ((0, 16), (-7, 16), (-(1 << 24), 2), ((1 << 24)-2, 2)):
+            value = torch.arange(start, start+length, dtype=torch.float32).reshape(1, length)
+            attrs = canonical_constant(value)
+            self.assertEqual(attrs, {'shape': [1, length], 'dtype': 'float32', 'mode': 'iota', 'start': start})
+            source = build_prepared_constant([], attrs).dsl
+            self.assertIn('x: [Flat]/i32 = arange(', source)
+            self.assertIn('ve.exec(%0 to_f31)', source)
+            self.assertIn('write.to([Flat]/f32)', source)
+
+    def test_fp32_iota_rejects_nonunit_values_signed_zero_and_inexact_bounds(self):
+        for value in (torch.tensor([0.5, 1.5]), torch.tensor([0., 2.]),
+                      torch.tensor([-0., 1.]), torch.tensor([0., 1., 3.]),
+                      torch.arange((1 << 24)-1, (1 << 24)+3, dtype=torch.float32),
+                      torch.arange(4, dtype=torch.bfloat16)):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                canonical_constant(value)
+        for start in (True, 1.0, -(1 << 24)-1, (1 << 24)-1, (1 << 31)-1):
+            with self.subTest(start=start), self.assertRaises(ValueError):
+                build_prepared_constant([], {'shape': [2], 'dtype': 'float32', 'mode': 'iota', 'start': start})
 
     def test_bool_nonfinite_gradients_views_empty_and_oversize_fail_closed(self):
         for value in (torch.ones(1, dtype=torch.bool), torch.ones(1, dtype=torch.float64),
@@ -56,7 +77,7 @@ class PreparedConstants(unittest.TestCase):
                    {'dtype': 'bfloat16', 'value': 1.0009765625},
                    {'dtype': 'int32', 'value': 1 << 31}, {'dtype': 'int64', 'value': 1 << 63},
                    {'dtype': 'int64', 'value': 1.0}, {'dtype': 'bool'}, {'dtype': []}, {'shape': [0]},
-                   {'shape': [True]}, {'shape': [1.0]}, {'shape': [16385]},
+                   {'shape': [True]}, {'shape': [1.0]}, {'shape': [(16 << 20)//4+1]},
                    {'mode': 'other'}, {'unknown': 1}]
         for change in changes:
             with self.subTest(change=change), self.assertRaises(ValueError):
@@ -79,6 +100,122 @@ class PreparedConstants(unittest.TestCase):
         self.assertEqual(contract['execution_kind'], 'static_value_preparation')
         self.assertEqual(contract['source_identity']['operation'], 'prepared_constant')
         self.assertEqual(compiler.call_args.kwargs, {'artifact_root': '/test/artifacts'})
+
+    def test_fp32_iota_contract_remains_inputless_static_preparation(self):
+        attrs = canonical_constant(torch.arange(16, dtype=torch.float32))
+        with patch('tplmachine.tcl_compiler.compile_source', return_value=SimpleNamespace(contract={})) as compiler:
+            compile_prepared_constant([], attrs)
+        contract = compiler.call_args.args[1]
+        self.assertEqual(contract['inputs'], [])
+        self.assertEqual(contract['execution_kind'], 'static_value_preparation')
+        self.assertEqual(contract['outputs'][0]['dtype'], 'float32')
+
+    def test_static_integer_positions_cast_prepare_as_fp32_without_runtime_input(self):
+        from tplmachine.edf_export import bind_exported
+        from tplmachine.static_values import collect_static_values
+        class Positions(torch.nn.Module):
+            def forward(self, x):
+                return torch.arange(x.shape[1]).reshape(1, -1, 1).to(torch.float32)
+        args = (torch.ones(1, 16),)
+        ep = torch.export.export(Positions(), args, strict=False)
+        values, provenance = collect_static_values(ep, bind_exported(ep, args), with_provenance=True)
+        name = ep.graph_signature.output_specs[0].arg.name
+        self.assertEqual(canonical_constant(values[name]),
+                         {'shape': [1, 16, 1], 'dtype': 'float32', 'mode': 'iota', 'start': 0})
+        self.assertEqual(provenance[name]['buffer_dependencies'], [])
+
+
+@unittest.skipIf(torch is None, 'optional PyTorch')
+class MetadataFullConstructors(unittest.TestCase):
+    def node(self, name, shape=(2, 3), *, dtype=None, kwargs=None, reference=False):
+        from torch._subclasses.fake_tensor import FakeTensorMode
+        dtype = dtype or torch.float32
+        graph = torch.fx.Graph()
+        with FakeTensorMode():
+            metadata = torch.empty(shape, dtype=dtype)
+        source = graph.placeholder('x')
+        source.meta['val'] = metadata
+        args = (source,) if reference else (list(shape),)
+        node = graph.call_function(getattr(torch.ops.aten, name).default, args,
+                                   {'dtype': dtype, 'device': torch.device('cpu')} | (kwargs or {}))
+        node.meta['val'] = metadata
+        return node
+
+    def test_constructor_requests_ignore_changed_input_values_and_allocate_no_tensor(self):
+        from contextlib import ExitStack
+        class Constructors(torch.nn.Module):
+            def forward(self, x):
+                return (torch.zeros(x.shape, dtype=torch.bfloat16), torch.ones(x.shape),
+                        torch.full(x.shape, 3, dtype=torch.float32), x.new_zeros([3, 2]),
+                        x.new_ones([], dtype=torch.bfloat16), x.new_full([2], -0.0),
+                        torch.zeros_like(x), torch.ones_like(x, dtype=torch.bfloat16),
+                        torch.full_like(x, 1.25))
+        model = Constructors()
+        ep = torch.export.export(model, (torch.ones(2, 3),), strict=False)
+        output_names = [s.arg.name for s in ep.graph_signature.output_specs]
+        nodes = {n.name: n for n in ep.graph.nodes}
+        with ExitStack() as stack:
+            for name in ('empty', 'zeros', 'ones', 'full', 'zeros_like', 'ones_like', 'full_like'):
+                stack.enter_context(patch('torch.'+name, side_effect=AssertionError('metadata request allocated a tensor')))
+            requests = [metadata_full_request(nodes[name]) for name in output_names]
+        for changed in (torch.full((2, 3), -100.0), torch.full((2, 3), float('nan'))):
+            for attrs, actual, name in zip(requests, model(changed), output_names):
+                self.assertEqual(metadata_full_request(nodes[name]), attrs)
+                expected = torch.full(attrs['shape'], attrs['value'], dtype=getattr(torch, attrs['dtype']))
+                self.assertTrue(torch.equal(actual.reshape(-1).view(torch.uint8), expected.reshape(-1).view(torch.uint8)))
+        self.assertEqual(math.copysign(1, requests[5]['value']), -1)
+
+    def test_large_full_metadata_stays_allocation_free_and_iota_scan_budget_stays_small(self):
+        for name, shape, reference in (('zeros', (1, 16, 128, 128), False),
+                                       ('zeros_like', (1, 16, 1, 64, 128), True),
+                                       ('ones', ((16 << 20)//4,), False)):
+            node = self.node(name, shape, reference=reference)
+            with patch('torch.empty', side_effect=AssertionError('allocated a tensor')):
+                attrs = metadata_full_request(node)
+                program = build_prepared_constant([], attrs)
+            self.assertEqual(attrs['shape'], list(shape))
+            self.assertEqual(program.dtype, 'float32')
+            self.assertLess(len(program.dsl), 1000)
+        with self.assertRaises(ValueError):
+            canonical_constant(torch.ones(16385))
+        with self.assertRaises(ValueError):
+            build_prepared_constant([], {'shape': [16385], 'dtype': 'float32', 'mode': 'iota', 'start': 0})
+        with self.assertRaises(ValueError):
+            metadata_full_request(self.node('zeros', ((16 << 20)//4+1,)))
+
+    def test_unknown_options_and_nonliteral_or_mismatched_contracts_fail_closed(self):
+        for options in ({'dtype': torch.bfloat16}, {'dtype': torch.tensor(1)},
+                        {'device': 'cuda'}, {'device': 'invalid'}, {'pin_memory': True},
+                        {'pin_memory': 0}, {'layout': torch.sparse_coo},
+                        {'non_blocking': False}, {'requires_grad': False}, {'unknown': 1}):
+            node = self.node('zeros')
+            node.kwargs = dict(node.kwargs) | options
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                metadata_full_request(node)
+        node = self.node('zeros_like', reference=True, kwargs={'memory_format': torch.channels_last})
+        with self.assertRaises(ValueError):metadata_full_request(node)
+        node = self.node('zeros')
+        node.args = ([3, 2],)
+        with self.assertRaises(ValueError):metadata_full_request(node)
+        node = self.node('full')
+        node.args = (node.args[0], next(n for n in node.graph.nodes if n.op == 'placeholder'))
+        with self.assertRaises(ValueError):metadata_full_request(node)
+        node = self.node('zeros')
+        node.target = torch.ops.aten.empty.memory_format
+        with self.assertRaises(ValueError):metadata_full_request(node)
+
+    def test_output_dtype_layout_device_and_gradient_metadata_are_guarded(self):
+        from torch._subclasses.fake_tensor import FakeTensorMode
+        with FakeTensorMode():
+            invalid = [torch.empty(2, 3, dtype=torch.int64), torch.empty(2, 3, dtype=torch.float64),
+                       torch.empty(2, 3, requires_grad=True), torch.empty(2, 3).t(),
+                       torch.empty(2, 3, device='meta'), torch.empty(0), torch.empty(1, 1, 1, 1, 1, 1),
+                       torch.empty(2, 3, layout=torch.sparse_coo)]
+        for metadata in invalid:
+            node = self.node('zeros', metadata.shape)
+            node.meta['val'] = metadata
+            with self.subTest(dtype=metadata.dtype, shape=metadata.shape), self.assertRaises(ValueError):
+                metadata_full_request(node)
 
 
 if __name__ == '__main__':
