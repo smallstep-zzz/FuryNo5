@@ -216,7 +216,9 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     (work/'operator-inventory.json').write_text(_json(operator_inventory))
     preflight={'nodes':len(list(ep.graph.nodes)),
                'op_counts':dict(Counter(str(n.target) for n in ep.graph.nodes if n.op=='call_function')),
-               'capture_s':capture_s,'npu_execution':'not_run'}
+               'capture_s':capture_s,'npu_execution':'not_run',
+               'consumer_capabilities':{name:bool(getattr(ExecutionFXB,name,False)) for name in
+                   ('supports_zero_input_kernels','supports_frozen_buffer_guards')}}
     try:binding=bind_exported(ep,tuple(example_inputs))
     except EDFExportError as exc:
         (work/'preflight.json').write_text(_json(preflight|{'status':'blocked','code':exc.code,'error':str(exc)[:1000]}))
@@ -248,10 +250,11 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     from .prepared_constants import canonical_constant
     static_values,static_provenance=collect_static_values(ep,binding,with_provenance=True)
     static_nodes={n for n in ep.graph.nodes if n.name in static_values}
-    prepared={};buffer_guards={}
+    prepared={};buffer_guards={};consumer_deferrals=Counter()
     for node in ep.graph.nodes:
         if node not in static_nodes or node in consumed or node in mask_records:continue
-        if not getattr(ExecutionFXB,'supports_zero_input_kernels',False):continue
+        if not getattr(ExecutionFXB,'supports_zero_input_kernels',False):
+            consumer_deferrals['supports_zero_input_kernels']+=1;continue
         if str(node.target)=='aten.arange.default' and any(u.op=='output' for u in node.users):
             continue  # Keep the already qualified standalone iota route.
         users=set(node.users)-static_nodes-consumed-set(mask_records)
@@ -266,6 +269,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         except ValueError:continue
         dependencies=static_provenance[node.name]['buffer_dependencies']
         if dependencies and not getattr(ExecutionFXB,'supports_frozen_buffer_guards',False):
+            consumer_deferrals['supports_frozen_buffer_guards']+=1
             continue
         prepared[node]=dict(value=value,attributes=attrs)
         for dependency in dependencies:
@@ -277,6 +281,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         if node in static_nodes and node not in prepared and set(node.users)<=consumed|set(prepared)|set(mask_records):
             consumed.add(node)
     preflight['static_preparation']={'constants':len(prepared),'frozen_buffer_guards':len(buffer_guards),
+        'consumer_capability_deferrals':dict(consumer_deferrals),
         'scope':'compile-time constants; not NPU compute coverage'}
     groups=[];gaps=[]
     for node in ep.graph.nodes:

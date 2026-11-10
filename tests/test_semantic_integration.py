@@ -39,9 +39,12 @@ class SemanticIntegration(unittest.TestCase):
    r=self.export(Lookup(),args,Path(d)/'yes.fxb')
    self.assertEqual(r['static_preparation']['frozen_buffer_guards'],1)
    self.assertGreater(r['static_preparation']['constants'],0)
-  with tempfile.TemporaryDirectory() as d,patch.object(ExecutionFXB,'supports_frozen_buffer_guards',False,create=True):
+  with tempfile.TemporaryDirectory() as d,patch.object(ExecutionFXB,'supports_frozen_buffer_guards',False,create=True),patch.object(ExecutionFXB,'supports_zero_input_kernels',True,create=True):
    from tplmachine.edf_export import EDFExportError
    with self.assertRaises(EDFExportError):self.export(Lookup(),args,Path(d)/'no.fxb')
+   report=json.loads((Path(d)/'no.fxb.plan/preflight.json').read_text())
+   self.assertFalse(report['consumer_capabilities']['supports_frozen_buffer_guards'])
+   self.assertGreater(report['static_preparation']['consumer_capability_deferrals']['supports_frozen_buffer_guards'],0)
  def test_static_embedding_range_is_checked_before_compilation(self):
   try:from fxbex.execution_fxb import ExecutionFXB
   except ImportError:self.skipTest('matching fxbX consumer required')

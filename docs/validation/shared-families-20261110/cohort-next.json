@@ -1,0 +1,137 @@
+{
+  "schema": "tclmachine.shared-family-next-cohort.v1",
+  "cpu_only": true,
+  "compilation": "not_run",
+  "npu_execution": "not_run",
+  "models": {
+    "minilm": {
+      "status": "admitted_not_compiled",
+      "gaps": 0,
+      "groups": 0,
+      "timings_s": {
+        "total": 4.359968968201429,
+        "fixture_and_import": 2.998735038097948,
+        "preflight": 1.3612361708655953
+      },
+      "parameters": 22713216,
+      "identity": {
+        "model_id": "sentence-transformers/all-MiniLM-L6-v2",
+        "features": "encoder attention, layer norm, embedding",
+        "snapshot": "/root/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+        "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+        "input_scope": "synthetic deterministic smoke input; not task accuracy",
+        "config_sha256": "953f9c0d463486b10a6871cc2fd59f223b2c70184f49815e7efbcab5d8908b41",
+        "scope": "text-only fixed-length prefill; no cache/decode or full-context claim"
+      }
+    },
+    "lfm2": {
+      "status": "blocked",
+      "gaps": 217,
+      "groups": 101,
+      "timings_s": {
+        "total": 5.887322120368481,
+        "fixture_and_import": 2.975777027197182,
+        "preflight": 2.91154559282586
+      },
+      "parameters": 354483968,
+      "identity": {
+        "model_id": "LiquidAI/LFM2-350M",
+        "features": "short convolution and attention hybrid",
+        "snapshot": "/root/.cache/huggingface/hub/models--LiquidAI--LFM2-350M/snapshots/f37d3f5c8c5484bc01dad379a595cf4c68c4e70e",
+        "revision": "f37d3f5c8c5484bc01dad379a595cf4c68c4e70e",
+        "input_scope": "synthetic deterministic smoke input; not task accuracy",
+        "config_sha256": "fd3b3fba4e50e7b9a22bd41cbab59e9b28e319b2de19668d7fd9777c8d1a9ba1",
+        "scope": "text-only fixed-length prefill; no cache/decode or full-context claim"
+      }
+    },
+    "qwen35": {
+      "status": "blocked",
+      "gaps": 855,
+      "groups": 150,
+      "timings_s": {
+        "total": 71.05969157861546,
+        "fixture_and_import": 3.0312242438085377,
+        "preflight": 68.02846809476614
+      },
+      "parameters": 752393024,
+      "identity": {
+        "model_id": "Qwen/Qwen3.5-0.8B",
+        "features": "gated delta/recurrent and attention hybrid",
+        "snapshot": "/root/.cache/huggingface/hub/models--Qwen--Qwen3.5-0.8B/snapshots/2fc06364715b967f1860aea9cf38778875588b17",
+        "revision": "2fc06364715b967f1860aea9cf38778875588b17",
+        "input_scope": "synthetic deterministic smoke input; not task accuracy",
+        "config_sha256": "b90b86f35c8e6925ef74ee04d0e758f0a845c83a42089ad82bbaa948de9b4204",
+        "scope": "text-only fixed-length prefill; no cache/decode or full-context claim"
+      }
+    },
+    "whisper": {
+      "status": "admitted_not_compiled",
+      "gaps": 0,
+      "groups": 0,
+      "timings_s": {
+        "total": 5.063932813704014,
+        "fixture_and_import": 3.0135231777094305,
+        "preflight": 2.0504102571867406
+      },
+      "parameters": 37760640,
+      "identity": {
+        "model_id": "openai/whisper-tiny",
+        "features": "audio Conv1d, encoder-decoder cross attention",
+        "snapshot": "/root/.cache/huggingface/hub/models--openai--whisper-tiny/snapshots/169d4a4341b33bc18d8881c4b69c2e104e1cc0af",
+        "revision": "169d4a4341b33bc18d8881c4b69c2e104e1cc0af",
+        "input_scope": "synthetic deterministic smoke input; not task accuracy",
+        "config_sha256": "ffdccec4f3211f4c63310f2b7098f309fe70f3952cedc5e4d11e43f5b2379b98",
+        "scope": "full encoder + one decoder token; zero mel fixture, no transcription quality claim"
+      }
+    },
+    "deit": {
+      "status": "blocked",
+      "gaps": 63,
+      "groups": 5,
+      "timings_s": {
+        "total": 4.8967948839999735,
+        "fixture_and_import": 3.004488858859986,
+        "preflight": 1.8923067450523376
+      },
+      "parameters": 5717416,
+      "identity": {
+        "model_id": "facebook/deit-tiny-patch16-224",
+        "features": "patch projection, vision attention, position embedding",
+        "snapshot": "/root/.cache/huggingface/hub/models--facebook--deit-tiny-patch16-224/snapshots/b3428f18dcc7b543470d07f14b4a4157815d1880",
+        "revision": "b3428f18dcc7b543470d07f14b4a4157815d1880",
+        "input_scope": "synthetic deterministic smoke input; not task accuracy",
+        "config_sha256": "e8786a68c993c04b8721c4d379e4f9de6a9564fba5987704dbf8696d53b7972d",
+        "scope": "single 224x224 image logits"
+      }
+    }
+  },
+  "source_root": "/root/fxbx_tclmachine_test/common-source-e39db8428b340a06",
+  "consumer_root": "/root/fxbx_tclmachine_test/shared-incremental-source-20261110",
+  "consumer_equivalence": {
+    "fxbx/__init__.py": {
+      "comparison_sha256": "397681651756086203cdfb052b568612371257acbffc94edc8a25b587ef9c7d6",
+      "activated_sha256": "397681651756086203cdfb052b568612371257acbffc94edc8a25b587ef9c7d6",
+      "identical": true
+    },
+    "fxbex/execution_fxb.py": {
+      "comparison_sha256": "24eff70aead4443f2bcf0712cdc02b77514b7fdb7df29c29dd0448472cf587ca",
+      "activated_sha256": "24eff70aead4443f2bcf0712cdc02b77514b7fdb7df29c29dd0448472cf587ca",
+      "identical": true
+    }
+  },
+  "triage_groups": 43,
+  "triage_note": "operator/reason groups are triage hypotheses, not proven independent root causes",
+  "miniLM_consumer_control": {
+    "old_producer_matched_consumer_gaps": 0,
+    "new_producer_old_installed_consumer_gaps": 3,
+    "new_producer_matched_consumer_gaps": 0,
+    "missing_feature": "supports_frozen_buffer_guards",
+    "result": "consumer capability mismatch, not a new gather implementation requirement"
+  },
+  "cpu_regression": {
+    "operator_layout_static_tests": 58,
+    "verified_build_and_cache_tests": 21,
+    "preflight_consumer_tests": 8,
+    "total": 87
+  }
+}

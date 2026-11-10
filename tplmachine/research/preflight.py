@@ -1,13 +1,35 @@
 """CPU-only offline model preflight. Trusted factory returns (model, inputs, provenance)."""
 import argparse,importlib,importlib.util,json,os,subprocess,sys,traceback,time
+from hashlib import sha256
 from pathlib import Path
 
 def write(path,row):
  path=Path(path);temp=path.with_suffix('.tmp');temp.write_text(json.dumps(row,indent=2,default=str));temp.replace(path)
 
+def implementation_identity():
+ """Describe loaded producer/consumer code without changing capability gates."""
+ modules={}
+ def source(name):
+  record={'path':None,'sha256':None}
+  try:
+   module=importlib.import_module(name);modules[name]=module
+   path=Path(module.__file__).resolve();record['path']=str(path)
+   if path.suffix=='.py':record['sha256']=sha256(path.read_bytes()).hexdigest()
+  except Exception as exc:
+   record['error']={'type':type(exc).__name__,'message':str(exc)[:300]}
+  return record
+ producer={name:source(name) for name in ('tplmachine','tplmachine.execution_plan','tplmachine.static_values')}
+ consumer={name:source(name) for name in ('fxbx','fxbex.execution_fxb')}
+ execution=getattr(modules.get('fxbx'),'ExecutionFXB',None)
+ consumer['execution_class']=None if execution is None else f'{execution.__module__}.{execution.__qualname__}'
+ consumer['feature_flags']={name:{'present':hasattr(execution,name),'value':getattr(execution,name,None)}
+   for name in ('supports_zero_input_kernels','supports_frozen_buffer_guards')}
+ return {'schema':'tclmachine.preflight-implementation.v1','producer':producer,'consumer':consumer}
+
 def worker(factory,case,root):
  started=time.monotonic();fixture_done=None
- root.mkdir(parents=True,exist_ok=True);row={'case':case,'status':'running','stage':'fixture','npu_execution':'not_run','compilation':'not_run'};write(root/'result.json',row)
+ root.mkdir(parents=True,exist_ok=True);row={'case':case,'status':'running','stage':'fixture','npu_execution':'not_run','compilation':'not_run',
+  'implementation_identity':implementation_identity()};write(root/'result.json',row)
  try:
   import torch
   torch.set_num_threads(2)

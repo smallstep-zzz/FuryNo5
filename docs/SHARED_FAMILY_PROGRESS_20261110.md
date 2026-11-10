@@ -1,6 +1,6 @@
 # Model-frequency-driven shared rules
 
-**22 distinct small contracts passed numerical and official NPU evidence on server25. Qwen0.8B metadata gaps fell7888→909; this does not establish whole-model support. Whole Whisper returned NPU output, but15 logits failed the unchanged numerical gate.**
+**Nine additional feature contracts passed actual NPU and numerical checks on servers5/25. Qwen0.8B metadata gaps fell909→855 and LFM2 227→217. Whole Whisper remains blocked by LayerNorm rounding despite its prior596-step NPU replay.**
 
 No model-name production branches, SDK upgrades, CPU inference fallbacks or new
 model downloads were introduced. Both servers use Torch2.10.0+cpu,
@@ -170,9 +170,35 @@ time, not model inference speed, and the timed-out baseline has no exact latency
 |---|---:|---:|---|
 | MiniLM encoder | 0 | 0 | Prior fixed `[1,16]` BF16 native-FXB proof retained; no new all-length claim |
 | Whisper encoder+one-token decoder | 0 | 0 | Full forward traced596/596 compute steps; numerical acceptance failed |
-| LFM2-350M | 244 | 227 | Blocked; causal mask/convolution and other contracts remain |
+| LFM2-350M | 244 | 217 | Blocked; integer/boolean causal masks and other contracts remain |
 | DeiT Tiny | 65 | 63 | Blocked |
-| Qwen3.5-0.8B | 7888 | 909 | Blocked; rank5 compile problems remain even beyond metadata gaps |
+| Qwen3.5-0.8B | 7888 | 855 | Blocked; rank5 compile problems remain even beyond metadata gaps |
+
+The [matched-consumer recheck](validation/shared-families-20261110/cohort-next.json)
+uses the same pinned cached fixtures and consumer source as the preceding report.
+The last step reduces Qwen909→855 and LFM2227→217; DeiT63, MiniLM0 and Whisper0
+metadata gaps remain. None of these counts establish whole-model numerical/NPU
+acceptance. The [next repair ledger](validation/shared-families-20261110/repair-queue-next.json)
+deduplicates remaining reports into43 operator/reason triage groups, not43 proven
+independent bugs.87 related CPU tests passed across the operator/layout/static,
+verified-build/cache and preflight-capability suites.
+
+An additional control exposed environment mixing: the new producer with the old
+installed consumer showed3 MiniLM gaps, whereas both old and new producers with
+the matched consumer showed0. The missing capability was
+`ExecutionFXB.supports_frozen_buffer_guards`, not a new gather rule. Preflight
+now records loaded producer/consumer paths, SHA256 and capability presence/value;
+its static-preparation report counts consumer-capability deferrals separately.
+No admission gate was weakened and no duplicate static-gather implementation
+was added.
+
+Server5's `/root/fxbx_tclmachine_test/env.sh` and `_common.py` now select the
+validated producer through `/root/TCLMachine` and consumer through `/root/fxbX`.
+The previous two files are retained with `.before-common-20261110` suffixes.
+The aliases point to immutable source snapshots; `/root/TPLMachine`, training
+data, existing global packages and SDK installations were preserved. Verify a
+manual shell with `source /root/fxbx_tclmachine_test/env.sh` before invoking its
+samples. This environment activation is not a claim that blocked models pass.
 
 [cohort.json](validation/shared-families-20261110/cohort.json) holds provenance,
 original/updated case results, timings and first failures. More reason groups
