@@ -81,6 +81,29 @@ def _operation(node, torch):
                 raise ValueError(f'{op} requires static integer {name}')
         elif value is not None and type(value) is not int:
             raise ValueError(f'{op} requires static integer {name}')
+    if op == 'view':
+        source, result = node.args[0].meta.get('val'), node.meta.get('val')
+        if (isinstance(source, torch.Tensor) and isinstance(result, torch.Tensor)
+                and source.layout == result.layout == torch.strided
+                and source.device.type == result.device.type == 'cpu'
+                and source.dtype == result.dtype and not source.is_contiguous()
+                and all(type(x) is int and x > 0 for x in (*source.shape, *result.shape))
+                and all(type(x) is int and x >= 0 for x in (*source.stride(), *result.stride(),
+                                                                          source.storage_offset(), result.storage_offset()))):
+            try:
+                # A legal strided view has reshape's value order. Prove the
+                # captured contract on metadata, without reading values.
+                viewed = torch.empty_strided(source.shape, source.stride(),
+                                             dtype=source.dtype, device='meta').view(attrs['shape'])
+            except (RuntimeError, ValueError):
+                pass
+            else:
+                if (tuple(result.shape) == tuple(viewed.shape)
+                        # Singleton strides do not affect addressed elements.
+                        and all(size == 1 or actual == expected for size, actual, expected
+                                in zip(viewed.shape, result.stride(), viewed.stride()))
+                        and result.storage_offset() == source.storage_offset()):
+                    op = 'reshape'
     return {'op': op, **attrs}
 
 

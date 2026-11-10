@@ -7,6 +7,34 @@ model downloads were introduced. Both servers use Torch2.10.0+cpu,
 furiosa-torch/tcc2026.4.0, fusion8/Single. Server25 was empty when inspected;
 no service had to be terminated. Server3 was not used.
 
+## Follow-up: causal depthwise convolution and legal strided views
+
+Five additional capture→native-FXB→reload feature contracts passed on servers5/25;
+all six required compute steps had official NPU Task evidence, unknown0 and SDK
+CPU routes0. This is feature acceptance, not complete LFM2/Qwen model support.
+[Bounded evidence](validation/shared-families-20261110/causal-depthwise-view.json)
+retains shapes, source hashes, timings and raw-trace locations.
+
+- Causal depthwise Conv1d now shares the existing public-TCL compiler: BF16,
+  C=O=groups≥2, K3/4, padding K−1, stride/dilation1, T≥2. In-bounds gathers and
+  selected zero padding preserve NaN/Inf semantics. The previous dense K3/pad1
+  route is unchanged. Actual observed C1024/K3 and C6144/K4 contracts and a
+  strided C1024 input passed five changed-input calls each, bitwise against CPU.
+  Strided packing is an explicit NPU layout step, not host tensor arithmetic.
+  C1/T1 and packing over128MiB remain rejected after small compiler-boundary tests.
+- Legal noncontiguous `view`/`_unsafe_view` can reuse value-order reshape inside
+  an already closed layout region. Public meta-tensor `.view` proves shape,
+  relevant strides, dtype and storage offset before admission. External strided
+  inputs, escaping aliases, incompatible metadata and fanout remain guarded.
+  Two BF16 split/view patterns passed four calls each, including NaN/Inf/signed0.
+- The shared CPU regression set passed31 tests on the installed Torch2.10 SDK.
+  Two separate small Conv1d controls also passed12 changed-input calls, two
+  runtime loads and nonfinite padding checks; they are not extra full models.
+
+Observed warm wrapper-call durations for the three Conv1d feature tests were
+approximately0.54–0.76ms after the first call. These include transfers/host work;
+they are not isolated kernel benchmarks or a model speedup comparison.
+
 ## Common mechanisms, not one kernel per failing node
 
 | Priority evidence | Shared implementation | Qualified scope |

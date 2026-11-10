@@ -5,6 +5,9 @@ from math import prod
 def conv1d_geometry(specs,attrs):
     if len(specs) not in (2,3) or any(s['dtype']!='bfloat16' for s in specs):raise ValueError('Conv1d requires BF16 input/weight/optional bias')
     if set(attrs)!={'stride','padding','dilation','groups'} or any(type(v) is not int for v in attrs.values()):raise ValueError('Conv1d needs static integer attributes')
+    if attrs['groups']!=1 or attrs['padding']!=1:
+        from .tcl_conv1d import depthwise_conv1d_geometry
+        return depthwise_conv1d_geometry(specs,attrs)
     if attrs['stride'] not in (1,2) or attrs['padding']!=1 or attrs['dilation']!=1 or attrs['groups']!=1:raise ValueError('qualified Conv1d is K3/pad1/dilation1/groups1/stride1-or-2')
     x,w=(s['shape'] for s in specs[:2])
     if len(x)!=3 or len(w)!=3 or w[1]!=x[1] or w[2]!=3 or x[2]<3 or (len(specs)==3 and specs[2]['shape']!=[w[0]]):raise ValueError('qualified Conv1d input/weight/bias geometry differs')

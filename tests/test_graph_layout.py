@@ -90,6 +90,61 @@ class GraphLayout(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'preserve element count'):
             collect_layout(nodes[0])
 
+    def test_legal_strided_split_view_reuses_reshape_before_dense_boundary(self):
+        def operation(x, target):
+            split = torch.ops.aten.slice.Tensor(x.transpose(1, 2), 2, 0, 2048)
+            return target(split, [1, 16, 16, 128]).transpose(1, 2).contiguous()
+        for target in (torch.ops.aten.view.default, torch.ops.aten._unsafe_view.default):
+            for dtype in (torch.bfloat16, torch.float32, torch.int32, torch.int64):
+                with self.subTest(target=target, dtype=dtype):
+                    x = torch.arange(6144 * 16).reshape(1, 6144, 16).to(dtype)
+                    ep, nodes = self.capture(lambda x: operation(x, target), x)
+                    view = next(n for n in nodes if n.target is target)
+                    self.assertFalse(view.args[0].meta['val'].is_contiguous())
+                    found = collect_layout(nodes[0])
+                    self.assertIs(found['last'], nodes[-1])
+                    self.assertEqual(found['consumed'], tuple(nodes))
+                    self.assertEqual([s['op'] for s in found['operations']],
+                                     ['permute', 'slice', 'reshape', 'permute', 'contiguous'])
+                    self.assertEqual(found['output_spec']['shape'], [1, 16, 16, 128])
+                    self.assertTrue(torch.equal(ep.module()(x), operation(x, target)))
+
+    def test_strided_view_proof_rejects_inconsistent_metadata_and_element_count(self):
+        def operation(x):
+            sliced = torch.ops.aten.slice.Tensor(x.transpose(1, 2), 2, 1, 5)
+            return sliced.view(2, 4, 2, 2).contiguous()
+        x = torch.arange(96).reshape(2, 12, 4)
+        _, nodes = self.capture(operation, x)
+        view = next(n for n in nodes if n.target is torch.ops.aten.view.default)
+        original = view.meta['val']
+        bad_values = (torch.empty(original.shape, dtype=original.dtype),
+                      original.to(torch.float32),
+                      original.as_strided(original.shape, original.stride(), storage_offset=0),
+                      torch.empty(2, 4, 4, dtype=original.dtype))
+        for value in bad_values:
+            with self.subTest(shape=value.shape, stride=value.stride(), dtype=value.dtype,
+                              offset=value.storage_offset()):
+                view.meta['val'] = value
+                self.assertIsNone(collect_layout(nodes[0]))
+        view.meta['val'] = original
+        view.args = (view.args[0], [2, 4, 2, 3])
+        self.assertIsNone(collect_layout(nodes[0]))
+
+    def test_legal_strided_view_still_needs_closed_region_and_dense_source(self):
+        def view(x):
+            return torch.ops.aten.slice.Tensor(x.transpose(1, 2), 2, 1, 5).view(2, 4, 2, 2)
+        x = torch.arange(96).reshape(2, 12, 4)
+        _, nodes = self.capture(view, x)
+        self.assertIsNone(collect_layout(nodes[0]))
+        def fanout(x):
+            result = view(x)
+            return result, result.contiguous()
+        _, nodes = self.capture(fanout, x)
+        self.assertIsNone(collect_layout(nodes[0]))
+        source = torch.ops.aten.slice.Tensor(x.transpose(1, 2), 2, 1, 5)
+        _, nodes = self.capture(lambda x: x.view(2, 4, 2, 2).contiguous(), source)
+        self.assertIsNone(collect_layout(nodes[0]))
+
     def test_squeeze_dim_removes_singletons_or_preserves_nonsingleton_values(self):
         for shape, dim, expected in (((2, 1, 3), 1, [2, 3]),
                                      ((2, 1, 3), -2, [2, 3]),
