@@ -1,7 +1,7 @@
-"""Qualified BF16 and bounded-size FP32 exp, plus softplus precision research.
+"""Qualified exp/default-softplus families and separate precision research.
 
 Only the typed build/compile admission API is qualified; no default registration
-is performed here. Small FP32 and softplus probes remain unregistered.
+is performed here. Unaligned small FP32 and nondefault-softplus remain outside the admitted domain.
 
 The existing exp tolerances remain fixed: zero absolute tolerance, relative
 3e-5 for FP32 and .01 for BF16, with nonzero subnormal outputs required.
@@ -215,14 +215,15 @@ def softplus_gate(actual, reference, mathematical):
     classes=finite|same_nan|same_inf
     difference=(actual.double()-reference.double()).abs()
     original=finite&(difference<=3e-5*reference.double().abs())|same_nan|same_inf
-    user=finite&(difference<=SOFTPLUS_USER_ATOL+3e-5*reference.double().abs())|same_nan|same_inf
-    normal=torch.isfinite(reference)&torch.isfinite(mathematical)&(reference.abs()>=torch.finfo(torch.float32).tiny)&(mathematical.abs()>=torch.finfo(torch.float32).tiny)
-    user=user&(~normal|original)
+    finite_oracles=torch.isfinite(reference)&torch.isfinite(mathematical)
+    tiny=finite_oracles&((reference.abs()<torch.finfo(torch.float32).tiny)|(mathematical.abs()<torch.finfo(torch.float32).tiny))
+    normal=finite_oracles&~tiny
+    # At most four units in the tiny tail, regardless of relative magnitude.
+    user=torch.where(tiny,finite&(difference<=SOFTPLUS_USER_ATOL),original)
     flushed=(mathematical>0)&(actual==0)
     negative=(actual<0)|((actual==0)&torch.signbit(actual))
     true_underflow_nonzero=(mathematical==0)&(actual!=0)
     user=user&classes&~flushed&~negative&~true_underflow_nonzero
-    tiny=torch.isfinite(reference)&torch.isfinite(mathematical)&((reference.abs()<torch.finfo(torch.float32).tiny)|(mathematical.abs()<torch.finfo(torch.float32).tiny))
     tiny_units=difference[tiny]/2**-149
     mathematical_units=((actual.double()-mathematical.double()).abs()[tiny])/2**-149
     def maximum(values):
@@ -473,32 +474,54 @@ class ExpFamilyProgram:
 
 
 def exp_family_request(node):
-    """Canonical exp request; metadata validation separately enforces dtype/size."""
-    if str(node.target) != 'aten.exp.default' or len(node.args) != 1 or node.kwargs:
-        raise ValueError('only the qualified unary aten.exp.default request is admitted')
-    return [node.args[0]], {'operation': 'exp'}
+    """Canonical unary exp/default-softplus requests; no ignored attributes."""
+    target=str(node.target)
+    if target=='aten.exp.default' and len(node.args)==1 and not node.kwargs:
+        return [node.args[0]],{'operation':'exp'}
+    if target!='aten.softplus.default' or not 1<=len(node.args)<=3:
+        raise ValueError('only qualified exp/default-softplus overloads are admitted')
+    positional=dict(zip(('beta','threshold'),node.args[1:]))
+    options=dict(node.kwargs)
+    if set(options)-{'beta','threshold'} or set(options)&set(positional):
+        raise ValueError('unknown or duplicate softplus attributes')
+    options=attributes('softplus',positional|options)
+    if options!={'beta':1.,'threshold':20.}:
+        raise ValueError('qualified softplus requires beta1 and threshold20 exactly')
+    return [node.args[0]],dict(options,operation='softplus')
 
 
 def validate_exp_family(specs, attrs):
     """Cheap pure metadata admission; imports neither Torch nor the public SDK."""
-    if (not isinstance(specs, (list, tuple)) or len(specs) != 1
-            or not isinstance(specs[0], dict) or attrs != {'operation': 'exp'}):
-        raise ValueError('qualified exp requires one tensor and operation=exp')
+    if (not isinstance(specs,(list,tuple)) or len(specs)!=1 or not isinstance(specs[0],dict)
+            or not isinstance(attrs,dict)):
+        raise ValueError('qualified exp/default-softplus requires one tensor and explicit static attributes')
+    operation=attrs.get('operation')
+    if operation=='exp':
+        if attrs!={'operation':'exp'}:raise ValueError('exp has no qualified scalar attributes')
+    elif operation=='softplus':
+        if set(attrs)!={'operation','beta','threshold'}:
+            raise ValueError('default softplus requires explicit beta and threshold')
+        if attributes('softplus',{key:attrs[key] for key in ('beta','threshold')})!={'beta':1.,'threshold':20.}:
+            raise ValueError('qualified softplus requires beta1 and threshold20 exactly')
+    else:raise ValueError('unqualified exp-family operation')
     spec = specs[0]
     shape, stride, dtype = spec.get('shape'), spec.get('stride'), spec.get('dtype')
     if (type(dtype) is not str or dtype not in ('bfloat16','float32') or not isinstance(shape, (list, tuple))
             or not 1 <= len(shape) <= 5 or any(type(n) is not int or n < 1 for n in shape)
             or not 16 <= prod(shape) <= 65536):
         raise ValueError('qualified exp requires static rank1..5 BF16/FP32 and16..65536 elements')
-    if dtype=='float32' and prod(shape)<1024:
-        raise ValueError('direct FP32 exp below1024 elements is unqualified: official compiler memory explosion at16')
+    if operation=='softplus' and dtype!='float32':
+        raise ValueError('qualified default-softplus currently requires FP32')
+    elements=prod(shape)
+    if dtype=='float32' and elements<1024 and elements%16:
+        raise ValueError('small FP32 exp-family inputs need an element count divisible by16')
     if (not isinstance(stride, (list, tuple)) or len(stride) != len(shape)
             or any(type(n) is not int or n < 0 for n in stride)
             or any(n != 1 and a != b for n, a, b in zip(shape, stride, (prod(shape[i+1:]) for i in range(len(shape)))))):
         raise ValueError('qualified exp requires dense input; pack views explicitly')
     if spec.get('requires_grad', False) is not False:
         raise ValueError('qualified exp is inference only')
-    return {'shape': tuple(shape), 'dtype': dtype, 'operation': 'exp'}
+    return {'shape':tuple(shape),'dtype':dtype,'operation':operation}
 
 
 def _ranked_bf16_source(shape):
@@ -547,7 +570,8 @@ def _ranked_bf16_source(shape):
 def build_exp_family(specs, attrs):
     metadata = validate_exp_family(specs, attrs)
     builder=_ranked_bf16_source if metadata['dtype']=='bfloat16' else _ranked_float32_source
-    return ExpFamilyProgram(builder(metadata['shape']),metadata['shape'],metadata['dtype'])
+    source=builder(metadata['shape']) if metadata['operation']=='exp' else builder(metadata['shape'],operation='softplus')
+    return ExpFamilyProgram(source,metadata['shape'],metadata['dtype'])
 
 
 def compile_exp_family(specs, attrs, *, artifact_root=None):
@@ -564,6 +588,18 @@ def compile_exp_family(specs, attrs, *, artifact_root=None):
         base['source_identity']={'kind':'public-fp32-exp-double-float-integer-reconstruction',
             'strategy':'double-float-range-reduction-horner-rne-v1','operation':'exp'}
         base['tcl_rule']='fp32_exp_double_float_integer_reconstruction_v1'
+    if attrs['operation']=='softplus':
+        base['source_identity']={'kind':'public-fp32-default-softplus-stable-core-and-double-float-tail',
+            'strategy':'stable-log1p-mathematical-exp-tail-v1','operation':'softplus','beta':1.,'threshold':20.}
+        base['numerical_contract']={'atol':SOFTPLUS_USER_ATOL,'rtol':3e-5,'normal_atol':0.,'normal_rtol':3e-5,
+            'original_strict':dict(TOLERANCES['float32']),'user_atol_minimum_f32_units':4,
+            'mathematical_nonzero_tails_required':True,'mathematical_underflow_zero_required':True,
+            'nonfinite_class_match':True,'inference_only':True}
+        base['tcl_rule']='fp32_default_softplus_stable_tail_v1'
+    elements=prod(program.shape)
+    if program.dtype=='float32' and elements<1024:
+        base['source_identity']['width_adapter']={'kind':'right-zero-fill-then-prefix',
+            'input_elements':elements,'inner_elements':1024,'padding_elements':1024-elements}
     return compile_source(program.dsl, base, artifact_root=artifact_root).contract
 
 
@@ -698,9 +734,14 @@ def official_double_exp_source(size):
     return tcl.specialize_kernel(_official_double_exp_kernel(),{'M':size}).dsl
 
 
-def _ranked_float32_source(shape):
+def _ranked_float32_source(shape,operation='exp'):
+    if operation not in ('exp','softplus'):raise ValueError('unsupported pointwise family')
     import furiosa.tcl as tcl
-    exp = _official_double_exp_kernel()
+    exp = _official_double_exp_kernel() if operation=='exp' else _official_softplus_kernel()
+    size=prod(shape)
+    if size<1024:
+        exp=_official_padded_pointwise_kernel(size,exp)
+        if len(shape)==1:return tcl.specialize_kernel(exp,{'M':size}).dsl
 
     @tcl.kernel
     def rank1(value: tcl.Tensor[tcl.f32, [A]], M: tcl.Axis) -> tcl.Tensor[tcl.f32, [A]]:
@@ -742,9 +783,8 @@ def _ranked_float32_source(shape):
 
 
 
-def official_softplus_source(size):
-    """Unregistered default FP32 softplus; stable core and mathematical tail."""
-    if type(size) is not int or not 16 <= size <= 65536:raise ValueError('bounded softplus probe width required')
+def _official_softplus_kernel():
+    """Default FP32 softplus; stable core and mathematical tail."""
     import furiosa.tcl as tcl
     common=_official_exp_kernels()
     tail_exp=_official_double_exp_kernel()
@@ -819,4 +859,37 @@ def official_softplus_source(size):
         floats: tcl.f32[M]=tcl.transmute(bits)
         return copy(floats)
 
-    return tcl.specialize_kernel(default_softplus,{'M':size}).dsl
+    return default_softplus
+
+
+def official_softplus_source(size):
+    if type(size) is not int or not 16<=size<=65536:raise ValueError('bounded softplus probe width required')
+    import furiosa.tcl as tcl
+    return tcl.specialize_kernel(_official_softplus_kernel(),{'M':size}).dsl
+
+
+def _official_padded_pointwise_kernel(size,inner):
+    """Layout-only adapter; the width1024 pointwise math is unchanged."""
+    import furiosa.tcl as tcl
+    copy=_official_exp_kernels()['copy']
+
+    @tcl.kernel
+    def padded_pointwise(value: tcl.f32[M]) -> tcl.f32[M]:
+        Extra=tcl.Axis(1024-size)
+        Wide=tcl.Axis(1024)
+        zeros: tcl.f32[Extra]=tcl.full(0.)
+        packed: tcl.f32[Wide]=tcl.concat([value,zeros])
+        materialized=copy(packed)
+        computed=inner(materialized)
+        selected: tcl.f32[M]=tcl.slice(computed,Wide,0)
+        return copy(selected)
+
+    return padded_pointwise
+
+
+def official_padded_pointwise_source(size,operation='exp'):
+    if type(size) is not int or not 16<=size<1024 or size%16 or operation not in ('exp','softplus'):
+        raise ValueError('padding needs16..1023 FP32 values aligned to16 and exp/default-softplus')
+    import furiosa.tcl as tcl
+    inner=_official_double_exp_kernel() if operation=='exp' else _official_softplus_kernel()
+    return tcl.specialize_kernel(_official_padded_pointwise_kernel(size,inner),{'M':size}).dsl

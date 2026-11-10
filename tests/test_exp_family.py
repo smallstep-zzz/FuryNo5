@@ -84,6 +84,10 @@ class ExpBitsCPUResearch(unittest.TestCase):
         self.assertEqual(gate['mathematical_nonzero_flushed'],0)
         self.assertFalse(softplus_gate(torch.tensor([unit]),reference[:1],torch.zeros(1))['user_tolerance_passed'])
         self.assertTrue(softplus_gate(torch.zeros(1),reference[:1],torch.zeros(1))['user_tolerance_passed'])
+        larger_tail=torch.tensor([2**20*unit])
+        strict_relative_only=softplus_gate(larger_tail+5*unit,larger_tail,larger_tail)
+        self.assertTrue(strict_relative_only['original_strict_passed'])
+        self.assertFalse(strict_relative_only['user_tolerance_passed'])
         for value in (0.,5*unit,-unit,-0.,float('inf'),float('nan')):
             gate=softplus_gate(torch.tensor([value]),reference[:1],math[:1])
             self.assertFalse(gate['user_tolerance_passed'])
@@ -98,7 +102,7 @@ class ExpQualifiedMetadata(unittest.TestCase):
             stride=[math.prod(shape[i+1:]) for i in range(len(shape))]
             self.assertEqual(validate_exp_family([{'shape':shape,'stride':stride,'dtype':'bfloat16'}],{'operation':'exp'})['shape'],tuple(shape))
         self.assertEqual(validate_exp_family([{'shape':[1,16,64],'stride':[1024,64,1],'dtype':'float32'}],{'operation':'exp'})['dtype'],'float32')
-        invalid=[{'shape':[16],'stride':[1],'dtype':'float32'},
+        invalid=[{'shape':[17],'stride':[1],'dtype':'float32'},
                  {'shape':[1024],'stride':[1],'dtype':'float64'},
                  {'shape':[16],'stride':[2],'dtype':'bfloat16'},
                  {'shape':[15],'stride':[1],'dtype':'bfloat16'},
@@ -170,6 +174,92 @@ class PreparedProbeEvidence(unittest.TestCase):
             with self.assertRaises(ValueError):module.load_prepared_contract(path,'source',[],metadata['outputs'])
             edf.write_bytes(b'changed')
             with self.assertRaises(ValueError):module.load_prepared_contract(path,'source',metadata['inputs'],metadata['outputs'])
+
+
+class DefaultSoftplusRequest(unittest.TestCase):
+    def test_defaults_exact_attributes_and_duplicates_are_not_ignored(self):
+        from types import SimpleNamespace
+        from tplmachine.exp_family import exp_family_request
+        source=object()
+        for args,kwargs in (((source,),{}),((source,1,20),{}),((source,),{'beta':1.,'threshold':20.})):
+            self.assertEqual(exp_family_request(SimpleNamespace(target='aten.softplus.default',args=args,kwargs=kwargs)),([source],{'operation':'softplus','beta':1.,'threshold':20.}))
+        for args,kwargs in (((source,2),{}),((source,),{'threshold':21}),((source,1),{'beta':1}),((source,),{'beta':True}),((source,),{'out':source})):
+            with self.assertRaises(ValueError):exp_family_request(SimpleNamespace(target='aten.softplus.default',args=args,kwargs=kwargs))
+
+    def test_qualified_default_softplus_is_fp32_dense_bounded_and_explicit(self):
+        from tplmachine.exp_family import validate_exp_family,compile_exp_family
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        attrs={'operation':'softplus','beta':1.,'threshold':20.}
+        spec={'shape':[1,16,64],'stride':[1024,64,1],'dtype':'float32'}
+        self.assertEqual(validate_exp_family([spec],attrs)['operation'],'softplus')
+        for bad in (dict(spec,dtype='bfloat16'),dict(spec,shape=[17],stride=[1]),dict(spec,stride=[1024,1,16])):
+            with self.assertRaises(ValueError):validate_exp_family([bad],attrs)
+        for bad in (dict(attrs,beta=2),dict(attrs,beta=True),dict(attrs,threshold=21),{'operation':'softplus'}):
+            with self.assertRaises(ValueError):validate_exp_family([spec],bad)
+        with patch('tplmachine.exp_family._ranked_float32_source',return_value='softplus DSL') as builder, patch('tplmachine.tcl_compiler.compile_source',return_value=SimpleNamespace(contract={})) as compile:
+            compile_exp_family([spec],attrs)
+        builder.assert_called_once_with((1,16,64),operation='softplus')
+        contract=compile.call_args.args[1]['numerical_contract']
+        self.assertEqual(contract['atol'],4*2**-149)
+        self.assertEqual(contract['normal_atol'],0)
+        self.assertEqual(contract['original_strict'],{'atol':0.,'rtol':3e-5})
+        self.assertTrue(contract['mathematical_underflow_zero_required'])
+        self.assertTrue(contract['mathematical_nonzero_tails_required'])
+
+    def test_padding_hypothesis_invalid_domain_rejects_before_sdk_import(self):
+        import importlib.util
+        from pathlib import Path
+        path=Path(__file__).parent/'hardware/probe_exp_padding.py'
+        spec=importlib.util.spec_from_file_location('exp_padding_research',path)
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        for size,op in ((True,'exp'),(15,'exp'),(17,'exp'),(1024,'exp'),(16,'sin')):
+            with self.assertRaises(ValueError):module.padded_source(size,op)
+
+
+class AlignedSmallFP32(unittest.TestCase):
+    def test_metadata_admits_aligned_and_rejects_unaligned_before_emission(self):
+        from unittest.mock import patch
+        from tplmachine.exp_family import validate_exp_family,build_exp_family
+        for attrs in ({'operation':'exp'},{'operation':'softplus','beta':1.,'threshold':20.}):
+            for n in (16,256,1008):
+                spec={'shape':[n],'stride':[1],'dtype':'float32'}
+                self.assertEqual(validate_exp_family([spec],attrs)['shape'],(n,))
+            with patch('tplmachine.exp_family._ranked_float32_source') as emit:
+                with self.assertRaisesRegex(ValueError,'divisible by16'):
+                    build_exp_family([{'shape':[17],'stride':[1],'dtype':'float32'}],attrs)
+                emit.assert_not_called()
+
+    def test_contract_records_adapter_without_changing_math_or_output_layout(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from tplmachine.exp_family import compile_exp_family
+        spec={'shape':[1,4,64],'stride':[256,64,1],'dtype':'float32'}
+        with patch('tplmachine.exp_family._ranked_float32_source',return_value='padded DSL'), patch('tplmachine.tcl_compiler.compile_source',return_value=SimpleNamespace(contract={})) as compile:
+            compile_exp_family([spec],{'operation':'exp'})
+        base=compile.call_args.args[1]
+        self.assertEqual(base['outputs'][0],dict(spec,name='y'))
+        self.assertEqual(base['source_identity']['strategy'],'double-float-range-reduction-horner-rne-v1')
+        self.assertEqual(base['source_identity']['width_adapter'],{'kind':'right-zero-fill-then-prefix','input_elements':256,'inner_elements':1024,'padding_elements':768})
+        self.assertEqual(base['numerical_contract']['atol'],0.)
+
+    def test_verified_flat_sources_and_existing_direct_sources_are_byte_identical(self):
+        try:import furiosa.tcl
+        except ImportError:raise unittest.SkipTest('optional public TCL SDK')
+        from hashlib import sha256
+        from tplmachine.exp_family import build_exp_family,official_exp_source,official_softplus_source
+        exp={'operation':'exp'};softplus={'operation':'softplus','beta':1.,'threshold':20.}
+        cases=[(exp,16,'3725449b2e49bab82afc57dd3462a2c7a07f646809bc9b05993d41eeb9f2d7c6'),
+               (exp,256,'50ea7548d4e74c3c3dd6f4f2233a1c5438ca3392744592deb269e58e2354f1e5'),
+               (softplus,16,'1057834880f45ac90b83286f254a30bab183a1a85342cec3c7fe7b15b338c17f'),
+               (softplus,256,'95b4c44383fcd3a11980ae4a834fc12661f94a331428630877bcc3b6bafff68c')]
+        for attrs,n,expected in cases:
+            spec={'shape':[n],'stride':[1],'dtype':'float32'}
+            self.assertEqual(sha256(build_exp_family([spec],attrs).dsl.encode()).hexdigest(),expected)
+        direct={'shape':[1,16,64],'stride':[1024,64,1],'dtype':'float32'}
+        self.assertEqual(sha256(build_exp_family([direct],exp).dsl.encode()).hexdigest(),'822d8ba368925ff3a644462d78263ea1d1e843d428281a79fe517c8c3c505186')
+        self.assertEqual(sha256(official_exp_source('bfloat16',32768).encode()).hexdigest(),'fc868eca12143ed33e120bb02b9b25b7061fb847e68e08e381f58c5261e7f962')
+        self.assertEqual(sha256(official_softplus_source(32768).encode()).hexdigest(),'d85cbdd391b22cecfad1068985d9ee83b1c8afc426b97994936b17bb7c014608')
 
 
 if __name__ == '__main__':unittest.main()

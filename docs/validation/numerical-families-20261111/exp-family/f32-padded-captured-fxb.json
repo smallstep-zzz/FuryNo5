@@ -1,0 +1,66 @@
+{
+  "status": "passed",
+  "scope": "one small captured exp-family graph; whole models not run",
+  "operation": "exp",
+  "dtype": "float32",
+  "shape": [
+    1,
+    4,
+    64
+  ],
+  "fusion": 8,
+  "mesh": "single",
+  "fxb": "evidence-padded-f32/exp.fxb",
+  "fxb_sha256": "16f656b41ca57ccc0fe775909a6aa3c4c08c4ee439c43004b4e41864efd19173",
+  "compile_package_s": 33.65611369488761,
+  "timings": {
+    "capture": 0.16459323884919286,
+    "binding_and_preflight": 0.004913626238703728,
+    "parallel_compile": 33.464706766884774,
+    "package": 0.019377307035028934,
+    "total": 33.65375189296901
+  },
+  "reloads": [
+    {
+      "reload": 0,
+      "calls": 3,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "device_admission_wait_s": 0.006339996587485075,
+      "npu_tasks": 6,
+      "trace": "evidence-padded-f32/trace-0.json",
+      "softplus_gates": []
+    },
+    {
+      "reload": 1,
+      "calls": 3,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "device_admission_wait_s": 0.019798186141997576,
+      "npu_tasks": 6,
+      "trace": "evidence-padded-f32/trace-1.json",
+      "softplus_gates": []
+    }
+  ],
+  "tolerance": {
+    "atol": 0.0,
+    "rtol": 3e-05
+  },
+  "cpu_fallback": false
+}

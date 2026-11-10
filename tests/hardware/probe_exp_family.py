@@ -65,7 +65,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--size', type=int, default=64)
-    parser.add_argument('--stage', choices=('mechanisms','exp','rounding','wrapper','exp_double','wrapper_f32','softplus'), default='mechanisms')
+    parser.add_argument('--stage', choices=('mechanisms','exp','rounding','wrapper','exp_double','wrapper_f32','softplus','softplus_wrapper','padding'), default='mechanisms')
     parser.add_argument('--compile-only',action='store_true')
     parser.add_argument('--case')
     parser.add_argument('--prepared-contract',type=Path)
@@ -96,9 +96,19 @@ def main():
     elif args.stage=='exp_double':
         try:sources={'exp_float32':{'status':'source','dsl':official_double_exp_source(args.size)}}
         except Exception as error:sources={'exp_float32':{'status':'unsupported_public_edsl','error_type':type(error).__name__,'error':str(error)[:1600]}}
+    elif args.stage=='padding':
+        padding_spec=importlib.util.spec_from_file_location('exp_padding_research',Path(__file__).with_name('probe_exp_padding.py'))
+        padding=importlib.util.module_from_spec(padding_spec);padding_spec.loader.exec_module(padding)
+        sources={}
+        for operation,size in (('exp',16),('exp',256),('softplus',16),('softplus',256)):
+            name=f'{operation}_float32_pad{size}'
+            try:sources[name]={'status':'source','dsl':padding.padded_source(size,operation),'shape':[size]}
+            except Exception as error:sources[name]={'status':'unsupported_public_edsl','error_type':type(error).__name__,'error':str(error)[:1600]}
+    elif args.stage=='softplus_wrapper':
+        sources={'softplus_float32_rank3':{'status':'source','dsl':_ranked_float32_source([1,16,64],operation='softplus'),'shape':[1,16,64]}}
     elif args.stage=='wrapper_f32':
         sources={name:{'status':'source','dsl':_ranked_float32_source(shape),'shape':shape} for name,shape in (('exp_float32_rank3',[1,16,64]),('exp_float32_min16',[16]))}
-    elif args.stage in ('wrapper','wrapper_f32'):
+    elif args.stage in ('wrapper','wrapper_f32','softplus_wrapper','padding'):
         sources={}
         for name,shape in (('exp_bfloat16_rank3',[1,16,64]),('exp_bfloat16_min16',[16])):
             stride=[1]*len(shape)
@@ -118,15 +128,16 @@ def main():
         case = args.out/name; case.mkdir()
         row = {'candidate': name, 'status': 'failed', 'phase': 'official_edsl', 'research_only': True,
                'reference_profile':{'torch_version':torch.__version__,'cpu_capability':torch.backends.cpu.get_cpu_capability(),'num_threads':torch.get_num_threads()}}
+        is_softplus=name.startswith('softplus_')
         try:
             if source['status'] != 'source':raise ValueError(source['error'])
             (case/'source.tc').write_text(source['dsl'])
-            if args.stage in ('wrapper','wrapper_f32'):
+            if args.stage in ('wrapper','wrapper_f32','softplus_wrapper','padding'):
                 shape=source['shape'];count=1
                 for n in shape:count*=n
-                value=fixture('fp64_exp',count).to(torch.float32 if args.stage=='wrapper_f32' else torch.bfloat16).reshape(shape)
+                value=fixture('fp64_exp',count).to(torch.float32 if args.stage in ('wrapper_f32','softplus_wrapper','padding') else torch.bfloat16).reshape(shape)
                 variants=[value,value.flatten().roll(1).reshape(shape),value.flatten().flip(0).reshape(shape)]
-                references=[torch.exp(x) for x in variants]
+                references=[torch.nn.functional.softplus(x) if is_softplus else torch.exp(x) for x in variants]
             elif args.stage in ('exp','exp_double','softplus'):
                 dtype=getattr(torch,name.split('_',1)[1])
                 if dtype==torch.bfloat16:
@@ -150,7 +161,7 @@ def main():
                         assert len(corpus)<=args.size
                         value=torch.cat((corpus,torch.zeros(args.size-len(corpus))))
                         variants=[value,value.roll(1),value.flip(0)]
-                value=variants[0];references=[torch.nn.functional.softplus(x) if args.stage=='softplus' else torch.exp(x) for x in variants]
+                value=variants[0];references=[torch.nn.functional.softplus(x) if is_softplus else torch.exp(x) for x in variants]
                 row['corpus']=('F32 half-subnormal counts0..33334' if args.extended else 'F32 half-subnormal counts0..4096')+' plus both nextafter neighbors, full range and special values' if dtype==torch.float32 else 'all65536 BF16 input bit patterns in two chunks'
             else:
                 if args.stage=='rounding':
@@ -159,11 +170,11 @@ def main():
                 else:value = fixture(name, args.size)
                 variants = [value, value.roll(1), value.flip(0)]
                 references = [reference(name, x) for x in variants]
-            if args.stage in ('exp_double','wrapper_f32'):
+            if args.stage in ('exp_double','wrapper_f32','padding') and not is_softplus:
                 failures=[int((~torch.isclose(cpu_exp_double_candidate(x),ref,equal_nan=True,**TOLERANCES['float32'])).sum()) for x,ref in zip(variants,references)]
                 row['cpu_preflight_mismatches']=sum(failures)
                 assert not any(failures),'double-float CPU preflight rejected'
-            if args.stage=='softplus':
+            if is_softplus:
                 mathematics=[(torch.relu(x.double())+torch.log1p(torch.exp(-x.double().abs()))).float() for x in variants]
                 gates=[softplus_gate(cpu_softplus_candidate(x),ref,math) for x,ref,math in zip(variants,references,mathematics)]
                 row['cpu_softplus_preflight']=gates
@@ -212,9 +223,9 @@ def main():
             comparisons = []
             for actual, expected in zip(actuals, references):
                 assert actual.dtype == expected.dtype and actual.shape == expected.shape
-                if args.stage=='softplus':
+                if is_softplus:
                     comparisons.append(softplus_gate(actual,expected,mathematics[len(comparisons)]))
-                elif name != 'fp64_exp' and args.stage not in ('exp','wrapper','exp_double','wrapper_f32','softplus'):
+                elif name != 'fp64_exp' and args.stage not in ('exp','wrapper','exp_double','wrapper_f32','softplus','padding'):
                     bits = torch.int16 if expected.dtype == torch.bfloat16 else torch.int32
                     comparisons.append({'bit_mismatches': int((actual.view(bits) != expected.view(bits)).sum())})
                 else:
@@ -235,7 +246,7 @@ def main():
             row.update(comparisons=comparisons, npu_task_events=len(tasks), cpu_routes=cpu,
                        cpu_fallback_enabled=config.get_cpu_fallback(), trace=str(trace),
                        trace_sha256=hashlib.sha256(trace.read_bytes()).hexdigest(), edf_sha256=record['edf_sha256'])
-            softplus_ok=args.stage=='softplus' and all(c['user_tolerance_passed'] for c in comparisons)
+            softplus_ok=is_softplus and all(c['user_tolerance_passed'] for c in comparisons)
             original_ok=all(c.get('bit_mismatches', c.get('mismatches', 1)) == 0 for c in comparisons)
             if (softplus_ok or original_ok) and all(c.get('flushed_nonzero',0)==0 and c.get('zero_expected_violations',0)==0 for c in comparisons) and tasks and steps == confirmed and cpu == 0 and config.get_cpu_fallback() is False:
                 row.update(status='passed_mechanism_probe', phase='complete')

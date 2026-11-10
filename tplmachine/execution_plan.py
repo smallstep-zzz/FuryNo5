@@ -540,13 +540,13 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                     'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
-            if target=='aten.exp.default':
+            if target in ('aten.exp.default','aten.softplus.default'):
                 from .exp_family import exp_family_request,validate_exp_family
                 operands,attrs=exp_family_request(node)
                 specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
                 exp_metadata=validate_exp_family(specs,attrs);result=_tensor(node.meta['val'],node.name)
                 if tuple(result['shape'])!=exp_metadata['shape'] or result['dtype']!=exp_metadata['dtype']:
-                    raise ValueError('qualified exp output contract differs')
+                    raise ValueError('qualified exp-family output contract differs')
                 signature={'kind':'exp_family','specs':specs,'attrs':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
                     'kind':'exp_family','exp_family':attrs,'operands':[v.name for v in operands],

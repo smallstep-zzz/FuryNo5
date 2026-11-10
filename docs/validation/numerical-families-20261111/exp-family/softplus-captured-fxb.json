@@ -1,0 +1,170 @@
+{
+  "status": "passed",
+  "scope": "one small captured exp-family graph; whole models not run",
+  "operation": "softplus",
+  "dtype": "float32",
+  "shape": [
+    1,
+    16,
+    64
+  ],
+  "fusion": 8,
+  "mesh": "single",
+  "fxb": "evidence/softplus.fxb",
+  "fxb_sha256": "00b013abddd330b6ce13eca5c39334d0ba13b035f171f2949bfbe20ef467e3ba",
+  "compile_package_s": 46.72259579272941,
+  "timings": {
+    "capture": 0.983455671928823,
+    "binding_and_preflight": 0.01720611285418272,
+    "parallel_compile": 45.701022473629564,
+    "package": 0.014318836852908134,
+    "total": 46.716116128955036
+  },
+  "reloads": [
+    {
+      "reload": 0,
+      "calls": 3,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "device_admission_wait_s": 0.005837440025061369,
+      "npu_tasks": 6,
+      "trace": "evidence/trace-0.json",
+      "softplus_gates": [
+        {
+          "original_strict_mismatches": 17,
+          "original_strict_passed": false,
+          "user_tolerance_mismatches": 0,
+          "user_tolerance_passed": true,
+          "user_atol_minimum_f32_units": 4,
+          "normal_rtol": 3e-05,
+          "normal_strict_mismatches": 0,
+          "normal_strict_passed": true,
+          "max_normal_relative": 1.847517882818407e-07,
+          "max_tiny_absolute_minimum_f32_units": 1.0,
+          "max_tiny_math_absolute_minimum_f32_units": 0.0,
+          "mathematical_nonzero_flushed": 0,
+          "mathematical_zero_nonzero_outputs": 0,
+          "nonfinite_class_mismatches": 0,
+          "negative_output_violations": 0
+        },
+        {
+          "original_strict_mismatches": 17,
+          "original_strict_passed": false,
+          "user_tolerance_mismatches": 0,
+          "user_tolerance_passed": true,
+          "user_atol_minimum_f32_units": 4,
+          "normal_rtol": 3e-05,
+          "normal_strict_mismatches": 0,
+          "normal_strict_passed": true,
+          "max_normal_relative": 1.847517882818407e-07,
+          "max_tiny_absolute_minimum_f32_units": 1.0,
+          "max_tiny_math_absolute_minimum_f32_units": 0.0,
+          "mathematical_nonzero_flushed": 0,
+          "mathematical_zero_nonzero_outputs": 0,
+          "nonfinite_class_mismatches": 0,
+          "negative_output_violations": 0
+        },
+        {
+          "original_strict_mismatches": 17,
+          "original_strict_passed": false,
+          "user_tolerance_mismatches": 0,
+          "user_tolerance_passed": true,
+          "user_atol_minimum_f32_units": 4,
+          "normal_rtol": 3e-05,
+          "normal_strict_mismatches": 0,
+          "normal_strict_passed": true,
+          "max_normal_relative": 1.847517882818407e-07,
+          "max_tiny_absolute_minimum_f32_units": 1.0,
+          "max_tiny_math_absolute_minimum_f32_units": 0.0,
+          "mathematical_nonzero_flushed": 0,
+          "mathematical_zero_nonzero_outputs": 0,
+          "nonfinite_class_mismatches": 0,
+          "negative_output_violations": 0
+        }
+      ]
+    },
+    {
+      "reload": 1,
+      "calls": 3,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "device_admission_wait_s": 0.006379500962793827,
+      "npu_tasks": 6,
+      "trace": "evidence/trace-1.json",
+      "softplus_gates": [
+        {
+          "original_strict_mismatches": 17,
+          "original_strict_passed": false,
+          "user_tolerance_mismatches": 0,
+          "user_tolerance_passed": true,
+          "user_atol_minimum_f32_units": 4,
+          "normal_rtol": 3e-05,
+          "normal_strict_mismatches": 0,
+          "normal_strict_passed": true,
+          "max_normal_relative": 1.847517882818407e-07,
+          "max_tiny_absolute_minimum_f32_units": 1.0,
+          "max_tiny_math_absolute_minimum_f32_units": 0.0,
+          "mathematical_nonzero_flushed": 0,
+          "mathematical_zero_nonzero_outputs": 0,
+          "nonfinite_class_mismatches": 0,
+          "negative_output_violations": 0
+        },
+        {
+          "original_strict_mismatches": 17,
+          "original_strict_passed": false,
+          "user_tolerance_mismatches": 0,
+          "user_tolerance_passed": true,
+          "user_atol_minimum_f32_units": 4,
+          "normal_rtol": 3e-05,
+          "normal_strict_mismatches": 0,
+          "normal_strict_passed": true,
+          "max_normal_relative": 1.847517882818407e-07,
+          "max_tiny_absolute_minimum_f32_units": 1.0,
+          "max_tiny_math_absolute_minimum_f32_units": 0.0,
+          "mathematical_nonzero_flushed": 0,
+          "mathematical_zero_nonzero_outputs": 0,
+          "nonfinite_class_mismatches": 0,
+          "negative_output_violations": 0
+        },
+        {
+          "original_strict_mismatches": 17,
+          "original_strict_passed": false,
+          "user_tolerance_mismatches": 0,
+          "user_tolerance_passed": true,
+          "user_atol_minimum_f32_units": 4,
+          "normal_rtol": 3e-05,
+          "normal_strict_mismatches": 0,
+          "normal_strict_passed": true,
+          "max_normal_relative": 1.847517882818407e-07,
+          "max_tiny_absolute_minimum_f32_units": 1.0,
+          "max_tiny_math_absolute_minimum_f32_units": 0.0,
+          "mathematical_nonzero_flushed": 0,
+          "mathematical_zero_nonzero_outputs": 0,
+          "nonfinite_class_mismatches": 0,
+          "negative_output_violations": 0
+        }
+      ]
+    }
+  ],
+  "tolerance": {
+    "atol": 5.605193857299268e-45,
+    "rtol": 3e-05
+  },
+  "cpu_fallback": false
+}

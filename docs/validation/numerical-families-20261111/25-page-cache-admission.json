@@ -1,0 +1,14 @@
+{
+  "server": 25,
+  "stage": "before_partitioned_layer_norm_compile",
+  "cgroup_limit_bytes": 85899345920,
+  "raw_headroom_floor_bytes": 42949672960,
+  "before_bytes": 82115551232,
+  "after_bytes": 37153345536,
+  "method": "POSIX_FADV_DONTNEED on old unopened and unmapped cached model files",
+  "advised_files": 152,
+  "files_deleted": 0,
+  "file_payload_read": false,
+  "persistent_settings_changed": false,
+  "prior_server5_restart_cause": "unknown"
+}

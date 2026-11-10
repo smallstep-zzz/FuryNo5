@@ -39,17 +39,45 @@ class ExpCaptureTests(unittest.TestCase):
             self.assertEqual(result['status'],'admitted_not_compiled')
             self.assertEqual(result['regions'],1)
 
-    def test_tiny_unqualified_fp32_exp_remains_a_blocker(self):
+    def test_default_softplus_admits_but_nondefault_beta_stays_blocked(self):
+        from tplmachine.execution_plan import export_model
+        from tplmachine.edf_export import EDFExportError
+        class Softplus(torch.nn.Module):
+            def __init__(self,beta):super().__init__();self.beta=beta
+            def forward(self,x):return torch.nn.functional.softplus(x,self.beta)
+        for beta in (1.,2.):
+            with self.subTest(beta=beta),tempfile.TemporaryDirectory() as directory, \
+                    patch('tplmachine.execution_plan._compile_groups',side_effect=AssertionError('must not compile')):
+                output=Path(directory)/'softplus.fxb'
+                if beta==1.:
+                    result=export_model(Softplus(beta),(torch.ones(1,16,64),),output,preflight_only=True)
+                    self.assertEqual(result['status'],'admitted_not_compiled')
+                    inventory=json.loads(Path(str(output)+'.plan/operator-inventory.json').read_text())
+                    node=next(row for row in inventory['nodes'] if row['operator']=='aten.softplus.default')
+                    self.assertEqual(node['family'],'exp_family')
+                else:
+                    with self.assertRaises(EDFExportError):
+                        export_model(Softplus(beta),(torch.ones(1,16,64),),output,preflight_only=True)
+
+    def test_aligned_tiny_fp32_exp_is_admitted_without_compiler_or_device(self):
+        from tplmachine.execution_plan import export_model
+        with tempfile.TemporaryDirectory() as directory, \
+                patch('tplmachine.execution_plan._compile_groups',side_effect=AssertionError('must not compile')):
+            result=export_model(self.model(),(torch.ones(16),),Path(directory)/'exp.fxb',preflight_only=True)
+        self.assertEqual(result['status'],'admitted_not_compiled')
+        self.assertEqual(result['regions'],1)
+
+    def test_unaligned_tiny_fp32_exp_stays_blocked(self):
         from tplmachine.execution_plan import export_model
         from tplmachine.edf_export import EDFExportError
         with tempfile.TemporaryDirectory() as directory:
             output=Path(directory)/'exp.fxb'
             with patch('tplmachine.execution_plan._compile_groups',side_effect=AssertionError('must not compile')):
                 with self.assertRaises(EDFExportError):
-                    export_model(self.model(),(torch.ones(16),),output,preflight_only=True)
+                    export_model(self.model(),(torch.ones(17),),output,preflight_only=True)
             summary=json.loads(Path(str(output)+'.plan/preflight.json').read_text())
             self.assertEqual(summary['counts'],{'aten.exp.default':1})
-            self.assertIn('memory explosion',summary['first_failures'][0]['reason'])
+            self.assertIn('divisible by16',summary['first_failures'][0]['reason'])
 
     def test_exp_tensor_metadata_does_not_replace_source_architecture(self):
         from tplmachine.execution_plan import export_model

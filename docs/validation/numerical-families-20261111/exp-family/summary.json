@@ -1,0 +1,109 @@
+{
+  "schema": "tclmachine.exp-family-evidence.v2",
+  "qualified_routes": [
+    {
+      "operation": "exp",
+      "dtype": "bfloat16",
+      "elements": [
+        16,
+        65536
+      ],
+      "rank": [
+        1,
+        5
+      ],
+      "dense_inference_only": true,
+      "gate": "all65536 BF16 input patterns plus rank3/min16, numerical0 failures, CPU0"
+    },
+    {
+      "operation": "exp",
+      "dtype": "float32",
+      "elements": [
+        16,
+        65536
+      ],
+      "rank": [
+        1,
+        5
+      ],
+      "dense_inference_only": true,
+      "gate": "100005 small-subnormal boundary inputs and neighbors plus fullrange/specials; rank3 passed, strict0 failures, CPU0",
+      "small_direct_rejection": "fp32-min16-compiler-rejection.json",
+      "small_width_alignment": 16,
+      "small_width_range": [
+        16,
+        1023
+      ],
+      "small_width_strategy": "right zero fill to1024 then return original prefix; math unchanged"
+    },
+    {
+      "operation": "softplus",
+      "dtype": "float32",
+      "beta": 1.0,
+      "threshold": 20.0,
+      "elements": [
+        16,
+        65536
+      ],
+      "rank": [
+        1,
+        5
+      ],
+      "dense_inference_only": true,
+      "gate": "flat32768/rank3[1,16,64],3changed calls each,6tasks each,CPU0,fallbackFalse",
+      "original_strict_failures_per_call": {
+        "flat32768": 6326,
+        "rank3": 114
+      },
+      "normal_strict_failures": 0,
+      "normal_rtol": 3e-05,
+      "max_normal_relative": 2.2307931774759937e-07,
+      "user_atol_minimum_f32_units": 4,
+      "measured_max_tiny_units": 1,
+      "math_nonzero_flushed": 0,
+      "math_zero_nonzero": 0,
+      "class_sign_violations": 0,
+      "small_width_alignment": 16,
+      "small_width_range": [
+        16,
+        1023
+      ],
+      "small_width_strategy": "right zero fill to1024 then return original prefix; math unchanged"
+    }
+  ],
+  "accepted_inner_dsl_sha256": {
+    "bf16_exp": "fc868eca12143ed33e120bb02b9b25b7061fb847e68e08e381f58c5261e7f962",
+    "fp32_exp": "dd55ee8635985bd441d0e6dabbb657145d74530a12b37e678a2779344d005ad2",
+    "default_fp32_softplus": "d85cbdd391b22cecfad1068985d9ee83b1c8afc426b97994936b17bb7c014608"
+  },
+  "source_hashes": {
+    "tplmachine/exp_family.py": "0850be43be082f302cbcd63d2e0ff7ac876d5ef6759a7cea558c6b244c8f66b6",
+    "tests/test_exp_family.py": "e36b91c891792b8813adde4967d67a18b0816200179b682fa2aa6de159b80094",
+    "tests/hardware/probe_exp_family.py": "6749525061aa84908d744ad94ef7f4163a3f4ca8466f63bdd90ce2fd10f48a57",
+    "tests/hardware/probe_exp_padding.py": "a63ee5d046ba4378eeb9dc80c1673f2fb7fcebc0e06784b6b5d737c951445566"
+  },
+  "notes": [
+    "No full-model execution.",
+    "CPUzero with mathminsubnormal may produce nonzero; true mathematical underflow requires exactzero.",
+    "Defaultsoftplus only; other beta/threshold,dtypes reject.",
+    "Runtime canonical lease exported via FXBEX_NPU_LOCK_FD for GraphFXB adoption.",
+    "Raw traces and failed compiler logs remainremote.",
+    "Tiny-tail softplus allowance is a hard four minimum-FP32-unit cap; normal domain keeps strict rtol3e-5, atol0.",
+    "Saved device receipts report max1unit, so also satisfy the hard cap."
+  ],
+  "padding": {
+    "status": "qualified for aligned FP32",
+    "receipt": "fp32-aligned-padding-actual.json",
+    "validated_flat_widths": [
+      16,
+      256
+    ],
+    "operations": [
+      "exp",
+      "default_softplus"
+    ],
+    "exact_DSL_hash_checks": "4 padded cases + existing BF16/F32/direct softplus; SDK18 tests pass",
+    "unaligned17": "rejected before SDK emission",
+    "BF16_rank3_byte_identity_sha256": "d913c92e0f39c24054e54cca91fa6c08413b917c2c33bbf172b157a86d7e1d21"
+  }
+}

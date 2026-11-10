@@ -147,7 +147,8 @@ def materialize_value_inputs(exported):
     from .concat_rules import TARGETS as CONCAT
     from .graph_layout import _operation,layout_frontier_reason,collect_layout
     value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|set(UPDATES)|set(CONCAT)|{
-        'aten.conv1d.default','aten.convolution.default','aten.pad.default','aten.constant_pad_nd.default','aten.exp.default'}
+        'aten.conv1d.default','aten.convolution.default','aten.pad.default','aten.constant_pad_nd.default',
+        'aten.exp.default','aten.softplus.default'}
     changed=False
     propagator=None
     order={n:i for i,n in enumerate(exported.graph.nodes)}
