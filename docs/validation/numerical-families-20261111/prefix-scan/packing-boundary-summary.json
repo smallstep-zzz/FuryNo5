@@ -1,0 +1,103 @@
+{
+  "branch-packing-v1/summary.json": [
+    {
+      "case": "branch",
+      "npu_execution": "not_run",
+      "status": "compile_or_serialization_failed",
+      "error_type": "ValueError",
+      "error": "in branch_expr: _Binary(lhs=_Param(tensor=LogicalTensorProxy('value', [R]/i32)), op='|_i', rhs=_Constant(text='i8388608')) must use mainstream 0"
+    },
+    {
+      "case": "operand",
+      "npu_execution": "not_run",
+      "status": "compiled_official_loader_verified",
+      "source_sha256": "2395b9324d220b70634326ded24208fb8c1ed05397cb0a179201d823cd1115e2"
+    },
+    {
+      "case": "select",
+      "npu_execution": "not_run",
+      "status": "compiled_official_loader_verified",
+      "source_sha256": "5f86f1a2fe914bf686ebd6041af97cf2127c11f8956ef98ce898e0d4c62f5af7"
+    }
+  ],
+  "public-packing-v1/generation-summary.json": {
+    "tactics": 238,
+    "serializer_attempts": 699,
+    "source_bytes": 42219,
+    "rejection_types": 123,
+    "representative_rejections": [
+      [
+        "in segment: _Binary(lhs=_Param(tensor=LogicalTensorProxy('a1', [R]/i32)), op='-_fxp', rhs=_Constant(text='i127')) must use mainstream 0",
+        {
+          "root": 49,
+          "first_input": 3
+        }
+      ],
+      [
+        "in segment: _UnfoldedBranchExpr(cond_tensor=_Param(tensor=LogicalTensorProxy('a3', [R]/i32)), pred='!=', threshold='i0', true_body=_Constant(text='i16'), false_body=_Constant(text='i0')) must use mainstream 9",
+        {
+          "root": 49,
+          "first_input": 8
+        }
+      ],
+      [
+        "in segment: _Binary(lhs=_Param(tensor=LogicalTensorProxy('a2', [R]/i32)), op='-_fxp', rhs=_Constant(text='i127')) must use mainstream 0",
+        {
+          "root": 49,
+          "first_input": 10
+        }
+      ]
+    ],
+    "source_sha256": "31309c208a08784196475d4935b93781d09629c166b1be0e83a79a3c04549aa8",
+    "status": "public_serialization_verified_not_compiled"
+  },
+  "packing-v1/compile-summary.json": [
+    {
+      "status": "compiled_official_loader_verified",
+      "case": "input_condition",
+      "npu_execution": "not_run",
+      "compiler_identity": {
+        "version": "2026.4.0",
+        "revision": "ae27d44cd8"
+      },
+      "abi": {
+        "inputs": [
+          "FlatDramShape { inner: FlatDramShapeInner { host_sizes: [16], host_strides: [1], intra_chip_sizes: [16], intra_chip_strides: [1], inter_chip_axes: [], raw_dtype: ftext_dtype(9) } }",
+          "FlatDramShape { inner: FlatDramShapeInner { host_sizes: [16], host_strides: [1], intra_chip_sizes: [16], intra_chip_strides: [1], inter_chip_axes: [], raw_dtype: ftext_dtype(9) } }"
+        ],
+        "outputs": [
+          "FlatDramShape { inner: FlatDramShapeInner { host_sizes: [16], host_strides: [1], intra_chip_sizes: [16], intra_chip_strides: [1], inter_chip_axes: [], raw_dtype: ftext_dtype(9) } }"
+        ],
+        "arity_verified": true,
+        "logical_to_physical_metadata": "unknown"
+      },
+      "wall_s": 4.7351460312493145
+    },
+    {
+      "status": "compile_failed",
+      "error_type": "EDFExportError",
+      "error": "[1/13] \ud83d\udd0d   Compiling from tcl to dfg\nCompilation failed: in fn 'packed<R=16>', stmt: \ny: [R]/raw_i32 = tk.Elementwise(\n    %0 = read(a)\n    %1 = read(b)\n    %2 = ve.exec(%0 +_fxp %1)\n    %3 = ve.exec(%2 >>> i3)\n    %4 = ve.exec(%3 &_i 0x000000ff)\n    %5 = ve.exec(if %4 < i128 {\n    %4\n}\nelse {\n    %2\n}\n)\n    write.to([R]/raw_i32))\n",
+      "case": "derived_condition",
+      "wall_s": 3.7288015447556973
+    },
+    {
+      "status": "compile_failed",
+      "error_type": "EDFExportError",
+      "error": "[1/13] \ud83d\udd0d   Compiling from tcl to dfg\nCompilation failed: in fn 'packed<R=16>', stmt: \ny: [R]/raw_i32 = tk.Interleaving(\n    %0 = read(a)\n    %1 = read(b)\n    %2 = ve.exec(%0 +_fxp %1)\n    %3 = ve.exec(%2 >>> i3)\n    %4 = ve.exec(%3 &_i 0x000000ff)\n    %5 = ve.exec(if %4 < i128 {\n    %4\n}\nelse {\n    %2\n}\n)\n    write.to([R]/raw_i32))\n",
+      "case": "interleaving_derived",
+      "wall_s": 3.694211177993566
+    }
+  ],
+  "packing-v1/official-checker-boundary.json": {
+    "status": "public_checker_rejected",
+    "error_type": "ValueError",
+    "error": "in select: `where` operations must use the following tensors for conditions:\n- non-mainstream tensor operation input, or\n- mainstream tensor operation input if contraction doesn't exist; otherwise contraction output",
+    "scope": "own derived-condition example; no SDK source read"
+  },
+  "packed-add-v1/attempt-01/compile-summary.json": {
+    "status": "compile_failed",
+    "error_type": "EDFExportError",
+    "error": "[1/13] \ud83d\udd0d   Compiling from tcl to dfg\nCompilation failed: in fn 'packed_integer_add<R=16, Five=5, One=1>', stmt: \npacked12: [R]/raw_i32 = tk.Elementwise(\n    %0 = read(packed10)\n    %1 = read(packed9)\n    %2 = ve.exec(%1 |_i 0x00800000)\n    %3 = ve.exec(if %0 != i0 {\n    %1\n}\nelse {\n    %2\n}\n)\n    write.to([R]/raw_i32))\n",
+    "case": "integer_add_segments"
+  }
+}

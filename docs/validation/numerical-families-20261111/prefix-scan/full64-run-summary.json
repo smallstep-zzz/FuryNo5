@@ -1,0 +1,246 @@
+{
+  "schema": "resident-full64-cumsum-feature.v1",
+  "status": "passed_exact",
+  "shape": [
+    1,
+    16,
+    1,
+    64
+  ],
+  "dim": 3,
+  "correctness_calls": 28,
+  "fresh_loads": 2,
+  "npu_tasks": 50288,
+  "cpu_routes": 0,
+  "compiler_attempts": [],
+  "coverage": {
+    "expected_compute_graphs": 897,
+    "npu_confirmed_graphs": 897,
+    "unknown_graphs": 0,
+    "static_preparation_steps": [
+      {
+        "step": "execution_plan::forward::0::zero",
+        "call_observed": true,
+        "compute_task_observed": true,
+        "scope": "prepared constant; not an NPU compute proof"
+      }
+    ],
+    "npu_compute_status": "confirmed",
+    "numerical_acceptance": "separate_gate",
+    "cpu_fallback": "not_established_by_compute_coverage"
+  },
+  "cpu_fallback_enabled": false,
+  "registration": false,
+  "whole_model": false,
+  "tolerance_gate": {
+    "atol": 2e-06,
+    "rtol": 3e-05
+  },
+  "unprofiled_feature_latency_s": {
+    "samples": [
+      0.060422885697335005,
+      0.05635434202849865,
+      0.05621988885104656,
+      0.06724847201257944,
+      0.05618310673162341,
+      0.05586768873035908
+    ],
+    "median": 0.056287115439772606,
+    "min": 0.05586768873035908,
+    "max": 0.06724847201257944,
+    "scope": "warm same-process synchronous calls; H2D/D2H + final state/index outputs included"
+  },
+  "steps": 898,
+  "unique_edfs": 22,
+  "lease": {
+    "wait_s": 0.008060356136411428,
+    "source": "canonical kernel lease"
+  },
+  "driver_sha256": "85ba01b7ea8f27303cc3377d66767908f9f8793abfa34d19016d1e2b37fde3f3",
+  "case_summary": [
+    {
+      "case": "cancellation",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "fp64_tail",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "fp64_rounding_not_exact_sum",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "fp64_halfway",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "overflow_recover",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "positive_random",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "negative_random",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "signed_random",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "zeros_and_subnormals",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "future_nan",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "future_inf",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "opposite_infinities",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "ieee_random_words",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "changed_signed_random",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    }
+  ],
+  "prefix_mismatches": 0,
+  "state_mismatches": 0,
+  "prepare": {
+    "status": "compiled_packaged_not_executed",
+    "shape": [
+      1,
+      16,
+      1,
+      64
+    ],
+    "glue_edfs": 10,
+    "reused_math_edfs": 12,
+    "unique_edfs": 22,
+    "steps": 898,
+    "source_identity": {
+      "kind": "research-resident-integer-fp64-cumsum",
+      "shape": [
+        1,
+        16,
+        1,
+        64
+      ],
+      "dim": 3,
+      "rounding": "serial FP64 RNE state; FP32 RNE per prefix",
+      "registration": false
+    },
+    "elapsed_s": 5.044349391944706,
+    "npu_execution": "not_run",
+    "registration": false
+  },
+  "source_tree_sha256": "2616d2ee2812bd45f7f7246b69fbdc4917f3aa5362ed47b6250617ba372cde94",
+  "remote_snapshot": "/root/fxbx_tclmachine_test/prefix-scan-accuracy-next/full64-v1",
+  "artifact": {
+    "path": "/root/fxbx_tclmachine_test/prefix-scan-accuracy-next/full64-v1/probe/model.fxb",
+    "bytes": 2755004,
+    "sha256": "4a741062a8ef0af8e3f2ed89df382f586c81f562b5fd46d444184fa14d2307e9",
+    "plan_sha256": "95331bd52276c3eef89c56eae1fd261222624f2b8cbc86311dfe725a3efc57dc",
+    "compatibility": {
+      "torch": "2.10.0+cpu",
+      "furiosa-torch": "2026.4.0",
+      "furiosa-tcc": "2026.4.0"
+    },
+    "compiler_identity": {
+      "version": "2026.4.0",
+      "revision": "ae27d44cd8"
+    },
+    "kernel_edf_sha256": {
+      "c4fec4d8948cdcf669eb807c": "5253a7d43e71aec88952f2f577fb1401da59c60bee60c47ddfe9cc560845e9fc",
+      "b1db031806705d33e70874ae": "5bb903bfc673143f11b712d1af140b06a6b04e65abf5c530f36359138c7e1179",
+      "eb18698a5fcff1dbe5944be1": "90f45c08f40c0c18dc3be9e8ed08e7372c8a8694d15480b3403b0952f613f76d",
+      "a524d96ee38cd8842b42baf9": "7ca95e78729f4aaeebb8c12c173381679a3d0239edaf67ad39f100e178658837",
+      "20e56183ee8ddb23f00bff88": "3a873ba7bd77d0c6ac929593667eb76aa0195d535b4ecdc4f768fac388063c38",
+      "a3d0db48fd8403f0b93f00bc": "2970de3650c2f096cf1bfc307c3bb99ca6890359f47cdeaa1a77cffd8ad43eb3",
+      "5bcb807e979df638ad6f0819": "0f97dc0857db4a88d9f3632fe08f372b56702751c19153b308ed5f27d678224a",
+      "44b67e8133a7c86323e33607": "2a7ea433c88bb32dd2b190f02f97b7d3646907e3642dc5696db672f33294b74e",
+      "fda61dba612c651dbe452a25": "40a78ab0722eaf31f8558e9e623dd55360eac0103d091619a7945876698c6ac6",
+      "d64890b163b9c4097e99cc5e": "7955e1540cf3f2f31385b7f3e89f74536ca34e9f040c7d3e996ac76f9135bb9a",
+      "464daa998f9eb5d86396ac8a": "d02710cf4bd21380a3e980c361206166c4fbb63f724dac4acee94a7382042cc0",
+      "94f1dd44cdaf22b85bc629ec": "a2e62f6bea32608d99133304c3596ed19a48eceb387c694e0e53743c79519fed",
+      "zero": "6117a8884e3d17f03fd79d404dcfc73d8be6912bcd6fd94cb18d633395f41c80",
+      "pack": "ed40a8c69251c5b7ce1370e03e267222efd0b478024455ef28292236b3c2c5ab",
+      "extract": "7f4cbc40dc9d83cd17f27b84d14b32dc2e09d55035074dc8f972ecd4a177c3e3",
+      "cat1": "6efbf1ff73963c0c4e0786e3be79d1fc2afef9d017461b52d13bff4674b84b5e",
+      "cat2": "15346b7ae4201dabf087ef0c7ac78b56cc30c6a647bd426c37c344e4fa61ae5f",
+      "cat4": "462e879f694415a8d5fb33a74e2d7e244a07286ffa6fdfccce6205fb01adcb92",
+      "cat8": "39ed434d1c07b4e5b51e1a8b22247d058d509be512913e15bcfbebf67f90aff9",
+      "cat16": "9600e56789e16c47780a37f892d56134df390d7d87a725c083f505c6fc0c0be2",
+      "cat32": "1d427d53a428c042b3b0b9e62b7573d6ca9de9446c4be518a13ae2b7ce74e977",
+      "restore": "873f92609213da29adf15d6b036e05126642c517edb1a3b88655b91c866c70c0"
+    }
+  },
+  "reused_math_edfs_verified": true
+}

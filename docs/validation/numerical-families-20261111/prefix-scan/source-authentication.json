@@ -1,0 +1,64 @@
+{
+  "schema": "prefix-scan-source-authentication.v1",
+  "all_critical_sources_match": true,
+  "critical_files": {
+    "tplmachine/prefix_scan.py": {
+      "snapshot_sha256": "20e11dc77cd2f53f2b0fd0e32a91b8d6594700bfa3e4a2eb52dec329309346d6",
+      "local_sha256": "20e11dc77cd2f53f2b0fd0e32a91b8d6594700bfa3e4a2eb52dec329309346d6",
+      "same": true
+    },
+    "tplmachine/fp64_scan_integer.py": {
+      "snapshot_sha256": "8cd824a25f60fa3f2562131e971ad74710de13780b17e6cd86661d006e8533be",
+      "local_sha256": "8cd824a25f60fa3f2562131e971ad74710de13780b17e6cd86661d006e8533be",
+      "same": true
+    },
+    "tplmachine/concat_rules.py": {
+      "snapshot_sha256": "994edf59955cd9a2b191a63abb97be2e7c65829e4736e35523669697f05562a1",
+      "local_sha256": "994edf59955cd9a2b191a63abb97be2e7c65829e4736e35523669697f05562a1",
+      "same": true
+    },
+    "tplmachine/tcl_layout.py": {
+      "snapshot_sha256": "35d12091626e3cf8b5440a2e698286c80d312c6db3fb8e70bea35842385b80f0",
+      "local_sha256": "35d12091626e3cf8b5440a2e698286c80d312c6db3fb8e70bea35842385b80f0",
+      "same": true
+    },
+    "tests/hardware/tcl_stages.py": {
+      "snapshot_sha256": "d26093d92b8edd7b0047fadf2129908bc391e3feaf06be1903a1b8f2d7bd6309",
+      "local_sha256": "d26093d92b8edd7b0047fadf2129908bc391e3feaf06be1903a1b8f2d7bd6309",
+      "same": true
+    },
+    "tests/hardware/tcl_stage_runtime.py": {
+      "snapshot_sha256": "0d09badbeb8fcbcbeb857ef4d82a4eff71cd061179ae9734069cee501d58c866",
+      "local_sha256": "0d09badbeb8fcbcbeb857ef4d82a4eff71cd061179ae9734069cee501d58c866",
+      "same": true
+    },
+    "tests/hardware/probe_prefix_scan_stages.py": {
+      "snapshot_sha256": "69bb83d01eb0888af6003aa9668a49fc8b7912b42bcb7616da2e70c813be01b1",
+      "local_sha256": "69bb83d01eb0888af6003aa9668a49fc8b7912b42bcb7616da2e70c813be01b1",
+      "same": true
+    },
+    "tests/hardware/probe_prefix_scan_full.py": {
+      "snapshot_sha256": "d1f20c211a666c368f8fabc4ef4cde0eb438cd728fca13f8582d34de4c418a5c",
+      "local_sha256": "d1f20c211a666c368f8fabc4ef4cde0eb438cd728fca13f8582d34de4c418a5c",
+      "same": true
+    },
+    "tests/hardware/probe_prefix_integer_packing.py": {
+      "snapshot_sha256": "be1ea068f1118ccdf68fd47be76c198d4bcce4f2a0ef28b9ca4540a0947b7a67",
+      "local_sha256": "be1ea068f1118ccdf68fd47be76c198d4bcce4f2a0ef28b9ca4540a0947b7a67",
+      "same": true
+    },
+    "tests/hardware/probe_prefix_scan_accuracy.py": {
+      "snapshot_sha256": "ac2ee50b599c0ac6eda99cd8424073d00774ffe86c1e210b1df09042aaebc17c",
+      "local_sha256": "ac2ee50b599c0ac6eda99cd8424073d00774ffe86c1e210b1df09042aaebc17c",
+      "same": true
+    }
+  },
+  "stateful_add_tree_sha256": "74ffb4584175dda890d0e9c1a52e7729a7c93d1622905bcfcaa39291bfbed504",
+  "full64_tree_sha256": "2616d2ee2812bd45f7f7246b69fbdc4917f3aa5362ed47b6250617ba372cde94",
+  "all_12_math_edfs_exactly_reused": true,
+  "actual_consumer": "/root/fxbx_tclmachine_test/consumer-f4025ef",
+  "consumer_sha256": {
+    "fxbx/__init__.py": "397681651756086203cdfb052b568612371257acbffc94edc8a25b587ef9c7d6",
+    "fxbex/execution_fxb.py": "24eff70aead4443f2bcf0712cdc02b77514b7fdb7df29c29dd0448472cf587ca"
+  }
+}

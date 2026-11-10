@@ -1,0 +1,11 @@
+{
+  "producer": "/root/fxbx_tclmachine_test/prefix-scan-accuracy-20261111-v1/source",
+  "consumer": "/root/fxbx_tclmachine_test/stepped-family-fxb-20261111.6i_7yod8/snapshot/consumer",
+  "consumer_sha256": {
+    "fxbx/__init__.py": "397681651756086203cdfb052b568612371257acbffc94edc8a25b587ef9c7d6",
+    "fxbex/execution_fxb.py": "24eff70aead4443f2bcf0712cdc02b77514b7fdb7df29c29dd0448472cf587ca"
+  },
+  "source_tree_sha256": "38a2ece0af5003daabb74b18e1d178d0f5350b08a6cf1e1b570d1e0da6cf667b",
+  "physical_npu": "npu3; checked alive/free once before activation",
+  "compilation": "not_run"
+}

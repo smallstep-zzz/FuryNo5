@@ -1,0 +1,184 @@
+{
+  "schema": "prefix-scan-error-compact.v1",
+  "gate": {
+    "atol": 2e-06,
+    "rtol": 3e-05,
+    "comparison": "abs(actual-ref)<=atol+rtol*abs(ref); NaN by class; signed infinities exact",
+    "near_zero_reference_threshold": 2e-06
+  },
+  "scope": "Existing synthetic frozen probe tensors only. No model, NPU or compiler run. Reload0 metrics shown after checking reload1.",
+  "strategies": "native and wide have identical metrics; rows apply to both",
+  "ordinary_random_summary": [
+    {
+      "strategy": "native",
+      "ordinary_random_gate_failures": 0,
+      "ordinary_random_elements": 3072
+    },
+    {
+      "strategy": "wide",
+      "ordinary_random_gate_failures": 0,
+      "ordinary_random_elements": 3072
+    }
+  ],
+  "cases": [
+    {
+      "case": "cancellation",
+      "elements": 1024,
+      "max_abs": 1.0,
+      "rmse": 0.9842509842514764,
+      "max_rel_excluding_near_zero": 1.0,
+      "p99_rel_excluding_near_zero": 1.0,
+      "near_zero_count": 0,
+      "near_zero_max_abs": null,
+      "gate_failures": 992,
+      "finite_to_nonfinite": 0
+    },
+    {
+      "case": "fp64_halfway",
+      "elements": 1024,
+      "max_abs": 0.0,
+      "rmse": 0.0,
+      "max_rel_excluding_near_zero": 0.0,
+      "p99_rel_excluding_near_zero": 0.0,
+      "near_zero_count": 992,
+      "near_zero_max_abs": 0.0,
+      "gate_failures": 0,
+      "finite_to_nonfinite": 0
+    },
+    {
+      "case": "fp64_rounding_not_exact_sum",
+      "elements": 1024,
+      "max_abs": 0.0,
+      "rmse": 0.0,
+      "max_rel_excluding_near_zero": 0.0,
+      "p99_rel_excluding_near_zero": 0.0,
+      "near_zero_count": 992,
+      "near_zero_max_abs": 0.0,
+      "gate_failures": 0,
+      "finite_to_nonfinite": 0
+    },
+    {
+      "case": "fp64_tail",
+      "elements": 1024,
+      "max_abs": 1.0,
+      "rmse": 0.9842509842514764,
+      "max_rel_excluding_near_zero": 1.0,
+      "p99_rel_excluding_near_zero": 1.0,
+      "near_zero_count": 0,
+      "near_zero_max_abs": null,
+      "gate_failures": 992,
+      "finite_to_nonfinite": 0
+    },
+    {
+      "case": "future_inf",
+      "elements": 1024,
+      "max_abs": 0.0,
+      "rmse": 0.0,
+      "max_rel_excluding_near_zero": 0.0,
+      "p99_rel_excluding_near_zero": 0.0,
+      "near_zero_count": 0,
+      "near_zero_max_abs": null,
+      "gate_failures": 0,
+      "finite_to_nonfinite": 0
+    },
+    {
+      "case": "future_nan",
+      "elements": 1024,
+      "max_abs": 0.0,
+      "rmse": 0.0,
+      "max_rel_excluding_near_zero": 0.0,
+      "p99_rel_excluding_near_zero": 0.0,
+      "near_zero_count": 0,
+      "near_zero_max_abs": null,
+      "gate_failures": 0,
+      "finite_to_nonfinite": 0
+    },
+    {
+      "case": "ieee_random_words",
+      "elements": 1024,
+      "max_abs": 2.028240960365167e+31,
+      "rmse": 5.852352291658444e+30,
+      "max_rel_excluding_near_zero": 2.237411261472606e-07,
+      "p99_rel_excluding_near_zero": 1.8393653720599492e-07,
+      "near_zero_count": 20,
+      "near_zero_max_abs": 0.0,
+      "gate_failures": 24,
+      "finite_to_nonfinite": 24
+    },
+    {
+      "case": "negative_random",
+      "elements": 1024,
+      "max_abs": 7.62939453125e-06,
+      "rmse": 1.6402576288307778e-06,
+      "max_rel_excluding_near_zero": 2.387325592934089e-07,
+      "p99_rel_excluding_near_zero": 2.0723894216521314e-07,
+      "near_zero_count": 0,
+      "near_zero_max_abs": null,
+      "gate_failures": 0,
+      "finite_to_nonfinite": 0
+    },
+    {
+      "case": "opposite_infinities",
+      "elements": 1024,
+      "max_abs": 0.0,
+      "rmse": 0.0,
+      "max_rel_excluding_near_zero": 0.0,
+      "p99_rel_excluding_near_zero": 0.0,
+      "near_zero_count": 0,
+      "near_zero_max_abs": null,
+      "gate_failures": 0,
+      "finite_to_nonfinite": 0
+    },
+    {
+      "case": "overflow_recover",
+      "elements": 1024,
+      "max_abs": 0.0,
+      "rmse": 0.0,
+      "max_rel_excluding_near_zero": 0.0,
+      "p99_rel_excluding_near_zero": 0.0,
+      "near_zero_count": 0,
+      "near_zero_max_abs": null,
+      "gate_failures": 992,
+      "finite_to_nonfinite": 992
+    },
+    {
+      "case": "positive_random",
+      "elements": 1024,
+      "max_abs": 3.814697265625e-06,
+      "rmse": 1.0848081169160979e-06,
+      "max_rel_excluding_near_zero": 1.5899593431496364e-07,
+      "p99_rel_excluding_near_zero": 1.4030044155609078e-07,
+      "near_zero_count": 0,
+      "near_zero_max_abs": null,
+      "gate_failures": 0,
+      "finite_to_nonfinite": 0
+    },
+    {
+      "case": "signed_random",
+      "elements": 1024,
+      "max_abs": 2.86102294921875e-06,
+      "rmse": 6.014038321001598e-07,
+      "max_rel_excluding_near_zero": 0.000240867651474407,
+      "p99_rel_excluding_near_zero": 3.988471492817587e-06,
+      "near_zero_count": 0,
+      "near_zero_max_abs": null,
+      "gate_failures": 0,
+      "finite_to_nonfinite": 0
+    },
+    {
+      "case": "zeros_and_subnormals",
+      "elements": 1024,
+      "max_abs": 1.1754942106924411e-38,
+      "rmse": 4.155999638130796e-39,
+      "max_rel_excluding_near_zero": null,
+      "p99_rel_excluding_near_zero": null,
+      "near_zero_count": 1024,
+      "near_zero_max_abs": 1.1754942106924411e-38,
+      "gate_failures": 0,
+      "finite_to_nonfinite": 0
+    }
+  ],
+  "policy": "Ordinary random errors are separate from cancellation, overflow-recovery, nonfinite and IEEE-range boundary cases. No admission gate change.",
+  "full_report": "/root/fxbx_tclmachine_test/prefix-scan-accuracy-20261111-v1-metrics/summary.json",
+  "analysis_script_sha256": "3e96463234d6f8bb3d4336de67713167de79630ef0d6703e7bfa5aeeacb1fbec"
+}

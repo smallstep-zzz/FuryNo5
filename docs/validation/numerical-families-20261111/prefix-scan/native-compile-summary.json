@@ -1,0 +1,37 @@
+{
+  "cases": [
+    {
+      "mode": "native",
+      "source_sha256": "4d46adb8da330a6f57572bfba07f49b97a072e2c69ba6cfb09dcb4ba80c3b738",
+      "npu_execution": "not_run",
+      "status": "compiled_and_official_loader_verified",
+      "abi": {
+        "inputs": [
+          "FlatDramShape { inner: FlatDramShapeInner { host_sizes: [1, 16, 1, 64], host_strides: [1024, 64, 64, 1], intra_chip_sizes: [1, 16, 1, 64], intra_chip_strides: [1024, 64, 64, 1], inter_chip_axes: [], raw_dtype: ftext_dtype(0) } }"
+        ],
+        "outputs": [
+          "FlatDramShape { inner: FlatDramShapeInner { host_sizes: [1, 16, 1, 64], host_strides: [1024, 64, 64, 1], intra_chip_sizes: [1, 16, 1, 64], intra_chip_strides: [1024, 64, 64, 1], inter_chip_axes: [], raw_dtype: ftext_dtype(0) } }"
+        ],
+        "arity_verified": true,
+        "logical_to_physical_metadata": "unknown"
+      }
+    },
+    {
+      "mode": "wide",
+      "source_sha256": "803ca419205ef978e49aaddaa6597b3a1072cc6e0bc66094df394e953b0e9bcd",
+      "npu_execution": "not_run",
+      "status": "compiled_and_official_loader_verified",
+      "abi": {
+        "inputs": [
+          "FlatDramShape { inner: FlatDramShapeInner { host_sizes: [1, 16, 1, 64], host_strides: [1024, 64, 64, 1], intra_chip_sizes: [1, 16, 1, 64], intra_chip_strides: [1024, 64, 64, 1], inter_chip_axes: [], raw_dtype: ftext_dtype(0) } }"
+        ],
+        "outputs": [
+          "FlatDramShape { inner: FlatDramShapeInner { host_sizes: [1, 16, 1, 64], host_strides: [1024, 64, 64, 1], intra_chip_sizes: [1, 16, 1, 64], intra_chip_strides: [1024, 64, 64, 1], inter_chip_axes: [], raw_dtype: ftext_dtype(0) } }"
+        ],
+        "arity_verified": true,
+        "logical_to_physical_metadata": "unknown"
+      }
+    }
+  ],
+  "npu_execution": "not_run"
+}

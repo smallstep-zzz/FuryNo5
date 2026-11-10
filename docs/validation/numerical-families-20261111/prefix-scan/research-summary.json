@@ -1,0 +1,93 @@
+{
+  "cpu_contract": {
+    "accumulation": "serial left-to-right binary64 RNE; cast each prefix to FP32",
+    "source_evidence": {
+      "public_ve": "https://developer.furiosa.ai/furiosa-opt/book/computing-tensors/vector-engine/intra-slice-chain.html",
+      "torch_accumulator": "https://raw.githubusercontent.com/pytorch/pytorch/449b1768410104d3ed79d3bcfe4ba1d65c7f22c0/aten/src/ATen/AccumulateType.h",
+      "torch_cumsum": "https://raw.githubusercontent.com/pytorch/pytorch/449b1768410104d3ed79d3bcfe4ba1d65c7f22c0/aten/src/ATen/native/cpu/ReduceOpsKernel.cpp"
+    },
+    "torch_commit": "449b1768410104d3ed79d3bcfe4ba1d65c7f22c0"
+  },
+  "hypotheses": [
+    {
+      "evidence": [
+        "native-compile-summary.json",
+        "native-runtime-summary.json",
+        "wide-runtime-summary.json"
+      ],
+      "id": "public_native_scan",
+      "observed": "Native F32 and explicit read(typecast_to=f64) produce identical failed prefixes; compilation and f64 type do not prove executable FP64 accumulation.",
+      "status": "numerical_failed"
+    },
+    {
+      "discriminator": {
+        "cpu_last": 0.0,
+        "input": [
+          1.2676506002282294e+30,
+          1.0,
+          -1.2676506002282294e+30
+        ],
+        "neumaier_fp32_last": 1.0
+      },
+      "id": "compensated_or_pairwise_fp32",
+      "scope": "Measured CPU algorithm discriminator; no NPU support inferred. Finite overflow recovery and subnormal behavior also require separate treatment.",
+      "status": "not_equivalent_to_cpu_contract"
+    },
+    {
+      "chunk_contract": {
+        "inputs": [
+          "FP32[*,chunk<=4]",
+          "I32[5,rows]"
+        ],
+        "kernel_multioutput_syntax": "public eDSL serialized; separate compile/runtime gate pending",
+        "outputs": [
+          "FP32prefixes",
+          "I32[5,rows]"
+        ],
+        "provenance_required": "inputless static zero preparation or immediately preceding same-kernel state output",
+        "state_order": [
+          "hi",
+          "lo",
+          "exponent",
+          "sign",
+          "special"
+        ]
+      },
+      "constraint": "Full64 single tested FP32 contract; expensive 898 flat steps, default registration disabled",
+      "cpu_validation": {
+        "constructed_cancellation_streams": 2048,
+        "focused_tests": 11,
+        "internal_fp64_state_mismatches": 0,
+        "internal_fp64_states_checked": 32768,
+        "mismatches": 0,
+        "prefixes_per_stream": 64,
+        "random_finite_streams": 2048,
+        "source_dsl_unchanged": true
+      },
+      "evidence": "cpu-integer-v3/cpu-summary.json",
+      "hardware_evidence": [
+        "stateful-add-summary.json",
+        "full64-run-summary.json"
+      ],
+      "id": "software_fp64_with_i32_limbs",
+      "limit": "Compiled candidate: last-axis chunk<=4, dense FP32,1MiB input bound. Wider axes require a resident chunk plan; no length64 unrolled compile. Unregistered/unqualified pending NPU.",
+      "pending_scope": "pending-compiler-scope.json",
+      "representation": "two nonnegative28-bit limbs with53 significand bits and3GRS bits; sign/exponent/special state",
+      "rounding": "RNE53 after every add, RNE24 for every emitted prefix",
+      "status": "verified_exact_bounded_feature_unregistered"
+    }
+  ],
+  "npu_scope": "Two native scan variants rejected numerically; stateful integer add and composed full64 synthetic feature passed exact. No whole-model execution.",
+  "operation": "aten.cumsum.default",
+  "requested_contract": {
+    "dim": 3,
+    "dtype": "float32",
+    "shape": [
+      1,
+      16,
+      1,
+      64
+    ]
+  },
+  "schema": "prefix-scan-research.v1"
+}

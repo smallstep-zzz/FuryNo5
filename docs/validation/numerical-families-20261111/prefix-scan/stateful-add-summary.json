@@ -1,0 +1,151 @@
+{
+  "schema": "prefix-stateful-stages-npu.v1",
+  "status": "passed_exact",
+  "calls": 12,
+  "fresh_loads": 2,
+  "steps": 12,
+  "npu_tasks": 288,
+  "cpu_routes": 0,
+  "compiler_attempts": [],
+  "coverage": {
+    "expected_compute_graphs": 12,
+    "npu_confirmed_graphs": 12,
+    "unknown_graphs": 0,
+    "static_preparation_steps": [],
+    "npu_compute_status": "confirmed",
+    "numerical_acceptance": "separate_gate",
+    "cpu_fallback": "not_established_by_compute_coverage"
+  },
+  "cpu_fallback_enabled": false,
+  "registration": false,
+  "whole_model": false,
+  "source_sha256": "3228ff454e335f071a13b5052f8fa7e1173543b2297d2102bf6c33fa1d20abb1",
+  "scope": "six generated valid-state edgecases; FP32prefix NaN-by-class and all I32state bits exact; intermediates device resident",
+  "lease": {
+    "wait_s": 0.008824660908430815,
+    "source": "canonical kernel lease"
+  },
+  "driver_sha256": "4a41daa44115245dece49b2b3c4c2e143bbb64c9367d70d08f9c4fff54fdacae",
+  "case_summary": [
+    {
+      "case": "cancellation",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "fp64_tail",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "round53_before_cancel",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "overflow_recover",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "constructed53",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    },
+    {
+      "case": "special_states",
+      "calls": 2,
+      "prefix_mismatches": 0,
+      "state_mismatches": 0,
+      "tolerance_failures": 0,
+      "index_failures": 0
+    }
+  ],
+  "prefix_mismatches": 0,
+  "state_mismatches": 0,
+  "prepare": {
+    "status": "compiled_packaged_not_executed",
+    "shape": [
+      16,
+      1
+    ],
+    "state_shape": [
+      5,
+      16
+    ],
+    "source_sha256": "3228ff454e335f071a13b5052f8fa7e1173543b2297d2102bf6c33fa1d20abb1",
+    "source_proof": {
+      "status": "source_invariants_passed",
+      "stages": 12,
+      "original_tactics": 301,
+      "boundary_copies": 65,
+      "max_tactics": 32,
+      "max_inputs": 12,
+      "max_outputs": 10,
+      "max_working_set_bytes": 3328
+    },
+    "elapsed_s": 16.14966903300956,
+    "steps": 12,
+    "registration": false,
+    "npu_execution": "not_run"
+  },
+  "source_tree_sha256": "74ffb4584175dda890d0e9c1a52e7729a7c93d1622905bcfcaa39291bfbed504",
+  "remote_snapshot": "/root/fxbx_tclmachine_test/prefix-scan-accuracy-next/staged-add-v1",
+  "artifact": {
+    "path": "/root/fxbx_tclmachine_test/prefix-scan-accuracy-next/staged-add-v1/probe/model.fxb",
+    "bytes": 1769671,
+    "sha256": "ee8afa9fae3ba755b595d1f4be3d40b2d1e6df844dc51c30f0037560d524cda2",
+    "plan_sha256": "0d660f69f6ec66b55994f372c050c4b2c47c6058db5c7e04e87b0405c961c650",
+    "compatibility": {
+      "torch": "2.10.0+cpu",
+      "furiosa-torch": "2026.4.0",
+      "furiosa-tcc": "2026.4.0"
+    },
+    "compiler_identity": {
+      "version": "2026.4.0",
+      "revision": "ae27d44cd8"
+    },
+    "kernel_edf_sha256": {
+      "c4fec4d8948cdcf669eb807c": "5253a7d43e71aec88952f2f577fb1401da59c60bee60c47ddfe9cc560845e9fc",
+      "b1db031806705d33e70874ae": "5bb903bfc673143f11b712d1af140b06a6b04e65abf5c530f36359138c7e1179",
+      "eb18698a5fcff1dbe5944be1": "90f45c08f40c0c18dc3be9e8ed08e7372c8a8694d15480b3403b0952f613f76d",
+      "a524d96ee38cd8842b42baf9": "7ca95e78729f4aaeebb8c12c173381679a3d0239edaf67ad39f100e178658837",
+      "20e56183ee8ddb23f00bff88": "3a873ba7bd77d0c6ac929593667eb76aa0195d535b4ecdc4f768fac388063c38",
+      "a3d0db48fd8403f0b93f00bc": "2970de3650c2f096cf1bfc307c3bb99ca6890359f47cdeaa1a77cffd8ad43eb3",
+      "5bcb807e979df638ad6f0819": "0f97dc0857db4a88d9f3632fe08f372b56702751c19153b308ed5f27d678224a",
+      "44b67e8133a7c86323e33607": "2a7ea433c88bb32dd2b190f02f97b7d3646907e3642dc5696db672f33294b74e",
+      "fda61dba612c651dbe452a25": "40a78ab0722eaf31f8558e9e623dd55360eac0103d091619a7945876698c6ac6",
+      "d64890b163b9c4097e99cc5e": "7955e1540cf3f2f31385b7f3e89f74536ca34e9f040c7d3e996ac76f9135bb9a",
+      "464daa998f9eb5d86396ac8a": "d02710cf4bd21380a3e980c361206166c4fbb63f724dac4acee94a7382042cc0",
+      "94f1dd44cdaf22b85bc629ec": "a2e62f6bea32608d99133304c3596ed19a48eceb387c694e0e53743c79519fed"
+    }
+  },
+  "compile": {
+    "status": "all_stages_compiled",
+    "stages": 12,
+    "unique_sources": 12,
+    "deduplicated": 0,
+    "workers": 4,
+    "rayon_threads_per_worker": 2,
+    "min_available_bytes": 42949672960,
+    "memory_guard": "minimum host/visible ancestor cgroup raw headroom; no cache credit",
+    "wall_s": 16.113889690954238,
+    "compiler_timeout": "none",
+    "npu_execution": "not_run"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "cases": [
+    {
+      "compatibility": {
+        "furiosa-tcc": "2026.4.0",
+        "furiosa-torch": "2026.4.0",
+        "torch": "2.10.0+cpu"
+      },
+      "compiler_command_flags": [
+        "--target-npu",
+        "renegade-8pe",
+        "--no-compiler-cache"
+      ],
+      "compiler_identity": {
+        "revision": "ae27d44cd8",
+        "version": "2026.4.0"
+      },
+      "edf_sha256": "710c6300a7cdb4f58540637f8cf3144f22b441d3ae18b658e96f610f46a7fde8",
+      "expected_num_fusion": 8,
+      "strategy": "native",
+      "target_npu": "renegade-8pe"
+    },
+    {
+      "compatibility": {
+        "furiosa-tcc": "2026.4.0",
+        "furiosa-torch": "2026.4.0",
+        "torch": "2.10.0+cpu"
+      },
+      "compiler_command_flags": [
+        "--target-npu",
+        "renegade-8pe",
+        "--no-compiler-cache"
+      ],
+      "compiler_identity": {
+        "revision": "ae27d44cd8",
+        "version": "2026.4.0"
+      },
+      "edf_sha256": "eb5580b31c7459adca7d2aaec536426e0f10984885ff951bf5616fd1bb7bab79",
+      "expected_num_fusion": 8,
+      "strategy": "wide",
+      "target_npu": "renegade-8pe"
+    }
+  ],
+  "schema": "prefix-scan-native-compiler-identity.v1"
+}

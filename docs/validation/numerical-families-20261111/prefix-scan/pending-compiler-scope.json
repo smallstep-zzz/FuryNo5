@@ -1,0 +1,49 @@
+{
+  "schema": "prefix-scan-pending-compiler-scope.v1",
+  "source_sha256": {
+    "tplmachine/prefix_scan.py": "20e11dc77cd2f53f2b0fd0e32a91b8d6594700bfa3e4a2eb52dec329309346d6",
+    "tplmachine/fp64_scan_integer.py": "8cd824a25f60fa3f2562131e971ad74710de13780b17e6cd86661d006e8533be",
+    "tests/test_prefix_scan.py": "30e134eacb065292fb8e87cb9c1cf393156d47150f2fc68cac81b6283e74002c",
+    "tests/hardware/probe_prefix_scan_accuracy.py": "ac2ee50b599c0ac6eda99cd8424073d00774ffe86c1e210b1df09042aaebc17c",
+    "tests/hardware/probe_prefix_scan_integer.py": "ce3cbd39cf50c3edcd4221f020e8a68a7e76ea1f24f6fe99b8ee3762b5ce58b0",
+    "tests/hardware/probe_prefix_integer_packing.py": "6c1a5a529a0cb9759459a0787e59dea9737efdcba01ae1801a75b06d1bbcf411"
+  },
+  "cpu_validation": {
+    "actual_torch_2_10_tests": 11,
+    "receipt": "cpu-integer-v3/unit-summary.json",
+    "local_torch_2_8_tests": 12,
+    "random_finite_streams": 2048,
+    "constructed_cancellation_streams": 2048,
+    "prefixes_per_stream": 64,
+    "internal_fp64_states_checked": 32768,
+    "mismatches": 0
+  },
+  "active_jobs_last_known": [
+    {
+      "kind": "materialized_width4",
+      "path": "/root/fxbx_tclmachine_test/prefix-scan-accuracy-next/integer-v1/attempt-01",
+      "driver_pid": 3212287,
+      "worker_pid": 3212319,
+      "compiler_pid": 3212338,
+      "last_observed_elapsed": "13m16s",
+      "last_observed_rss_kib": 27331344,
+      "result": "unknown after transport loss"
+    },
+    {
+      "kind": "condition_segment_single_add",
+      "path": "/root/fxbx_tclmachine_test/prefix-scan-accuracy-next/packed-add-v1/attempt-01",
+      "worker_pid": 3221717,
+      "result": "unknown after transport loss"
+    }
+  ],
+  "materialized_width4_dsl_sha256": "09392bd0a2a640b4592a4518f67a1311cfa383c269b498f4ce617a042e1b15c7",
+  "condition_segment_dsl_sha256": "c3019d09760795921d1114fa2dd8e94d5b488e2439eef4b74c63e2d88dd0ec77",
+  "packing_boundary": {
+    "input_condition": "compiled and official loader verified; NPU not run",
+    "derived_condition_Elementwise": "tcl-to-dfg rejected",
+    "derived_condition_Interleaving": "tcl-to-dfg rejected",
+    "condition_segment_tactics": 86,
+    "condition_operands": "all are materialized reads; local invariant test passed"
+  },
+  "policy": "No failure verdict from transport loss. Coordinator owns reconnect/trust/resource check. No known_hosts change, duplicate compile, NPU launch, whole model run or operator admission."
+}

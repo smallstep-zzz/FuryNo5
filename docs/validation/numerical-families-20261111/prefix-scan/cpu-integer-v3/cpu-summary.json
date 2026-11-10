@@ -1,0 +1,95 @@
+{
+  "schema": "software-fp64-scan-cpu.v1",
+  "status": "passed",
+  "torch_version": "2.10.0+cpu",
+  "shape": [
+    16,
+    4
+  ],
+  "cases": [
+    {
+      "case": "cancellation",
+      "mismatches": 0,
+      "input_sha256": "c59e12094233e57c91e56200a51a6e76a0a06154dde85eb7afcae4dd642da212"
+    },
+    {
+      "case": "fp64_tail",
+      "mismatches": 0,
+      "input_sha256": "45c5ccc976e0ff723b05634a3751727590c225259e16be5bcc554942b10306fc"
+    },
+    {
+      "case": "fp64_rounding_not_exact_sum",
+      "mismatches": 0,
+      "input_sha256": "4254a399a8982aaf4117b3ea488e204aecc1bd5f771f68f771a8acdf0ae7c0ff"
+    },
+    {
+      "case": "fp64_halfway",
+      "mismatches": 0,
+      "input_sha256": "af11182001d4e6a81e8e00fc48900e2291336d5c7d8fe7324dd46df20da6cb7a"
+    },
+    {
+      "case": "overflow_recover",
+      "mismatches": 0,
+      "input_sha256": "806e71b382e0d2606a6a87877fcffcda5f7681e8d168a0c68aa2157879afca4c"
+    },
+    {
+      "case": "positive_random",
+      "mismatches": 0,
+      "input_sha256": "f1b43c41754ff5df205aa1e36163c745cb8e495509ecec0c36c406a4716b4468"
+    },
+    {
+      "case": "negative_random",
+      "mismatches": 0,
+      "input_sha256": "a2cdaf025aded817087bcf11c3dda1975c50b33e0a7cf3cbaf0f04297d87a362"
+    },
+    {
+      "case": "signed_random",
+      "mismatches": 0,
+      "input_sha256": "76ecb8cad6d797e3cd99f02b2c9e4b8dff04b7473ff768055c5bfb75f3188648"
+    },
+    {
+      "case": "zeros_and_subnormals",
+      "mismatches": 0,
+      "input_sha256": "70b5981834413444e64f26bb613ed67ff5b7ace7d305bee01876071c1a2fe89b"
+    },
+    {
+      "case": "future_nan",
+      "mismatches": 0,
+      "input_sha256": "69b6dbf6e10a2c0171255af92e9b1cff5fad6f6c841f8701b6486cab7c8aa41a"
+    },
+    {
+      "case": "future_inf",
+      "mismatches": 0,
+      "input_sha256": "3842b61c86dba42cfd7658c59504d19e8019015379f0b49785d2bf16c72f523b"
+    },
+    {
+      "case": "opposite_infinities",
+      "mismatches": 0,
+      "input_sha256": "25cbd11a338bcf53517abaf53677281661d397da5f19a60834ee59c7700d5b60"
+    },
+    {
+      "case": "ieee_random_words",
+      "mismatches": 0,
+      "input_sha256": "22f93c9f53f9fb405508593342c632437411a3de45f935392075c668ddc14c86"
+    },
+    {
+      "case": "constructed_fp64_state",
+      "mismatches": 0,
+      "input_sha256": "45857441eeea995447c78f3f567e402f6a418468b63e68e98df752fb839c3d53"
+    }
+  ],
+  "random_streams": 2048,
+  "prefixes_per_stream": 64,
+  "random_mismatches": 0,
+  "integer_add_dag_nodes": 304,
+  "adversarial_streams": 2048,
+  "adversarial_mismatches": 0,
+  "internal_fp64_states_checked": 32768,
+  "internal_fp64_state_mismatches": 0,
+  "source_bytes": 173714,
+  "source_sha256": "09392bd0a2a640b4592a4518f67a1311cfa383c269b498f4ce617a042e1b15c7",
+  "intermediate_guard": "every evaluated node within signed I32; nonnegative28-bit limbs",
+  "npu_execution": "not_run",
+  "default_registration": false,
+  "same_dsl_as_active_compiler": true
+}
