@@ -1,0 +1,51 @@
+{
+  "scope": "small fixed-shape NPU graphs, not full-model support",
+  "server": "hancom-furi-agent-5",
+  "sdk": "2026.4.0",
+  "producer_base": "da68132b775f1091f2d839d71e003875259d256b",
+  "fxbx_base": "287f7c35dcf4256bc671ddff09e741be4292cbd9",
+  "unit_tests": {
+    "producer": 8,
+    "fxbx_bridge": 9
+  },
+  "runs": {
+    "producer-build-acceptance-v1": [
+      {
+        "case": "mlp",
+        "status": "verified",
+        "replay_calls": 5,
+        "producer_imports": [],
+        "compile_attempts": []
+      },
+      {
+        "case": "cell",
+        "status": "verified",
+        "replay_calls": 5,
+        "producer_imports": [],
+        "compile_attempts": []
+      }
+    ],
+    "producer-build-bridge-v2": [
+      {
+        "case": "mlp",
+        "status": "verified",
+        "replay_calls": 5,
+        "producer_imports": [],
+        "compile_attempts": []
+      },
+      {
+        "case": "cell",
+        "status": "verified",
+        "replay_calls": 5,
+        "producer_imports": [],
+        "compile_attempts": []
+      }
+    ]
+  },
+  "negative_control": {
+    "replay_status": "failed",
+    "stage": "call:0",
+    "error_type": "AssertionError",
+    "final_fxb_exists": false
+  }
+}

@@ -206,3 +206,8 @@ verified candidate without changing serving selection. See
 one native FXB. `GraphFXB.new_state()` isolates request state while retaining
 shared weights. See [official reuse, NPU evidence and limits](docs/OFFICIAL_STATE_REUSE.md).
 Native FXB weights remain separate; functional state is not paged KV support.
+
+
+### 생성부터 독립 실행 검증까지
+
+TCLMachine이 생성과 검증 완료를 책임지고 fxbX의 기존 런타임으로 새 프로세스에서 재적재·실행합니다. [단일 호출 사용법과 검증 범위](docs/VERIFIED_BUILD.md)를 참고하세요.
