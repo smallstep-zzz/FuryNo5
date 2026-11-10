@@ -35,6 +35,43 @@ Observed warm wrapper-call durations for the three Conv1d feature tests were
 approximately0.54–0.76ms after the first call. These include transfers/host work;
 they are not isolated kernel benchmarks or a model speedup comparison.
 
+### Whisper: arithmetic contract, not missing CPU/NPU routing evidence
+
+[Follow-up numerical evidence](validation/shared-families-20261110/whisper-fma-blocker.json)
+separates these established results from an unverified replacement kernel:
+
+1. Reproducing the public Torch2.10 AVX2 BF16 Welford ordering and two fused
+   multiply-add roundings gives **0 differing logits /51865** in a CPU-only
+   whole-fixture check. The original22 captured LayerNorm inputs also match
+   all5,188,992 BF16 output values bitwise. A width-based research prototype is
+   retained in `tests/hardware/public_welford_prototype.py`; it is never imported
+   by production normalization or executed as CPU model fallback.
+2. Across68 additional CPU shape/input cases, all BF16 outputs match, but9 FP32
+   rstd values differ by one ULP. The prototype does not promise arbitrary-host
+   bitwise parity. Native implementation reference: public PyTorch2.10
+   [LayerNorm](https://github.com/pytorch/pytorch/blob/v2.10.0/aten/src/ATen/native/cpu/layer_norm_kernel.cpp)
+   and [row moments](https://github.com/pytorch/pytorch/blob/v2.10.0/aten/src/ATen/native/cpu/moments_utils.h).
+3. Statistics alone are insufficient. The ordinary multiply/add variant fails
+   12,868 logits and is rejected. Direct FX expansion creates307 nodes/199
+   admission gaps at width384, versus25 admitted nodes for the current two-pass
+   rule. That expansion is not enabled or sent to a full-model compile.
+4. A fresh official native-LayerNorm probe bypassing our normalization fails
+   at **DFG import**, before NPU execution: `Not importable for all cases,
+   native_layer_norm`, BF16 `[1,16,384]`, fusion8/Single/fallbackFalse.
+5. A discriminating FP32 NPU control confirms that separate TCL multiply/add
+   instructions are **not** FMA: `(1+2^-23)*(1-2^-23)-1` returns0 instead of
+   `-2^-46`, with2 official Tasks and0 CPU routes. Four additional guessed FMA
+   spellings fail parsing; this does not establish absence from every SDK API.
+6. The installed public `tcl.visa.from_rust`/`visa.call` bridge exists. Its tiny
+   Rust probe stops at missing host `cc`/CRT, not at NPU execution. The inspected
+   `FpTernaryOp::FmaF` overload supports an immediate operand; a three-dynamic-
+   tensor FMA route remains unverified. No SDK/system changes were made.
+
+The next arithmetic blocker is a shared NPU LayerNorm/FMA implementation that
+preserves the original rounding contract. Until a small original-reference
+test passes, keep the fast CPU normalization gate and avoid another hour-long
+whole-Whisper compile. The retained596-step NPU replay is not numerical acceptance.
+
 ## Common mechanisms, not one kernel per failing node
 
 | Priority evidence | Shared implementation | Qualified scope |

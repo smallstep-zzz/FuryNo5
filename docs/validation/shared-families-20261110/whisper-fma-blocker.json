@@ -1,0 +1,211 @@
+{
+  "scope": "diagnostic evidence; no new production LayerNorm route admitted",
+  "evidence_paths": {
+    "captured_welford_cpu_exact": "/root/fxbx_tclmachine_test/layernorm-precision-next/whole-cpu-welford384-avx2/summary.json",
+    "general_cpu_cases": "/root/fxbx_tclmachine_test/layernorm-precision-next/welford-general/summary.json",
+    "fx_expansion_cost": "/root/fxbx_tclmachine_test/layernorm-precision-next/welford-preflight/summary.json",
+    "rejected_stats_without_fma": "/root/fxbx_tclmachine_test/layernorm-precision-next/whole-cpu-stats-unfused/summary.json",
+    "official_native_probe": "/root/fxbx_tclmachine_test/layernorm-official-first-next/summary.json",
+    "public_tcl_fma_probe": "/root/fxbx_tclmachine_test/fma-control-20261110/summary.json",
+    "rust_bridge_probe": "/root/fxbx_tclmachine_test/fma-rust-bridge-next/summary.json",
+    "existing_static_generators": "/root/fxbx_tclmachine_test/static-meta-generators-next/summary.json"
+  },
+  "cpu_whole_model": {
+    "scope": "CPU-only diagnostic, no NPU or compilation",
+    "atol": 0.03,
+    "rtol": 0.02,
+    "variants": [
+      {
+        "variant": "welford384_avx2_fma12",
+        "vs_native_original": {
+          "nonidentical": 0,
+          "numel": 51865,
+          "gate_mismatches": 0,
+          "max_abs": 0.0,
+          "rmse": 0.0
+        },
+        "elapsed_s": 0.23195989103987813
+      }
+    ]
+  },
+  "cpu_rejected_stats_without_fma": {
+    "scope": "CPU-only diagnostic, no NPU or compilation",
+    "atol": 0.03,
+    "rtol": 0.02,
+    "variants": [
+      {
+        "variant": "welford_stats_unfused",
+        "vs_native_original": {
+          "nonidentical": 51853,
+          "numel": 51865,
+          "gate_mismatches": 12868,
+          "max_abs": 0.125,
+          "rmse": 0.05472046881914139
+        },
+        "elapsed_s": 0.30561818182468414
+      },
+      {
+        "variant": "native_stats_unfused_oracle",
+        "vs_native_original": {
+          "nonidentical": 51853,
+          "numel": 51865,
+          "gate_mismatches": 12868,
+          "max_abs": 0.125,
+          "rmse": 0.05472046881914139
+        },
+        "elapsed_s": 0.27415322605520487
+      }
+    ]
+  },
+  "cpu_generalization": {
+    "torch": "2.10.0+cpu",
+    "cases": 68,
+    "bf16_output_nonidentical": 0,
+    "mean_nonidentical": 0,
+    "rstd_nonidentical": 9,
+    "rstd_note": "Small-width FP32 rstd can differ by one ULP; no universal bitwise statistics claim."
+  },
+  "fx_expansion_cost": [
+    {
+      "width": 384,
+      "label": "existing",
+      "status": "admitted_not_compiled",
+      "nodes": 25,
+      "counts": {}
+    },
+    {
+      "width": 384,
+      "label": "welford",
+      "status": "blocked",
+      "nodes": 307,
+      "counts": {
+        "aten.addcmul.default": 70,
+        "aten.div.Tensor": 1,
+        "aten.full_like.default": 41,
+        "aten.reshape.default": 2,
+        "aten.select.int": 32,
+        "aten.slice.Tensor": 2,
+        "aten.sub.Tensor": 48,
+        "aten.zeros_like.default": 3
+      }
+    },
+    {
+      "width": 768,
+      "label": "existing",
+      "status": "admitted_not_compiled",
+      "nodes": 25,
+      "counts": {}
+    },
+    {
+      "width": 768,
+      "label": "welford",
+      "status": "blocked",
+      "nodes": 487,
+      "counts": {
+        "aten.addcmul.default": 122,
+        "aten.div.Tensor": 1,
+        "aten.full_like.default": 65,
+        "aten.reshape.default": 3,
+        "aten.select.int": 56,
+        "aten.slice.Tensor": 3,
+        "aten.sub.Tensor": 96,
+        "aten.zeros_like.default": 4
+      }
+    }
+  ],
+  "official_native_probe": {
+    "status": "failed",
+    "stage": "compile",
+    "source": "direct torch.export.export -> furiosa.torch.compiler.compile",
+    "project_normalization_used": false,
+    "cpu_fallback": false,
+    "fusion": 8,
+    "mesh": "Single",
+    "npu_execution": "not_run",
+    "shape": [
+      1,
+      16,
+      384
+    ],
+    "dtype": "bfloat16",
+    "atol": 0.03,
+    "rtol": 0.02,
+    "torch": "2.10.0+cpu",
+    "elapsed_s": 0.18428914714604616,
+    "operators": {
+      "aten.native_layer_norm.default": 1,
+      "<built-in function getitem>": 3
+    },
+    "graph_sha256": "17f8b13aaa3d089de6815990ec0da47995a2b1a264598b9ae4fbc5a9ec68fedd",
+    "error_type": "UnsupportedOpError",
+    "error_brief": "ValueError: failed to import dfg: Not importable for all cases, native_layer_norm",
+    "expected_dtype": "torch.bfloat16",
+    "expected_shape": [
+      1,
+      16,
+      384
+    ],
+    "runtime_execution": "not_reached_compile_import_failed",
+    "trace": "not_created_runtime_not_reached"
+  },
+  "public_tcl_fma_probe": [
+    {
+      "case": "separate_instructions",
+      "status": "not_fma",
+      "expression": null,
+      "compile_s": 0.4223934421315789,
+      "bitwise_differences": 4,
+      "first_actual": 0.0,
+      "first_expected": -1.4210854715202004e-14,
+      "npu_tasks": 2,
+      "cpu_routes": 0,
+      "wall_s": 0.4962383108213544
+    },
+    {
+      "case": "nested_expression",
+      "status": "failed",
+      "expression": "%0 * %1 + %2",
+      "error_type": "EDFExportError",
+      "error": "[1/13] \ud83d\udd0d   Compiling from tcl to dfg\nCompilation failed: parse error:\n  at line 7, col 22: Nom(MapRes)\n\n       6 |         %2 = read(p2)\n>>>    7 |         %3 = ve.exec(%0 * %1 + %2)\n       8 |         write.to([N]/f32)\n         |                      ^\n\n",
+      "wall_s": 0.2639020252972841
+    },
+    {
+      "case": "fma_prefix",
+      "status": "failed",
+      "expression": "fma %0, %1, %2",
+      "error_type": "EDFExportError",
+      "error": "[1/13] \ud83d\udd0d   Compiling from tcl to dfg\nCompilation failed: parse error:\n  at line 7, col 22: Nom(MapRes)\n\n       6 |         %2 = read(p2)\n>>>    7 |         %3 = ve.exec(fma %0, %1, %2)\n       8 |         write.to([N]/f32)\n         |                      ^\n\n",
+      "wall_s": 0.25966849317774177
+    },
+    {
+      "case": "fma_call",
+      "status": "failed",
+      "expression": "fma(%0, %1, %2)",
+      "error_type": "EDFExportError",
+      "error": "[1/13] \ud83d\udd0d   Compiling from tcl to dfg\nCompilation failed: parse error:\n  at line 7, col 22: Nom(MapRes)\n\n       6 |         %2 = read(p2)\n>>>    7 |         %3 = ve.exec(fma(%0, %1, %2))\n       8 |         write.to([N]/f32)\n         |                      ^\n\n",
+      "wall_s": 0.2616343069821596
+    },
+    {
+      "case": "fma_f_prefix",
+      "status": "failed",
+      "expression": "fma_f %0, %1, %2",
+      "error_type": "EDFExportError",
+      "error": "[1/13] \ud83d\udd0d   Compiling from tcl to dfg\nCompilation failed: parse error:\n  at line 7, col 22: Nom(MapRes)\n\n       6 |         %2 = read(p2)\n>>>    7 |         %3 = ve.exec(fma_f %0, %1, %2)\n       8 |         write.to([N]/f32)\n         |                      ^\n\n",
+      "wall_s": 0.24659533612430096
+    }
+  ],
+  "rust_bridge_probe": {
+    "status": "failed",
+    "error_type": "RuntimeError",
+    "error": "tcl.visa.from_rust: failed to compile 'fma_const'\nerror: linker `cc` not found\n  |\n  = note: No such file or directory (os error 2)\n\nerror: could not compile `quote` (build script) due to 1 previous error\nerror: could not compile `zerocopy` (build script) due to 1 previous error\nerror: could not compile `libc` (build script) due to 1 previous error\nerror: could not compile `libc` (build script) due to 1 previous error\nerror: could not compile `crossbeam-utils` (build script) due to 1 previous error\nerror: could not compile `serde` (build script) due to 1 previous error\nerror: could not compile `parking_lot_core` (build script) due to 1 previous error\nerror: could not compile `proc-macro2` (build script) due to 1 previous error\nerror: could not compile `serde_core` (build script) due to 1 previous error"
+  },
+  "static_generators": {
+    "status": "passed",
+    "npu_allocations": 0,
+    "decision": "existing metadata-only fold already covers observed new_* constructors; no duplicate implementation added"
+  },
+  "diagnostic_source_sha256": {
+    "tests/hardware/public_welford_prototype.py": "ceea3a972853fc0b030bbfbd02d236cb3937bb73e55384ec46217b31c991cf07",
+    "tests/hardware/probe_fma_contract.py": "f2a65fe914fcaa7adaaac18387c79d57a4ae5d6c4f58520760737ac074e52a52"
+  }
+}
