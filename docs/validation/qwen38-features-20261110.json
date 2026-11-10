@@ -1,0 +1,145 @@
+{
+  "model": "Qwen/Qwen3.8-27B",
+  "revision": "37561816e66b5b9153b1b64c10968c18c1e6f4a0",
+  "total_parameters": 27781427952,
+  "license": "apache-2.0",
+  "policy_max_parameters": 20000000000,
+  "full_model_requested": false,
+  "full_model_tested": false,
+  "checkpoint_weights_downloaded": false,
+  "scope": "source-config dimensions and implementation classes, synthetic frozen feature weights",
+  "features": [
+    {
+      "feature": "rms_norm",
+      "input_shapes": [
+        [
+          1,
+          8,
+          5120
+        ]
+      ],
+      "source_model_type": "qwen3_5",
+      "scope": "synthetic feature only; no whole-model/checkpoint/quality claim",
+      "status": "passed",
+      "npu_tasks": 2,
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 2,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "repeats": 5,
+      "warm_completed_host_call_median_s": 0.0003815428353846073,
+      "queue_wait_excluded_s": 0.009377961046993732,
+      "timings": {
+        "compile_s": 0.00453179981559515,
+        "export_s": 0.4121629372239113,
+        "device_load_s": 0.06901767617091537,
+        "retained_artifact_reused": false
+      }
+    },
+    {
+      "feature": "gated_rms_norm",
+      "input_shapes": [
+        [
+          1,
+          48,
+          128
+        ],
+        [
+          1,
+          48,
+          128
+        ]
+      ],
+      "source_model_type": "qwen3_5",
+      "scope": "synthetic feature only; no whole-model/checkpoint/quality claim",
+      "status": "passed",
+      "npu_tasks": 2,
+      "coverage": {
+        "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+        "expected_invocations": 1,
+        "observed_task_uid_groups": 1,
+        "npu_tasks": 2,
+        "unknown_graphs": 0,
+        "uid_metadata_missing": 0,
+        "event_uids": [
+          "0"
+        ],
+        "per_operator_mapping": "unavailable; graph-only evidence"
+      },
+      "cpu_routes": 0,
+      "repeats": 5,
+      "warm_completed_host_call_median_s": 0.00047157518565654755,
+      "queue_wait_excluded_s": 0.00795542262494564,
+      "timings": {
+        "compile_s": 0.0036735408939421177,
+        "export_s": 0.1653435667976737,
+        "device_load_s": 0.0006462219171226025,
+        "retained_artifact_reused": false
+      }
+    },
+    {
+      "feature": "rotary",
+      "input_shapes": [
+        [
+          1,
+          24,
+          8,
+          256
+        ],
+        [
+          1,
+          4,
+          8,
+          256
+        ],
+        [
+          1,
+          8,
+          64
+        ],
+        [
+          1,
+          8,
+          64
+        ]
+      ],
+      "source_model_type": "qwen3_5",
+      "scope": "synthetic feature only; no whole-model/checkpoint/quality claim",
+      "status": "failed",
+      "error_type": "UnsupportedOpError",
+      "error": "31              def forward(self,q,k,cos,sin):return apply_rotary_pos_emb(q,k,cos,sin)\n    cat_1                probe_config_features.py:31              def forward(self,q,k,cos,sin):return apply_rotary_pos_emb(q,k,cos,sin)\n    mul_3                probe_config_features.py:31              def forward(self,q,k,cos,sin):return apply_rotary_pos_emb(q,k,cos,sin)\n    add_1                probe_config_features.py:31              def forward(self,q,k,cos,sin):return apply_rotary_pos_emb(q,k,cos,sin)\n    cat_2                probe_config_features.py:31              def forward(self,q,k,cos,sin):return apply_rotary_pos_emb(q,k,cos,sin)\n    cat_3                probe_config_features.py:31              def forward(self,q,k,cos,sin):return apply_rotary_pos_emb(q,k,cos,sin)\ncompile error:\n(cache at /root/.cache/furiosa/compiler/565c1ba61af0030a)\n\nCaused by:\n   0: O273 is not an operator that is yet supported by the compiler\n   1: Aten / Primitive operators are not supported by the compiler\n      Primitive { inputs: [T122, T121], output: T123, inner: Add { saturate: false } }\n\nLocation:\n    /usr/local/cargo/git/checkouts/npu-tools-dec42ebd45bb55cf/fc43f6a7/crates/global-compiler/src/lib.rs:60:26",
+      "failure_frames": [
+        {
+          "file": "/root/fxbx_tclmachine_test/probe_config_features.py",
+          "line": 47,
+          "function": "main"
+        },
+        {
+          "file": "/root/TCLMachine_test/src/tplmachine/direct_runtime.py",
+          "line": 59,
+          "function": "prepare_model"
+        },
+        {
+          "file": "/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/furiosa/torch/profiler/__init__.py",
+          "line": 35,
+          "function": "wrapped"
+        },
+        {
+          "file": "/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/furiosa/torch/compiler/__init__.py",
+          "line": 94,
+          "function": "compile"
+        }
+      ],
+      "npu_execution": "not_accepted"
+    }
+  ]
+}

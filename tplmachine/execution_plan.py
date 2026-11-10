@@ -212,7 +212,13 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 kind='add' if target=='aten.add.Tensor' else 'relu'
             elif target in ('aten.embedding.default','aten.index_select.default'):
                 if target=='aten.embedding.default':
-                    if node.kwargs or tuple(node.args[2:]) not in ((),(-1,),(-1,False),(-1,False,False)):raise ValueError('embedding requires default inference attributes')
+                    defaults={'padding_idx':-1,'scale_grad_by_freq':False,'sparse':False}
+                    keys=list(defaults);positional=dict(zip(keys,node.args[2:]))
+                    if len(node.args)>5 or set(node.kwargs)-set(keys) or set(positional)&set(node.kwargs):raise ValueError('unqualified embedding inference attributes')
+                    attrs=defaults|positional|dict(node.kwargs);padding=attrs['padding_idx'];vocab=node.args[0].meta['val'].shape[0]
+                    if type(padding) is not int or not -vocab<=padding<vocab or any(type(attrs[k]) is not bool for k in keys[1:]):raise ValueError('invalid embedding inference attributes')
+                    # Padding/frequency/sparsity change backward only. The frozen
+                    # inference contract and external index range remain mandatory.
                 elif node.kwargs or len(node.args)!=3 or node.args[1]!=0:raise ValueError('lookup requires index_select axis0')
                 kind='embedding'
             else:raise ValueError('no public EDF region rule')

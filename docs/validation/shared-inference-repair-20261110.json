@@ -1,0 +1,122 @@
+{
+  "delta": [
+    {
+      "case": "minilm",
+      "old_gap_nodes": 145,
+      "new_gap_nodes": 117,
+      "old_failure_groups": 28,
+      "new_failure_groups": 23,
+      "removed_op_kinds": [
+        "aten.contiguous.default",
+        "aten.dropout.default",
+        "aten.select.int",
+        "aten.tanh.default",
+        "aten.to.device",
+        "aten.to.dtype_layout"
+      ],
+      "first_remaining": {
+        "node": "slice_1",
+        "op": "aten.slice.Tensor",
+        "reason": "no public EDF region rule"
+      },
+      "full_model_npu": "not_run",
+      "cpu_fallback": "unknown",
+      "evidence": "/root/.cache/hf-librarian/static-failures/20261110-inference-attrs/minilm"
+    },
+    {
+      "case": "lfm2",
+      "old_gap_nodes": 918,
+      "new_gap_nodes": 887,
+      "old_failure_groups": 50,
+      "new_failure_groups": 46,
+      "removed_op_kinds": [
+        "aten.chunk.default",
+        "aten.contiguous.default",
+        "aten.dropout.default",
+        "aten.embedding.default",
+        "aten.reshape.default",
+        "aten.to.device",
+        "aten.to.dtype",
+        "aten.to.dtype_layout"
+      ],
+      "first_remaining": {
+        "node": "arange",
+        "op": "aten.arange.default",
+        "reason": "no public EDF region rule"
+      },
+      "full_model_npu": "not_run",
+      "cpu_fallback": "unknown",
+      "evidence": "/root/.cache/hf-librarian/static-failures/20261110-inference-attrs/lfm2"
+    },
+    {
+      "case": "whisper",
+      "old_gap_nodes": 289,
+      "new_gap_nodes": 240,
+      "old_failure_groups": 43,
+      "new_failure_groups": 40,
+      "removed_op_kinds": [
+        "aten.contiguous.default",
+        "aten.dropout.default",
+        "aten.reshape.default",
+        "aten.to.dtype_layout"
+      ],
+      "first_remaining": {
+        "node": "conv1d",
+        "op": "aten.conv1d.default",
+        "reason": "no public EDF region rule"
+      },
+      "full_model_npu": "not_run",
+      "cpu_fallback": "unknown",
+      "evidence": "/root/.cache/hf-librarian/static-failures/20261110-inference-attrs/whisper"
+    }
+  ],
+  "npu_features": [
+    {
+      "case": "rank1",
+      "status": "passed",
+      "input_shape": [
+        8
+      ],
+      "input_dtype": "int32",
+      "table_dtype": "bfloat16",
+      "regions": 3,
+      "npu_confirmed_steps": 3,
+      "cpu_routes": 0,
+      "changed_input_calls": 10,
+      "invalid_indices_rejected_before_dispatch": [
+        -1,
+        32
+      ],
+      "embedding_attrs": {
+        "padding_idx": 3,
+        "scale_grad_by_freq": true,
+        "sparse": true
+      },
+      "eval_dropout_removed": true
+    },
+    {
+      "case": "rank2",
+      "status": "passed",
+      "input_shape": [
+        2,
+        8
+      ],
+      "input_dtype": "int32",
+      "table_dtype": "bfloat16",
+      "regions": 3,
+      "npu_confirmed_steps": 3,
+      "cpu_routes": 0,
+      "changed_input_calls": 10,
+      "invalid_indices_rejected_before_dispatch": [
+        -1,
+        32
+      ],
+      "embedding_attrs": {
+        "padding_idx": 3,
+        "scale_grad_by_freq": true,
+        "sparse": true
+      },
+      "eval_dropout_removed": true
+    }
+  ]
+}

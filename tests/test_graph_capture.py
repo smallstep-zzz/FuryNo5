@@ -8,6 +8,19 @@ from tplmachine.graph_capture import capture_for_export,normalize_exported
 
 @unittest.skipIf(torch is None,'optional Torch')
 class GraphCapture(unittest.TestCase):
+ def test_eval_dropout_is_removed_without_losing_output_binding(self):
+  class Model(torch.nn.Module):
+   def forward(self,x):return torch.nn.functional.dropout(x,p=.7,training=False)
+  x=torch.randn(2,4);ep=capture_for_export(Model(),(x,))
+  self.assertFalse(any(n.target==torch.ops.aten.dropout.default for n in ep.graph.nodes))
+  self.assertTrue(torch.equal(ep.module()(x),x))
+  from tplmachine.edf_export import bind_exported
+  self.assertEqual(bind_exported(ep,(x,)).contract['outputs'][0]['name'],ep.graph_signature.output_specs[0].arg.name)
+ def test_training_dropout_is_preserved(self):
+  class Model(torch.nn.Module):
+   def forward(self,x):return torch.nn.functional.dropout(x,p=.7,training=True)
+  ep=capture_for_export(Model(),(torch.randn(2,4),))
+  self.assertTrue(any(n.target==torch.ops.aten.dropout.default for n in ep.graph.nodes))
  def fixture(self):
   class Model(torch.nn.Module):
    def __init__(self):

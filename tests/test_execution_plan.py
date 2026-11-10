@@ -7,6 +7,18 @@ except ImportError:torch=None
 
 @unittest.skipIf(torch is None,'optional Torch')
 class Producer(unittest.TestCase):
+ def test_frozen_embedding_gradient_options_preserve_padding_row_values(self):
+  from tplmachine.execution_plan import export_model
+  class Lookup(torch.nn.Module):
+   def __init__(self):
+    super().__init__();self.table=torch.nn.Embedding(32,8,padding_idx=3,scale_grad_by_freq=True,sparse=True)
+    with torch.no_grad():self.table.weight[3].fill_(7)
+   def forward(self,ids):return self.table(ids)
+  model=Lookup().bfloat16().eval().requires_grad_(False);ids=torch.tensor([[3,1]],dtype=torch.int32)
+  self.assertTrue(torch.equal(model(ids)[0,0],torch.full((8,),7,dtype=torch.bfloat16)))
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('fxbex.execution_fxb.export_execution_plan',return_value={}):
+   export_model(model,(ids,),Path(d)/'m.fxb',compile_workers=1)
+   self.assertEqual(compile.call_args.args[0][0],'embedding')
  def compile(self,request):
   kind,specs,root,*region=request
   return {'edf_path':'test-only.edf','edf_sha256':'a'*64,'abi':{'inputs':['arg']*len(specs),'outputs':['result']},'expected_num_fusion':8,
