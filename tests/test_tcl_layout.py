@@ -45,7 +45,7 @@ class StaticLayout(unittest.TestCase):
 
     def test_invalid_shapes_attributes_and_unsupported_stride_fail_closed(self):
         for operations in ([{'op': 'expand', 'shape': (2, 4)}],
-                           [{'op': 'slice', 'dim': 0, 'step': 2}],
+                           [{'op': 'slice', 'dim': 0, 'step': 0}],
                            [{'op': 'slice', 'dim': 0, 'start': 1, 'end': 1}],
                            [{'op': 'reshape', 'shape': (-1, -1)}],
                            [{'op': 'permute', 'dims': (0, 0)}],
@@ -55,6 +55,59 @@ class StaticLayout(unittest.TestCase):
                 build_layout((4, 8), 'bf16', operations)
         with self.assertRaisesRegex(ValueError, 'without casts'):
             build_layout((4, 8), 'float64', [])
+
+
+class PositiveStaticSlices(unittest.TestCase):
+    def test_shared_geometry_matches_python_and_inverse_write_positions(self):
+        from tplmachine.static_slices import normalize_slice
+        for size in (1, 2, 11, 32):
+            for start in (None, -100, -1, 0, 1, 2, 100):
+                for end in (None, -100, -1, 0, 1, 11, 100):
+                    for step in (1, 2, 3, 7, 100):
+                        geometry=normalize_slice(size,start,end,step)
+                        expected=list(range(size))[slice(start,end,step)]
+                        self.assertEqual(list(geometry.indices),expected)
+                        self.assertEqual(geometry.count,len(expected))
+                        inverse={value:index for index,value in enumerate(expected)}
+                        for coordinate in range(size):self.assertEqual(geometry.position(coordinate),inverse.get(coordinate))
+        for args in ((True,None,None,1),(0,None,None,1),(32,False,None,3),(32,None,True,3),
+                     (32,None,None,False),(32,None,None,-1),(32,None,None,0),(32,None,None,1.5)):
+            with self.assertRaises(ValueError):normalize_slice(*args)
+        with self.assertRaises(ValueError):normalize_slice(32,step=3).position(True)
+
+    def test_interleaved_reads_keep_exact_count_dtype_and_dense_value_abi(self):
+        for dtype in ('f32','bf16','i32','i64'):
+            for start,count in ((0,11),(1,11),(2,10)):
+                program=build_layout((1,16,32),dtype,[{'op':'slice','dim':2,'start':start,'end':None,'step':3}])
+                self.assertEqual(program.output_shape,(1,16,count))
+                self.assertEqual(program.output_stride,(16*count,count,1))
+                self.assertEqual(program.dtype,dtype)
+                self.assertFalse(program.logical_contiguous)
+                self.assertIn(f'arange(start={start}, 32, step=3)',program.dsl)
+                self.assertIn('gather(',program.dsl)
+                self.assertIn('write.to([A2, A0, A1]/'+dtype+')',program.dsl)
+                self.assertIn('tk.TensorOperation(',program.dsl)
+                self.assertNotIn('ve.exec',program.dsl)
+
+    def test_alias_guard_and_clone_do_not_turn_strided_reads_into_contiguous_views(self):
+        prefix=[{'op':'slice','dim':2,'start':1,'step':3}]
+        for suffix in ([],[{'op':'clone'}]):
+            with self.assertRaisesRegex(ValueError,'proven logical contiguous'):
+                build_layout((1,16,32),'f32',prefix+suffix+[{'op':'view','shape':[-1]}])
+        program=build_layout((1,16,32),'f32',prefix+[{'op':'contiguous'},{'op':'view','shape':[-1]}])
+        self.assertEqual(program.output_shape,(176,))
+        self.assertTrue(program.logical_contiguous)
+
+    def test_empty_negative_unknown_steps_and_oversized_gather_fail_closed(self):
+        for shape in ((32,),(1,1,32)):
+            with self.assertRaisesRegex(ValueError,'another non-singleton'):
+                build_layout(shape,'f32',[{'op':'slice','dim':-1,'step':3}])
+        for operation in ({'step':-3},{'step':True},{'step':0},{'step':3,'start':32},
+                          {'step':3,'start':2,'end':2},{'step':3,'end':False}):
+            with self.assertRaises(ValueError):build_layout((1,16,32),'f32',[{'op':'slice','dim':2,**operation}])
+        for shape in ((1,1,1,1,2,32),(1,2,1<<31),(1,16,1<<24)):
+            with self.assertRaisesRegex(ValueError,'128MiB'):
+                build_layout(shape,'f32',[{'op':'slice','dim':-1,'step':3}])
 
 
 if __name__ == '__main__':

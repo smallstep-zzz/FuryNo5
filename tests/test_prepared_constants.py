@@ -124,6 +124,54 @@ class PreparedConstants(unittest.TestCase):
                          {'shape': [1, 16, 1], 'dtype': 'float32', 'mode': 'iota', 'start': 0})
         self.assertEqual(provenance[name]['buffer_dependencies'], [])
 
+    def test_axis_iota_exact_bits_cover_broadcast_axes_and_integer_bounds(self):
+        for dtype in (torch.float32, torch.int32):
+            for shape, axis in (((3, 1, 16, 1), 2), ((16, 2, 3), 0), ((2, 3, 16), 2)):
+                for start in (0, -7):
+                    view = [shape[axis] if i == axis else 1 for i in range(len(shape))]
+                    value = torch.arange(start, start+shape[axis], dtype=dtype).reshape(view).expand(shape).contiguous()
+                    attrs = canonical_constant(value)
+                    self.assertEqual(attrs, {'shape': list(shape), 'dtype': str(dtype).removeprefix('torch.'),
+                                             'mode': 'axis_iota', 'axis': axis, 'start': start})
+                    source = build_prepared_constant([], attrs).dsl
+                    self.assertIn('broadcast_to=[', source)
+                    self.assertEqual('to_f31' in source, dtype == torch.float32)
+                    self.assertNotIn('/i64', source)
+        # A flat candidate's stop would exceed the exact range; the axis stop does not.
+        for start in (-(1 << 24), (1 << 24)-2):
+            value = torch.arange(start, start+2, dtype=torch.float32).reshape(1, 2).expand(3, 2).contiguous()
+            self.assertEqual(canonical_constant(value)['mode'], 'axis_iota')
+
+    def test_axis_iota_rejects_nonunit_corruption_signed_zero_and_unsupported_contracts(self):
+        value = torch.arange(16, dtype=torch.float32).reshape(1, 1, 16, 1).expand(3, 1, 16, 1).contiguous()
+        for change in ('one_value', 'signed_zero', 'nonunit', 'fractional'):
+            bad = value.clone()
+            if change == 'one_value':bad[1, 0, 7, 0] += 1
+            if change == 'signed_zero':bad[1, 0, 0, 0] = -0.
+            if change == 'nonunit':bad *= 2
+            if change == 'fractional':bad += .5
+            with self.subTest(change=change), self.assertRaises(ValueError):canonical_constant(bad)
+        base = {'mode': 'axis_iota', 'shape': [3, 1, 16, 1], 'dtype': 'float32', 'axis': 2, 'start': 0}
+        for change in ({'axis': True}, {'axis': -1}, {'axis': 4}, {'dtype': 'int64'},
+                       {'dtype': 'bfloat16'}, {'start': 0.0}, {'start': (1 << 24)-1},
+                       {'shape': [3, 1, 16384, 1]}, {'unknown': 1}):
+            with self.subTest(change=change), self.assertRaises(ValueError):build_prepared_constant([], base | change)
+
+    def test_static_position_broadcast_chain_uses_axis_iota_without_runtime_values(self):
+        from tplmachine.edf_export import bind_exported
+        from tplmachine.static_values import collect_static_values
+        class Positions(torch.nn.Module):
+            def forward(self, runtime):
+                positions = torch.arange(runtime.shape[1]).view(1, 1, -1).expand(4, 1, -1)
+                return positions[:3].expand(3, 1, -1).unsqueeze(-1).float()
+        args = (torch.zeros(1, 16),)
+        ep = torch.export.export(Positions(), args, strict=False)
+        values, provenance = collect_static_values(ep, bind_exported(ep, args), with_provenance=True)
+        name = ep.graph_signature.output_specs[0].arg.name
+        self.assertEqual(canonical_constant(values[name]),
+                         {'shape': [3, 1, 16, 1], 'dtype': 'float32', 'mode': 'axis_iota', 'axis': 2, 'start': 0})
+        self.assertEqual(provenance[name]['buffer_dependencies'], [])
+
 
 @unittest.skipIf(torch is None, 'optional PyTorch')
 class MetadataFullConstructors(unittest.TestCase):

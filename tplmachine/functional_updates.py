@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from math import prod
 
 from .tcl_layout import _dense, _dim, _integer, _shape, _strides
+from .static_slices import normalize_slice
 
 
 TARGETS = {'aten.select_scatter.default': 'select_scatter',
@@ -42,7 +43,7 @@ def _spec(spec):
 
 
 def build_functional_update(operation, specs, attrs=None):
-    """Build value-only copy, select_scatter or unit-step slice_scatter.
+    """Build value-only copy, select_scatter or bounded positive-step slice_scatter.
 
     Destination and source are ordered tensor inputs; copy returns the source
     values with exactly the destination shape/dtype. Scatter requires the exact
@@ -61,6 +62,7 @@ def build_functional_update(operation, specs, attrs=None):
         raise ValueError('functional update requires matching dtype without implicit conversion')
     if sum(prod(s) * 4 for s in shapes) + prod(shape) * 4 > 128 << 20:
         raise ValueError('functional update working-set budget exceeds 128 MiB')
+    geometry = None
     if operation == 'copy':
         if attrs.get('non_blocking', False) is not False:
             raise ValueError('asynchronous functional copy is not qualified')
@@ -78,17 +80,16 @@ def build_functional_update(operation, specs, attrs=None):
             expected = shape[:dim] + shape[dim+1:]
         else:
             step = _integer(attrs.get('step', 1))
-            if step != 1:
-                raise ValueError('slice_scatter supports positive unit step only')
-            start, end = attrs.get('start'), attrs.get('end')
-            if start is not None:
-                start = _integer(start)
-            if end is not None:
-                end = _integer(end)
-            start, end, _ = slice(start, end, step).indices(shape[dim])
-            if end <= start:
+            geometry = normalize_slice(shape[dim], attrs.get('start'), attrs.get('end'), step)
+            start, end = geometry.start, geometry.stop
+            if not geometry.count:
                 raise ValueError('empty functional scatter sources are not qualified')
-            expected = shape[:dim] + (end-start,) + shape[dim+1:]
+            expected = shape[:dim] + (geometry.count,) + shape[dim+1:]
+            if step != 1:
+                if shape[dim] > 128:
+                    raise ValueError('positive-step scatter interleave axis exceeds 128 coordinates')
+                if sum(prod(s) * 4 for s in shapes) + prod(shape) * 8 > 128 << 20:
+                    raise ValueError('functional update interleave working-set budget exceeds 128 MiB')
     if source_shape != expected:
         raise ValueError('functional update source shape must match exactly; broadcasting is not qualified')
 
@@ -104,7 +105,7 @@ def build_functional_update(operation, specs, attrs=None):
         value = 'p1'
         write_axes = target
     else:
-        sizes['U'] = end-start
+        sizes['U'] = geometry.count if geometry is not None else end-start
         source_axes = target[:dim] + (['U'] if operation == 'slice_scatter' else []) + target[dim+1:]
         # Collapse contiguous prefix/suffix axes without changing element order.
         sizes.update(L=prod(shape[:dim]), D=shape[dim], R=prod(shape[dim+1:]))
@@ -112,17 +113,26 @@ def build_functional_update(operation, specs, attrs=None):
         lines += [f'    base: {typed(write_axes)} = reshape(p0)',
                   f'    middle: {typed(["L", "U", "R"])} = reshape(p1)']
         pieces = []
-        if start:
-            sizes['P'] = start
-            axes = ['L', 'P', 'R']
-            lines.append(f'    before: {typed(axes)} = slice(base, D, 0)')
-            pieces.append('before')
-        pieces.append('middle')
-        if end < shape[dim]:
-            sizes['S'] = shape[dim]-end
-            axes = ['L', 'S', 'R']
-            lines.append(f'    after: {typed(axes)} = slice(base, D, {end})')
-            pieces.append('after')
+        if geometry is not None and geometry.step != 1:
+            sizes['One'] = 1
+            for coordinate in range(shape[dim]):
+                position = geometry.position(coordinate)
+                value, axis, index = ('base', 'D', coordinate) if position is None else ('middle', 'U', position)
+                name = f'part{coordinate}'
+                lines.append(f'    {name}: {typed(["L", "One", "R"])} = slice({value}, {axis}, {index})')
+                pieces.append(name)
+        else:
+            if start:
+                sizes['P'] = start
+                axes = ['L', 'P', 'R']
+                lines.append(f'    before: {typed(axes)} = slice(base, D, 0)')
+                pieces.append('before')
+            pieces.append('middle')
+            if end < shape[dim]:
+                sizes['S'] = shape[dim]-end
+                axes = ['L', 'S', 'R']
+                lines.append(f'    after: {typed(axes)} = slice(base, D, {end})')
+                pieces.append('after')
         if len(pieces) == 1:
             lines.append(f'    updated: {typed(write_axes)} = reshape({pieces[0]})')
         else:

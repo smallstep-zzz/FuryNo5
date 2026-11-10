@@ -16,6 +16,7 @@ _SEMANTIC_COMPILERS={
     'constant_padding':('constant_padding','compile_padding'),
     'structured_matrix':('structured_matrix','compile_structured'),
     'fp32_contraction':('fp32_contraction','compile_fp32_contraction'),
+    'bounded_trig':('bounded_trig','compile_bounded_trig'),
 }
 _VALUE_KINDS=frozenset(_SEMANTIC_COMPILERS)|{'partial_rope','iota','conv1d'}
 
@@ -36,12 +37,21 @@ def _compiler_source_identity(kind,root=None):
         files.update(('graph_capture.py','tcl_edf.py','aten.py','aten_kernels.py','research/tcl_linear.py'))
         if kind=='embedding':files.add('tcl_embedding.py')
         if kind in ('add','relu') or kind.endswith('_relu'):files.update(('pointwise_rules.py','tcl_pointwise.py'))
+    if kind in ('layout','functional_update'):files.add('static_slices.py')
     return {'schema':'compiler-source-dependencies.v2','entrypoint':entrypoint,
             'recipe_sha256':sha256(inspect.getsource(_compile_kernel).encode()).hexdigest(),
             'files':{p:sha256((root/p).read_bytes()).hexdigest() for p in sorted(files)}}
 
 
 def _json(value):return json.dumps(value,sort_keys=True,separators=(',',':'),allow_nan=False)
+
+
+def _merge_buffer_guards(destination,dependencies):
+    """All compile-time specializations use one checked runtime guard ledger."""
+    for dependency in dependencies:
+        guard={key:dependency[key] for key in ('target','shape','dtype','sha256')}
+        old=destination.setdefault(guard['target'],guard)
+        if old!=guard:raise ValueError('static buffer changed during preparation')
 
 
 def _bind_value_alias(node,names,tensors):
@@ -284,6 +294,16 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     static_values,static_provenance=collect_static_values(ep,binding,with_provenance=True)
     static_nodes={n for n in ep.graph.nodes if n.name in static_values}
     prepared={};buffer_guards={};consumer_deferrals=Counter()
+    from .bounded_trig import TARGETS as TRIG,collect_bounded_trig,build_bounded_trig
+    trig_records=collect_bounded_trig(ep,binding,static_values=static_values,static_provenance=static_provenance) if any(
+        n.op=='call_function' and str(n.target) in TRIG for n in ep.graph.nodes) else {}
+    for node,record in list(trig_records.items()):
+        guards=record['frozen_buffer_guards']
+        if guards and not getattr(ExecutionFXB,'supports_frozen_buffer_guards',False):
+            consumer_deferrals['supports_frozen_buffer_guards']+=1
+            del trig_records[node]
+            continue
+        _merge_buffer_guards(buffer_guards,guards)
     for node in ep.graph.nodes:
         if node not in static_nodes or node in consumed or node in mask_records:continue
         if not getattr(ExecutionFXB,'supports_zero_input_kernels',False):
@@ -305,10 +325,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
             consumer_deferrals['supports_frozen_buffer_guards']+=1
             continue
         prepared[node]=dict(value=value,attributes=attrs)
-        for dependency in dependencies:
-            guard={k:dependency[k] for k in ('target','shape','dtype','sha256')}
-            old=buffer_guards.setdefault(guard['target'],guard)
-            if old!=guard:raise ValueError('static buffer changed during preparation')
+        _merge_buffer_guards(buffer_guards,dependencies)
     metadata_constructors=0
     for node in ep.graph.nodes:
         if node in consumed or node in prepared or node in structured_records:continue
@@ -327,6 +344,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         'metadata_only_constructors':metadata_constructors,
         'consumer_capability_deferrals':dict(consumer_deferrals),
         'scope':'compile-time constants; not NPU compute coverage'}
+    preflight['bounded_trig']={'proved_nodes':len(trig_records),'scope':'finite static/frozen-buffer FP32 phases only; ancestors still require executable rules'}
     groups=[];gaps=[];value_aliases=[]
     for node in ep.graph.nodes:
         if node.op!='call_function' or node in consumed:continue
@@ -356,6 +374,18 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 signature={'kind':'structured_matrix','specs':specs,'attrs':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
                     'kind':'structured_matrix','structured_matrix':attrs,'operands':[v.name for v in operands],
+                    'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
+            if node in trig_records:
+                record=trig_records[node];operands=record['operands'];attrs=record['attributes']
+                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                program=build_bounded_trig(specs,attrs);result=_tensor(node.meta['val'],node.name)
+                if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:
+                    raise ValueError('bounded trig output contract differs')
+                signature={'kind':'bounded_trig','specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':'bounded_trig','bounded_trig':attrs,'operands':[v.name for v in operands],
                     'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
@@ -602,12 +632,13 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         # The LLM summary stays bounded; code can queue every deduplicated cause.
         (work/'failure-groups.json').write_text(_json(list(grouped.values())))
         raise EDFExportError('EXECUTION_RULE_GAP',f"{len(gaps)} unresolved nodes; first={gaps[0]}; details={work/'preflight.json'}")
-    if preflight_only:
-        result=preflight|{'status':'admitted_not_compiled','regions':len(groups),
-            'unique_kernels':len({g['key'] for g in groups}),'npu_execution':'not_run',
-            'compilation':'not_run','output':None,'work':str(work)}
-        (work/'preflight.json').write_text(_json(result))
-        return result
+    admission=preflight|{'status':'admitted_not_compiled','regions':len(groups),
+        'unique_kernels':len({g['key'] for g in groups}),'npu_execution':'not_run',
+        'compilation':'not_run','output':None,'work':str(work)}
+    # Keep this phase receipt on both success and later compiler failure. Tools
+    # must not guess a missing file means failed admission or successful execution.
+    (work/'preflight.json').write_text(_json(admission))
+    if preflight_only:return admission
     output_node=next(n for n in ep.graph.nodes if n.op=='output')
     raw_outputs=[n.name for n in output_node.args[0]]
     old_groups=groups;fused=_closed_region(groups,raw_outputs)
@@ -650,7 +681,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     package_started=time.perf_counter()
     result=export_execution_plan(plan,output)
     report={'status':'built_not_runtime_validated','contract_owner':'TCLMachine','output':str(output),
-            'plan':str(work/'execution-plan.json'),'regions':len(groups),'unique_kernels':len(unique),
+            'plan':str(work/'execution-plan.json'),'preflight':str(work/'preflight.json'),
+            'regions':len(groups),'unique_kernels':len(unique),
             'reused_kernels':sum(r['compile_reused'] for r in records),'package':result,
             'fusion':{'applied':fused is not None and fusion_rejection is None,
                       'original_regions':len(old_groups),'rejection':fusion_rejection},

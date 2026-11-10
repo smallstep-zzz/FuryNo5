@@ -7,6 +7,8 @@ names, Python eval, numeric arithmetic, implicit cast, or CPU model fallback.
 from dataclasses import dataclass
 from math import prod
 
+from .static_slices import normalize_slice
+
 
 @dataclass(frozen=True)
 class LayoutProgram:
@@ -61,7 +63,8 @@ def build_layout(input_shape, dtype, operations):
     ``operations`` is a sequence of dictionaries with ``op`` and the matching
     static attributes: unsqueeze(dim), expand(shape), slice(dim,start,end,step),
     select(dim,index), permute(dims), view/reshape(shape), clone/contiguous().
-    Slice supports step=1. Empty/scalar outputs and noncontiguous *inputs* need
+    Positive nonunit slices require another non-singleton axis for gather rows.
+    Empty/scalar outputs and noncontiguous *inputs* need
     a separate contract. Output storage is dense even for logical view/expand.
     """
     original = _shape(input_shape)
@@ -161,20 +164,36 @@ def build_layout(input_shape, dtype, operations):
             logical_strides = tuple(expanded_strides) if logical_strides is not None else None
         elif op == 'slice':
             dim = _dim(spec.get('dim', 0), len(axes))
-            step = _integer(spec.get('step', 1))
-            if step != 1:
-                raise ValueError('layout slice supports positive unit step only')
-            start, end = spec.get('start'), spec.get('end')
-            if start is not None:
-                start = _integer(start)
-            if end is not None:
-                end = _integer(end)
-            start, end, _ = slice(start, end, step).indices(shape[dim])
-            if end <= start:
+            geometry = normalize_slice(shape[dim], spec.get('start'), spec.get('end'), spec.get('step', 1))
+            if not geometry.count:
                 raise ValueError('empty layout outputs are not qualified')
+            prior_axes = list(axes)
             old = axes[dim]
-            axes = axes[:dim] + [axis(end-start)] + axes[dim+1:]
-            emit(axes, f'slice({value}, {old}, {start})')
+            axes = axes[:dim] + [axis(geometry.count)] + axes[dim+1:]
+            if geometry.step == 1:
+                emit(axes, f'slice({value}, {old}, {geometry.start})')
+            else:
+                output_shape = tuple(sizes[a] for a in axes)
+                element_bytes = {'bf16': 2, 'f32': 4, 'i32': 4, 'i64': 8}[dtype]
+                other_size = prod(shape[:dim] + shape[dim+1:])
+                if other_size <= 1:
+                    raise ValueError('nonunit slice gather needs another non-singleton row axis')
+                working_bytes = (prod(original) + 2*prod(shape) + 3*prod(output_shape))*element_bytes + geometry.count*4
+                if (len(shape) > 5 or shape[dim] > (1 << 31)-1
+                        or working_bytes > 128 << 20):
+                    raise ValueError('strided slice needs rank1..5/int32 indices and working set within128MiB')
+                others = prior_axes[:dim] + prior_axes[dim+1:]
+                ordered = [old] + others
+                fetch_write(ordered)
+                packed = axis(other_size)
+                emit([old, packed], f'reshape({value})')
+                index_name = f'indices{len(lines)}'
+                lines.append(f'    {index_name}: [{axes[dim]}]/i32 = arange(start={geometry.start}, {geometry.stop}, step={geometry.step})')
+                emit([axes[dim], packed], f'gather({value}, {index_name}, {old})')
+                emit([axes[dim]] + others, f'reshape({value})')
+                fetch_write(axes)
+                if logical_strides is not None:
+                    logical_strides = logical_strides[:dim] + (logical_strides[dim]*geometry.step,) + logical_strides[dim+1:]
         elif op == 'select':
             dim = _dim(spec['dim'], len(axes))
             index = _integer(spec['index'])

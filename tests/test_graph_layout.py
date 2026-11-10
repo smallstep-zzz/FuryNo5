@@ -6,6 +6,7 @@ try:
 except ImportError:
     torch = None
 from tplmachine.graph_layout import collect_layout,layout_boundary_reason,layout_frontier_reason
+from tplmachine.tcl_layout import build_layout
 
 
 @unittest.skipIf(torch is None, 'optional Torch')
@@ -154,7 +155,10 @@ class GraphLayout(unittest.TestCase):
         self.assertEqual(layout_boundary_reason(view),'layout_metadata')
         view.meta['val']=original
         nodes[1].args=(*nodes[1].args,2)
-        self.assertEqual(layout_boundary_reason(nodes[1]),'layout_attributes')
+        self.assertEqual(layout_boundary_reason(nodes[1]),'layout_metadata')
+        for step in (0,-1):
+            nodes[1].args=(*nodes[1].args[:-1],step)
+            self.assertEqual(layout_boundary_reason(nodes[1]),'layout_attributes')
 
     def test_frontier_reports_escape_stride_sensitive_and_mutable_uses(self):
         from tplmachine.graph_capture import _value_consumer_reason
@@ -224,8 +228,12 @@ class GraphLayout(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'unqualified view attributes'):
             collect_layout(nodes[0])
         _, nodes = self.capture(lambda x: x[:, ::2], torch.randn(4, 8))
-        with self.assertRaisesRegex(ValueError, 'unit step'):
-            collect_layout(nodes[-1])
+        self.assertIsNone(collect_layout(nodes[-1]))  # Escaping strided output stays rejected.
+        _, nodes = self.capture(lambda x: x[:, ::2].contiguous(), torch.randn(4, 8))
+        found=collect_layout(nodes[0])
+        self.assertIs(found['last'],nodes[-1])
+        self.assertEqual(found['output_spec']['shape'],[4,4])
+        self.assertIn('gather(',build_layout((4,8),'f32',found['operations']).dsl)
 
     def test_metadata_mismatch_and_limits_do_not_consume_unqualified_nodes(self):
         _, nodes = self.capture(lambda x: x.unsqueeze(0).expand(2, 4, 8).clone(memory_format=torch.contiguous_format),

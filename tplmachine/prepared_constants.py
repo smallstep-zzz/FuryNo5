@@ -118,11 +118,25 @@ def canonical_constant(value):
     if dtype == 'float32' and flat[0].item().is_integer():
         start = int(flat[0].item())
         result = attrs | {'mode': 'iota', 'start': start}
-        build_prepared_constant([], result)
-        expected = torch.arange(start, start + value.numel(), dtype=torch.float32)
-        if torch.equal(flat.view(torch.int32), expected.view(torch.int32)):
-            return result
-    raise ValueError('prepared constants support only bit-exact uniform values or exact integer-valued unit arange')
+        try:build_prepared_constant([], result)
+        except ValueError:pass
+        else:
+            expected = torch.arange(start, start + value.numel(), dtype=torch.float32)
+            if torch.equal(flat.view(torch.int32), expected.view(torch.int32)):
+                return result
+    if dtype in ('float32', 'int32'):
+        start = flat[0].item()
+        if type(start) is int or start.is_integer():
+            for axis, width in enumerate(value.shape):
+                if width < 2:continue
+                result = attrs | {'mode': 'axis_iota', 'axis': axis, 'start': int(start)}
+                try:build_prepared_constant([], result)
+                except ValueError:continue
+                shape = [width if i == axis else 1 for i in range(value.ndim)]
+                expected = torch.arange(int(start), int(start)+width, dtype=value.dtype).reshape(shape).expand(value.shape)
+                if torch.equal(raw.reshape(-1), expected.contiguous().reshape(-1).view(torch.uint8)):
+                    return result
+    raise ValueError('prepared constants require bit-exact uniform, flat iota, or broadcast axis iota values')
 
 
 def _scalar(value, dtype):
@@ -150,10 +164,12 @@ def build_prepared_constant(specs, attrs):
         raise ValueError('prepared constant has no tensor inputs')
     if (not isinstance(attrs, dict) or not isinstance(attrs.get('dtype'), str)
             or attrs['dtype'] not in _DTYPES
-            or attrs.get('mode') not in ('full', 'iota')):
-        raise ValueError('prepared constant needs an explicit numeric dtype and full/iota mode')
+            or attrs.get('mode') not in ('full', 'iota', 'axis_iota')):
+        raise ValueError('prepared constant needs an explicit numeric dtype and full/iota/axis_iota mode')
     mode, dtype = attrs['mode'], attrs['dtype']
-    if set(attrs) != {'shape', 'dtype', 'mode', 'value' if mode == 'full' else 'start'}:
+    keys = {'shape', 'dtype', 'mode', 'value' if mode == 'full' else 'start'}
+    if mode == 'axis_iota':keys.add('axis')
+    if set(attrs) != keys:
         raise ValueError('unqualified prepared constant attributes')
     shape = attrs['shape']
     if (not isinstance(shape, (list, tuple)) or len(shape) > 5
@@ -163,13 +179,18 @@ def build_prepared_constant(specs, attrs):
     shape = tuple(shape)
     if mode == 'iota' and (not shape or dtype not in ('int32', 'int64', 'float32')):
         raise ValueError('prepared iota requires a nonscalar int32/int64/FP32 tensor')
-    if mode == 'iota' and dtype == 'float32':
+    if mode == 'axis_iota' and (not shape or dtype not in ('float32', 'int32')
+            or type(attrs['axis']) is not int or not 0 <= attrs['axis'] < len(shape)):
+        raise ValueError('axis iota needs a nonnegative static axis and FP32/int32 output')
+    width = shape[attrs['axis']] if mode == 'axis_iota' else prod(shape)
+    if mode in ('iota', 'axis_iota') and dtype == 'float32':
         start = attrs['start']
-        if type(start) is not int or not -(1 << 24) <= start < start + prod(shape) <= 1 << 24:
+        if type(start) is not int or not -(1 << 24) <= start < start + width <= 1 << 24:
             raise ValueError('prepared FP32 iota start/stop must be exact int32 integers within [-2^24, 2^24]')
     _scalar(attrs['value' if mode == 'full' else 'start'], dtype)
     if mode == 'iota':
         _scalar(attrs['start'] + prod(shape) - 1, dtype)
+    if mode == 'axis_iota':_scalar(attrs['start'] + width, 'int32')
     axes = [f'A{i}' for i in range(len(shape))]
     sizes = dict(zip(axes, shape))
 
@@ -184,6 +205,18 @@ def build_prepared_constant(specs, attrs):
             sizes['One'] = 1
             lines = [f'    x: {typed(["One"])} = full({attrs["value"]!r})',
                      f'    y: {typed([])} = reshape(x)']
+    elif mode == 'axis_iota':
+        axis = axes[attrs['axis']]
+        lines = [f'    x: [{axis}]/i32 = arange(start={attrs["start"]}, {attrs["start"] + width})']
+        value = 'x'
+        if dtype == 'float32':
+            lines += [f'    converted: [{axis}]/f32 = tk.Elementwise(',
+                      '        %0 = read(x)', '        %1 = ve.exec(%0 to_f31)',
+                      f'        write.to([{axis}]/f32)', '    )']
+            value = 'converted'
+        lines += [f'    y: {typed(axes)} = tk.TensorOperation(',
+                  f'        %0 = read({value}, broadcast_to=[{", ".join(axes)}])',
+                  f'        write.to({typed(axes)})', '    )']
     else:
         flat = axes[0] if len(axes) == 1 else 'Flat'
         if flat == 'Flat':

@@ -6,7 +6,7 @@ from tplmachine.execution_plan import _compiler_source_identity
 
 class SourceDependencies(unittest.TestCase):
  def tree(self,root):
-  for name in ('edf_export.py','tcl_compiler.py','pointwise_rules.py','tcl_layout.py','graph_capture.py','tcl_edf.py','aten.py','aten_kernels.py','research/tcl_linear.py','attention_mask.py'):
+  for name in ('edf_export.py','tcl_compiler.py','pointwise_rules.py','tcl_layout.py','graph_capture.py','tcl_edf.py','aten.py','aten_kernels.py','research/tcl_linear.py','attention_mask.py','functional_updates.py','static_slices.py'):
    p=root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(name)
  def test_unrelated_kernel_and_export_metadata_do_not_rebuild_linear(self):
   with tempfile.TemporaryDirectory() as d:
@@ -27,3 +27,11 @@ class SourceDependencies(unittest.TestCase):
    before=_compiler_source_identity('pointwise',root)
    with patch.dict('tplmachine.execution_plan._SEMANTIC_COMPILERS',{'pointwise':('pointwise_rules','new_compile_function')}):
     self.assertNotEqual(before,_compiler_source_identity('pointwise',root))
+ def test_shared_slice_geometry_invalidates_read_and_write_kernels_only(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);self.tree(root)
+   before={kind:_compiler_source_identity(kind,root) for kind in ('layout','functional_update','batch_linear')}
+   (root/'static_slices.py').write_text('changed read/write slice bound semantics')
+   for kind in ('layout','functional_update'):
+    self.assertNotEqual(before[kind],_compiler_source_identity(kind,root))
+   self.assertEqual(before['batch_linear'],_compiler_source_identity('batch_linear',root))

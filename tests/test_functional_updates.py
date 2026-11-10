@@ -1,5 +1,6 @@
 """Metadata and public-source checks; compiler/NPU acceptance is separate."""
 import itertools
+import hashlib
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -19,6 +20,46 @@ def spec(shape, dtype='bfloat16'):
 
 
 class FunctionalUpdates(unittest.TestCase):
+    def test_existing_unit_step_and_copy_sources_remain_byte_identical(self):
+        cases=[('copy',[spec((2,8),'float32')]*2,{},'2516089ba65103ef2202a32d6ef4a091395aa8ef07d8bf17b65047d5168d4ff3'),
+               ('slice_scatter',[spec((2,5,8),'float32'),spec((2,2,8),'float32')],
+                {'dim':1,'start':1,'end':3},'777ae01991d1309939ed8dbe83c7a954a1d86646e7cab06d32c3d78e5aa2c48e'),
+               ('select_scatter',[spec((2,5,8),'float32'),spec((2,8),'float32')],
+                {'dim':1,'index':3},'b1df27efac3d654a51414aa854d6befbdf942c19bcd2790fdba5374a684072e8'),
+               ('slice_scatter',[spec((1,16,1,64,64),'float32'),spec((1,16,1,1,64),'float32')],
+                {'dim':3,'start':0,'end':1},'8ae0c845fd04857fb2143cb09fc11a6392ba66a0cb5b33b99cf9d48dd8785daf')]
+        for operation,inputs,attrs,digest in cases:
+            self.assertEqual(hashlib.sha256(build_functional_update(operation,inputs,attrs).dsl.encode()).hexdigest(),digest)
+
+    def test_positive_step_interleave_uses_exact_static_coordinate_sources(self):
+        from tplmachine.static_slices import normalize_slice
+        for start,end,step in ((0,32,3),(1,33,3),(2,30,3),(-31,100,3),(-100,-1,2)):
+            geometry=normalize_slice(32,start,end,step)
+            inputs=[spec((1,16,32),'float32'),spec((1,16,geometry.count),'float32')]
+            program=build_functional_update('slice_scatter',inputs,{'dim':-1,'start':start,'end':end,'step':step})
+            self.assertEqual(program.shape,(1,16,32))
+            self.assertIn('One=1',program.dsl)
+            self.assertNotIn('ve.exec',program.dsl)
+            self.assertNotIn('typecast',program.dsl)
+            for coordinate in range(32):
+                position=geometry.position(coordinate)
+                expected=f'slice(base, D, {coordinate})' if position is None else f'slice(middle, U, {position})'
+                self.assertIn(f'part{coordinate}: [L, One, R]/f32 = '+expected,program.dsl)
+
+    def test_positive_step_keeps_bounds_budgets_and_source_contract_guards(self):
+        for step in (0,-1,True,1.5):
+            with self.assertRaises(ValueError):
+                build_functional_update('slice_scatter',[spec((2,8)),spec((2,4))],{'dim':1,'step':step})
+        with self.assertRaisesRegex(ValueError,'128 coordinates'):
+            build_functional_update('slice_scatter',[spec((2,129)),spec((2,65))],{'dim':1,'step':2})
+        with self.assertRaisesRegex(ValueError,'128 MiB'):
+            build_functional_update('slice_scatter',[spec((400000,32)),spec((400000,11))],{'dim':1,'step':3})
+        for source in (spec((1,16,10)),spec((1,16,11),'float32'),
+                       spec((1,16,11))|{'stride':[512,32,3]},
+                       spec((1,16,11))|{'alias':'base'},spec((1,16,11))|{'offset':1}):
+            with self.assertRaises(ValueError):
+                build_functional_update('slice_scatter',[spec((1,16,32)),source],{'dim':2,'step':3})
+
     def test_static_scatter_uses_one_bounded_slice_concat_family(self):
         inputs = [spec((2, 5, 8)), spec((2, 8))]
         program = build_functional_update('select_scatter', inputs, {'dim': -2, 'index': -2})
@@ -129,6 +170,29 @@ class FunctionalUpdates(unittest.TestCase):
 
 @unittest.skipIf(torch is None, 'optional PyTorch')
 class TorchFunctionalUpdateMetadata(unittest.TestCase):
+    def test_positive_step_matches_torch_bitwise_for_all_axes_and_special_values(self):
+        from math import prod
+        for shape,dtype in itertools.product(((7,),(2,7),(2,7,3),(1,2,1,7,3)),(torch.bfloat16,torch.float32)):
+            bits=torch.int16 if dtype==torch.bfloat16 else torch.int32
+            patterns=torch.tensor([1,0x8000,0x7FC1,0x7F80,0xFF80,0x0002] if dtype==torch.bfloat16
+                                  else [1,0x80000000,0x7FC12345,0x7F800000,0xFF800000,2],dtype=torch.int64)
+            patterns=patterns.to(bits).view(dtype)
+            dest=patterns.repeat((prod(shape)+5)//6)[:prod(shape)].reshape(shape).clone()
+            for dim,extent in enumerate(shape):
+                for start,end,step in ((0,None,2),(1,100,3),(-100,-1,2)):
+                    indices=list(range(*slice(start,end,step).indices(extent)))
+                    if not indices:continue
+                    source_shape=shape[:dim]+(len(indices),)+shape[dim+1:]
+                    src=patterns.roll(1).repeat((prod(source_shape)+5)//6)[:prod(source_shape)].reshape(source_shape).clone()
+                    program=build_functional_update('slice_scatter',
+                        [spec(shape,str(dtype).removeprefix('torch.')),spec(source_shape,str(dtype).removeprefix('torch.'))],
+                        {'dim':dim,'start':start,'end':end,'step':step})
+                    expected=torch.slice_scatter(dest,src,dim=dim,start=start,end=end,step=step)
+                    actual=dest.clone()
+                    for position,index in enumerate(indices):actual.select(dim,index).copy_(src.select(dim,position))
+                    self.assertTrue(torch.equal(actual.view(bits),expected.view(bits)),(shape,dim,start,end,step))
+                    self.assertEqual(program.shape,shape)
+
     def test_flattened_scatter_keeps_byte_order_for_edge_axes_and_singletons(self):
         from math import prod
         for shape, dtype in itertools.product(((2, 3), (2, 1, 4), (1, 2, 1, 3, 4)), (torch.bfloat16, torch.float32)):
