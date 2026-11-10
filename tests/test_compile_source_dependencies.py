@@ -6,7 +6,7 @@ from tplmachine.execution_plan import _compiler_source_identity
 
 class SourceDependencies(unittest.TestCase):
  def tree(self,root):
-  for name in ('edf_export.py','tcl_compiler.py','pointwise_rules.py','tcl_layout.py','graph_capture.py','tcl_edf.py','aten.py','aten_kernels.py','research/tcl_linear.py','attention_mask.py','functional_updates.py','static_slices.py'):
+  for name in ('edf_export.py','tcl_compiler.py','pointwise_rules.py','tcl_layout.py','graph_capture.py','tcl_edf.py','aten.py','aten_kernels.py','research/tcl_linear.py','attention_mask.py','functional_updates.py','static_slices.py','exp_family.py','fp32_compensation.py'):
    p=root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(name)
  def test_unrelated_kernel_and_export_metadata_do_not_rebuild_linear(self):
   with tempfile.TemporaryDirectory() as d:
@@ -35,3 +35,10 @@ class SourceDependencies(unittest.TestCase):
    for kind in ('layout','functional_update'):
     self.assertNotEqual(before[kind],_compiler_source_identity(kind,root))
    self.assertEqual(before['batch_linear'],_compiler_source_identity('batch_linear',root))
+ def test_exp_precision_helper_changes_invalidate_only_its_dependent_kernel(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);self.tree(root)
+   before={kind:_compiler_source_identity(kind,root) for kind in ('exp_family','pointwise')}
+   (root/'fp32_compensation.py').write_text('changed rounding compensation')
+   self.assertNotEqual(before['exp_family'],_compiler_source_identity('exp_family',root))
+   self.assertEqual(before['pointwise'],_compiler_source_identity('pointwise',root))

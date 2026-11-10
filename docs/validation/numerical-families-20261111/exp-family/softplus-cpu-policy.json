@@ -1,0 +1,28 @@
+{
+  "status": "CPU-only; no SDK/NPU claim",
+  "reference_profile": {
+    "torch_version": "2.8.0",
+    "machine": "arm64",
+    "cpu_capability": "NO AVX"
+  },
+  "corpus": "12291 small-subnormal half-boundary inputs and both float32 neighbors",
+  "attrs": {
+    "beta": 1.0,
+    "threshold": 20.0
+  },
+  "gate": {
+    "original_strict_mismatches": 6087,
+    "original_strict_passed": false,
+    "user_tolerance_mismatches": 0,
+    "user_tolerance_passed": true,
+    "user_atol_minimum_f32_units": 4,
+    "normal_rtol": 3e-05,
+    "max_tiny_absolute_minimum_f32_units": 1.0,
+    "max_tiny_math_absolute_minimum_f32_units": 0.0,
+    "mathematical_nonzero_flushed": 0,
+    "nonfinite_class_mismatches": 0,
+    "negative_output_violations": 0
+  },
+  "exp_strict_tolerances_changed": false,
+  "npu_validation": "pending server5 transport recovery; not registered"
+}

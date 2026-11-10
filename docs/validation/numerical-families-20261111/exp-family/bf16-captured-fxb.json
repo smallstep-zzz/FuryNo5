@@ -1,0 +1,51 @@
+{
+  "status": "passed",
+  "scope": "one small captured BF16 exp graph; whole models not run",
+  "fxb": "evidence-03/exp.fxb",
+  "fxb_sha256": "d2416cb46a30c982bff78e0b6290ba089fdc56416323aff94760fd36607c7335",
+  "compile_package_s": 1.1215329552069306,
+  "timings": {
+    "capture": 0.17064097803086042,
+    "binding_and_preflight": 0.005685486365109682,
+    "parallel_compile": 0.9341997979208827,
+    "package": 0.008597595151513815,
+    "total": 1.1192424213513732
+  },
+  "reloads": [
+    {
+      "reload": 0,
+      "calls": 3,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "trace": "evidence-03/trace-0.json"
+    },
+    {
+      "reload": 1,
+      "calls": 3,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "trace": "evidence-03/trace-1.json"
+    }
+  ],
+  "tolerance": {
+    "atol": 0,
+    "rtol": 0.01
+  },
+  "cpu_fallback": false
+}

@@ -1,0 +1,227 @@
+[
+  {
+    "candidate": "exp_float32",
+    "status": "failed",
+    "phase": "npu_execution",
+    "research_only": true,
+    "corpus": "F32 half-subnormal counts0..4096 plus both nextafter neighbors, full range and special values",
+    "comparisons": [
+      {
+        "mismatches": 27,
+        "subnormal_references": 12998,
+        "flushed_nonzero": 0,
+        "max_relative": 0.011764705882352941,
+        "zero_expected_violations": 0,
+        "first_mismatches": [
+          {
+            "index": 253,
+            "input": "-98.84217834472656",
+            "actual": "1.1770907100328463e-43",
+            "expected": "1.1911036946760945e-43"
+          },
+          {
+            "index": 904,
+            "input": "-97.57015991210938",
+            "actual": "4.2319213622609476e-43",
+            "expected": "4.217908377617699e-43"
+          },
+          {
+            "index": 997,
+            "input": "-97.4722900390625",
+            "actual": "4.652310901558393e-43",
+            "expected": "4.666323886201641e-43"
+          },
+          {
+            "index": 1945,
+            "input": "-96.80426788330078",
+            "actual": "9.080414048824815e-43",
+            "expected": "9.094427033468063e-43"
+          },
+          {
+            "index": 2872,
+            "input": "-96.41460418701172",
+            "actual": "1.3424439288231748e-42",
+            "expected": "1.34104263035885e-42"
+          },
+          {
+            "index": 3709,
+            "input": "-96.15888977050781",
+            "actual": "1.732004901905474e-42",
+            "expected": "1.7334062003697987e-42"
+          },
+          {
+            "index": 3880,
+            "input": "-96.11382293701172",
+            "actual": "1.8132802128363133e-42",
+            "expected": "1.8118789143719885e-42"
+          },
+          {
+            "index": 3979,
+            "input": "-96.08863067626953",
+            "actual": "1.8581217636947074e-42",
+            "expected": "1.8595230621590323e-42"
+          }
+        ]
+      },
+      {
+        "mismatches": 27,
+        "subnormal_references": 12998,
+        "flushed_nonzero": 0,
+        "max_relative": 0.011764705882352941,
+        "zero_expected_violations": 0,
+        "first_mismatches": [
+          {
+            "index": 254,
+            "input": "-98.84217834472656",
+            "actual": "1.1770907100328463e-43",
+            "expected": "1.1911036946760945e-43"
+          },
+          {
+            "index": 905,
+            "input": "-97.57015991210938",
+            "actual": "4.2319213622609476e-43",
+            "expected": "4.217908377617699e-43"
+          },
+          {
+            "index": 998,
+            "input": "-97.4722900390625",
+            "actual": "4.652310901558393e-43",
+            "expected": "4.666323886201641e-43"
+          },
+          {
+            "index": 1946,
+            "input": "-96.80426788330078",
+            "actual": "9.080414048824815e-43",
+            "expected": "9.094427033468063e-43"
+          },
+          {
+            "index": 2873,
+            "input": "-96.41460418701172",
+            "actual": "1.3424439288231748e-42",
+            "expected": "1.34104263035885e-42"
+          },
+          {
+            "index": 3710,
+            "input": "-96.15888977050781",
+            "actual": "1.732004901905474e-42",
+            "expected": "1.7334062003697987e-42"
+          },
+          {
+            "index": 3881,
+            "input": "-96.11382293701172",
+            "actual": "1.8132802128363133e-42",
+            "expected": "1.8118789143719885e-42"
+          },
+          {
+            "index": 3980,
+            "input": "-96.08863067626953",
+            "actual": "1.8581217636947074e-42",
+            "expected": "1.8595230621590323e-42"
+          }
+        ]
+      },
+      {
+        "mismatches": 27,
+        "subnormal_references": 12998,
+        "flushed_nonzero": 0,
+        "max_relative": 0.011764705882352941,
+        "zero_expected_violations": 0,
+        "first_mismatches": [
+          {
+            "index": 20535,
+            "input": "-94.96569061279297",
+            "actual": "5.714495137516604e-42",
+            "expected": "5.713093839052279e-42"
+          },
+          {
+            "index": 22593,
+            "input": "-95.14990234375",
+            "actual": "4.7532043909897795e-42",
+            "expected": "4.751803092525455e-42"
+          },
+          {
+            "index": 23982,
+            "input": "-95.29668426513672",
+            "actual": "4.1030019035430644e-42",
+            "expected": "4.104403202007389e-42"
+          },
+          {
+            "index": 24273,
+            "input": "-95.33036804199219",
+            "actual": "3.968477250967882e-42",
+            "expected": "3.967075952503557e-42"
+          },
+          {
+            "index": 24417,
+            "input": "-95.34746551513672",
+            "actual": "3.901214924680291e-42",
+            "expected": "3.899813626215966e-42"
+          },
+          {
+            "index": 24450,
+            "input": "-95.35142517089844",
+            "actual": "3.884399343108393e-42",
+            "expected": "3.885800641572718e-42"
+          },
+          {
+            "index": 24540,
+            "input": "-95.3623046875",
+            "actual": "3.8423603891786484e-42",
+            "expected": "3.843761687642973e-42"
+          },
+          {
+            "index": 24732,
+            "input": "-95.38591766357422",
+            "actual": "3.75267728746186e-42",
+            "expected": "3.754078585926185e-42"
+          }
+        ]
+      }
+    ],
+    "npu_task_events": 6,
+    "cpu_routes": 0,
+    "cpu_fallback_enabled": false,
+    "trace": "/root/fxbx_tclmachine_test/exp-family-bits-20261111-cndef1eq/evidence/exp_float32/trace-0.json",
+    "trace_sha256": "23ae04fabdad25f04c3f201b838ddcac6c810f1b3e9981242a50971b76710394",
+    "edf_sha256": "53993437af2c956de233a2f8ad64fd8730453a35edb406c024b9c7efbbdebeab"
+  },
+  {
+    "candidate": "exp_bfloat16",
+    "status": "passed_mechanism_probe",
+    "phase": "complete",
+    "research_only": true,
+    "corpus": "all65536 BF16 input bit patterns in two chunks",
+    "comparisons": [
+      {
+        "mismatches": 0,
+        "subnormal_references": 11,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      },
+      {
+        "mismatches": 0,
+        "subnormal_references": 0,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      },
+      {
+        "mismatches": 0,
+        "subnormal_references": 11,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      }
+    ],
+    "npu_task_events": 6,
+    "cpu_routes": 0,
+    "cpu_fallback_enabled": false,
+    "trace": "/root/fxbx_tclmachine_test/exp-family-bits-20261111-cndef1eq/evidence/exp_bfloat16/trace-0.json",
+    "trace_sha256": "7f5e3e1762f0b7b23f6cfd46b95fcd4031c4cb9d675e751bf3658165d755f920",
+    "edf_sha256": "1f9a567bfbd88da11a082017d24b9e5651d5bb92d927589f71cf668e6902f346"
+  }
+]

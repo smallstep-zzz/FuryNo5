@@ -17,6 +17,7 @@ _SEMANTIC_COMPILERS={
     'structured_matrix':('structured_matrix','compile_structured'),
     'fp32_contraction':('fp32_contraction','compile_fp32_contraction'),
     'bounded_trig':('bounded_trig','compile_bounded_trig'),
+    'exp_family':('exp_family','compile_exp_family'),
 }
 _VALUE_KINDS=frozenset(_SEMANTIC_COMPILERS)|{'partial_rope','iota','conv1d'}
 
@@ -38,6 +39,7 @@ def _compiler_source_identity(kind,root=None):
         if kind=='embedding':files.add('tcl_embedding.py')
         if kind in ('add','relu') or kind.endswith('_relu'):files.update(('pointwise_rules.py','tcl_pointwise.py'))
     if kind in ('layout','functional_update'):files.add('static_slices.py')
+    if kind=='exp_family':files.add('fp32_compensation.py')
     return {'schema':'compiler-source-dependencies.v2','entrypoint':entrypoint,
             'recipe_sha256':sha256(inspect.getsource(_compile_kernel).encode()).hexdigest(),
             'files':{p:sha256((root/p).read_bytes()).hexdigest() for p in sorted(files)}}
@@ -536,6 +538,19 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 signature={'kind':'reduction','specs':specs,'attributes':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'reduction','reduction':attrs,
                     'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
+            if target=='aten.exp.default':
+                from .exp_family import exp_family_request,validate_exp_family
+                operands,attrs=exp_family_request(node)
+                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                exp_metadata=validate_exp_family(specs,attrs);result=_tensor(node.meta['val'],node.name)
+                if tuple(result['shape'])!=exp_metadata['shape'] or result['dtype']!=exp_metadata['dtype']:
+                    raise ValueError('qualified exp output contract differs')
+                signature={'kind':'exp_family','specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':'exp_family','exp_family':attrs,'operands':[v.name for v in operands],
+                    'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
             from .pointwise_rules import TARGETS,build_pointwise,legacy_pointwise,pointwise_attributes,pointwise_request

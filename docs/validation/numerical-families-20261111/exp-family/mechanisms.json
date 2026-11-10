@@ -1,0 +1,103 @@
+[
+  {
+    "candidate": "bitcast32",
+    "status": "passed_mechanism_probe",
+    "phase": "complete",
+    "research_only": true,
+    "comparisons": [
+      {
+        "bit_mismatches": 0
+      },
+      {
+        "bit_mismatches": 0
+      },
+      {
+        "bit_mismatches": 0
+      }
+    ],
+    "npu_task_events": 6,
+    "cpu_routes": 0,
+    "cpu_fallback_enabled": false,
+    "trace": "/root/fxbx_tclmachine_test/exp-family-minimal-20261111-kurrheju/evidence/bitcast32/trace-0.json",
+    "trace_sha256": "4dc9dfeaa77f210d0026d3e7d4469c73c98fee81b3d449f481e11f13b649f4e8",
+    "edf_sha256": "96312ad369de37904e2255b86044fd40f6661fa0f1f02de8bafdb7b0a5b10930"
+  },
+  {
+    "candidate": "converted_subnormal",
+    "status": "passed_mechanism_probe",
+    "phase": "complete",
+    "research_only": true,
+    "comparisons": [
+      {
+        "bit_mismatches": 0
+      },
+      {
+        "bit_mismatches": 0
+      },
+      {
+        "bit_mismatches": 0
+      }
+    ],
+    "npu_task_events": 6,
+    "cpu_routes": 0,
+    "cpu_fallback_enabled": false,
+    "trace": "/root/fxbx_tclmachine_test/exp-family-minimal-20261111-kurrheju/evidence/converted_subnormal/trace-0.json",
+    "trace_sha256": "e844f0f7c5a088ac9788166fd75b20c6e5d522ff692a1326ef24a265f913d92c",
+    "edf_sha256": "0f06a73a6ba6cc181d5428de2f37ef131d409da4a5f9cbd29e4e2d1cf2e46b5e"
+  },
+  {
+    "candidate": "bitcast16",
+    "status": "passed_mechanism_probe",
+    "phase": "complete",
+    "research_only": true,
+    "comparisons": [
+      {
+        "bit_mismatches": 0
+      },
+      {
+        "bit_mismatches": 0
+      },
+      {
+        "bit_mismatches": 0
+      }
+    ],
+    "npu_task_events": 6,
+    "cpu_routes": 0,
+    "cpu_fallback_enabled": false,
+    "trace": "/root/fxbx_tclmachine_test/exp-family-minimal-20261111-kurrheju/evidence/bitcast16/trace-0.json",
+    "trace_sha256": "109cdb7254ce90add3fefe19399fb02481fff2c08d732373c6c64bd189820266",
+    "edf_sha256": "882881a2006d74a08b615b5a5b3ce5376337750d96852f821711e4b6907597d8"
+  },
+  {
+    "candidate": "fp64_exp",
+    "status": "failed",
+    "phase": "npu_execution",
+    "research_only": true,
+    "comparisons": [
+      {
+        "mismatches": 24,
+        "subnormal_references": 24,
+        "flushed_nonzero": 24,
+        "max_relative": 1.0
+      },
+      {
+        "mismatches": 24,
+        "subnormal_references": 24,
+        "flushed_nonzero": 24,
+        "max_relative": 1.0
+      },
+      {
+        "mismatches": 24,
+        "subnormal_references": 24,
+        "flushed_nonzero": 24,
+        "max_relative": 1.0
+      }
+    ],
+    "npu_task_events": 6,
+    "cpu_routes": 0,
+    "cpu_fallback_enabled": false,
+    "trace": "/root/fxbx_tclmachine_test/exp-family-minimal-20261111-kurrheju/evidence/fp64_exp/trace-0.json",
+    "trace_sha256": "8dcf142bafc36c148920153356fa49e68af37105272a99cdc471ca553bcaa31a",
+    "edf_sha256": "036c6f127fb601d3d0d05a8e9afd2bd95ceaf03ca486fb8f03237b8110cc69f2"
+  }
+]

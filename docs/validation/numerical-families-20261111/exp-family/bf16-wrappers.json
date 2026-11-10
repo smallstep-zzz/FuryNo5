@@ -1,0 +1,78 @@
+[
+  {
+    "candidate": "exp_bfloat16_rank3",
+    "status": "passed_mechanism_probe",
+    "phase": "complete",
+    "research_only": true,
+    "comparisons": [
+      {
+        "mismatches": 0,
+        "subnormal_references": 171,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      },
+      {
+        "mismatches": 0,
+        "subnormal_references": 171,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      },
+      {
+        "mismatches": 0,
+        "subnormal_references": 171,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      }
+    ],
+    "npu_task_events": 6,
+    "cpu_routes": 0,
+    "cpu_fallback_enabled": false,
+    "trace": "/root/fxbx_tclmachine_test/exp-family-wrap2-20261111-mvidz9kz/evidence/exp_bfloat16_rank3/trace-0.json",
+    "trace_sha256": "9b9d3439bbd8987c393bb75795260d66a4d58ac97610e8669f991ce88b16b9dc",
+    "edf_sha256": "daedcb1e9c1d6eaaec7a2c2b72609ce2b8263e70056cc85e8e26f9e579deedd1"
+  },
+  {
+    "candidate": "exp_bfloat16_min16",
+    "status": "passed_mechanism_probe",
+    "phase": "complete",
+    "research_only": true,
+    "comparisons": [
+      {
+        "mismatches": 0,
+        "subnormal_references": 3,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      },
+      {
+        "mismatches": 0,
+        "subnormal_references": 3,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      },
+      {
+        "mismatches": 0,
+        "subnormal_references": 3,
+        "flushed_nonzero": 0,
+        "max_relative": 0.0,
+        "zero_expected_violations": 0,
+        "first_mismatches": []
+      }
+    ],
+    "npu_task_events": 6,
+    "cpu_routes": 0,
+    "cpu_fallback_enabled": false,
+    "trace": "/root/fxbx_tclmachine_test/exp-family-wrap2-20261111-mvidz9kz/evidence/exp_bfloat16_min16/trace-0.json",
+    "trace_sha256": "81c51e0cceea38c4cfc826ff6cad18213aedeef1733509e30ccf90e926217fe5",
+    "edf_sha256": "058419f9c1d0523ecfcd9300642046c9c068b34e6c99a91eba8ac66068f3a58a"
+  }
+]

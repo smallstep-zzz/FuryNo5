@@ -34,6 +34,17 @@ def classify(node):
         except (ValueError,TypeError):
             return row|{'status':'rule_extension_required','family':'pointwise',
                         'reason':'outside current dtype/rank/layout/attribute contract'}
+    if op=='aten.exp.default':
+        from .exp_family import exp_family_request,validate_exp_family
+        try:
+            operands,attrs=exp_family_request(node)
+            from .edf_export import _tensor
+            specs=[_tensor(v.meta['val'],v.name) for v in operands]
+            validate_exp_family(specs,attrs)
+            return row|{'status':'generatable_requires_exact_validation','family':'exp_family',
+                        'reason':'qualified BF16 exp metadata; this exact graph still needs compile/numerical/trace gates'}
+        except (ValueError,TypeError,KeyError) as exc:
+            return row|{'status':'rule_extension_required','family':'exp_family','reason':str(exc)[:250]}
     from .reduction_rules import TARGETS as REDUCTIONS,attributes,build_reduction
     if op in REDUCTIONS:
         try:
