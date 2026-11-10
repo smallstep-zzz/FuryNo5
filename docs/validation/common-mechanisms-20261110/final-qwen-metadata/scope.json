@@ -1,0 +1,22 @@
+{
+  "compilation": "not_run",
+  "current_gaps": 108,
+  "lfm_rerun": false,
+  "model": "qwen35",
+  "npu_execution": "not_run",
+  "origin_proof": "../finalstable-metadata/qwen-position-origin.json",
+  "previous_gaps": 129,
+  "prior_nonnumerical_contracts": "../finalstable-metadata/qwen-nonnumerical-contracts.json",
+  "remaining": {
+    "aten.cumsum.default": 18,
+    "aten.exp.default": 72,
+    "aten.softplus.default": 18
+  },
+  "removed_nonnumerical_gaps": 21,
+  "run_count": 1,
+  "schema": "final-qwen-metadata-evidence.v1",
+  "scope": "Same cached fixture and arguments; metadata admission only, no model numerical execution. Original 129-gap capture and LFM zero-gap result remain preserved.",
+  "snapshot": "/root/fxbx_tclmachine_test/final-qwen-metadata-20261110T152010Z-587c8a",
+  "source_tree_sha256": "4440301f7f7a295270ea35c714fa22122a1df17d6f8779c56017daed0c00e8ff",
+  "source_unchanged": true
+}

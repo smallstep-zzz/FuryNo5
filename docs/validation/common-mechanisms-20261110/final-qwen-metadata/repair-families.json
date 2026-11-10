@@ -1,0 +1,280 @@
+{
+  "failure_groups": [
+    {
+      "node": "exp",
+      "occurrences": 72,
+      "op": "aten.exp.default",
+      "reason": "no public EDF region rule"
+    },
+    {
+      "node": "softplus",
+      "occurrences": 18,
+      "op": "aten.softplus.default",
+      "reason": "no public EDF region rule"
+    },
+    {
+      "node": "cumsum",
+      "occurrences": 18,
+      "op": "aten.cumsum.default",
+      "reason": "no public EDF region rule"
+    }
+  ],
+  "policy": "Metadata contracts only. Unknown operation attributes and output strides remain unknown; shared compile recipes are not established. No tensor values read.",
+  "repair_families": [
+    {
+      "mechanism": "unclassified_contract",
+      "metadata_hypothesis": "Unknown mechanism; a shared recipe is not established. Missing step/layout attributes are unknown; compile signature reuse is not established.",
+      "node_count": 108,
+      "representatives": [
+        {
+          "contract": {
+            "inputs": [
+              {
+                "dtype": "float32",
+                "shape": [
+                  1,
+                  16,
+                  1,
+                  64
+                ],
+                "stride": [
+                  1024,
+                  64,
+                  64,
+                  1
+                ]
+              }
+            ],
+            "operation_attributes": "unknown",
+            "operator": "aten.exp.default",
+            "output": {
+              "dtype": "float32",
+              "shape": [
+                1,
+                16,
+                1,
+                64
+              ],
+              "stride": "unknown"
+            },
+            "reason": "no public EDF region rule"
+          },
+          "nodes": 36
+        },
+        {
+          "contract": {
+            "inputs": [
+              {
+                "dtype": "float32",
+                "shape": [
+                  1,
+                  16,
+                  1,
+                  64,
+                  64
+                ],
+                "stride": [
+                  65536,
+                  4096,
+                  4096,
+                  64,
+                  1
+                ]
+              }
+            ],
+            "operation_attributes": "unknown",
+            "operator": "aten.exp.default",
+            "output": {
+              "dtype": "float32",
+              "shape": [
+                1,
+                16,
+                1,
+                64,
+                64
+              ],
+              "stride": "unknown"
+            },
+            "reason": "no public EDF region rule"
+          },
+          "nodes": 18
+        }
+      ],
+      "unique_signature_count": 5
+    }
+  ],
+  "repair_family_count": 1,
+  "schema": "final-qwen-repair-families.v1",
+  "scope": "one affected Qwen CPU metadata-only preflight; no LFM rerun or model numerical/NPU execution",
+  "source_tree_sha256": "4440301f7f7a295270ea35c714fa22122a1df17d6f8779c56017daed0c00e8ff",
+  "source_unchanged": true,
+  "typed_contract_variant_count": 5,
+  "typed_contract_variants": [
+    {
+      "contract": {
+        "inputs": [
+          {
+            "dtype": "float32",
+            "shape": [
+              1,
+              16,
+              1,
+              64
+            ],
+            "stride": [
+              1024,
+              64,
+              64,
+              1
+            ]
+          }
+        ],
+        "operation_attributes": "unknown",
+        "operator": "aten.cumsum.default",
+        "output": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            16,
+            1,
+            64
+          ],
+          "stride": "unknown"
+        },
+        "reason": "no public EDF region rule"
+      },
+      "nodes": 18
+    },
+    {
+      "contract": {
+        "inputs": [
+          {
+            "dtype": "float32",
+            "shape": [
+              1,
+              16,
+              1,
+              64,
+              64
+            ],
+            "stride": [
+              65536,
+              4096,
+              4096,
+              64,
+              1
+            ]
+          }
+        ],
+        "operation_attributes": "unknown",
+        "operator": "aten.exp.default",
+        "output": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            16,
+            1,
+            64,
+            64
+          ],
+          "stride": "unknown"
+        },
+        "reason": "no public EDF region rule"
+      },
+      "nodes": 18
+    },
+    {
+      "contract": {
+        "inputs": [
+          {
+            "dtype": "float32",
+            "shape": [
+              1,
+              16,
+              1,
+              64
+            ],
+            "stride": [
+              1024,
+              64,
+              64,
+              1
+            ]
+          }
+        ],
+        "operation_attributes": "unknown",
+        "operator": "aten.exp.default",
+        "output": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            16,
+            1,
+            64
+          ],
+          "stride": "unknown"
+        },
+        "reason": "no public EDF region rule"
+      },
+      "nodes": 36
+    },
+    {
+      "contract": {
+        "inputs": [
+          {
+            "dtype": "float32",
+            "shape": [
+              16
+            ],
+            "stride": [
+              1
+            ]
+          }
+        ],
+        "operation_attributes": "unknown",
+        "operator": "aten.exp.default",
+        "output": {
+          "dtype": "float32",
+          "shape": [
+            16
+          ],
+          "stride": "unknown"
+        },
+        "reason": "no public EDF region rule"
+      },
+      "nodes": 18
+    },
+    {
+      "contract": {
+        "inputs": [
+          {
+            "dtype": "float32",
+            "shape": [
+              1,
+              16,
+              16
+            ],
+            "stride": [
+              256,
+              16,
+              1
+            ]
+          }
+        ],
+        "operation_attributes": "unknown",
+        "operator": "aten.softplus.default",
+        "output": {
+          "dtype": "float32",
+          "shape": [
+            1,
+            16,
+            16
+          ],
+          "stride": "unknown"
+        },
+        "reason": "no public EDF region rule"
+      },
+      "nodes": 18
+    }
+  ]
+}
