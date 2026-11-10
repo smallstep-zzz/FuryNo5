@@ -19,7 +19,8 @@ def export_single_aten(exported, user_inputs, *, config=None, target_npu='renega
     if len(nodes)!=1 and not fused:
         raise EDFExportError('EDF_RULE_GAP','public TCL route requires one supported region; multi-region graphs use export_model')
     node=nodes[0];last=nodes[-1];target=str(node.target)
-    pointwise=target in ('aten.add.Tensor','aten.relu.default')
+    from .pointwise_rules import TARGETS,build_pointwise,legacy_pointwise
+    pointwise=target in TARGETS
     embedding=target in ('aten.embedding.default','aten.index_select.default')
     candidate=None if pointwise or embedding else lower_aten_node(node)
     if candidate is not None and candidate.kind not in ('mm','linear','bmm','batch_linear'):
@@ -63,6 +64,17 @@ def export_single_aten(exported, user_inputs, *, config=None, target_npu='renega
         rule='bf16_embedding_i32_v1'
         input_constraints=[{'input':operands[1].name,'kind':'integer_range','minimum':0,'maximum_exclusive':weight.shape[0]}]
     elif pointwise:
+        if not legacy_pointwise(target,operands):
+            from .edf_export import _tensor
+            specs=[_tensor(v.meta['val'],v.name) for v in operands]
+            program=build_pointwise(TARGETS[target],specs,dict(node.kwargs))
+            result=last.meta['val']
+            if tuple(result.shape)!=program.shape or str(result.dtype).removeprefix('torch.')!=program.dtype:
+                raise EDFExportError('EDF_RULE_GAP','pointwise PyTorch output contract differs')
+            base_contract=plan.contract|{'inputs':[bindings[name] for name in names],
+                'tcl_rule':'typed_broadcast_pointwise_v1','input_constraints':[]}
+            return compile_source(program.dsl,base_contract,artifact_root=artifact_root,
+                edf_loader=edf_loader,abi_reader=abi_reader)
         if node.kwargs and node.kwargs!={'alpha':1}:raise EDFExportError('EDF_RULE_GAP','unqualified pointwise attributes')
         from .aten import tensor_spec
         specs=[tensor_spec(x.meta['val']) for x in operands]

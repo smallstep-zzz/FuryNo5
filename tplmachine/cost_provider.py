@@ -59,3 +59,26 @@ class CostEstimator:
                 runtime_acceptance=False)
         except Exception as exc:
             return dict(result,learned_predictor_used=False,fallback_unavailable=str(exc)[:500])
+
+
+    def recommend(self, candidates, *, shape=None, operator='aten.mm.default', dtype='bfloat16'):
+        """Rank alternative TCL sources; this cannot activate an execution plan.
+
+        Caller must supply semantically equivalent candidates. Cost units stay
+        cycles, not invented wall time. Missing estimates are deferred, not zero.
+        """
+        if not candidates or len(candidates)>32 or len({c['id'] for c in candidates})!=len(candidates):
+            raise ValueError('recommend requires 1..32 uniquely named candidates')
+        rows=[]
+        for candidate in candidates:
+            try:
+                result=self.evaluate(candidate['source'],shape=shape,operator=operator,dtype=dtype)
+            except Exception as exc:
+                result={'estimated_cycles':None,'value_origin':'unknown','error':str(exc)[:400]}
+            rows.append({'id':candidate['id'],**result})
+        rows.sort(key=lambda r:(r.get('estimated_cycles') is None,r.get('estimated_cycles') or float('inf'),r['id']))
+        known=[r for r in rows if r.get('estimated_cycles') is not None]
+        return {'recommended_candidate':known[0]['id'] if known else None,'candidates':rows,
+                'runtime_activation':False,'actual_speedup':'not_measured',
+                'required_gates':['same_semantics','exact_ABI','CPU_numerical_reference','NPU_trace'],
+                'policy':'official estimate first; scoped learned fallback; unknown costs deferred'}

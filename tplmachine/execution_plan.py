@@ -22,10 +22,10 @@ def _compile_kernel(request):
     elif kind=='layout':
         from .tcl_layout import build_layout
         layout=build_layout(specs[0]['shape'],specs[0]['dtype'],extra[0]['operations'])
-    elif extra:raise ValueError('unexpected region payload')
+    elif extra and kind!='pointwise':raise ValueError('unexpected region payload')
     root=Path(root);index=root/'kernel-index';index.mkdir(parents=True,exist_ok=True)
     sources={}
-    for relative in ('execution_plan.py','graph_capture.py','edf_export.py','tcl_edf.py','tcl_compiler.py','tcl_pointwise.py','tcl_embedding.py','aten_kernels.py','research/tcl_linear.py'):
+    for relative in ('execution_plan.py','graph_capture.py','edf_export.py','tcl_edf.py','tcl_compiler.py','tcl_pointwise.py','pointwise_rules.py','tcl_embedding.py','aten_kernels.py','research/tcl_linear.py'):
         p=Path(__file__).parent/relative
         if p.exists():sources[relative]=sha256(p.read_bytes()).hexdigest()
     if region is not None:
@@ -39,6 +39,7 @@ def _compile_kernel(request):
            'compiler':subprocess.check_output(['furiosa-tcc','--version'],text=True,timeout=15).strip()}
     if region is not None:scope['semantic_region']=region.semantic_digest
     if layout is not None:scope['layout_sha256']=sha256(layout.dsl.encode()).hexdigest()
+    if kind=='pointwise':scope['attributes']=extra[0]
     key=sha256(_json(scope).encode()).hexdigest();receipt=index/(key+'.json')
     with (index/(key+'.lock')).open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
@@ -46,6 +47,11 @@ def _compile_kernel(request):
             record=json.loads(receipt.read_text());p=Path(record['edf_path'])
             if sha256(p.read_bytes()).hexdigest()!=record['edf_sha256']:raise ValueError('retained EDF checksum changed')
             return record|{'compile_reused':True}
+        if kind=='pointwise':
+            from .pointwise_rules import compile_pointwise
+            record=compile_pointwise(specs,extra[0],artifact_root=root)
+            staged=index/(key+'.'+str(os.getpid())+'.tmp');staged.write_text(_json(record));os.replace(staged,receipt)
+            return record|{'compile_reused':False}
         if layout is not None:
             from .tcl_compiler import compile_source
             base={'inputs':[dict(specs[0],name='p0',kind='user_input',user_index=0)],
@@ -127,7 +133,7 @@ def _closed_region(groups,outputs):
 
 def _compile_groups(groups,artifact_root,compile_workers):
     unique={g['key']:g for g in groups}
-    requests=[(g['kind'],g['specs'],str(artifact_root),g[g['kind']]) if g['kind'] in ('region','layout')
+    requests=[(g['kind'],g['specs'],str(artifact_root),g[g['kind']]) if g['kind'] in ('region','layout','pointwise')
               else (g['kind'],g['specs'],str(artifact_root)) for g in unique.values()]
     if len(requests)>1 and compile_workers>1:
         import multiprocessing
@@ -161,6 +167,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     started=time.perf_counter()
     ep=normalize_exported(model) if isinstance(model,torch.export.ExportedProgram) else capture_for_export(model,tuple(example_inputs))
     capture_s=time.perf_counter()-started
+    from .operator_catalog import inventory
+    (work/'operator-inventory.json').write_text(_json(inventory(ep)))
     preflight={'nodes':len(list(ep.graph.nodes)),
                'op_counts':dict(Counter(str(n.target) for n in ep.graph.nodes if n.op=='call_function')),
                'capture_s':capture_s,'npu_execution':'not_run'}
@@ -201,6 +209,19 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                     'kind':'layout','operands':[layout['input'].name],'specs':[spec],
                     'output':last.name,'output_spec':result,'layout':{'operations':layout['operations']}})
                 consumed.update(layout['consumed']);tensors[last.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[last.name]=last.name
+                continue
+            from .pointwise_rules import TARGETS,build_pointwise,legacy_pointwise
+            if target in TARGETS and not legacy_pointwise(target,node.args):
+                operands=list(node.args)
+                if any(not isinstance(v,torch.fx.Node) for v in operands):raise ValueError('pointwise family requires tensor operands; scalar overloads are separate')
+                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                program=build_pointwise(TARGETS[target],specs,dict(node.kwargs));result=_tensor(node.meta['val'],node.name)
+                if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('pointwise PyTorch output contract differs')
+                attrs={'operation':TARGETS[target],'attributes':dict(node.kwargs)}
+                signature={'kind':'pointwise','specs':specs,'attributes':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'pointwise',
+                    'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result,'pointwise':attrs})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
             if target in ('aten.linear.default','aten.mm.default','aten.bmm.default','aten.matmul.default'):
                 candidate=lower_aten_node(node);kind=candidate.kind

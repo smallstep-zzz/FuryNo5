@@ -1,0 +1,136 @@
+[
+  {
+    "operation": "add",
+    "shapes": [
+      [
+        2,
+        3,
+        8
+      ],
+      [
+        8
+      ]
+    ],
+    "dtypes": [
+      "bfloat16",
+      "bfloat16"
+    ],
+    "status": "passed",
+    "compile_s": 8.12488959915936,
+    "bitwise": true,
+    "repeats": 5,
+    "npu_tasks": 10,
+    "sdk_cpu_routes": 0
+  },
+  {
+    "operation": "add",
+    "shapes": [
+      [
+        1,
+        2,
+        3,
+        8
+      ],
+      [
+        1,
+        1,
+        3,
+        1
+      ]
+    ],
+    "dtypes": [
+      "bfloat16",
+      "bfloat16"
+    ],
+    "status": "passed",
+    "compile_s": 8.877717778086662,
+    "bitwise": true,
+    "repeats": 5,
+    "npu_tasks": 10,
+    "sdk_cpu_routes": 0
+  },
+  {
+    "operation": "sub",
+    "shapes": [
+      [
+        2,
+        8
+      ],
+      [
+        8
+      ]
+    ],
+    "dtypes": [
+      "float32",
+      "float32"
+    ],
+    "status": "passed",
+    "compile_s": 0.7382586901076138,
+    "bitwise": true,
+    "repeats": 5,
+    "npu_tasks": 10,
+    "sdk_cpu_routes": 0
+  },
+  {
+    "operation": "mul",
+    "shapes": [
+      [
+        2,
+        3,
+        8
+      ],
+      [
+        1,
+        3,
+        1
+      ]
+    ],
+    "dtypes": [
+      "bfloat16",
+      "float32"
+    ],
+    "status": "passed",
+    "compile_s": 15.186420568730682,
+    "bitwise": true,
+    "repeats": 5,
+    "npu_tasks": 10,
+    "sdk_cpu_routes": 0
+  },
+  {
+    "operation": "neg",
+    "shapes": [
+      [
+        8
+      ]
+    ],
+    "dtypes": [
+      "float32"
+    ],
+    "status": "passed",
+    "compile_s": 0.46889932407066226,
+    "bitwise": true,
+    "repeats": 5,
+    "npu_tasks": 10,
+    "sdk_cpu_routes": 0
+  },
+  {
+    "operation": "relu",
+    "shapes": [
+      [
+        1,
+        2,
+        3,
+        8
+      ]
+    ],
+    "dtypes": [
+      "bfloat16"
+    ],
+    "status": "passed",
+    "compile_s": 8.657664073165506,
+    "bitwise": true,
+    "repeats": 5,
+    "npu_tasks": 8,
+    "sdk_cpu_routes": 0
+  }
+]
