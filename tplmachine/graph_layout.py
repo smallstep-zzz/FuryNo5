@@ -19,6 +19,7 @@ def _operation(node, torch):
         aten.select.int: ('select', ('dim', 'index'), {}),
         aten.permute.default: ('permute', ('dims',), {}),
         aten.transpose.int: ('transpose', ('dim0','dim1'), {}),
+        aten.t.default: ('t', (), {}),
         aten.view.default: ('view', ('size',), {}),
         aten.reshape.default: ('reshape', ('shape',), {}),
         aten.clone.default: ('clone', (), {'memory_format': None}),
@@ -39,7 +40,11 @@ def _operation(node, torch):
     attrs.update(node.kwargs)
     if set(positional) - set(attrs):
         raise ValueError(f'missing {op} attributes')
-    if op == 'transpose':
+    if op == 't':
+        rank=len(node.args[0].meta['val'].shape)
+        if rank not in (1,2):raise ValueError('t requires rank one or two')
+        op='permute';attrs={'dims':list(reversed(range(rank)))}
+    elif op == 'transpose':
         rank = len(node.args[0].meta['val'].shape)
         if any(type(attrs[k]) is not int or not -rank <= attrs[k] < rank for k in ('dim0','dim1')):
             raise ValueError('transpose requires static in-range dimensions')

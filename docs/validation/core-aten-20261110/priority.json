@@ -1,48 +1,12 @@
 [
   {
-    "operator": "aten.transpose.int",
-    "core": false,
-    "blocked_models": 5,
-    "blocking_occurrences": 317,
-    "observed_models": 6,
-    "occurrences": 471,
-    "status": "partial_feature_verified",
-    "first_blocker": {
-      "node": "transpose",
-      "inputs": [
-        {
-          "dtype": "bfloat16",
-          "shape": [
-            1,
-            192,
-            196
-          ],
-          "stride": [
-            37632,
-            196,
-            1
-          ]
-        }
-      ],
-      "output": {
-        "dtype": "bfloat16",
-        "shape": [
-          1,
-          196,
-          192
-        ]
-      },
-      "admission_reason": "no public EDF region rule"
-    }
-  },
-  {
     "operator": "aten.expand.default",
     "core": true,
     "blocked_models": 5,
     "blocking_occurrences": 13,
     "observed_models": 5,
     "occurrences": 34,
-    "status": "partial_metadata_admission",
+    "status": "partial_feature_verified",
     "first_blocker": {
       "node": "expand_1",
       "inputs": [
@@ -81,7 +45,7 @@
     "blocking_occurrences": 186,
     "observed_models": 4,
     "occurrences": 186,
-    "status": "rule_or_contract_gap",
+    "status": "partial_feature_verified",
     "first_blocker": {
       "node": "matmul",
       "inputs": [
@@ -111,8 +75,8 @@
           "stride": [
             16384,
             1024,
-            1,
-            64
+            16,
+            1
           ]
         }
       ],
@@ -343,6 +307,42 @@
     }
   },
   {
+    "operator": "aten.transpose.int",
+    "core": false,
+    "blocked_models": 3,
+    "blocking_occurrences": 183,
+    "observed_models": 6,
+    "occurrences": 471,
+    "status": "partial_feature_verified",
+    "first_blocker": {
+      "node": "transpose",
+      "inputs": [
+        {
+          "dtype": "bfloat16",
+          "shape": [
+            1,
+            192,
+            196
+          ],
+          "stride": [
+            37632,
+            196,
+            1
+          ]
+        }
+      ],
+      "output": {
+        "dtype": "bfloat16",
+        "shape": [
+          1,
+          196,
+          192
+        ]
+      },
+      "admission_reason": "no public EDF region rule"
+    }
+  },
+  {
     "operator": "<built-in function getitem>",
     "core": false,
     "blocked_models": 3,
@@ -368,7 +368,7 @@
     "operator": "aten._to_copy.default",
     "core": true,
     "blocked_models": 3,
-    "blocking_occurrences": 103,
+    "blocking_occurrences": 67,
     "observed_models": 6,
     "occurrences": 793,
     "status": "partial_feature_verified",
@@ -479,7 +479,7 @@
     "blocked_models": 3,
     "blocking_occurrences": 22,
     "observed_models": 6,
-    "occurrences": 2480,
+    "occurrences": 2630,
     "status": "partial_feature_verified",
     "first_blocker": {
       "node": "clone",
@@ -609,7 +609,7 @@
     "operator": "aten.slice.Tensor",
     "core": true,
     "blocked_models": 2,
-    "blocking_occurrences": 1261,
+    "blocking_occurrences": 1225,
     "observed_models": 3,
     "occurrences": 4666,
     "status": "partial_metadata_admission",
@@ -1592,42 +1592,6 @@
       ],
       "output": null,
       "admission_reason": "no public EDF region rule"
-    }
-  },
-  {
-    "operator": "aten.silu.default",
-    "core": false,
-    "blocked_models": 1,
-    "blocking_occurrences": 18,
-    "observed_models": 2,
-    "occurrences": 76,
-    "status": "partial_feature_verified",
-    "first_blocker": {
-      "node": "silu",
-      "inputs": [
-        {
-          "dtype": "bfloat16",
-          "shape": [
-            1,
-            6144,
-            16
-          ],
-          "stride": [
-            116736,
-            19,
-            1
-          ]
-        }
-      ],
-      "output": {
-        "dtype": "bfloat16",
-        "shape": [
-          1,
-          6144,
-          16
-        ]
-      },
-      "admission_reason": "slice_19: explicit packing required for noncontiguous tensors"
     }
   },
   {

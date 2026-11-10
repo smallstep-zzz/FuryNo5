@@ -20,18 +20,18 @@
     "core_overloads": 192,
     "inference_core_overloads": 185,
     "core_status_counts": {
-      "unknown": 146,
+      "unknown": 145,
       "excluded_training_only": 7,
       "rule_or_contract_gap": 20,
-      "partial_feature_verified": 5,
-      "partial_metadata_admission": 7,
-      "feature_verified_with_limits": 6,
+      "partial_feature_verified": 6,
+      "feature_verified_with_limits": 7,
+      "partial_metadata_admission": 6,
       "metadata_admitted_only": 1
     },
     "observed_models": 7,
     "captured_cases": 7,
     "noncore_observed_operators": 28,
-    "direct_blocker_operators": 58,
+    "direct_blocker_operators": 57,
     "cases_without_inventory": 0
   },
   "policy": {
@@ -46,7 +46,7 @@
       "case": "deit",
       "model": "facebook/deit-tiny-patch16-224",
       "revision": "b3428f18dcc7b543470d07f14b4a4157815d1880",
-      "inventory": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/deit/model.fxb.plan/operator-inventory.json",
+      "inventory": "/root/.cache/hf-librarian/static-failures/20261110-materialized-admission/deit/model.fxb.plan/operator-inventory.json",
       "sha256": "c9b67a81a893a932bc10ca0e657687993935c0e4424c7482713541c3996a716e",
       "status": "blocked"
     },
@@ -54,31 +54,31 @@
       "case": "lfm2",
       "model": "LiquidAI/LFM2-350M",
       "revision": "f37d3f5c8c5484bc01dad379a595cf4c68c4e70e",
-      "inventory": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/operator-inventory.json",
-      "sha256": "eb06954c8c4739a4643964b5b26cfeb61a6a833fbfca203e730fb8a622aec5b0",
+      "inventory": "/root/.cache/hf-librarian/static-failures/20261110-materialized-admission/lfm2/model.fxb.plan/operator-inventory.json",
+      "sha256": "2c3b3f23afd966f8e07be34b92155267d263bfbbd952a204b3b81238bbee9f37",
       "status": "blocked"
     },
     {
       "case": "minilm",
       "model": "sentence-transformers/all-MiniLM-L6-v2",
       "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
-      "inventory": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/minilm/model.fxb.plan/operator-inventory.json",
-      "sha256": "dea3179ce4921c877e7ce7aaf4d7bb4d174ec6c9be9773fac320c25120b3fac4",
+      "inventory": "/root/.cache/hf-librarian/static-failures/20261110-materialized-admission/minilm/model.fxb.plan/operator-inventory.json",
+      "sha256": "abb67bcf2ae3451d3ecf12e4f7372bac80a2a70bac4851b67a41ed4e7dd67431",
       "status": "blocked"
     },
     {
       "case": "qwen35",
       "model": "Qwen/Qwen3.5-0.8B",
       "revision": "2fc06364715b967f1860aea9cf38778875588b17",
-      "inventory": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/operator-inventory.json",
-      "sha256": "4d00ee4229fb79d1816e4a6d44d2566b439d0ad1763eddefca9f4568bb2083fc",
+      "inventory": "/root/.cache/hf-librarian/static-failures/20261110-materialized-admission/qwen35/model.fxb.plan/operator-inventory.json",
+      "sha256": "de44ad78fa265d9fb65ab7f77dee36db5a7d978582dba5c64688260db80a1013",
       "status": "blocked"
     },
     {
       "case": "resnet",
       "model": "microsoft/resnet-18",
       "revision": "65a5785d9156231087c481e0c7dd33a5ff6f7e3e",
-      "inventory": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/resnet/model.fxb.plan/operator-inventory.json",
+      "inventory": "/root/.cache/hf-librarian/static-failures/20261110-materialized-admission/resnet/model.fxb.plan/operator-inventory.json",
       "sha256": "65a6858f5fd97224488ad9851230193209ad35063b6d8e7d0743ec9ba242208b",
       "status": "blocked"
     },
@@ -86,16 +86,16 @@
       "case": "segformer",
       "model": "nvidia/segformer-b0-finetuned-ade-512-512",
       "revision": "489d5cd81a0b59fab9b7ea758d3548ebe99677da",
-      "inventory": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/segformer/model.fxb.plan/operator-inventory.json",
-      "sha256": "140cef7851296bb152a1349e1e059580bba6f5fd46499fd054ba56a728336f75",
+      "inventory": "/root/.cache/hf-librarian/static-failures/20261110-materialized-admission/segformer/model.fxb.plan/operator-inventory.json",
+      "sha256": "d2ada9723985bd7b0c0813c1f5c5f4d6bd4cb5560c4ab467c52a311452617d9a",
       "status": "blocked"
     },
     {
       "case": "whisper",
       "model": "openai/whisper-tiny",
       "revision": "169d4a4341b33bc18d8881c4b69c2e104e1cc0af",
-      "inventory": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/operator-inventory.json",
-      "sha256": "6d6e582fb22e0b8678aaa72d60d03771d7d34e69f07bf54d19bff8d93bc75788",
+      "inventory": "/root/.cache/hf-librarian/static-failures/20261110-materialized-admission/whisper/model.fxb.plan/operator-inventory.json",
+      "sha256": "ba1b8428818b971524589021f5e78050e73887c2609921e4e6b76fd948532556",
       "status": "blocked"
     }
   ],
@@ -487,9 +487,9 @@
       "observed_models": 6,
       "occurrences": 793,
       "blocked_models": 3,
-      "blocking_occurrences": 103,
+      "blocking_occurrences": 67,
       "binding_dependency_occurrences": 0,
-      "metadata_admitted_occurrences": 570,
+      "metadata_admitted_occurrences": 606,
       "unknown_admission_occurrences": 120,
       "npu_feature_cases": 1,
       "evidence": [
@@ -1592,7 +1592,7 @@
       "operator": "aten.bmm.default",
       "core": true,
       "scope": "inference",
-      "status": "unknown",
+      "status": "feature_verified_with_limits",
       "registered_generator": null,
       "observed_models": 0,
       "occurrences": 0,
@@ -1601,8 +1601,99 @@
       "binding_dependency_occurrences": 0,
       "metadata_admitted_occurrences": 0,
       "unknown_admission_occurrences": 0,
-      "npu_feature_cases": 0,
-      "evidence": [],
+      "npu_feature_cases": 2,
+      "evidence": [
+        {
+          "qualification_sha256": "ef76adf97abeb5a42f48ceee9517109f0d50eea23b7d400d1502193d9e4ca23d",
+          "inputs": [
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                2,
+                4,
+                8
+              ],
+              "stride": [
+                32,
+                8,
+                1
+              ]
+            },
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                2,
+                8,
+                6
+              ],
+              "stride": [
+                48,
+                6,
+                1
+              ]
+            }
+          ],
+          "output": {
+            "dtype": "bfloat16",
+            "shape": [
+              2,
+              4,
+              6
+            ]
+          },
+          "case": "transpose_bmm",
+          "inventory": "/root/fxbx_tclmachine_test/value-materialization-final-evidence/transpose_bmm/model.fxb.plan/operator-inventory.json",
+          "inventory_sha256": "b6d084aa8fbe98cbb43d4e9dda025975f3d27f14950ab647d21cc663a503f4ca",
+          "scope": "captured_subgraph_numerical_and_NPU_evidence; tested_inputs_only",
+          "sdk": "2026.4.0",
+          "server": "5"
+        },
+        {
+          "qualification_sha256": "205e185f3184fd40770b0bda3f985fe484b7acd12a6a7cd0c8cf9c29de43363a",
+          "inputs": [
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                2,
+                4,
+                8
+              ],
+              "stride": [
+                32,
+                8,
+                1
+              ]
+            },
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                2,
+                8,
+                6
+              ],
+              "stride": [
+                48,
+                6,
+                1
+              ]
+            }
+          ],
+          "output": {
+            "dtype": "bfloat16",
+            "shape": [
+              2,
+              4,
+              6
+            ]
+          },
+          "case": "expand_bmm",
+          "inventory": "/root/fxbx_tclmachine_test/value-materialization-final-evidence/expand_bmm/model.fxb.plan/operator-inventory.json",
+          "inventory_sha256": "b466f69d2386177dbcce4b865411248b31f40e225f2fd9f7b9a975f39145b6f0",
+          "scope": "captured_subgraph_numerical_and_NPU_evidence; tested_inputs_only",
+          "sdk": "2026.4.0",
+          "server": "5"
+        }
+      ],
       "first_blocker": null,
       "hardware_support": "not_established_for_all_signatures"
     },
@@ -1697,13 +1788,13 @@
       "status": "partial_feature_verified",
       "registered_generator": null,
       "observed_models": 6,
-      "occurrences": 2480,
+      "occurrences": 2630,
       "blocked_models": 3,
       "blocking_occurrences": 22,
       "binding_dependency_occurrences": 0,
-      "metadata_admitted_occurrences": 2425,
-      "unknown_admission_occurrences": 33,
-      "npu_feature_cases": 1,
+      "metadata_admitted_occurrences": 2571,
+      "unknown_admission_occurrences": 37,
+      "npu_feature_cases": 5,
       "evidence": [
         {
           "qualification_sha256": "80fa8f2bea4a9b7a3d10ba8e34666e0a6b3976ae5030853a7cdf9bbe45d4b8d3",
@@ -1733,6 +1824,128 @@
           "case": "fp32_strided",
           "inventory": "/root/fxbx_tclmachine_test/canonical-family/layernorm/fp32_strided/model.fxb.plan/operator-inventory.json",
           "inventory_sha256": "287d2a236cebceabb9ee6a5c70ca9f6df1a32211ff8f741b20fe7ae95bf742a5",
+          "scope": "captured_subgraph_numerical_and_NPU_evidence; tested_inputs_only",
+          "sdk": "2026.4.0",
+          "server": "5"
+        },
+        {
+          "qualification_sha256": "9547433cb1a29a909d6a82c3b2ed404df39091980014212055dde60fd3e4a12c",
+          "inputs": [
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                4,
+                8
+              ],
+              "stride": [
+                1,
+                4
+              ]
+            }
+          ],
+          "output": {
+            "dtype": "bfloat16",
+            "shape": [
+              4,
+              8
+            ]
+          },
+          "case": "t_mm",
+          "inventory": "/root/fxbx_tclmachine_test/value-materialization-final-evidence/t_mm/model.fxb.plan/operator-inventory.json",
+          "inventory_sha256": "f600be6ca93db6add4a93fa0f41803c3539c186532eeba2c0b0bb9599b6c451c",
+          "scope": "captured_subgraph_numerical_and_NPU_evidence; tested_inputs_only",
+          "sdk": "2026.4.0",
+          "server": "5"
+        },
+        {
+          "qualification_sha256": "6efa8bdfca1ba1cc4b86f22a503633c48c005df5def1cb1ac1b43f27a5398d33",
+          "inputs": [
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                4,
+                8
+              ],
+              "stride": [
+                1,
+                4
+              ]
+            }
+          ],
+          "output": {
+            "dtype": "bfloat16",
+            "shape": [
+              4,
+              8
+            ]
+          },
+          "case": "transpose_mm",
+          "inventory": "/root/fxbx_tclmachine_test/value-materialization-final-evidence/transpose_mm/model.fxb.plan/operator-inventory.json",
+          "inventory_sha256": "c64ea6fe4386ea13e2d485ec0023fddc7bca13fae0cbad5f2fd06762a7418b40",
+          "scope": "captured_subgraph_numerical_and_NPU_evidence; tested_inputs_only",
+          "sdk": "2026.4.0",
+          "server": "5"
+        },
+        {
+          "qualification_sha256": "5aa5b11cb378b3a28e0c20cdb22854b634b14e2b29408957b83ebd586f94f59e",
+          "inputs": [
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                2,
+                4,
+                8
+              ],
+              "stride": [
+                32,
+                1,
+                4
+              ]
+            }
+          ],
+          "output": {
+            "dtype": "bfloat16",
+            "shape": [
+              2,
+              4,
+              8
+            ]
+          },
+          "case": "transpose_bmm",
+          "inventory": "/root/fxbx_tclmachine_test/value-materialization-final-evidence/transpose_bmm/model.fxb.plan/operator-inventory.json",
+          "inventory_sha256": "b6d084aa8fbe98cbb43d4e9dda025975f3d27f14950ab647d21cc663a503f4ca",
+          "scope": "captured_subgraph_numerical_and_NPU_evidence; tested_inputs_only",
+          "sdk": "2026.4.0",
+          "server": "5"
+        },
+        {
+          "qualification_sha256": "384617708895faa52d8a1614d30641491ada1d06be6cf70ca2da498b63495626",
+          "inputs": [
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                2,
+                4,
+                8
+              ],
+              "stride": [
+                0,
+                8,
+                1
+              ]
+            }
+          ],
+          "output": {
+            "dtype": "bfloat16",
+            "shape": [
+              2,
+              4,
+              8
+            ]
+          },
+          "case": "expand_bmm",
+          "inventory": "/root/fxbx_tclmachine_test/value-materialization-final-evidence/expand_bmm/model.fxb.plan/operator-inventory.json",
+          "inventory_sha256": "b466f69d2386177dbcce4b865411248b31f40e225f2fd9f7b9a975f39145b6f0",
           "scope": "captured_subgraph_numerical_and_NPU_evidence; tested_inputs_only",
           "sdk": "2026.4.0",
           "server": "5"
@@ -2709,7 +2922,7 @@
       "operator": "aten.expand.default",
       "core": true,
       "scope": "inference",
-      "status": "partial_metadata_admission",
+      "status": "partial_feature_verified",
       "registered_generator": null,
       "observed_models": 5,
       "occurrences": 34,
@@ -2718,8 +2931,41 @@
       "binding_dependency_occurrences": 0,
       "metadata_admitted_occurrences": 21,
       "unknown_admission_occurrences": 0,
-      "npu_feature_cases": 0,
-      "evidence": [],
+      "npu_feature_cases": 1,
+      "evidence": [
+        {
+          "qualification_sha256": "af98576bc7e5bed4ef117f224d1635f784976b83cf008d1fb3a99511da197e66",
+          "inputs": [
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                1,
+                4,
+                8
+              ],
+              "stride": [
+                32,
+                8,
+                1
+              ]
+            }
+          ],
+          "output": {
+            "dtype": "bfloat16",
+            "shape": [
+              2,
+              4,
+              8
+            ]
+          },
+          "case": "expand_bmm",
+          "inventory": "/root/fxbx_tclmachine_test/value-materialization-final-evidence/expand_bmm/model.fxb.plan/operator-inventory.json",
+          "inventory_sha256": "b466f69d2386177dbcce4b865411248b31f40e225f2fd9f7b9a975f39145b6f0",
+          "scope": "captured_subgraph_numerical_and_NPU_evidence; tested_inputs_only",
+          "sdk": "2026.4.0",
+          "server": "5"
+        }
+      ],
       "first_blocker": {
         "node": "expand_1",
         "inputs": [
@@ -3693,7 +3939,7 @@
       "operator": "aten.matmul.default",
       "core": false,
       "scope": "inference",
-      "status": "rule_or_contract_gap",
+      "status": "partial_feature_verified",
       "registered_generator": null,
       "observed_models": 4,
       "occurrences": 186,
@@ -3702,8 +3948,89 @@
       "binding_dependency_occurrences": 0,
       "metadata_admitted_occurrences": 0,
       "unknown_admission_occurrences": 0,
-      "npu_feature_cases": 0,
-      "evidence": [],
+      "npu_feature_cases": 2,
+      "evidence": [
+        {
+          "qualification_sha256": "7b56befed4fa70969a54cf087631bc6ec06bc93a807a7c1f7290877e47cfcb1a",
+          "inputs": [
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                4,
+                8
+              ],
+              "stride": [
+                8,
+                1
+              ]
+            },
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                8,
+                6
+              ],
+              "stride": [
+                6,
+                1
+              ]
+            }
+          ],
+          "output": {
+            "dtype": "bfloat16",
+            "shape": [
+              4,
+              6
+            ]
+          },
+          "case": "t_mm",
+          "inventory": "/root/fxbx_tclmachine_test/value-materialization-final-evidence/t_mm/model.fxb.plan/operator-inventory.json",
+          "inventory_sha256": "f600be6ca93db6add4a93fa0f41803c3539c186532eeba2c0b0bb9599b6c451c",
+          "scope": "captured_subgraph_numerical_and_NPU_evidence; tested_inputs_only",
+          "sdk": "2026.4.0",
+          "server": "5"
+        },
+        {
+          "qualification_sha256": "1b66de20785d4a6136518268be983f945bae232e9786d66f455999d5611f1c57",
+          "inputs": [
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                4,
+                8
+              ],
+              "stride": [
+                8,
+                1
+              ]
+            },
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                8,
+                6
+              ],
+              "stride": [
+                6,
+                1
+              ]
+            }
+          ],
+          "output": {
+            "dtype": "bfloat16",
+            "shape": [
+              4,
+              6
+            ]
+          },
+          "case": "transpose_mm",
+          "inventory": "/root/fxbx_tclmachine_test/value-materialization-final-evidence/transpose_mm/model.fxb.plan/operator-inventory.json",
+          "inventory_sha256": "c64ea6fe4386ea13e2d485ec0023fddc7bca13fae0cbad5f2fd06762a7418b40",
+          "scope": "captured_subgraph_numerical_and_NPU_evidence; tested_inputs_only",
+          "sdk": "2026.4.0",
+          "server": "5"
+        }
+      ],
       "first_blocker": {
         "node": "matmul",
         "inputs": [
@@ -3733,8 +4060,8 @@
             "stride": [
               16384,
               1024,
-              1,
-              64
+              16,
+              1
             ]
           }
         ],
@@ -5854,14 +6181,14 @@
       "operator": "aten.silu.default",
       "core": false,
       "scope": "inference",
-      "status": "partial_feature_verified",
+      "status": "feature_verified_with_limits",
       "registered_generator": "pointwise",
       "observed_models": 2,
       "occurrences": 76,
-      "blocked_models": 1,
-      "blocking_occurrences": 18,
+      "blocked_models": 0,
+      "blocking_occurrences": 0,
       "binding_dependency_occurrences": 0,
-      "metadata_admitted_occurrences": 58,
+      "metadata_admitted_occurrences": 76,
       "unknown_admission_occurrences": 0,
       "npu_feature_cases": 2,
       "evidence": [
@@ -5932,33 +6259,7 @@
           "server": "5"
         }
       ],
-      "first_blocker": {
-        "node": "silu",
-        "inputs": [
-          {
-            "dtype": "bfloat16",
-            "shape": [
-              1,
-              6144,
-              16
-            ],
-            "stride": [
-              116736,
-              19,
-              1
-            ]
-          }
-        ],
-        "output": {
-          "dtype": "bfloat16",
-          "shape": [
-            1,
-            6144,
-            16
-          ]
-        },
-        "admission_reason": "slice_19: explicit packing required for noncontiguous tensors"
-      },
+      "first_blocker": null,
       "hardware_support": "not_established_for_all_signatures"
     },
     {
@@ -6032,9 +6333,9 @@
       "observed_models": 3,
       "occurrences": 4666,
       "blocked_models": 2,
-      "blocking_occurrences": 1261,
+      "blocking_occurrences": 1225,
       "binding_dependency_occurrences": 0,
-      "metadata_admitted_occurrences": 3405,
+      "metadata_admitted_occurrences": 3441,
       "unknown_admission_occurrences": 0,
       "npu_feature_cases": 0,
       "evidence": [],
@@ -7060,6 +7361,54 @@
       "hardware_support": "not_established_for_all_signatures"
     },
     {
+      "operator": "aten.t.default",
+      "core": false,
+      "scope": "inference",
+      "status": "feature_verified_with_limits",
+      "registered_generator": null,
+      "observed_models": 0,
+      "occurrences": 0,
+      "blocked_models": 0,
+      "blocking_occurrences": 0,
+      "binding_dependency_occurrences": 0,
+      "metadata_admitted_occurrences": 0,
+      "unknown_admission_occurrences": 0,
+      "npu_feature_cases": 1,
+      "evidence": [
+        {
+          "qualification_sha256": "a1cac2d107f058a550161a437a6a7066f86ad097f0c24071d875f8a4afb91d8a",
+          "inputs": [
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                8,
+                4
+              ],
+              "stride": [
+                4,
+                1
+              ]
+            }
+          ],
+          "output": {
+            "dtype": "bfloat16",
+            "shape": [
+              4,
+              8
+            ]
+          },
+          "case": "t_mm",
+          "inventory": "/root/fxbx_tclmachine_test/value-materialization-final-evidence/t_mm/model.fxb.plan/operator-inventory.json",
+          "inventory_sha256": "f600be6ca93db6add4a93fa0f41803c3539c186532eeba2c0b0bb9599b6c451c",
+          "scope": "captured_subgraph_numerical_and_NPU_evidence; tested_inputs_only",
+          "sdk": "2026.4.0",
+          "server": "5"
+        }
+      ],
+      "first_blocker": null,
+      "hardware_support": "not_established_for_all_signatures"
+    },
+    {
       "operator": "aten.tan.default",
       "core": true,
       "scope": "inference",
@@ -7121,12 +7470,12 @@
       "registered_generator": null,
       "observed_models": 6,
       "occurrences": 471,
-      "blocked_models": 5,
-      "blocking_occurrences": 317,
+      "blocked_models": 3,
+      "blocking_occurrences": 183,
       "binding_dependency_occurrences": 0,
-      "metadata_admitted_occurrences": 82,
+      "metadata_admitted_occurrences": 216,
       "unknown_admission_occurrences": 72,
-      "npu_feature_cases": 1,
+      "npu_feature_cases": 3,
       "evidence": [
         {
           "qualification_sha256": "bf51f0bde9d9199741517af73894c99cf75df34f56a1dcdb4af3feba59e54706",
@@ -7156,6 +7505,67 @@
           "case": "fp32_strided",
           "inventory": "/root/fxbx_tclmachine_test/canonical-family/layernorm/fp32_strided/model.fxb.plan/operator-inventory.json",
           "inventory_sha256": "287d2a236cebceabb9ee6a5c70ca9f6df1a32211ff8f741b20fe7ae95bf742a5",
+          "scope": "captured_subgraph_numerical_and_NPU_evidence; tested_inputs_only",
+          "sdk": "2026.4.0",
+          "server": "5"
+        },
+        {
+          "qualification_sha256": "a93e2928c1d0a2993b5809a2e025520434d3fc446efbc4f253e1a1fba2dded77",
+          "inputs": [
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                8,
+                4
+              ],
+              "stride": [
+                4,
+                1
+              ]
+            }
+          ],
+          "output": {
+            "dtype": "bfloat16",
+            "shape": [
+              4,
+              8
+            ]
+          },
+          "case": "transpose_mm",
+          "inventory": "/root/fxbx_tclmachine_test/value-materialization-final-evidence/transpose_mm/model.fxb.plan/operator-inventory.json",
+          "inventory_sha256": "c64ea6fe4386ea13e2d485ec0023fddc7bca13fae0cbad5f2fd06762a7418b40",
+          "scope": "captured_subgraph_numerical_and_NPU_evidence; tested_inputs_only",
+          "sdk": "2026.4.0",
+          "server": "5"
+        },
+        {
+          "qualification_sha256": "a2ff94e505cc088534667ee63dba12bcf222c2214f31e7b89a46977879670d91",
+          "inputs": [
+            {
+              "dtype": "bfloat16",
+              "shape": [
+                2,
+                8,
+                4
+              ],
+              "stride": [
+                32,
+                4,
+                1
+              ]
+            }
+          ],
+          "output": {
+            "dtype": "bfloat16",
+            "shape": [
+              2,
+              4,
+              8
+            ]
+          },
+          "case": "transpose_bmm",
+          "inventory": "/root/fxbx_tclmachine_test/value-materialization-final-evidence/transpose_bmm/model.fxb.plan/operator-inventory.json",
+          "inventory_sha256": "b6d084aa8fbe98cbb43d4e9dda025975f3d27f14950ab647d21cc663a503f4ca",
           "scope": "captured_subgraph_numerical_and_NPU_evidence; tested_inputs_only",
           "sdk": "2026.4.0",
           "server": "5"
@@ -7670,49 +8080,13 @@
   ],
   "priority": [
     {
-      "operator": "aten.transpose.int",
-      "core": false,
-      "blocked_models": 5,
-      "blocking_occurrences": 317,
-      "observed_models": 6,
-      "occurrences": 471,
-      "status": "partial_feature_verified",
-      "first_blocker": {
-        "node": "transpose",
-        "inputs": [
-          {
-            "dtype": "bfloat16",
-            "shape": [
-              1,
-              192,
-              196
-            ],
-            "stride": [
-              37632,
-              196,
-              1
-            ]
-          }
-        ],
-        "output": {
-          "dtype": "bfloat16",
-          "shape": [
-            1,
-            196,
-            192
-          ]
-        },
-        "admission_reason": "no public EDF region rule"
-      }
-    },
-    {
       "operator": "aten.expand.default",
       "core": true,
       "blocked_models": 5,
       "blocking_occurrences": 13,
       "observed_models": 5,
       "occurrences": 34,
-      "status": "partial_metadata_admission",
+      "status": "partial_feature_verified",
       "first_blocker": {
         "node": "expand_1",
         "inputs": [
@@ -7751,7 +8125,7 @@
       "blocking_occurrences": 186,
       "observed_models": 4,
       "occurrences": 186,
-      "status": "rule_or_contract_gap",
+      "status": "partial_feature_verified",
       "first_blocker": {
         "node": "matmul",
         "inputs": [
@@ -7781,8 +8155,8 @@
             "stride": [
               16384,
               1024,
-              1,
-              64
+              16,
+              1
             ]
           }
         ],
@@ -8013,6 +8387,42 @@
       }
     },
     {
+      "operator": "aten.transpose.int",
+      "core": false,
+      "blocked_models": 3,
+      "blocking_occurrences": 183,
+      "observed_models": 6,
+      "occurrences": 471,
+      "status": "partial_feature_verified",
+      "first_blocker": {
+        "node": "transpose",
+        "inputs": [
+          {
+            "dtype": "bfloat16",
+            "shape": [
+              1,
+              192,
+              196
+            ],
+            "stride": [
+              37632,
+              196,
+              1
+            ]
+          }
+        ],
+        "output": {
+          "dtype": "bfloat16",
+          "shape": [
+            1,
+            196,
+            192
+          ]
+        },
+        "admission_reason": "no public EDF region rule"
+      }
+    },
+    {
       "operator": "<built-in function getitem>",
       "core": false,
       "blocked_models": 3,
@@ -8038,7 +8448,7 @@
       "operator": "aten._to_copy.default",
       "core": true,
       "blocked_models": 3,
-      "blocking_occurrences": 103,
+      "blocking_occurrences": 67,
       "observed_models": 6,
       "occurrences": 793,
       "status": "partial_feature_verified",
@@ -8149,7 +8559,7 @@
       "blocked_models": 3,
       "blocking_occurrences": 22,
       "observed_models": 6,
-      "occurrences": 2480,
+      "occurrences": 2630,
       "status": "partial_feature_verified",
       "first_blocker": {
         "node": "clone",
@@ -8279,7 +8689,7 @@
       "operator": "aten.slice.Tensor",
       "core": true,
       "blocked_models": 2,
-      "blocking_occurrences": 1261,
+      "blocking_occurrences": 1225,
       "observed_models": 3,
       "occurrences": 4666,
       "status": "partial_metadata_admission",
@@ -9262,42 +9672,6 @@
         ],
         "output": null,
         "admission_reason": "no public EDF region rule"
-      }
-    },
-    {
-      "operator": "aten.silu.default",
-      "core": false,
-      "blocked_models": 1,
-      "blocking_occurrences": 18,
-      "observed_models": 2,
-      "occurrences": 76,
-      "status": "partial_feature_verified",
-      "first_blocker": {
-        "node": "silu",
-        "inputs": [
-          {
-            "dtype": "bfloat16",
-            "shape": [
-              1,
-              6144,
-              16
-            ],
-            "stride": [
-              116736,
-              19,
-              1
-            ]
-          }
-        ],
-        "output": {
-          "dtype": "bfloat16",
-          "shape": [
-            1,
-            6144,
-            16
-          ]
-        },
-        "admission_reason": "slice_19: explicit packing required for noncontiguous tensors"
       }
     },
     {

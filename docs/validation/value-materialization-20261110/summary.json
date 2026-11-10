@@ -1,0 +1,242 @@
+{
+  "schema": 1,
+  "sdk": "2026.4.0",
+  "server": "5",
+  "source_sha256": {
+    "tplmachine/graph_capture.py": "947278500fbe96fa538e46b0af6d75c653740ab3219a31c5d629c5634e1891a1",
+    "tplmachine/graph_layout.py": "e4410bfdfdd605d46b86a79c6dd02eaff0b7ef379cf095174c77a8eac94205ff"
+  },
+  "cases": [
+    {
+      "case": "t_mm",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.002,
+        "rtol": 0.01
+      },
+      "shapes": [
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          6
+        ]
+      ],
+      "dtype": "bfloat16",
+      "compile_and_package_s": 5.24133417988196,
+      "coverage": {
+        "expected_compute_graphs": 2,
+        "npu_confirmed_graphs": 2,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "repeats": 5,
+      "max_abs_error": 0.0,
+      "profiled_call_s": [
+        0.001062924973666668,
+        0.0008594263345003128,
+        0.0008151140064001083,
+        0.0008286247029900551,
+        0.0008050529286265373
+      ],
+      "wall_s": 5.319599038921297
+    },
+    {
+      "case": "transpose_mm",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.002,
+        "rtol": 0.01
+      },
+      "shapes": [
+        [
+          8,
+          4
+        ],
+        [
+          8,
+          6
+        ]
+      ],
+      "dtype": "bfloat16",
+      "compile_and_package_s": 5.250074116978794,
+      "coverage": {
+        "expected_compute_graphs": 2,
+        "npu_confirmed_graphs": 2,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "repeats": 5,
+      "max_abs_error": 0.0,
+      "profiled_call_s": [
+        0.001169748604297638,
+        0.0008990969508886337,
+        0.0008702869527041912,
+        0.0008103339932858944,
+        0.0007962132804095745
+      ],
+      "wall_s": 5.263612559065223
+    },
+    {
+      "case": "transpose_bmm",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.002,
+        "rtol": 0.01
+      },
+      "shapes": [
+        [
+          2,
+          8,
+          4
+        ],
+        [
+          2,
+          8,
+          6
+        ]
+      ],
+      "dtype": "bfloat16",
+      "compile_and_package_s": 12.321158095262945,
+      "coverage": {
+        "expected_compute_graphs": 2,
+        "npu_confirmed_graphs": 2,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "repeats": 5,
+      "max_abs_error": 0.0,
+      "profiled_call_s": [
+        0.001077764667570591,
+        0.0008508749306201935,
+        0.0007901922799646854,
+        0.0007684919983148575,
+        0.0007690605707466602
+      ],
+      "wall_s": 12.333035551942885
+    },
+    {
+      "case": "expand_bmm",
+      "status": "passed",
+      "tolerance": {
+        "atol": 0.002,
+        "rtol": 0.01
+      },
+      "shapes": [
+        [
+          1,
+          4,
+          8
+        ],
+        [
+          2,
+          8,
+          6
+        ]
+      ],
+      "dtype": "bfloat16",
+      "compile_and_package_s": 8.088277127128094,
+      "coverage": {
+        "expected_compute_graphs": 2,
+        "npu_confirmed_graphs": 2,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "cpu_routes": 0,
+      "repeats": 5,
+      "max_abs_error": 0.0,
+      "profiled_call_s": [
+        0.0009133769199252129,
+        0.000771782360970974,
+        0.0007676309905946255,
+        0.0007609506137669086,
+        0.0007822415791451931
+      ],
+      "wall_s": 8.099396239966154
+    }
+  ],
+  "model_comparison": [
+    {
+      "case": "minilm",
+      "model_id": "sentence-transformers/all-MiniLM-L6-v2",
+      "before": 54,
+      "after": 30,
+      "status": "blocked",
+      "boundary_error": null
+    },
+    {
+      "case": "lfm2",
+      "model_id": "LiquidAI/LFM2-350M",
+      "before": 273,
+      "after": 267,
+      "status": "blocked",
+      "boundary_error": null
+    },
+    {
+      "case": "whisper",
+      "model_id": "openai/whisper-tiny",
+      "before": 82,
+      "after": 74,
+      "status": "blocked",
+      "boundary_error": null
+    },
+    {
+      "case": "deit",
+      "model_id": "facebook/deit-tiny-patch16-224",
+      "before": 65,
+      "after": 65,
+      "status": "blocked",
+      "boundary_error": null
+    },
+    {
+      "case": "resnet",
+      "model_id": "microsoft/resnet-18",
+      "before": 62,
+      "after": 62,
+      "status": "blocked",
+      "boundary_error": null
+    },
+    {
+      "case": "segformer",
+      "model_id": "nvidia/segformer-b0-finetuned-ade-512-512",
+      "before": null,
+      "after": null,
+      "status": "blocked",
+      "boundary_error": "conv2d_19: explicit packing required for noncontiguous tensors"
+    },
+    {
+      "case": "qwen35",
+      "model_id": "Qwen/Qwen3.5-0.8B",
+      "before": 8093,
+      "after": 7907,
+      "status": "blocked",
+      "boundary_error": null
+    },
+    {
+      "case": "control",
+      "model_id": "",
+      "before": 0,
+      "after": 0,
+      "status": "admitted_not_compiled",
+      "boundary_error": null
+    }
+  ],
+  "scope": "feature NPU proof plus model metadata admission; no full-model NPU claim"
+}

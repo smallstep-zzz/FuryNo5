@@ -8,7 +8,6 @@ Counts are metadata/feature evidence, not universal operator support. Unknown is
 
 | Operator | Blocked models | Direct nodes | All models | Occurrences |
 |---|---:|---:|---:|---:|
-| `aten.transpose.int` | 5 | 317 | 6 | 471 |
 | `aten.expand.default` | 5 | 13 | 5 | 34 |
 | `aten.matmul.default` | 4 | 186 | 4 | 186 |
 | `aten.softmax.int` | 4 | 30 | 4 | 30 |
@@ -17,14 +16,15 @@ Counts are metadata/feature evidence, not universal operator support. Unknown is
 | `aten.index.Tensor` | 4 | 6 | 4 | 6 |
 | `aten.new_ones.default` | 4 | 4 | 4 | 4 |
 | `aten.where.ScalarOther` | 4 | 4 | 4 | 4 |
+| `aten.transpose.int` | 3 | 183 | 6 | 471 |
 | `<built-in function getitem>` | 3 | 116 | 4 | 117 |
-| `aten._to_copy.default` | 3 | 103 | 6 | 793 |
+| `aten._to_copy.default` | 3 | 67 | 6 | 793 |
 | `aten.cat.default` | 3 | 40 | 4 | 41 |
 | `aten.add.Tensor` | 3 | 33 | 7 | 1800 |
-| `aten.clone.default` | 3 | 22 | 6 | 2480 |
+| `aten.clone.default` | 3 | 22 | 6 | 2630 |
 | `aten.alias.default` | 3 | 3 | 3 | 3 |
 | `aten.le.Tensor` | 3 | 3 | 3 | 3 |
-| `aten.slice.Tensor` | 2 | 1261 | 3 | 4666 |
+| `aten.slice.Tensor` | 2 | 1225 | 3 | 4666 |
 | `aten.mul.Tensor` | 2 | 72 | 6 | 2256 |
 | `aten._unsafe_view.default` | 2 | 30 | 2 | 30 |
 | `aten.conv1d.default` | 2 | 28 | 3 | 30 |
@@ -47,7 +47,6 @@ Counts are metadata/feature evidence, not universal operator support. Unknown is
 | `aten.type_as.default` | 1 | 61 | 1 | 61 |
 | `aten.view.default` | 1 | 60 | 7 | 487 |
 | `aten._native_batch_norm_legit_no_training.default` | 1 | 20 | 2 | 21 |
-| `aten.silu.default` | 1 | 18 | 2 | 76 |
 | `aten.eye.default` | 1 | 18 | 1 | 18 |
 | `aten.masked_fill.Scalar` | 1 | 18 | 1 | 18 |
 | `aten.ones.default` | 1 | 18 | 1 | 18 |
@@ -84,7 +83,7 @@ Counts are metadata/feature evidence, not universal operator support. Unknown is
 | `aten._native_batch_norm_legit_no_training.default` | conditional_inference | rule_or_contract_gap | 2 | 20 | 0 |
 | `aten._pdist_forward.default` | inference | unknown | 0 | 0 | 0 |
 | `aten._softmax.default` | inference | unknown | 0 | 0 | 0 |
-| `aten._to_copy.default` | inference | partial_feature_verified | 6 | 103 | 1 |
+| `aten._to_copy.default` | inference | partial_feature_verified | 6 | 67 | 1 |
 | `aten.abs.default` | inference | unknown | 0 | 0 | 0 |
 | `aten.acos.default` | inference | unknown | 0 | 0 | 0 |
 | `aten.acosh.default` | inference | unknown | 0 | 0 | 0 |
@@ -119,12 +118,12 @@ Counts are metadata/feature evidence, not universal operator support. Unknown is
 | `aten.bitwise_or.Tensor` | inference | unknown | 0 | 0 | 0 |
 | `aten.bitwise_xor.Scalar` | inference | unknown | 0 | 0 | 0 |
 | `aten.bitwise_xor.Tensor` | inference | unknown | 0 | 0 | 0 |
-| `aten.bmm.default` | inference | unknown | 0 | 0 | 0 |
+| `aten.bmm.default` | inference | feature_verified_with_limits | 0 | 0 | 2 |
 | `aten.cat.default` | inference | rule_or_contract_gap | 4 | 40 | 0 |
 | `aten.ceil.default` | inference | unknown | 0 | 0 | 0 |
 | `aten.clamp.Tensor` | inference | unknown | 0 | 0 | 0 |
 | `aten.clamp.default` | inference | unknown | 0 | 0 | 0 |
-| `aten.clone.default` | inference | partial_feature_verified | 6 | 22 | 1 |
+| `aten.clone.default` | inference | partial_feature_verified | 6 | 22 | 5 |
 | `aten.col2im.default` | inference | unknown | 0 | 0 | 0 |
 | `aten.constant_pad_nd.default` | inference | unknown | 0 | 0 | 0 |
 | `aten.convolution.default` | inference | unknown | 0 | 0 | 0 |
@@ -147,7 +146,7 @@ Counts are metadata/feature evidence, not universal operator support. Unknown is
 | `aten.eq.Tensor` | inference | rule_or_contract_gap | 1 | 1 | 0 |
 | `aten.erf.default` | inference | unknown | 0 | 0 | 0 |
 | `aten.exp.default` | inference | rule_or_contract_gap | 1 | 72 | 0 |
-| `aten.expand.default` | inference | partial_metadata_admission | 5 | 13 | 0 |
+| `aten.expand.default` | inference | partial_feature_verified | 5 | 13 | 1 |
 | `aten.expm1.default` | inference | unknown | 0 | 0 | 0 |
 | `aten.fill.Scalar` | inference | unknown | 0 | 0 | 0 |
 | `aten.flip.default` | inference | unknown | 0 | 0 | 0 |
@@ -237,7 +236,7 @@ Counts are metadata/feature evidence, not universal operator support. Unknown is
 | `aten.sign.default` | inference | unknown | 0 | 0 | 0 |
 | `aten.sin.default` | inference | rule_or_contract_gap | 2 | 2 | 0 |
 | `aten.sinh.default` | inference | unknown | 0 | 0 | 0 |
-| `aten.slice.Tensor` | inference | partial_metadata_admission | 3 | 1261 | 0 |
+| `aten.slice.Tensor` | inference | partial_metadata_admission | 3 | 1225 | 0 |
 | `aten.slice_scatter.default` | inference | rule_or_contract_gap | 1 | 1138 | 0 |
 | `aten.sort.default` | inference | unknown | 0 | 0 | 0 |
 | `aten.split_with_sizes.default` | inference | rule_or_contract_gap | 1 | 18 | 0 |
@@ -279,17 +278,17 @@ Counts are metadata/feature evidence, not universal operator support. Unknown is
 | `aten.eye.default` | rule_or_contract_gap | 1 | 18 |
 | `aten.linear.default` | metadata_admitted_only | 7 | 0 |
 | `aten.masked_fill.Scalar` | rule_or_contract_gap | 1 | 18 |
-| `aten.matmul.default` | rule_or_contract_gap | 4 | 186 |
+| `aten.matmul.default` | partial_feature_verified | 4 | 186 |
 | `aten.max_pool2d.default` | rule_or_contract_gap | 1 | 1 |
 | `aten.new_ones.default` | rule_or_contract_gap | 4 | 4 |
 | `aten.ones.default` | rule_or_contract_gap | 1 | 18 |
 | `aten.pad.default` | rule_or_contract_gap | 1 | 90 |
 | `aten.scaled_dot_product_attention.default` | rule_or_contract_gap | 2 | 12 |
-| `aten.silu.default` | partial_feature_verified | 2 | 18 |
+| `aten.silu.default` | feature_verified_with_limits | 2 | 0 |
 | `aten.softmax.int` | rule_or_contract_gap | 4 | 30 |
 | `aten.softplus.default` | rule_or_contract_gap | 1 | 18 |
 | `aten.split.Tensor` | rule_or_contract_gap | 2 | 16 |
-| `aten.transpose.int` | partial_feature_verified | 6 | 317 |
+| `aten.transpose.int` | partial_feature_verified | 6 | 183 |
 | `aten.tril.default` | rule_or_contract_gap | 1 | 18 |
 | `aten.triu.default` | rule_or_contract_gap | 1 | 18 |
 | `aten.type_as.default` | rule_or_contract_gap | 1 | 61 |

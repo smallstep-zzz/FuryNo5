@@ -38,7 +38,7 @@ def normalize_exported(exported):
     attrs=[n for n in exported.graph.nodes if n.op=='get_attr']
     mutable=any(n.op=='call_function' and getattr(getattr(n.target,'_schema',None),'is_mutable',False)
                 for n in exported.graph.nodes)
-    if not attrs and not mutable:return _eval_dropout(exported)
+    if not attrs and not mutable:return materialize_value_inputs(_eval_dropout(exported))
     if attrs:
         grad_wrapper=getattr(torch.ops.higher_order,'wrap_with_set_grad_enabled',None)
         if grad_wrapper is None:return exported
@@ -56,7 +56,7 @@ def normalize_exported(exported):
     from .export import normalize_metadata_assertions
     normalize_metadata_assertions(normalized)
     normalize_integer_identities(normalized)
-    return _eval_dropout(normalize_layer_norm(normalized))
+    return materialize_value_inputs(_eval_dropout(normalize_layer_norm(normalized)))
 
 
 def capture_for_export(model,inputs):
@@ -107,3 +107,66 @@ def normalize_layer_norm(exported):
     from .export import normalize_metadata_assertions
     normalize_metadata_assertions(result)
     return result
+
+
+def materialize_value_inputs(exported):
+    """Explicit NPU layout boundaries, only before value-oriented dense consumers.
+
+    Reuse the existing closed layout TCL path. Never change escaping views,
+    unknown/stride-sensitive consumers, external ABI strides or mutation rules.
+    This is a metadata graph rewrite, not a host tensor copy.
+    """
+    import torch
+    from .pointwise_rules import TARGETS
+    from .reduction_rules import TARGETS as REDUCTIONS
+    from .aten import RULES
+    from .graph_layout import _operation,collect_layout
+    value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|{'aten.conv1d.default','aten.convolution.default'}
+    changed=False
+    for node in list(exported.graph.nodes):
+        value=node.meta.get('val')
+        if (node.op!='call_function' or not isinstance(value,torch.Tensor)
+                or value.layout!=torch.strided or value.device.type!='cpu'
+                or value.dtype not in (torch.bfloat16,torch.float32)
+                or value.requires_grad or value.is_contiguous()
+                or not node.users or any(type(n) is not int or n<1 for n in value.shape)):
+            continue
+        users=list(node.users)
+        try:
+            if _operation(node,torch) is None:continue
+        except (ValueError,KeyError):continue
+        def eligible(user):
+            result=user.meta.get('val')
+            return (user.op=='call_function' and str(user.target) in value_ops
+                    and not getattr(getattr(user.target,'_schema',None),'is_mutable',True)
+                    and isinstance(result,torch.Tensor) and result.is_contiguous())
+        if not all(eligible(user) for user in users):continue
+        # FakeTensor metadata only; no real activation allocation/evaluation.
+        from torch._subclasses.fake_tensor import FakeTensor
+        if not isinstance(value,FakeTensor):continue
+        with exported.graph.inserting_after(node):
+            packed=exported.graph.call_function(torch.ops.aten.clone.default,(node,),
+                                                {'memory_format':torch.contiguous_format})
+        packed.meta=dict(node.meta);packed.meta['val']=value.contiguous()
+        packed.meta['tclmachine_layout_boundary']={'source':node.name,'logical_stride':list(value.stride())}
+        for user in users:user.replace_input_with(node,packed)
+        # Accept only a region the existing layout emitter can actually admit;
+        # do not add a new failing clone after an unsupported/strided producer.
+        first=node
+        while first.args and isinstance(first.args[0],torch.fx.Node):
+            previous=first.args[0]
+            if len(previous.users)!=1:break
+            try:operation=_operation(previous,torch)
+            except (ValueError,KeyError):break
+            if operation is None:break
+            first=previous
+        try:region=collect_layout(first)
+        except ValueError:region=None
+        if region is None or region['last'] is not packed:
+            for user in users:user.replace_input_with(packed,node)
+            exported.graph.erase_node(packed)
+            continue
+        changed=True
+    if changed:
+        exported.graph.lint();exported.graph_module.recompile();exported.validate()
+    return exported
