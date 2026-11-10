@@ -54,3 +54,5 @@ with GraphFXB(output, weights=SafeTensorWeights(str(output) + '.verified/weights
 ## 실제 검증 기록
 
 [소형 NPU 검증 결과](validation/verified-build-20261110.json): 5번 서버 SDK 2026.4.0에서 MLP와 functional-state 모델을 직접 API와 fxbX 위임 API로 각각 실행했다. 총 4회 독립 프로세스에서 20회 호출 모두 CPU 수치 비교/step NPU trace/CPU route 0을 통과했고 producer import 및 compile 호출은 없었다. 틀린 CPU 기준값을 넣은 별도 시험은 수치 비교에서 실패하며 최종 FXB를 생성하지 않았다. 이는 전체 JEV나 임의 모델 지원을 증명하지 않는다. 25번 NPU 서비스는 건드리지 않았다.
+
+25번 서버의 Python 3.10 별도 설치 패키지에서도 단위 테스트 17개가 통과했고, [fxbX 위임 경로의 MLP/상태 모델](validation/verified-build-server25-20261110.json)이 2회 독립 프로세스·10회 호출에서 동일 검증을 통과했다. 기존 서비스를 중지하지 않았으며 비어 있는 NPU를 확인한 뒤 실행했다.

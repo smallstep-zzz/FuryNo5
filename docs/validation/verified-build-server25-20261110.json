@@ -1,0 +1,16 @@
+[
+  {
+    "case": "mlp",
+    "status": "verified",
+    "replay_calls": 5,
+    "producer_imports": [],
+    "compile_attempts": []
+  },
+  {
+    "case": "cell",
+    "status": "verified",
+    "replay_calls": 5,
+    "producer_imports": [],
+    "compile_attempts": []
+  }
+]
