@@ -11,6 +11,8 @@ TARGETS = {"aten.add.Tensor": "add", "aten.sub.Tensor": "sub",
            "aten.gelu.default":"gelu", "aten.pow.Tensor_Scalar":"square",
            "aten.add.Scalar":"add", "aten.sub.Scalar":"sub", "aten.mul.Scalar":"mul", "aten._to_copy.default": "cast", "aten.to.dtype": "cast", "aten.type_as.default":"cast"}
 DTYPES = {"bfloat16": "bf16", "float32": "f32"}
+# Public to_f31 consumes i32; i64 needs a separate verified conversion.
+INTEGER_DTYPES = {"int32": "i32"}
 # SDK2026.4 exp flushes subnormal outputs in the strict NPU probe. Keep its
 # candidate callable for research, but never select it in normal graph lowering.
 RESEARCH_TARGETS = {"aten.exp.default":"exp"}
@@ -42,8 +44,13 @@ def build_pointwise(operation, specs, attrs=None):
     shapes = [tuple(s["shape"]) for s in specs]
     if any(not 1 <= len(s) <= 5 or any(type(n) is not int or n <= 0 for n in s) for s in shapes):
         raise ValueError("pointwise requires positive static rank 1..5")
-    if any(s["dtype"] not in DTYPES for s in specs):
-        raise ValueError("pointwise requires BF16/FP32; integer arithmetic needs a separate precision contract")
+    integers = [i for i, s in enumerate(specs) if s["dtype"] in INTEGER_DTYPES]
+    mixed_mul = (operation == "mul" and not has_scalar and len(integers) == 1
+                 and all(s["dtype"] in DTYPES | INTEGER_DTYPES for s in specs)
+                 and prod(shapes[integers[0]]) > 1)
+    if (any(s["dtype"] not in DTYPES | INTEGER_DTYPES for s in specs)
+            or integers and not (operation == "cast" or mixed_mul)):
+        raise ValueError("pointwise requires BF16/FP32; integers need explicit float casts or nonscalar mixed multiplication")
     for s, shape in zip(specs, shapes):
         expected = 1
         for size, stride in zip(reversed(shape), reversed(s["stride"])):
@@ -58,11 +65,13 @@ def build_pointwise(operation, specs, attrs=None):
         raise ValueError("incompatible PyTorch broadcasting dimensions")
     dtype = "float32" if any(s["dtype"] == "float32" for s in specs) else "bfloat16"
     if operation=="cast":dtype=attrs["dtype"]
-    if (sum(prod(s)*4 for s in shapes) + prod(output)*4) > 128 << 20:
+    working = sum(prod(shape) * 4 for shape in shapes) + prod(output) * 4
+    if mixed_mul:working += prod(shapes[integers[0]]) * 4
+    if working > 128 << 20:
         raise ValueError("pointwise working-set budget exceeds 128 MiB")
     sizes = {f"A{i}": n for i, n in enumerate(output)}
     target = list(sizes); parameters = []; lines = []; values = []; in_axes = set()
-    def typed(axes, dt): return "[" + ", ".join(axes) + "]/" + DTYPES[dt]
+    def typed(axes, dt): return "[" + ", ".join(axes) + "]/" + (DTYPES | INTEGER_DTYPES)[dt]
     for i, (spec, shape) in enumerate(zip(specs, shapes)):
         offset = rank-len(shape); axes = []; kept = []
         for j, n in enumerate(shape):
@@ -76,6 +85,15 @@ def build_pointwise(operation, specs, attrs=None):
         value = f"p{i}"
         if axes != kept:
             value = f"b{i}"; lines.append(f"    {value}: {typed(kept, spec['dtype'])} = reshape(p{i})")
+        if mixed_mul and i in integers:
+            # Torch rounds a nonscalar integer tensor to the common dtype
+            # before multiplication; final-output rounding alone differs.
+            promoted = f"c{i}"
+            lines.append(f"    {promoted}: {typed(kept, dtype)} = tk.Elementwise(\n"
+                         f"        %0 = read({value})\n"
+                         f"        %1 = ve.exec(%0 to_f31)\n"
+                         f"        write.to({typed(kept, dtype)})\n    )")
+            value = promoted
         values.append(value)
     parameters += [f"    {a}: Axis" for a in sizes if a not in in_axes]
     body = [f"        %{i} = read({v})" for i,v in enumerate(values)]
@@ -101,6 +119,7 @@ def build_pointwise(operation, specs, attrs=None):
                  '        %3 = ve.exec(%2 + f1.0)','        %4 = ve.exec(f1.0 / %3)']
     elif operation=='rsqrt':
         body += ['        %1 = ve.exec(sqrt %0)','        %2 = ve.exec(f1.0 / %1)']
+    elif operation=="cast" and integers:body.append("        %1 = ve.exec(%0 to_f31)")
     elif operation!="cast":body.append(f"        %{len(values)} = ve.exec({expr})")
     body.append(f"        write.to({typed(target,dtype)})")
     tactic="Interleaving" if operation in ("gelu","silu") else "Elementwise"

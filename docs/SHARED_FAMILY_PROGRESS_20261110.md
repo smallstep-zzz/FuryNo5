@@ -74,6 +74,26 @@ whole-Whisper compile. The retained596-step NPU replay is not numerical acceptan
 
 ## Common mechanisms, not one kernel per failing node
 
+The follow-up [int32 evidence](validation/shared-families-20261110/mixed-int32.json)
+adds four NPU-qualified signatures: explicit int32→BF16, int32→FP32 and mixed
+int32 multiplication with BF16/FP32. All16 calls match CPU bitwise;32 official
+Task events, unknown0 and SDK CPU routes0. The actual BF16 mask shape is
+`[1,16,1024] × [1,16,1]`. The combined related CPU suite passes58 tests.
+
+Integer inputs use public VE `to_f31`, with an explicit common-dtype write before
+mixed multiplication. This preserves integer→BF16 rounding before arithmetic:
+`1.5 × 257` is384 in the qualified nonscalar tensor path, whereas converting
+only the final FP32 product gives386. Integer numel1 uses a different Torch CPU
+fast path and is rejected;5,244 tail/broadcast CPU cases checked the nonscalar
+condition. Integer-only arithmetic, mixed add/sub, bool, and float→integer remain
+outside this rule. Int64 numeric casts/mixed arithmetic remain rejected after
+the installed compiler refused its read/`to_f31` DFG; no unsafe narrowing is used.
+
+The observed `new_ones/new_zeros/new_full` preparation was checked separately:
+the existing metadata-only constant fold already works across unknown runtime
+cast/add inputs and changing buffer values. No duplicate constructor code was
+added. Static preparation is not counted as NPU model computation.
+
 | Priority evidence | Shared implementation | Qualified scope |
 |---|---|---|
 | cat fails in3 corpus models/40 nodes | Matching-dtype static concat; pack prefix/axis/suffix, concatenate and restore external ABI | 6 NPU signatures, BF16/FP32, ranks1–5 represented; all bitwise equal including NaN/Inf/signed zero |

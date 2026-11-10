@@ -1,0 +1,246 @@
+{
+  "status": "passed",
+  "scope": "int32 numeric casts and nonscalar int32/float multiplication; no int64 numeric admission",
+  "producer_source_path": "/root/fxbx_tclmachine_test/mixed-mask-proof-20261110.Z8ZVF1/tplmachine/pointwise_rules.py",
+  "producer_source_sha256": "a78da962b73118cdc311379cfdb31a4cc318f4fd6ea2a1d12268014ee0f82a24",
+  "cpu_tests_passed": 17,
+  "cpu_tail_broadcast_oracle_cases": 5244,
+  "cases": [
+    {
+      "case": "cast_int32_bfloat16",
+      "compile_and_package_s": 3.847893115133047,
+      "plan": "/root/fxbx_tclmachine_test/mixed-mask-proof-20261110.Z8ZVF1/postfix-evidence/cast_int32_bfloat16/model.fxb.plan/execution-plan.json",
+      "input_shapes": [
+        [
+          3,
+          1,
+          16
+        ]
+      ],
+      "input_dtypes": [
+        "int32"
+      ],
+      "output_dtype": "bfloat16",
+      "status": "passed",
+      "phase": "precompiled_reload",
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "changed_input_calls": 3,
+      "npu_task_events": 8,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "profiled_call_s": [
+        0.0009255930781364441,
+        0.0005891281180083752,
+        0.000577039085328579,
+        0.0005812179297208786
+      ],
+      "diagnostic_host_work": "input creation, CPU oracle before trace, final output comparison",
+      "trace_path": "/root/fxbx_tclmachine_test/mixed-mask-proof-20261110.Z8ZVF1/postfix-evidence/cast_int32_bfloat16/trace.json",
+      "trace_sha256": "f923a1200dcafd36ed9dfa1e11612396dd3711da4231f63ea2b8a185a347101c",
+      "compiled_kernels": [
+        {
+          "kernel": "3ee80a4dad60bb0705771dc7",
+          "edf_sha256": "85712d54f887aeb989e3eccbf716549d5ef3666749567812aa03bfef69845b63",
+          "source_sha256": "00baf3bffeb98e01da3d94d263d2cdf10e7a26788ef0775c3b8d3f10ef381a23",
+          "contract_path": "/root/fxbx_tclmachine_test/mixed-mask-proof-20261110.Z8ZVF1/postfix-evidence/cast_int32_bfloat16/artifacts/edf/0be592fd5a22206cffee4221ea1829b97cb7b8ff103552f59af552d509564611/contract.json"
+        }
+      ]
+    },
+    {
+      "case": "cast_int32_float32",
+      "compile_and_package_s": 3.638678536284715,
+      "plan": "/root/fxbx_tclmachine_test/mixed-mask-proof-20261110.Z8ZVF1/postfix-evidence/cast_int32_float32/model.fxb.plan/execution-plan.json",
+      "input_shapes": [
+        [
+          3,
+          1,
+          16
+        ]
+      ],
+      "input_dtypes": [
+        "int32"
+      ],
+      "output_dtype": "float32",
+      "status": "passed",
+      "phase": "precompiled_reload",
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "changed_input_calls": 3,
+      "npu_task_events": 8,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "profiled_call_s": [
+        0.0009251227602362633,
+        0.0005916981026530266,
+        0.0005704979412257671,
+        0.0005680783651769161
+      ],
+      "diagnostic_host_work": "input creation, CPU oracle before trace, final output comparison",
+      "trace_path": "/root/fxbx_tclmachine_test/mixed-mask-proof-20261110.Z8ZVF1/postfix-evidence/cast_int32_float32/trace.json",
+      "trace_sha256": "f0c0c770bc11b2644d9a69148a8fcc7c8d6e373aa1da7db8b7432606b13de6c7",
+      "compiled_kernels": [
+        {
+          "kernel": "32f17916f5c61fea6c0376e4",
+          "edf_sha256": "0a1a3977aebd2128ec4921d7d0cb61de8342c9c62fa9630b94d42c9af02f6864",
+          "source_sha256": "097e25f9c1c7c582b233e240863207a8be1a1694612e9c007871a216c2036a50",
+          "contract_path": "/root/fxbx_tclmachine_test/mixed-mask-proof-20261110.Z8ZVF1/postfix-evidence/cast_int32_float32/artifacts/edf/3c1c9b966954ed9ce330089f13cf5d9178af976e9df746fa95667a5707033665/contract.json"
+        }
+      ]
+    },
+    {
+      "case": "mask_int32_bfloat16",
+      "compile_and_package_s": 1.1170591353438795,
+      "plan": "/root/fxbx_tclmachine_test/mixed-mask-proof-20261110.Z8ZVF1/postfix-evidence/mask_int32_bfloat16/model.fxb.plan/execution-plan.json",
+      "input_shapes": [
+        [
+          1,
+          16,
+          1024
+        ],
+        [
+          1,
+          16,
+          1
+        ]
+      ],
+      "input_dtypes": [
+        "bfloat16",
+        "int32"
+      ],
+      "output_dtype": "bfloat16",
+      "status": "passed",
+      "phase": "precompiled_reload",
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "changed_input_calls": 3,
+      "npu_task_events": 8,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "profiled_call_s": [
+        0.0010754959657788277,
+        0.0007781009189784527,
+        0.0007797414436936378,
+        0.000802231952548027
+      ],
+      "diagnostic_host_work": "input creation, CPU oracle before trace, final output comparison",
+      "trace_path": "/root/fxbx_tclmachine_test/mixed-mask-proof-20261110.Z8ZVF1/postfix-evidence/mask_int32_bfloat16/trace.json",
+      "trace_sha256": "baca5da2af23c24bf564c2ac688c6037c6702d2cd142f2c0d81d819913d5c85c",
+      "compiled_kernels": [
+        {
+          "kernel": "c133509586ea691c0e40b83e",
+          "edf_sha256": "83c929e37f8ee00cf593535655eb3edab91d92f716a44d3e27f0ac30c60903ac",
+          "source_sha256": "5a45d89499f31e8102942f7713aa2903ee7b18a94776b481bbd56154ec6b6894",
+          "contract_path": "/root/fxbx_tclmachine_test/mixed-mask-proof-20261110.Z8ZVF1/postfix-evidence/mask_int32_bfloat16/artifacts/edf/72a43c9c69274ff240a54f45517aae06aadfe085e2c2b4f572c3f7912889c8d4/contract.json"
+        }
+      ]
+    },
+    {
+      "case": "mask_int32_float32",
+      "compile_and_package_s": 1.092209495138377,
+      "plan": "/root/fxbx_tclmachine_test/mixed-mask-proof-20261110.Z8ZVF1/postfix-evidence/mask_int32_float32/model.fxb.plan/execution-plan.json",
+      "input_shapes": [
+        [
+          1,
+          16,
+          1024
+        ],
+        [
+          1,
+          16,
+          1
+        ]
+      ],
+      "input_dtypes": [
+        "float32",
+        "int32"
+      ],
+      "output_dtype": "float32",
+      "status": "passed",
+      "phase": "precompiled_reload",
+      "bit_mismatches": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "changed_input_calls": 3,
+      "npu_task_events": 8,
+      "cpu_routes": 0,
+      "cpu_fallback_enabled": false,
+      "coverage": {
+        "expected_compute_graphs": 1,
+        "npu_confirmed_graphs": 1,
+        "unknown_graphs": 0,
+        "static_preparation_steps": [],
+        "npu_compute_status": "confirmed",
+        "numerical_acceptance": "separate_gate",
+        "cpu_fallback": "not_established_by_compute_coverage"
+      },
+      "profiled_call_s": [
+        0.0011110561899840832,
+        0.0007928209379315376,
+        0.000781720969825983,
+        0.0007689711637794971
+      ],
+      "diagnostic_host_work": "input creation, CPU oracle before trace, final output comparison",
+      "trace_path": "/root/fxbx_tclmachine_test/mixed-mask-proof-20261110.Z8ZVF1/postfix-evidence/mask_int32_float32/trace.json",
+      "trace_sha256": "e9a323c9ed5bf352fcfbb0cf37b91c13fd1f2e1bec0e919b84b60f68e65c55bb",
+      "compiled_kernels": [
+        {
+          "kernel": "18720a88b2185197c646243e",
+          "edf_sha256": "1eeb5a617b87758b3e6b31e78be256c0ec09c61d2e28b14560d91f6dc3244342",
+          "source_sha256": "20499368abd8c4d8468c4113a3bdfabe9a6f155ca5024f0c7fd9850122d2950a",
+          "contract_path": "/root/fxbx_tclmachine_test/mixed-mask-proof-20261110.Z8ZVF1/postfix-evidence/mask_int32_float32/artifacts/edf/869b5b22df02e3d942193bceeaa4dd9bbe3222dbd82f1e6297815694108dcd86/contract.json"
+        }
+      ]
+    }
+  ],
+  "int64_public_compile_rejections": [
+    "/root/fxbx_tclmachine_test/mixed-mask-proof-20261110.Z8ZVF1/postfix-evidence/cast_int64_float32/artifacts/kernel-index/83f53bd17c61d1684bdbce3601c2eb60587c39405631080b7366ac088c354ec3.rejected.json"
+  ],
+  "int64_npu_execution": "not_run; public TCL to_f31 compiler rejection",
+  "combined_cpu_regression": {
+    "passed": 58,
+    "command": "python -m unittest tests.test_conv1d_geometry_extended tests.test_graph_layout tests.test_value_materialization tests.test_tcl_layout tests.test_pointwise_rules tests.test_static_values -q"
+  }
+}
