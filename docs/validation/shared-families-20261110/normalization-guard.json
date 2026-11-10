@@ -1,0 +1,8 @@
+{
+  "status": "passed",
+  "guard_seconds": 2.641383028589189,
+  "blocked_stage": "normalization_validation",
+  "compiler_calls": 0,
+  "fxb_published": false,
+  "error": "Tensor-likes are not close!\n\nMismatched elements: 39 / 51865 (0.1%)\nGreatest absolute difference: 0.04296875 at index (0, 0, 6397) (up to 0.03 allowed)\nGreatest relative difference: 136.0 at index (0, 0, 46225) (up to 0.02 allowed)"
+}

@@ -1,0 +1,1238 @@
+{
+  "schema": "tclmachine.shared-family-validation.v1",
+  "server": "server25",
+  "sdk": {
+    "torch": "2.10.0+cpu",
+    "furiosa-torch": "2026.4.0",
+    "furiosa-tcc": "2026.4.0"
+  },
+  "fusion": 8,
+  "mesh": "single",
+  "evidence": {
+    "unary-evidence": {
+      "source": "/root/TCLMachine_test/common-families-20261110/unary-evidence/summary.json",
+      "sha256": "ffdf18f4a28f49358ec2530f8bb58663da16cdde1a6a23ded1a6fa47ed9d557e",
+      "results": [
+        {
+          "case": "exp_bfloat16_bfloat16",
+          "operation": "exp",
+          "shape": [
+            2,
+            3,
+            7
+          ],
+          "input_dtype": "torch.bfloat16",
+          "output_dtype": "torch.bfloat16",
+          "status": "failed",
+          "tolerance": {
+            "atol": 0.0,
+            "rtol": 0.01
+          },
+          "compile_and_package_s": 12.552712053991854,
+          "error": "Tensor-likes are not close!\n\nMismatched elements: 1 / 42 (2.4%)\nGreatest absolute difference: 8.265194654219209e-40 at index (0, 1, 6) (up to 0.0 allowed)\nGreatest relative difference: 1.0 at index (0, 1, 6) (up to 0.01 allowed)",
+          "wall_s": 12.617887767031789
+        },
+        {
+          "case": "exp_float32_float32",
+          "operation": "exp",
+          "shape": [
+            2,
+            3,
+            7
+          ],
+          "input_dtype": "torch.float32",
+          "output_dtype": "torch.float32",
+          "status": "failed",
+          "tolerance": {
+            "atol": 0.0,
+            "rtol": 3e-05
+          },
+          "compile_and_package_s": 10.782774375751615,
+          "error": "Tensor-likes are not close!\n\nMismatched elements: 2 / 42 (4.8%)\nGreatest absolute difference: 8.194008692231508e-40 at index (0, 1, 6) (up to 0.0 allowed)\nGreatest relative difference: 1.0 at index (0, 1, 6) (up to 3e-05 allowed)",
+          "wall_s": 10.790344018023461
+        },
+        {
+          "case": "type_as_bfloat16_bfloat16",
+          "operation": "type_as",
+          "shape": [
+            2,
+            3,
+            7
+          ],
+          "input_dtype": "torch.bfloat16",
+          "output_dtype": "torch.bfloat16",
+          "status": "passed",
+          "tolerance": {
+            "atol": 0.0,
+            "rtol": 0.0
+          },
+          "compile_and_package_s": 12.655726812314242,
+          "repeats": 5,
+          "npu_task_events": 10,
+          "sdk_cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "max_relative_error": 0.0,
+          "nonidentical_elements": 0,
+          "minimum_nonzero_reference": 9.98402083170343e-31,
+          "nan_inf_and_zero_sign_checked": true,
+          "wall_s": 12.6672567371279
+        },
+        {
+          "case": "type_as_bfloat16_float32",
+          "operation": "type_as",
+          "shape": [
+            2,
+            3,
+            7
+          ],
+          "input_dtype": "torch.bfloat16",
+          "output_dtype": "torch.float32",
+          "status": "passed",
+          "tolerance": {
+            "atol": 0.0,
+            "rtol": 0.0
+          },
+          "compile_and_package_s": 22.501063292380422,
+          "repeats": 5,
+          "npu_task_events": 8,
+          "sdk_cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "max_relative_error": 0.0,
+          "nonidentical_elements": 0,
+          "minimum_nonzero_reference": 9.98402083170343e-31,
+          "nan_inf_and_zero_sign_checked": true,
+          "wall_s": 22.510845091193914
+        },
+        {
+          "case": "type_as_float32_bfloat16",
+          "operation": "type_as",
+          "shape": [
+            2,
+            3,
+            7
+          ],
+          "input_dtype": "torch.float32",
+          "output_dtype": "torch.bfloat16",
+          "status": "passed",
+          "tolerance": {
+            "atol": 0.0,
+            "rtol": 0.0
+          },
+          "compile_and_package_s": 22.81478314427659,
+          "repeats": 5,
+          "npu_task_events": 8,
+          "sdk_cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "max_relative_error": 0.0,
+          "nonidentical_elements": 0,
+          "minimum_nonzero_reference": 9.98402083170343e-31,
+          "nan_inf_and_zero_sign_checked": true,
+          "wall_s": 22.82428480219096
+        },
+        {
+          "case": "type_as_float32_float32",
+          "operation": "type_as",
+          "shape": [
+            2,
+            3,
+            7
+          ],
+          "input_dtype": "torch.float32",
+          "output_dtype": "torch.float32",
+          "status": "passed",
+          "tolerance": {
+            "atol": 0.0,
+            "rtol": 0.0
+          },
+          "compile_and_package_s": 11.611057012341917,
+          "repeats": 5,
+          "npu_task_events": 8,
+          "sdk_cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "max_relative_error": 0.0,
+          "nonidentical_elements": 0,
+          "minimum_nonzero_reference": 1.0000000031710769e-30,
+          "nan_inf_and_zero_sign_checked": true,
+          "wall_s": 11.620492357295007
+        }
+      ]
+    },
+    "concat-qualified": {
+      "source": "/root/TCLMachine_test/common-families-20261110/concat-qualified/summary.json",
+      "sha256": "d8bbc83f851a052bbb669e8078538a104e5559158d11d04b988d67c4e2b970d1",
+      "results": [
+        {
+          "case": "rank1_axis0",
+          "shapes": [
+            [
+              3
+            ],
+            [
+              5
+            ]
+          ],
+          "dtype": "bfloat16",
+          "dim": 0,
+          "status": "passed",
+          "compile_and_package_s": 0.686039216350764,
+          "bitwise": true,
+          "repeats": 5,
+          "npu_task_events": 10,
+          "sdk_cpu_routes": 0,
+          "wall_s": 0.752256500069052
+        },
+        {
+          "case": "rank2_trailing",
+          "shapes": [
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              5
+            ]
+          ],
+          "dtype": "float32",
+          "dim": -1,
+          "status": "passed",
+          "compile_and_package_s": 0.6592897693626583,
+          "bitwise": true,
+          "repeats": 5,
+          "npu_task_events": 10,
+          "sdk_cpu_routes": 0,
+          "wall_s": 0.6684823520481586
+        },
+        {
+          "case": "rank3_singletons",
+          "shapes": [
+            [
+              1,
+              1,
+              7
+            ],
+            [
+              1,
+              3,
+              7
+            ]
+          ],
+          "dtype": "bfloat16",
+          "dim": 1,
+          "status": "passed",
+          "compile_and_package_s": 0.5285736606456339,
+          "bitwise": true,
+          "repeats": 5,
+          "npu_task_events": 10,
+          "sdk_cpu_routes": 0,
+          "wall_s": 0.5372442537918687
+        },
+        {
+          "case": "rank4_internal",
+          "shapes": [
+            [
+              1,
+              2,
+              3,
+              7
+            ],
+            [
+              1,
+              2,
+              1,
+              7
+            ]
+          ],
+          "dtype": "float32",
+          "dim": 2,
+          "status": "passed",
+          "compile_and_package_s": 0.8005157406441867,
+          "bitwise": true,
+          "repeats": 5,
+          "npu_task_events": 10,
+          "sdk_cpu_routes": 0,
+          "wall_s": 0.8111175699159503
+        },
+        {
+          "case": "rank5_internal",
+          "shapes": [
+            [
+              1,
+              2,
+              1,
+              3,
+              7
+            ],
+            [
+              1,
+              2,
+              1,
+              2,
+              7
+            ]
+          ],
+          "dtype": "bfloat16",
+          "dim": -2,
+          "status": "passed",
+          "compile_and_package_s": 0.6511457348242402,
+          "bitwise": true,
+          "repeats": 5,
+          "npu_task_events": 10,
+          "sdk_cpu_routes": 0,
+          "wall_s": 0.6604422191157937
+        },
+        {
+          "case": "single_input",
+          "shapes": [
+            [
+              2,
+              1,
+              7
+            ]
+          ],
+          "dtype": "float32",
+          "dim": 1,
+          "status": "passed",
+          "compile_and_package_s": 0.5298427459783852,
+          "bitwise": true,
+          "repeats": 5,
+          "npu_task_events": 10,
+          "sdk_cpu_routes": 0,
+          "wall_s": 0.5370832411572337
+        }
+      ]
+    },
+    "structures-qualified": {
+      "source": "/root/TCLMachine_test/common-families-20261110/structures-qualified/summary.json",
+      "sha256": "15b2de7812a3ed78db53514b74d14cc576e83a5574fc42e65bd547fed2c156cd",
+      "results": [
+        {
+          "case": "view_bfloat16",
+          "status": "passed",
+          "phase": "complete",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/structures-qualified",
+          "compile_and_package_s": 4.7532717431895435,
+          "load_s": 0.06450920505449176,
+          "repeats": 5,
+          "coverage": {
+            "expected_compute_graphs": 2,
+            "npu_confirmed_graphs": 2,
+            "unknown_graphs": 0,
+            "static_preparation_steps": [],
+            "npu_compute_status": "confirmed",
+            "numerical_acceptance": "separate_gate",
+            "cpu_fallback": "not_established_by_compute_coverage"
+          },
+          "cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "profiled_call_s": [
+            0.0010018092580139637,
+            0.0006944132037460804,
+            0.0006543220952153206,
+            0.0006461120210587978,
+            0.0006468822248280048
+          ],
+          "wall_s": 4.82592236995697
+        },
+        {
+          "case": "squeeze_bfloat16",
+          "status": "passed",
+          "phase": "complete",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/structures-qualified",
+          "compile_and_package_s": 7.4415810983628035,
+          "load_s": 0.0048270998522639275,
+          "repeats": 5,
+          "coverage": {
+            "expected_compute_graphs": 2,
+            "npu_confirmed_graphs": 2,
+            "unknown_graphs": 0,
+            "static_preparation_steps": [],
+            "npu_compute_status": "confirmed",
+            "numerical_acceptance": "separate_gate",
+            "cpu_fallback": "not_established_by_compute_coverage"
+          },
+          "cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "profiled_call_s": [
+            0.0009162677451968193,
+            0.00061821099370718,
+            0.0006125019863247871,
+            0.0006107506342232227,
+            0.0005887006409466267
+          ],
+          "wall_s": 7.453443479258567
+        },
+        {
+          "case": "split_bfloat16",
+          "status": "failed",
+          "phase": "compile",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/structures-qualified",
+          "error_type": "BrokenProcessPool",
+          "error": "A process in the process pool was terminated abruptly while the future was running or pending.",
+          "wall_s": 3.5907017649151385
+        },
+        {
+          "case": "copy_bfloat16",
+          "status": "passed",
+          "phase": "complete",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/structures-qualified",
+          "compile_and_package_s": 0.5014568641781807,
+          "load_s": 0.0060409121215343475,
+          "repeats": 5,
+          "coverage": {
+            "expected_compute_graphs": 1,
+            "npu_confirmed_graphs": 1,
+            "unknown_graphs": 0,
+            "static_preparation_steps": [],
+            "npu_compute_status": "confirmed",
+            "numerical_acceptance": "separate_gate",
+            "cpu_fallback": "not_established_by_compute_coverage"
+          },
+          "cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "profiled_call_s": [
+            0.0009686276316642761,
+            0.0007647247985005379,
+            0.003775250166654587,
+            0.0007782443426549435,
+            0.0007124831900000572
+          ],
+          "wall_s": 0.5203269850462675
+        },
+        {
+          "case": "select_bfloat16",
+          "status": "passed",
+          "phase": "complete",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/structures-qualified",
+          "compile_and_package_s": 0.8331984630785882,
+          "load_s": 0.003993124235421419,
+          "repeats": 5,
+          "coverage": {
+            "expected_compute_graphs": 1,
+            "npu_confirmed_graphs": 1,
+            "unknown_graphs": 0,
+            "static_preparation_steps": [],
+            "npu_compute_status": "confirmed",
+            "numerical_acceptance": "separate_gate",
+            "cpu_fallback": "not_established_by_compute_coverage"
+          },
+          "cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "profiled_call_s": [
+            0.0007658540271222591,
+            0.0006216308102011681,
+            0.0006118519231677055,
+            0.0006115008145570755,
+            0.0006127310916781425
+          ],
+          "wall_s": 0.8427221602760255
+        },
+        {
+          "case": "slice_bfloat16",
+          "status": "passed",
+          "phase": "complete",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/structures-qualified",
+          "compile_and_package_s": 1.1925703259184957,
+          "load_s": 0.00403302488848567,
+          "repeats": 5,
+          "coverage": {
+            "expected_compute_graphs": 1,
+            "npu_confirmed_graphs": 1,
+            "unknown_graphs": 0,
+            "static_preparation_steps": [],
+            "npu_compute_status": "confirmed",
+            "numerical_acceptance": "separate_gate",
+            "cpu_fallback": "not_established_by_compute_coverage"
+          },
+          "cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "profiled_call_s": [
+            0.0007874541915953159,
+            0.0006675920449197292,
+            0.0006601926870644093,
+            0.0006534717977046967,
+            0.0006374320946633816
+          ],
+          "wall_s": 1.2023897878825665
+        },
+        {
+          "case": "view_float32",
+          "status": "passed",
+          "phase": "complete",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/structures-qualified",
+          "compile_and_package_s": 4.661218910012394,
+          "load_s": 0.0038657919503748417,
+          "repeats": 5,
+          "coverage": {
+            "expected_compute_graphs": 2,
+            "npu_confirmed_graphs": 2,
+            "unknown_graphs": 0,
+            "static_preparation_steps": [],
+            "npu_compute_status": "confirmed",
+            "numerical_acceptance": "separate_gate",
+            "cpu_fallback": "not_established_by_compute_coverage"
+          },
+          "cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "profiled_call_s": [
+            0.0008963956497609615,
+            0.0007479842752218246,
+            0.0007484527304768562,
+            0.0007344931364059448,
+            0.000733543187379837
+          ],
+          "wall_s": 4.672136932145804
+        },
+        {
+          "case": "squeeze_float32",
+          "status": "passed",
+          "phase": "complete",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/structures-qualified",
+          "compile_and_package_s": 7.835028988774866,
+          "load_s": 0.003834131173789501,
+          "repeats": 5,
+          "coverage": {
+            "expected_compute_graphs": 2,
+            "npu_confirmed_graphs": 2,
+            "unknown_graphs": 0,
+            "static_preparation_steps": [],
+            "npu_compute_status": "confirmed",
+            "numerical_acceptance": "separate_gate",
+            "cpu_fallback": "not_established_by_compute_coverage"
+          },
+          "cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "profiled_call_s": [
+            0.0008287657983601093,
+            0.0007167831063270569,
+            0.0007092826999723911,
+            0.0006993426941335201,
+            0.0006948928348720074
+          ],
+          "wall_s": 7.8454856420867145
+        },
+        {
+          "case": "split_float32",
+          "status": "passed",
+          "phase": "complete",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/structures-qualified",
+          "compile_and_package_s": 5.330231457017362,
+          "load_s": 0.005544011946767569,
+          "repeats": 5,
+          "coverage": {
+            "expected_compute_graphs": 4,
+            "npu_confirmed_graphs": 4,
+            "unknown_graphs": 0,
+            "static_preparation_steps": [],
+            "npu_compute_status": "confirmed",
+            "numerical_acceptance": "separate_gate",
+            "cpu_fallback": "not_established_by_compute_coverage"
+          },
+          "cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "profiled_call_s": [
+            0.0012920340523123741,
+            0.0014835181646049023,
+            0.0011011408641934395,
+            0.0010799802839756012,
+            0.0010806089267134666
+          ],
+          "wall_s": 5.346821912098676
+        },
+        {
+          "case": "copy_float32",
+          "status": "passed",
+          "phase": "complete",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/structures-qualified",
+          "compile_and_package_s": 0.4340060167014599,
+          "load_s": 0.003134018275886774,
+          "repeats": 5,
+          "coverage": {
+            "expected_compute_graphs": 1,
+            "npu_confirmed_graphs": 1,
+            "unknown_graphs": 0,
+            "static_preparation_steps": [],
+            "npu_compute_status": "confirmed",
+            "numerical_acceptance": "separate_gate",
+            "cpu_fallback": "not_established_by_compute_coverage"
+          },
+          "cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "profiled_call_s": [
+            0.00083542475476861,
+            0.0006945431232452393,
+            0.0006874729879200459,
+            0.0006754416972398758,
+            0.0006774929352104664
+          ],
+          "wall_s": 0.4433328676968813
+        },
+        {
+          "case": "select_float32",
+          "status": "passed",
+          "phase": "complete",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/structures-qualified",
+          "compile_and_package_s": 0.8881892603822052,
+          "load_s": 0.003879031166434288,
+          "repeats": 5,
+          "coverage": {
+            "expected_compute_graphs": 1,
+            "npu_confirmed_graphs": 1,
+            "unknown_graphs": 0,
+            "static_preparation_steps": [],
+            "npu_compute_status": "confirmed",
+            "numerical_acceptance": "separate_gate",
+            "cpu_fallback": "not_established_by_compute_coverage"
+          },
+          "cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "profiled_call_s": [
+            0.0008208849467337132,
+            0.0006857528351247311,
+            0.0006809420883655548,
+            0.0006567416712641716,
+            0.0006537321023643017
+          ],
+          "wall_s": 0.8978959880769253
+        },
+        {
+          "case": "slice_float32",
+          "status": "passed",
+          "phase": "complete",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/structures-qualified",
+          "compile_and_package_s": 1.1594170299358666,
+          "load_s": 0.003970372956246138,
+          "repeats": 5,
+          "coverage": {
+            "expected_compute_graphs": 1,
+            "npu_confirmed_graphs": 1,
+            "unknown_graphs": 0,
+            "static_preparation_steps": [],
+            "npu_compute_status": "confirmed",
+            "numerical_acceptance": "separate_gate",
+            "cpu_fallback": "not_established_by_compute_coverage"
+          },
+          "cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "profiled_call_s": [
+            0.0008311751298606396,
+            0.0006980733014643192,
+            0.0006828326731920242,
+            0.0006839628331363201,
+            0.0006766016595065594
+          ],
+          "wall_s": 1.1693445327691734
+        }
+      ]
+    },
+    "type_as-qualified": {
+      "source": "/root/TCLMachine_test/common-families-20261110/type_as-qualified/summary.json",
+      "sha256": "bbb9436a731d4dc61becff398e81459f59dd92f48484d64cccde8eedc9badb21",
+      "results": [
+        {
+          "case": "type_as_bfloat16_bfloat16",
+          "operation": "type_as",
+          "shape": [
+            2,
+            3,
+            7
+          ],
+          "input_dtype": "torch.bfloat16",
+          "output_dtype": "torch.bfloat16",
+          "status": "passed",
+          "tolerance": {
+            "atol": 0.0,
+            "rtol": 0.0
+          },
+          "compile_and_package_s": 11.228019268251956,
+          "repeats": 5,
+          "npu_task_events": 10,
+          "sdk_cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "max_relative_error": 0.0,
+          "nonidentical_elements": 0,
+          "minimum_nonzero_reference": 9.98402083170343e-31,
+          "nan_inf_and_zero_sign_checked": true,
+          "wall_s": 11.298340661916882
+        },
+        {
+          "case": "type_as_bfloat16_float32",
+          "operation": "type_as",
+          "shape": [
+            2,
+            3,
+            7
+          ],
+          "input_dtype": "torch.bfloat16",
+          "output_dtype": "torch.float32",
+          "status": "passed",
+          "tolerance": {
+            "atol": 0.0,
+            "rtol": 0.0
+          },
+          "compile_and_package_s": 21.421921524219215,
+          "repeats": 5,
+          "npu_task_events": 10,
+          "sdk_cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "max_relative_error": 0.0,
+          "nonidentical_elements": 0,
+          "minimum_nonzero_reference": 9.98402083170343e-31,
+          "nan_inf_and_zero_sign_checked": true,
+          "wall_s": 21.43317465716973
+        },
+        {
+          "case": "type_as_float32_bfloat16",
+          "operation": "type_as",
+          "shape": [
+            2,
+            3,
+            7
+          ],
+          "input_dtype": "torch.float32",
+          "output_dtype": "torch.bfloat16",
+          "status": "passed",
+          "tolerance": {
+            "atol": 0.0,
+            "rtol": 0.0
+          },
+          "compile_and_package_s": 20.10907609993592,
+          "repeats": 5,
+          "npu_task_events": 8,
+          "sdk_cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "max_relative_error": 0.0,
+          "nonidentical_elements": 0,
+          "minimum_nonzero_reference": 9.98402083170343e-31,
+          "nan_inf_and_zero_sign_checked": true,
+          "wall_s": 20.118353025987744
+        },
+        {
+          "case": "type_as_float32_float32",
+          "operation": "type_as",
+          "shape": [
+            2,
+            3,
+            7
+          ],
+          "input_dtype": "torch.float32",
+          "output_dtype": "torch.float32",
+          "status": "passed",
+          "tolerance": {
+            "atol": 0.0,
+            "rtol": 0.0
+          },
+          "compile_and_package_s": 10.624635836109519,
+          "repeats": 5,
+          "npu_task_events": 8,
+          "sdk_cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "max_relative_error": 0.0,
+          "nonidentical_elements": 0,
+          "minimum_nonzero_reference": 1.0000000031710769e-30,
+          "nan_inf_and_zero_sign_checked": true,
+          "wall_s": 10.633911582175642
+        }
+      ]
+    },
+    "split-retry": {
+      "source": "/root/TCLMachine_test/common-families-20261110/split-retry/summary.json",
+      "sha256": "1ac675ec3cdc9926de9ad4187dcafcd6ef54d2e708f4010dba5138afb1f921c9",
+      "results": [
+        {
+          "case": "split_bfloat16",
+          "status": "failed",
+          "phase": "compile",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/split-retry",
+          "error_type": "EDFExportError",
+          "error": "[1/13]  Compiling from tcl to dfg\nDone in 0.001625768s\n[2/13]  Compiling from dfg to primitive\nDone in 0.000716142s\n[3/13]  Compiling from primitive to kernelized\nDone in 0.000671701s\n[4/13]  Compiling from kernelized to prelower\nDone in 0.000340646s\n[5/13]  Compiling from prelower to postlower\n\u001b[2m2026-11-10T11:07:10.897292Z\u001b[0m \u001b[31mERROR\u001b[0m \u001b[2mnpu_compiler::compile::dfg_to_ldfg::lower::tactic\u001b[0m\u001b[2m:\u001b[0m uncompilable subgraph detected\n\nDone in 0.007623403s\n[6/13]  Compiling from postlower to precommandgen\nDone in 0.000723833s\n[7/13]  Compiling from precommandgen to commandgraph\nCompilation failed: self.size(10) % inner_size(4) == 0\n",
+          "wall_s": 0.9114928073249757
+        }
+      ]
+    },
+    "incremental-prop-evidence": {
+      "source": "/root/TCLMachine_test/common-families-20261110/incremental-prop-evidence/summary.json",
+      "sha256": "028f342a934a80e2190cbf6c7f8acf3d34aa245af1c5354294765b705f52cb23",
+      "results": [
+        {
+          "case": "squeeze_bfloat16",
+          "status": "passed",
+          "phase": "complete",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/incremental-prop-evidence",
+          "compile_and_package_s": 7.843850058037788,
+          "load_s": 0.06230091908946633,
+          "repeats": 5,
+          "coverage": {
+            "expected_compute_graphs": 2,
+            "npu_confirmed_graphs": 2,
+            "unknown_graphs": 0,
+            "static_preparation_steps": [],
+            "npu_compute_status": "confirmed",
+            "numerical_acceptance": "separate_gate",
+            "cpu_fallback": "not_established_by_compute_coverage"
+          },
+          "cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "profiled_call_s": [
+            0.0009431550279259682,
+            0.0006673801690340042,
+            0.0006468109786510468,
+            0.0006393110379576683,
+            0.0006250813603401184
+          ],
+          "wall_s": 7.913407003041357
+        },
+        {
+          "case": "split_aligned_bfloat16",
+          "status": "passed",
+          "phase": "complete",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/incremental-prop-evidence",
+          "compile_and_package_s": 4.899119617883116,
+          "load_s": 0.005440407432615757,
+          "repeats": 5,
+          "coverage": {
+            "expected_compute_graphs": 4,
+            "npu_confirmed_graphs": 4,
+            "unknown_graphs": 0,
+            "static_preparation_steps": [],
+            "npu_compute_status": "confirmed",
+            "numerical_acceptance": "separate_gate",
+            "cpu_fallback": "not_established_by_compute_coverage"
+          },
+          "cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "profiled_call_s": [
+            0.00922247814014554,
+            0.0009734658524394035,
+            0.0009260950610041618,
+            0.000895834993571043,
+            0.0009528258815407753
+          ],
+          "wall_s": 4.922957579605281
+        },
+        {
+          "case": "split_float32",
+          "status": "passed",
+          "phase": "complete",
+          "tolerance": {
+            "atol": 0,
+            "rtol": 0
+          },
+          "evidence_root": "/root/TCLMachine_test/common-families-20261110/incremental-prop-evidence",
+          "compile_and_package_s": 5.264762648846954,
+          "load_s": 0.00579617265611887,
+          "repeats": 5,
+          "coverage": {
+            "expected_compute_graphs": 4,
+            "npu_confirmed_graphs": 4,
+            "unknown_graphs": 0,
+            "static_preparation_steps": [],
+            "npu_compute_status": "confirmed",
+            "numerical_acceptance": "separate_gate",
+            "cpu_fallback": "not_established_by_compute_coverage"
+          },
+          "cpu_routes": 0,
+          "max_abs_error": 0.0,
+          "profiled_call_s": [
+            0.001236839685589075,
+            0.0010607070289552212,
+            0.0010350262746214867,
+            0.0010226573795080185,
+            0.001042746938765049
+          ],
+          "wall_s": 5.280501440633088
+        }
+      ]
+    },
+    "official-rank5-updates": {
+      "source": "/root/TCLMachine_test/common-families-20261110/official-rank5-updates/summary.json",
+      "sha256": "bbc16fd8925eb5f734e1223572fa118037892af2839e8ce08bae4ee9aa80f2f6",
+      "results": [
+        {
+          "operation": "select_scatter",
+          "status": "failed",
+          "dtype": "float32",
+          "shape": [
+            1,
+            16,
+            1,
+            64,
+            64
+          ],
+          "error_type": "UnsupportedOpError",
+          "error": "failed to compile\nsource:\n    select_scatter       TCLMachine_test/.venv/lib/python3.10/site-packages/furiosa/torch/_backend/aten.py:62 return op_callable(*structured_args, **self.non_traceable_kwargs, **kwargs)\ncompile error:\n(cache at /root/.cache/furiosa/compiler/2785133080388ccb)\n\nCaused by:\n   0: while verifying select_scatter\n   1: Lowering Deadline Violation: Aten(select_scatter) is allowed up to dfg, found in primitive.\n\nLocation:\n    /usr/local/cargo/git/checkouts/npu-tools-dec42ebd45bb55cf/fc43f6a7/crates/global-compiler/src/lib.rs:65:30",
+          "seconds": 0.5205240100622177
+        },
+        {
+          "operation": "slice_scatter",
+          "status": "passed",
+          "dtype": "float32",
+          "shape": [
+            1,
+            16,
+            1,
+            64,
+            64
+          ],
+          "npu_tasks": 2,
+          "cpu_routes": 0,
+          "numerically_exact": true,
+          "seconds": 0.34418126521632075
+        }
+      ]
+    },
+    "official-rank5-decomposition": {
+      "source": "/root/TCLMachine_test/common-families-20261110/official-rank5-decomposition/summary.json",
+      "sha256": "813d33159b478e3f5c3ec6edf428e160c6f4aaf312481b3705e7d3e707458fc1",
+      "results": [
+        {
+          "operation": "select_scatter",
+          "index": 0,
+          "status": "failed",
+          "dtype": "float32",
+          "shape": [
+            1,
+            16,
+            1,
+            64,
+            64
+          ],
+          "error_type": "UnsupportedOpError",
+          "error": "failed to compile\nsource:\n    select_scatter       TCLMachine_test/.venv/lib/python3.10/site-packages/furiosa/torch/_backend/aten.py:62 return op_callable(*structured_args, **self.non_traceable_kwargs, **kwargs)\ncompile error:\n(cache at /root/.cache/furiosa/compiler/2785133080388ccb)\n\nCaused by:\n   0: while verifying select_scatter\n   1: Lowering Deadline Violation: Aten(select_scatter) is allowed up to dfg, found in primitive.\n\nLocation:\n    /usr/local/cargo/git/checkouts/npu-tools-dec42ebd45bb55cf/fc43f6a7/crates/global-compiler/src/lib.rs:65:30",
+          "seconds": 0.5126806274056435
+        },
+        {
+          "operation": "slice_scatter",
+          "index": 0,
+          "status": "passed",
+          "dtype": "float32",
+          "shape": [
+            1,
+            16,
+            1,
+            64,
+            64
+          ],
+          "npu_tasks": 2,
+          "cpu_routes": 0,
+          "numerically_exact": true,
+          "seconds": 0.2518724361434579
+        },
+        {
+          "operation": "select_via_slice_scatter",
+          "index": 0,
+          "status": "passed",
+          "dtype": "float32",
+          "shape": [
+            1,
+            16,
+            1,
+            64,
+            64
+          ],
+          "npu_tasks": 2,
+          "cpu_routes": 0,
+          "numerically_exact": true,
+          "seconds": 0.01266614394262433
+        },
+        {
+          "operation": "select_via_slice_scatter",
+          "index": 31,
+          "status": "failed",
+          "dtype": "float32",
+          "shape": [
+            1,
+            16,
+            1,
+            64,
+            64
+          ],
+          "error_type": "AssertionError",
+          "error": "missing NPU task or SDK CPU route",
+          "seconds": 0.015086869709193707
+        },
+        {
+          "operation": "select_via_slice_scatter",
+          "index": -1,
+          "status": "failed",
+          "dtype": "float32",
+          "shape": [
+            1,
+            16,
+            1,
+            64,
+            64
+          ],
+          "error_type": "AssertionError",
+          "error": "missing NPU task or SDK CPU route",
+          "seconds": 0.01583218201994896
+        }
+      ]
+    },
+    "official-index31-fresh": {
+      "source": "/root/TCLMachine_test/common-families-20261110/official-index31-fresh/summary.json",
+      "sha256": "d4f2ae3dfbcd31f360b85dee471918d5722566d1dda892146d79bafcf88a19cf",
+      "results": [
+        {
+          "operation": "select_via_slice_scatter",
+          "index": 31,
+          "status": "passed",
+          "dtype": "float32",
+          "shape": [
+            1,
+            16,
+            1,
+            64,
+            64
+          ],
+          "numerically_exact": true,
+          "npu_tasks": 2,
+          "cpu_routes": 0,
+          "seconds": 0.5246763750910759
+        }
+      ]
+    },
+    "official-last-index-fresh": {
+      "source": "/root/TCLMachine_test/common-families-20261110/official-last-index-fresh/summary.json",
+      "sha256": "7e213c200a5a013f7c28a47eb9593c0614778bf7edfd076def5ac204d3d4ad7b",
+      "results": [
+        {
+          "operation": "select_via_slice_scatter",
+          "index": -1,
+          "status": "passed",
+          "dtype": "float32",
+          "shape": [
+            1,
+            16,
+            1,
+            64,
+            64
+          ],
+          "numerically_exact": true,
+          "npu_tasks": 2,
+          "cpu_routes": 0,
+          "seconds": 0.5551726617850363
+        }
+      ]
+    },
+    "official-edf-bridge-add-v1": {
+      "source": "/root/fxbx_tclmachine_test/functional-update-experiment/official-edf-bridge-add-v1/summary.json",
+      "sha256": "63dfcef545a32218af3bf7f9429b110524704b86e2d90f1b6bee81a8b7b2d873",
+      "results": {
+        "npu_execution": "not_run",
+        "requested_operation": "add",
+        "shape": [
+          2,
+          8
+        ],
+        "dtype": "float32",
+        "status": "compiled",
+        "compile_s": 0.11469895718619227,
+        "return_type": "<class 'furiosa.torch._C.ir.Runnable'>",
+        "public_methods": [
+          "binary",
+          "build_tp_module",
+          "deserialize",
+          "execute",
+          "expected_num_fusion",
+          "from_serialized_edf",
+          "input_dram_shapes",
+          "is_loaded",
+          "loaded_device",
+          "output_dram_shapes",
+          "reserve_stacks",
+          "serialize",
+          "stacks",
+          "weight"
+        ],
+        "expected_num_fusion": 8,
+        "abi": {
+          "inputs": [
+            {
+              "shape": [
+                2,
+                8
+              ],
+              "stride": [
+                8,
+                1
+              ],
+              "dtype": "float32"
+            },
+            {
+              "shape": [
+                2,
+                8
+              ],
+              "stride": [
+                8,
+                1
+              ],
+              "dtype": "float32"
+            }
+          ],
+          "outputs": [
+            {
+              "shape": [
+                2,
+                8
+              ],
+              "stride": [
+                8,
+                1
+              ],
+              "dtype": "float32"
+            }
+          ]
+        },
+        "runnable_bytes": 35312,
+        "runnable_roundtrip": {
+          "type": "<class 'furiosa.torch._C.ir.Runnable'>",
+          "abi": {
+            "inputs": [
+              {
+                "shape": [
+                  2,
+                  8
+                ],
+                "stride": [
+                  8,
+                  1
+                ],
+                "dtype": "float32"
+              },
+              {
+                "shape": [
+                  2,
+                  8
+                ],
+                "stride": [
+                  8,
+                  1
+                ],
+                "dtype": "float32"
+              }
+            ],
+            "outputs": [
+              {
+                "shape": [
+                  2,
+                  8
+                ],
+                "stride": [
+                  8,
+                  1
+                ],
+                "dtype": "float32"
+              }
+            ]
+          }
+        },
+        "runnable_bytes_edf_loader": {
+          "status": "rejected",
+          "error_type": "ValueError",
+          "error": "failed to deserialize IR: io error: \n\nLocation:\n    /usr/local/cargo/git/checkouts/npu-tools-dec42ebd45bb55cf/fc43f6a7/crates/npu-ir/src/furiosa_ir/mod.rs:545:13"
+        },
+        "serialize_edf_available": false,
+        "public_binary_type": "<class 'torch.Tensor'>",
+        "public_weight_type": "<class 'NoneType'>"
+      }
+    },
+    "official-edf-bridge-v1": {
+      "source": "/root/fxbx_tclmachine_test/functional-update-experiment/official-edf-bridge-v1/summary.json",
+      "sha256": "0669ddb4613a8eae4fd42fb20e5cefc10f043b7df7bc48189273d33d29dedcc7",
+      "results": {
+        "npu_execution": "not_run",
+        "requested_operation": "slice_scatter",
+        "shape": [
+          1,
+          16,
+          1,
+          64,
+          64
+        ],
+        "source_shape": [
+          1,
+          16,
+          1,
+          1,
+          64
+        ],
+        "dtype": "float32",
+        "graph": "graph():\n    %x : [num_users=1] = placeholder[target=x]\n    %source : [num_users=1] = placeholder[target=source]\n    %slice_scatter : [num_users=1] = call_function[target=torch.ops.aten.slice_scatter.default](args = (%x, %source, 3, 0, 1), kwargs = {})\n    return (slice_scatter,)",
+        "status": "compile_failed",
+        "elapsed_s": 0.12708102399483323,
+        "error_type": "UnsupportedOpError",
+        "error": "failed to compile\ngraph():\n    %x : [num_users=1] = placeholder[target=x]\n    %source : [num_users=1] = placeholder[target=source]\n    %slice_scatter : [num_users=1] = call_function[target=torch.ops.aten.slice_scatter.default](args = (%x, %source, 3, 0, 1), kwargs = {})\n    return (slice_scatter,)\nsource:\n    slice_scatter        <stdin>:6                                <source unavailable>\ncompile error:\n(cache at /root/.cache/furiosa/compiler/862efabc18a990dd)\n\nCaused by:\n   0: T45 has an inconsistent state: 1 entries: [T4:0..4096, ] vs 1 entries: [T3:0..4096, ], lhs: MiniTensor { shape: DramShape { inner: [Broadcast=1]|[0_1=1:1024, 1_1=16:64, 2_1=1:64, 3_1=1:64, 4_1=64:1] }, element_type: Float32, buffer_type: Dram }, rhs: MiniTensor { shape: DramShape { inner: [Broadcast=1]|[0_1=1:1024, 1_1=16:64, 2_1=1:64, 3_1=1:64, 4_1=64:1] }, element_type: Float32, buffer_type: Dram }\n   1: owner mismatch: self [0,4096)=T4 vs other [0,4096)=T3\n\nLocation:\n    /usr/local/cargo/git/checkouts/npu-tools-dec42ebd45bb55cf/fc43f6a7/crates/global-compiler/src/lib.rs:60:26"
+      }
+    }
+  },
+  "source_sha256": {
+    "concat_rules.py": "994edf59955cd9a2b191a63abb97be2e7c65829e4736e35523669697f05562a1",
+    "pointwise_rules.py": "1cbeb42e039e3e871a7342c7172cf726b3eb4597c285e2b1439135f04282f2ab",
+    "execution_plan.py": "962262f9e9ec6880995a2c26ea6b24fc0ad4072f447291bfa4f1a3ce711cd75c",
+    "graph_layout.py": "bb3b5d7013d4cdd2555267214a7d9779deab91b5ff920f0d7f8b189876c1090c",
+    "graph_capture.py": "2c7362e8114b5f4f34d5a2495ba7d3ec3057802ee5dd298a78eb1da7a5dee159",
+    "functional_updates.py": "4e69c270c341e8b255ade3ac1ddcac4aa08f294daec1ff42fef72ef51541164d"
+  }
+}

@@ -1,0 +1,186 @@
+{
+  "status": "diagnosis_complete",
+  "completed_steps": 599,
+  "local_checked": 576,
+  "local_unknown": {
+    "per-region diagnostic byte cap": 22,
+    "unresolved local region boundary: repeat": 1
+  },
+  "local_gate_failures": [],
+  "global_gate_failure_regions": 134,
+  "integer_dtype_conversions": [
+    {
+      "index": 5,
+      "output": "arange",
+      "actual_dtype": "torch.int32",
+      "expected_dtype": "torch.int64",
+      "values_equal": true
+    },
+    {
+      "index": 242,
+      "output": "repeat",
+      "actual_dtype": "torch.int32",
+      "expected_dtype": "torch.int64",
+      "values_equal": true
+    }
+  ],
+  "first_global_gate_failure": {
+    "index": 51,
+    "inputs": [
+      "sub_1",
+      "rsqrt_1"
+    ],
+    "kernel": "84a5e78ef5110e813f6d4a57",
+    "outputs": [
+      "mul_10"
+    ],
+    "output": "mul_10",
+    "operator": "aten.mul.Tensor",
+    "global": {
+      "contract_matches": true,
+      "actual_dtype": "torch.float32",
+      "expected_dtype": "torch.float32",
+      "comparison": "floating_tolerance",
+      "integer_values_equal": null,
+      "numel": 576000,
+      "shape": [
+        1,
+        1500,
+        384
+      ],
+      "dtype": "float32",
+      "nonidentical": 266976,
+      "gate_mismatches": 93,
+      "nonfinite": 0,
+      "max_abs": 0.17917084693908691,
+      "rmse": 0.0010360456071794033,
+      "reference_max_abs": 8.238306045532227,
+      "first_bad_indices": [
+        [
+          0,
+          10,
+          220
+        ],
+        [
+          0,
+          31,
+          303
+        ],
+        [
+          0,
+          40,
+          10
+        ],
+        [
+          0,
+          40,
+          44
+        ],
+        [
+          0,
+          40,
+          155
+        ]
+      ]
+    },
+    "local": {
+      "contract_matches": true,
+      "actual_dtype": "torch.float32",
+      "expected_dtype": "torch.float32",
+      "comparison": "floating_tolerance",
+      "integer_values_equal": null,
+      "numel": 576000,
+      "shape": [
+        1,
+        1500,
+        384
+      ],
+      "dtype": "float32",
+      "nonidentical": 0,
+      "gate_mismatches": 0,
+      "nonfinite": 0,
+      "max_abs": 0.0,
+      "rmse": 0.0,
+      "reference_max_abs": 8.238306045532227,
+      "first_bad_indices": []
+    },
+    "target": "aten.mul.Tensor",
+    "source": "File \"/root/hf_librarian_for_furiosa/hf_librarian/static_failures.py\", line 76, in forward\n    return self.model(input_features=features, decoder_input_ids=decoder_ids, use_cache=False, return_dict=False)[0]\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/whisper/modeling_whisper.py\", line 1110, in forward\n    outputs: Seq2SeqModelOutput = self.model(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/whisper/modeling_whisper.py\", line 950, in forward\n    encoder_outputs = self.encoder(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/whisper/modeling_whisper.py\", line 633, in forward\n    hidden_states = encoder_layer(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/whisper/modeling_whisper.py\", line 404, in forward\n    hidden_states = self.final_layer_norm(hidden_states)\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/torch/nn/modules/normalization.py\", line 229, in forward\n    return F.layer_norm("
+  },
+  "npu_vs_original": [
+    {
+      "contract_matches": true,
+      "actual_dtype": "torch.bfloat16",
+      "expected_dtype": "torch.bfloat16",
+      "comparison": "floating_tolerance",
+      "integer_values_equal": null,
+      "numel": 51865,
+      "shape": [
+        1,
+        1,
+        51865
+      ],
+      "dtype": "bfloat16",
+      "nonidentical": 47495,
+      "gate_mismatches": 15,
+      "nonfinite": 0,
+      "max_abs": 0.0625,
+      "rmse": 0.01861092820763588,
+      "reference_max_abs": 21.5,
+      "first_bad_indices": [
+        [
+          0,
+          0,
+          491
+        ],
+        [
+          0,
+          0,
+          1076
+        ],
+        [
+          0,
+          0,
+          1196
+        ],
+        [
+          0,
+          0,
+          2289
+        ],
+        [
+          0,
+          0,
+          4483
+        ]
+      ]
+    }
+  ],
+  "npu_vs_normalized": [
+    {
+      "contract_matches": true,
+      "actual_dtype": "torch.bfloat16",
+      "expected_dtype": "torch.bfloat16",
+      "comparison": "floating_tolerance",
+      "integer_values_equal": null,
+      "numel": 51865,
+      "shape": [
+        1,
+        1,
+        51865
+      ],
+      "dtype": "bfloat16",
+      "nonidentical": 27144,
+      "gate_mismatches": 0,
+      "nonfinite": 0,
+      "max_abs": 0.0625,
+      "rmse": 0.009013491682708263,
+      "reference_max_abs": 21.5,
+      "first_bad_indices": []
+    }
+  ],
+  "npu_tasks": 1198,
+  "cpu_runtime_routes": 0,
+  "peak_cpu_activation_bytes": 29304000,
+  "compile_attempts": 0
+}

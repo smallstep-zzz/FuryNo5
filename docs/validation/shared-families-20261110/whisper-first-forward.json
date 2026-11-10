@@ -1,0 +1,33 @@
+{
+  "coverage": {
+    "expected_compute_graphs": 596,
+    "npu_confirmed_graphs": 596,
+    "unknown_graphs": 0,
+    "static_preparation_steps": [
+      {
+        "step": "execution_plan::forward::5::cbc43251e54b3c5a411cea4c",
+        "call_observed": true,
+        "compute_task_observed": true,
+        "scope": "prepared constant; not an NPU compute proof"
+      },
+      {
+        "step": "execution_plan::forward::242::32e298ffcc5887bca9533273",
+        "call_observed": true,
+        "compute_task_observed": true,
+        "scope": "prepared constant; not an NPU compute proof"
+      },
+      {
+        "step": "execution_plan::forward::246::7afc558c31ce633c5ac531b6",
+        "call_observed": true,
+        "compute_task_observed": true,
+        "scope": "prepared constant; not an NPU compute proof"
+      }
+    ],
+    "npu_compute_status": "confirmed",
+    "numerical_acceptance": "separate_gate",
+    "cpu_fallback": "not_established_by_compute_coverage"
+  },
+  "cpu_routes": 0,
+  "trace_bytes": 2290960,
+  "scope": "first full forward only; numerical acceptance failed"
+}

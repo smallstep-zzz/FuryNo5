@@ -111,10 +111,42 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
     started = time.monotonic()
     _write(report_path, report)
     try:
+        report['stage']='normalization_validation'
+        _write(report_path,report)
+        from .graph_capture import capture_for_export
+        from .edf_export import bind_exported
+        normalized=capture_for_export(model,examples)
+        bind_exported(normalized,examples)  # Reject observable mutation before real CPU evaluation.
+        with torch.no_grad(),torch.random.fork_rng(devices=[]):
+            rng=torch.get_rng_state()
+            expected=model(*examples)
+            torch.set_rng_state(rng)
+            actual=normalized.module()(*examples)
+        expected=(expected,) if isinstance(expected,torch.Tensor) else tuple(expected)
+        actual=(actual,) if isinstance(actual,torch.Tensor) else tuple(actual)
+        if len(actual)!=len(expected):raise ValueError('Normalization changed output arity')
+        report['normalization_validation']={'status':'checking','scope':'CPU source versus normalized graph before compilation',
+            'atol':atol,'rtol':rtol,'outputs':[]}
+        for a,b in zip(actual,expected):
+            if not isinstance(a,torch.Tensor) or not isinstance(b,torch.Tensor) or a.device.type!='cpu' or b.device.type!='cpu':
+                raise ValueError('Normalization validation needs flat CPU tensor outputs')
+            report['normalization_validation']['outputs'].append({'shape':list(b.shape),'dtype':str(b.dtype)})
+            try:torch.testing.assert_close(a,b,atol=atol if b.is_floating_point() else 0,
+                    rtol=rtol if b.is_floating_point() else 0,equal_nan=True)
+            except AssertionError:
+                report['normalization_validation']['status']='failed'
+                raise
+        if any(t._version!=versions[n] for n,t in values.items()):raise ValueError('Producer state changed during normalization validation')
+        report['normalization_validation']['status']='passed'
+        del actual,expected
+        metadata=dict(source_metadata or {})
+        metadata.setdefault('architecture',type(model).__module__+'.'+type(model).__qualname__)
+        report['stage']='export'
+        _write(report_path,report)
         candidate = root / 'candidate.fxb'
-        report['build'] = export_model(model, examples, candidate, compile_workers=compile_workers,
+        report['build'] = export_model(normalized, examples, candidate, compile_workers=compile_workers,
                                        state_inputs=state_inputs, state_updates=state_updates,
-                                       user_output_indices=user_output_indices, source_metadata=source_metadata,
+                                       user_output_indices=user_output_indices, source_metadata=metadata,
                                        artifact_root=artifact_root)
         plan = read_execution_plan(candidate)
         report['stage'] = 'reference_and_weights'

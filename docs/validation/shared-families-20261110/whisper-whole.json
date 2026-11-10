@@ -1,0 +1,72 @@
+{
+  "schema": "tclmachine.whisper-whole-checkpoint.v1",
+  "job_result": {
+    "status": "failed",
+    "started": 1794306367.5480185,
+    "returncode": 1,
+    "signal": null,
+    "finished": 1794310207.6595187,
+    "wall_s": 3840.1115007400513,
+    "job": "/root/fxbx_tclmachine_test/whisper-native-qualification-job"
+  },
+  "status": "npu_forward_confirmed_numerical_failed",
+  "stage": "independent_replay",
+  "error": "Independent FXB replay failed: Tensor-likes are not close!\n\nMismatched elements: 15 / 51865 (0.0%)\nGreatest absolute difference: 0.04296875 at index (0, 0, 1076) (up to 0.03 allowed)\nGreatest relative difference: 9.125 at index (0, 0, 2289) (up to 0.02 allowed)",
+  "seconds": 3836.3815308208577,
+  "build_timings_s": {
+    "capture": 2.7594069251790643,
+    "binding_and_preflight": 0.25760475592687726,
+    "parallel_compile": 3826.608481701929,
+    "package": 0.10613734507933259,
+    "total": 3829.7355683618225
+  },
+  "unique_edfs": 80,
+  "steps": 599,
+  "first_forward": {
+    "coverage": {
+      "expected_compute_graphs": 596,
+      "npu_confirmed_graphs": 596,
+      "unknown_graphs": 0,
+      "static_preparation_steps": [
+        {
+          "step": "execution_plan::forward::5::cbc43251e54b3c5a411cea4c",
+          "call_observed": true,
+          "compute_task_observed": true,
+          "scope": "prepared constant; not an NPU compute proof"
+        },
+        {
+          "step": "execution_plan::forward::242::32e298ffcc5887bca9533273",
+          "call_observed": true,
+          "compute_task_observed": true,
+          "scope": "prepared constant; not an NPU compute proof"
+        },
+        {
+          "step": "execution_plan::forward::246::7afc558c31ce633c5ac531b6",
+          "call_observed": true,
+          "compute_task_observed": true,
+          "scope": "prepared constant; not an NPU compute proof"
+        }
+      ],
+      "npu_compute_status": "confirmed",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage"
+    },
+    "cpu_routes": 0,
+    "trace_bytes": 2290960,
+    "scope": "first full forward only; numerical acceptance failed"
+  },
+  "candidate": "/root/fxbx_tclmachine_test/whisper-native-qualification/model.fxb.verified/candidate.fxb",
+  "weights": "/root/fxbx_tclmachine_test/whisper-native-qualification/model.fxb.verified/weights",
+  "numerical_tolerance": {
+    "atol": 0.03,
+    "rtol": 0.02
+  },
+  "normalization_guard": {
+    "status": "passed",
+    "guard_seconds": 2.641383028589189,
+    "blocked_stage": "normalization_validation",
+    "compiler_calls": 0,
+    "fxb_published": false,
+    "error": "Tensor-likes are not close!\n\nMismatched elements: 39 / 51865 (0.1%)\nGreatest absolute difference: 0.04296875 at index (0, 0, 6397) (up to 0.03 allowed)\nGreatest relative difference: 136.0 at index (0, 0, 46225) (up to 0.02 allowed)"
+  }
+}

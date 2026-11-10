@@ -43,6 +43,24 @@ class TraceTests(unittest.TestCase):
 
 @unittest.skipIf(torch is None, 'optional torch is unavailable')
 class BuildTests(unittest.TestCase):
+    def test_normalization_mismatch_stops_before_any_compilation_or_replay(self):
+        from tplmachine.verified_build import build_verified_model,VerifiedBuildError
+        class Source(torch.nn.Module):
+            def forward(self,x):return x*2
+        class Changed(torch.nn.Module):
+            def forward(self,x):return x*3
+        args=(torch.ones(1,2),)
+        wrong=torch.export.export(Changed(),args,strict=False)
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/'bad.fxb'
+            with patch('tplmachine.graph_capture.capture_for_export',return_value=wrong),patch('tplmachine.execution_plan.export_model') as compile,patch('tplmachine.verified_build._run_worker') as replay:
+                with self.assertRaises(VerifiedBuildError):
+                    build_verified_model(Source().eval(),args,path,validation_inputs=[(torch.zeros(1,2),)],atol=0,rtol=0)
+                compile.assert_not_called();replay.assert_not_called()
+            result=json.loads(Path(str(path)+'.verified/result.json').read_text())
+            self.assertEqual(result['stage'],'normalization_validation')
+            self.assertEqual(result['normalization_validation']['status'],'failed')
+            self.assertFalse(path.exists())
     def test_changed_input_required_before_export(self):
         from tplmachine.verified_build import build_verified_model
         model = torch.nn.Linear(2, 2).eval().requires_grad_(False)

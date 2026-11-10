@@ -1,0 +1,445 @@
+{
+  "schema": "tclmachine.shared-family-cohort.v1",
+  "cpu_only": true,
+  "models": {
+    "minilm": {
+      "status": "admitted_not_compiled",
+      "gaps": 0,
+      "groups": 0,
+      "timings_s": {
+        "total": 7.0081459460780025,
+        "fixture_and_import": 4.825437118764967,
+        "preflight": 2.182709507178515
+      },
+      "parameters": 22713216,
+      "identity": {
+        "model_id": "sentence-transformers/all-MiniLM-L6-v2",
+        "features": "encoder attention, layer norm, embedding",
+        "snapshot": "/root/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+        "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+        "input_scope": "synthetic deterministic smoke input; not task accuracy",
+        "config_sha256": "953f9c0d463486b10a6871cc2fd59f223b2c70184f49815e7efbcab5d8908b41",
+        "scope": "text-only fixed-length prefill; no cache/decode or full-context claim"
+      },
+      "first_failures": []
+    },
+    "lfm2": {
+      "status": "blocked",
+      "gaps": 227,
+      "groups": 102,
+      "timings_s": {
+        "total": 13.075155326165259,
+        "fixture_and_import": 5.288555825129151,
+        "preflight": 7.786600740626454
+      },
+      "parameters": 354483968,
+      "identity": {
+        "model_id": "LiquidAI/LFM2-350M",
+        "features": "short convolution and attention hybrid",
+        "snapshot": "/root/.cache/huggingface/hub/models--LiquidAI--LFM2-350M/snapshots/f37d3f5c8c5484bc01dad379a595cf4c68c4e70e",
+        "revision": "f37d3f5c8c5484bc01dad379a595cf4c68c4e70e",
+        "input_scope": "synthetic deterministic smoke input; not task accuracy",
+        "config_sha256": "fd3b3fba4e50e7b9a22bd41cbab59e9b28e319b2de19668d7fd9777c8d1a9ba1",
+        "scope": "text-only fixed-length prefill; no cache/decode or full-context claim"
+      },
+      "first_failures": [
+        {
+          "category": "rule_or_contract_gap",
+          "detail": "cast requires explicit BF16/FP32 dtype only",
+          "module_stack": "{'L__self__': ('', '_tcl_preflight_fixture.fixture.<locals>.Text'), 'L__self__model': ('model', 'transformers.models.lfm2.modeling_lfm2.Lfm2ForCausalLM'), 'L__self__model.model': ('model.model', 'transformers.models.lfm2.modeling_lfm2.Lfm2Model')}",
+          "node": "_to_copy",
+          "op": "aten._to_copy.default",
+          "reason": "cast requires explicit BF16/FP32 dtype only",
+          "source": "File \"/root/hf_librarian_for_furiosa/hf_librarian/static_failures.py\", line 68, in forward\n    return self.model(input_ids=ids, attention_mask=mask, use_cache=False, return_dict=False)[0]\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/lfm2/modeling_lfm2.py\", line 575, in forward\n    outputs: BaseModelOutputWithPast = self.model(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/lfm2/modeling_lfm2.py\", line 502, in forward\n    \"full_attention\": create_causal_mask(**mask_kwargs),"
+        },
+        {
+          "category": "rule_or_contract_gap",
+          "detail": "no public EDF region rule",
+          "module_stack": "{'L__self__': ('', '_tcl_preflight_fixture.fixture.<locals>.Text'), 'L__self__model': ('model', 'transformers.models.lfm2.modeling_lfm2.Lfm2ForCausalLM'), 'L__self__model.model': ('model.model', 'transformers.models.lfm2.modeling_lfm2.Lfm2Model')}",
+          "node": "new_ones",
+          "op": "aten.new_ones.default",
+          "reason": "no public EDF region rule",
+          "source": "File \"/root/hf_librarian_for_furiosa/hf_librarian/static_failures.py\", line 68, in forward\n    return self.model(input_ids=ids, attention_mask=mask, use_cache=False, return_dict=False)[0]\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/lfm2/modeling_lfm2.py\", line 575, in forward\n    outputs: BaseModelOutputWithPast = self.model(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/lfm2/modeling_lfm2.py\", line 502, in forward\n    \"full_attention\": create_causal_mask(**mask_kwargs),"
+        }
+      ]
+    },
+    "whisper": {
+      "status": "admitted_not_compiled",
+      "gaps": 0,
+      "groups": 0,
+      "timings_s": {
+        "total": 8.084489593748003,
+        "fixture_and_import": 4.733764990698546,
+        "preflight": 3.3507254030555487
+      },
+      "parameters": 37760640,
+      "identity": {
+        "model_id": "openai/whisper-tiny",
+        "features": "audio Conv1d, encoder-decoder cross attention",
+        "snapshot": "/root/.cache/huggingface/hub/models--openai--whisper-tiny/snapshots/169d4a4341b33bc18d8881c4b69c2e104e1cc0af",
+        "revision": "169d4a4341b33bc18d8881c4b69c2e104e1cc0af",
+        "input_scope": "synthetic deterministic smoke input; not task accuracy",
+        "config_sha256": "ffdccec4f3211f4c63310f2b7098f309fe70f3952cedc5e4d11e43f5b2379b98",
+        "scope": "full encoder + one decoder token; zero mel fixture, no transcription quality claim"
+      },
+      "first_failures": []
+    },
+    "deit": {
+      "status": "blocked",
+      "gaps": 63,
+      "groups": 5,
+      "timings_s": {
+        "total": 8.980870206840336,
+        "fixture_and_import": 5.273182702250779,
+        "preflight": 3.707688234746456
+      },
+      "parameters": 5717416,
+      "identity": {
+        "model_id": "facebook/deit-tiny-patch16-224",
+        "features": "patch projection, vision attention, position embedding",
+        "snapshot": "/root/.cache/huggingface/hub/models--facebook--deit-tiny-patch16-224/snapshots/b3428f18dcc7b543470d07f14b4a4157815d1880",
+        "revision": "b3428f18dcc7b543470d07f14b4a4157815d1880",
+        "input_scope": "synthetic deterministic smoke input; not task accuracy",
+        "config_sha256": "e8786a68c993c04b8721c4d379e4f9de6a9564fba5987704dbf8696d53b7972d",
+        "scope": "single 224x224 image logits"
+      },
+      "first_failures": [
+        {
+          "category": "rule_or_contract_gap",
+          "detail": "no public EDF region rule",
+          "module_stack": "), 'L__self__model.vit': ('model.vit', 'transformers.models.vit.modeling_vit.ViTModel'), 'L__self__model.vit.embeddings': ('model.vit.embeddings', 'transformers.models.vit.modeling_vit.ViTEmbeddings'), 'L__self__model.vit.embeddings.patch_embeddings': ('model.vit.embeddings.patch_embeddings', 'transformers.models.vit.modeling_vit.ViTPatchEmbeddings'), 'L__self__model.vit.embeddings.patch_embeddings.projection': ('model.vit.embeddings.patch_embeddings.projection', 'torch.nn.modules.conv.Conv2d')}",
+          "node": "conv2d",
+          "op": "aten.conv2d.default",
+          "reason": "no public EDF region rule",
+          "source": "38, in forward\n    outputs: BaseModelOutputWithPooling = self.vit(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/vit/modeling_vit.py\", line 373, in forward\n    embedding_output = self.embeddings(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/vit/modeling_vit.py\", line 136, in forward\n    embeddings = self.patch_embeddings(pixel_values)\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/vit/modeling_vit.py\", line 69, in forward\n    return self.projection(pixel_values).flatten(2).transpose(1, 2)\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/torch/nn/modules/conv.py\", line 553, in forward\n    return self._conv_forward(input, self.weight, self.bias)"
+        },
+        {
+          "category": "rule_or_contract_gap",
+          "detail": "no public EDF region rule",
+          "module_stack": "{'L__self__': ('', '_tcl_preflight_fixture.fixture.<locals>.Vision'), 'L__self__model': ('model', 'transformers.models.vit.modeling_vit.ViTForImageClassification'), 'L__self__model.vit': ('model.vit', 'transformers.models.vit.modeling_vit.ViTModel')}",
+          "node": "ge",
+          "op": "aten.ge.Scalar",
+          "reason": "no public EDF region rule",
+          "source": "File \"/root/hf_librarian_for_furiosa/hf_librarian/static_failures.py\", line 72, in forward\n    def forward(self, pixels): return self.model(pixel_values=pixels, return_dict=False)[0]\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/vit/modeling_vit.py\", line 538, in forward\n    outputs: BaseModelOutputWithPooling = self.vit(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/vit/modeling_vit.py\", line 376, in forward\n    attention_mask = create_bidirectional_mask("
+        }
+      ]
+    },
+    "qwen35": {
+      "status": "blocked",
+      "gaps": 909,
+      "groups": 158,
+      "timings_s": {
+        "total": 131.14193044882268,
+        "fixture_and_import": 4.630820703692734,
+        "preflight": 126.51111105503514
+      },
+      "parameters": 752393024,
+      "identity": {
+        "model_id": "Qwen/Qwen3.5-0.8B",
+        "features": "gated delta/recurrent and attention hybrid",
+        "snapshot": "/root/.cache/huggingface/hub/models--Qwen--Qwen3.5-0.8B/snapshots/2fc06364715b967f1860aea9cf38778875588b17",
+        "revision": "2fc06364715b967f1860aea9cf38778875588b17",
+        "input_scope": "synthetic deterministic smoke input; not task accuracy",
+        "config_sha256": "b90b86f35c8e6925ef74ee04d0e758f0a845c83a42089ad82bbaa948de9b4204",
+        "scope": "text-only fixed-length prefill; no cache/decode or full-context claim"
+      },
+      "first_failures": [
+        {
+          "category": "rule_or_contract_gap",
+          "detail": "no public EDF region rule",
+          "module_stack": "{'L__self__': ('', '_tcl_preflight_fixture.fixture.<locals>.Text'), 'L__self__model': ('model', 'transformers.models.qwen3_5.modeling_qwen3_5.Qwen3_5ForCausalLM'), 'L__self__model.model': ('model.model', 'transformers.models.qwen3_5.modeling_qwen3_5.Qwen3_5TextModel')}",
+          "node": "expand",
+          "op": "aten.expand.default",
+          "reason": "no public EDF region rule",
+          "source": "File \"/root/hf_librarian_for_furiosa/hf_librarian/static_failures.py\", line 68, in forward\n    return self.model(input_ids=ids, attention_mask=mask, use_cache=False, return_dict=False)[0]\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/qwen3_5/modeling_qwen3_5.py\", line 1709, in forward\n    outputs: BaseModelOutputWithPast = self.model(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/qwen3_5/modeling_qwen3_5.py\", line 1249, in forward\n    position_ids = position_ids.view(1, 1, -1).expand(4, inputs_embeds.shape[0], -1)"
+        },
+        {
+          "category": "rule_or_contract_gap",
+          "detail": "no public EDF region rule",
+          "module_stack": "{'L__self__': ('', '_tcl_preflight_fixture.fixture.<locals>.Text'), 'L__self__model': ('model', 'transformers.models.qwen3_5.modeling_qwen3_5.Qwen3_5ForCausalLM'), 'L__self__model.model': ('model.model', 'transformers.models.qwen3_5.modeling_qwen3_5.Qwen3_5TextModel')}",
+          "node": "slice_1",
+          "op": "aten.slice.Tensor",
+          "reason": "no public EDF region rule",
+          "source": "File \"/root/hf_librarian_for_furiosa/hf_librarian/static_failures.py\", line 68, in forward\n    return self.model(input_ids=ids, attention_mask=mask, use_cache=False, return_dict=False)[0]\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/qwen3_5/modeling_qwen3_5.py\", line 1709, in forward\n    outputs: BaseModelOutputWithPast = self.model(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/qwen3_5/modeling_qwen3_5.py\", line 1255, in forward\n    position_ids = position_ids[1:]"
+        }
+      ]
+    }
+  },
+  "historical": {
+    "20261110-shared-families-final": [
+      {
+        "case": "minilm",
+        "status": "admitted_not_compiled",
+        "stage": "preflight",
+        "npu_execution": "not_run",
+        "compilation": "not_run",
+        "identity": {
+          "model_id": "sentence-transformers/all-MiniLM-L6-v2",
+          "features": "encoder attention, layer norm, embedding",
+          "snapshot": "/root/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+          "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+          "input_scope": "synthetic deterministic smoke input; not task accuracy",
+          "config_sha256": "953f9c0d463486b10a6871cc2fd59f223b2c70184f49815e7efbcab5d8908b41",
+          "scope": "text-only fixed-length prefill; no cache/decode or full-context claim"
+        },
+        "parameters": 22713216,
+        "gaps": 0,
+        "groups": 0,
+        "first_failures": [],
+        "timings_s": {
+          "total": 9.67570551391691,
+          "fixture_and_import": 5.450842757709324,
+          "preflight": 4.22486362606287
+        }
+      },
+      {
+        "case": "lfm2",
+        "status": "blocked",
+        "stage": "preflight",
+        "npu_execution": "not_run",
+        "compilation": "not_run",
+        "identity": {
+          "model_id": "LiquidAI/LFM2-350M",
+          "features": "short convolution and attention hybrid",
+          "snapshot": "/root/.cache/huggingface/hub/models--LiquidAI--LFM2-350M/snapshots/f37d3f5c8c5484bc01dad379a595cf4c68c4e70e",
+          "revision": "f37d3f5c8c5484bc01dad379a595cf4c68c4e70e",
+          "input_scope": "synthetic deterministic smoke input; not task accuracy",
+          "config_sha256": "fd3b3fba4e50e7b9a22bd41cbab59e9b28e319b2de19668d7fd9777c8d1a9ba1",
+          "scope": "text-only fixed-length prefill; no cache/decode or full-context claim"
+        },
+        "parameters": 354483968,
+        "error_type": "EDFExportError",
+        "error": "227 unresolved nodes; first={'node': '_to_copy', 'op': 'aten._to_copy.default', 'reason': 'cast requires explicit BF16/FP32 dtype only', 'category': 'rule_or_contract_gap', 'detail': 'cast requires explicit BF16/FP32 dtype only', 'module_stack': \"{'L__self__': ('', '_tcl_preflight_fixture.fixture.<locals>.Text'), 'L__self__model': ('model', 'transformers.models.lfm2.modeling_lfm2.Lfm2ForCausalLM'), 'L__self__model.model': ('model.model', 'transformers.models.lfm2.modeling_lfm2.Lfm2Model')}\", 'source': 'File \"/root/hf_librarian_for_furiosa/hf_librarian/static_failures.py\", line 68, in forward\\n    return self.model(input_ids=ids, attention_mask=mask, use_cache=False, return_dict=False)[0]\\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/lfm2/modeling_lfm2.py\", line 575, in forward\\n    outputs: BaseModelOutputWithPast = self.model(\\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/lfm2/modeling_lfm2.py\", line 502, in forward\\n    \"full_attention\": create_causal_mask(**mask_kwargs),'}; details=/root/.cache/hf-librarian/static-failures/20261110-shared-families-final/lfm2/model.fxb.plan/preflight.json",
+        "gaps": 227,
+        "groups": 102,
+        "first_failures": [
+          {
+            "category": "rule_or_contract_gap",
+            "detail": "cast requires explicit BF16/FP32 dtype only",
+            "module_stack": "{'L__self__': ('', '_tcl_preflight_fixture.fixture.<locals>.Text'), 'L__self__model': ('model', 'transformers.models.lfm2.modeling_lfm2.Lfm2ForCausalLM'), 'L__self__model.model': ('model.model', 'transformers.models.lfm2.modeling_lfm2.Lfm2Model')}",
+            "node": "_to_copy",
+            "op": "aten._to_copy.default",
+            "reason": "cast requires explicit BF16/FP32 dtype only",
+            "source": "File \"/root/hf_librarian_for_furiosa/hf_librarian/static_failures.py\", line 68, in forward\n    return self.model(input_ids=ids, attention_mask=mask, use_cache=False, return_dict=False)[0]\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/lfm2/modeling_lfm2.py\", line 575, in forward\n    outputs: BaseModelOutputWithPast = self.model(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/lfm2/modeling_lfm2.py\", line 502, in forward\n    \"full_attention\": create_causal_mask(**mask_kwargs),"
+          },
+          {
+            "category": "rule_or_contract_gap",
+            "detail": "no public EDF region rule",
+            "module_stack": "{'L__self__': ('', '_tcl_preflight_fixture.fixture.<locals>.Text'), 'L__self__model': ('model', 'transformers.models.lfm2.modeling_lfm2.Lfm2ForCausalLM'), 'L__self__model.model': ('model.model', 'transformers.models.lfm2.modeling_lfm2.Lfm2Model')}",
+            "node": "new_ones",
+            "op": "aten.new_ones.default",
+            "reason": "no public EDF region rule",
+            "source": "File \"/root/hf_librarian_for_furiosa/hf_librarian/static_failures.py\", line 68, in forward\n    return self.model(input_ids=ids, attention_mask=mask, use_cache=False, return_dict=False)[0]\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/lfm2/modeling_lfm2.py\", line 575, in forward\n    outputs: BaseModelOutputWithPast = self.model(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/lfm2/modeling_lfm2.py\", line 502, in forward\n    \"full_attention\": create_causal_mask(**mask_kwargs),"
+          }
+        ],
+        "timings_s": {
+          "total": 13.075155326165259,
+          "fixture_and_import": 5.288555825129151,
+          "preflight": 7.786600740626454
+        }
+      },
+      {
+        "case": "whisper",
+        "status": "admitted_not_compiled",
+        "stage": "preflight",
+        "npu_execution": "not_run",
+        "compilation": "not_run",
+        "identity": {
+          "model_id": "openai/whisper-tiny",
+          "features": "audio Conv1d, encoder-decoder cross attention",
+          "snapshot": "/root/.cache/huggingface/hub/models--openai--whisper-tiny/snapshots/169d4a4341b33bc18d8881c4b69c2e104e1cc0af",
+          "revision": "169d4a4341b33bc18d8881c4b69c2e104e1cc0af",
+          "input_scope": "synthetic deterministic smoke input; not task accuracy",
+          "config_sha256": "ffdccec4f3211f4c63310f2b7098f309fe70f3952cedc5e4d11e43f5b2379b98",
+          "scope": "full encoder + one decoder token; zero mel fixture, no transcription quality claim"
+        },
+        "parameters": 37760640,
+        "gaps": 0,
+        "groups": 0,
+        "first_failures": [],
+        "timings_s": {
+          "total": 10.822337582241744,
+          "fixture_and_import": 5.421484068967402,
+          "preflight": 5.400854574050754
+        }
+      },
+      {
+        "case": "deit",
+        "status": "blocked",
+        "stage": "preflight",
+        "npu_execution": "not_run",
+        "compilation": "not_run",
+        "identity": {
+          "model_id": "facebook/deit-tiny-patch16-224",
+          "features": "patch projection, vision attention, position embedding",
+          "snapshot": "/root/.cache/huggingface/hub/models--facebook--deit-tiny-patch16-224/snapshots/b3428f18dcc7b543470d07f14b4a4157815d1880",
+          "revision": "b3428f18dcc7b543470d07f14b4a4157815d1880",
+          "input_scope": "synthetic deterministic smoke input; not task accuracy",
+          "config_sha256": "e8786a68c993c04b8721c4d379e4f9de6a9564fba5987704dbf8696d53b7972d",
+          "scope": "single 224x224 image logits"
+        },
+        "parameters": 5717416,
+        "error_type": "EDFExportError",
+        "error": "63 unresolved nodes; first={'node': 'conv2d', 'op': 'aten.conv2d.default', 'reason': 'no public EDF region rule', 'category': 'rule_or_contract_gap', 'detail': 'no public EDF region rule', 'module_stack': \"), 'L__self__model.vit': ('model.vit', 'transformers.models.vit.modeling_vit.ViTModel'), 'L__self__model.vit.embeddings': ('model.vit.embeddings', 'transformers.models.vit.modeling_vit.ViTEmbeddings'), 'L__self__model.vit.embeddings.patch_embeddings': ('model.vit.embeddings.patch_embeddings', 'transformers.models.vit.modeling_vit.ViTPatchEmbeddings'), 'L__self__model.vit.embeddings.patch_embeddings.projection': ('model.vit.embeddings.patch_embeddings.projection', 'torch.nn.modules.conv.Conv2d')}\", 'source': '38, in forward\\n    outputs: BaseModelOutputWithPooling = self.vit(\\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/vit/modeling_vit.py\", line 373, in forward\\n    embedding_output = self.embeddings(\\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/vit/modeling_vit.py\", line 136, in forward\\n    embeddings = self.patch_embeddings(pixel_values)\\n  File \"/root/miniconda3/envs/furiosa02/lib/python",
+        "gaps": 63,
+        "groups": 5,
+        "first_failures": [
+          {
+            "category": "rule_or_contract_gap",
+            "detail": "no public EDF region rule",
+            "module_stack": "), 'L__self__model.vit': ('model.vit', 'transformers.models.vit.modeling_vit.ViTModel'), 'L__self__model.vit.embeddings': ('model.vit.embeddings', 'transformers.models.vit.modeling_vit.ViTEmbeddings'), 'L__self__model.vit.embeddings.patch_embeddings': ('model.vit.embeddings.patch_embeddings', 'transformers.models.vit.modeling_vit.ViTPatchEmbeddings'), 'L__self__model.vit.embeddings.patch_embeddings.projection': ('model.vit.embeddings.patch_embeddings.projection', 'torch.nn.modules.conv.Conv2d')}",
+            "node": "conv2d",
+            "op": "aten.conv2d.default",
+            "reason": "no public EDF region rule",
+            "source": "38, in forward\n    outputs: BaseModelOutputWithPooling = self.vit(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/vit/modeling_vit.py\", line 373, in forward\n    embedding_output = self.embeddings(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/vit/modeling_vit.py\", line 136, in forward\n    embeddings = self.patch_embeddings(pixel_values)\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/vit/modeling_vit.py\", line 69, in forward\n    return self.projection(pixel_values).flatten(2).transpose(1, 2)\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/torch/nn/modules/conv.py\", line 553, in forward\n    return self._conv_forward(input, self.weight, self.bias)"
+          },
+          {
+            "category": "rule_or_contract_gap",
+            "detail": "no public EDF region rule",
+            "module_stack": "{'L__self__': ('', '_tcl_preflight_fixture.fixture.<locals>.Vision'), 'L__self__model': ('model', 'transformers.models.vit.modeling_vit.ViTForImageClassification'), 'L__self__model.vit': ('model.vit', 'transformers.models.vit.modeling_vit.ViTModel')}",
+            "node": "ge",
+            "op": "aten.ge.Scalar",
+            "reason": "no public EDF region rule",
+            "source": "File \"/root/hf_librarian_for_furiosa/hf_librarian/static_failures.py\", line 72, in forward\n    def forward(self, pixels): return self.model(pixel_values=pixels, return_dict=False)[0]\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/vit/modeling_vit.py\", line 538, in forward\n    outputs: BaseModelOutputWithPooling = self.vit(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/vit/modeling_vit.py\", line 376, in forward\n    attention_mask = create_bidirectional_mask("
+          }
+        ],
+        "timings_s": {
+          "total": 8.980870206840336,
+          "fixture_and_import": 5.273182702250779,
+          "preflight": 3.707688234746456
+        }
+      },
+      {
+        "case": "qwen35",
+        "status": "worker_failed",
+        "stage": "preflight",
+        "npu_execution": "not_run",
+        "compilation": "not_run",
+        "identity": {
+          "model_id": "Qwen/Qwen3.5-0.8B",
+          "features": "gated delta/recurrent and attention hybrid",
+          "snapshot": "/root/.cache/huggingface/hub/models--Qwen--Qwen3.5-0.8B/snapshots/2fc06364715b967f1860aea9cf38778875588b17",
+          "revision": "2fc06364715b967f1860aea9cf38778875588b17",
+          "input_scope": "synthetic deterministic smoke input; not task accuracy",
+          "config_sha256": "b90b86f35c8e6925ef74ee04d0e758f0a845c83a42089ad82bbaa948de9b4204",
+          "scope": "text-only fixed-length prefill; no cache/decode or full-context claim"
+        },
+        "parameters": 752393024,
+        "exit_code": 124
+      }
+    ],
+    "20261110-qwen-incremental": [
+      {
+        "case": "qwen35",
+        "status": "blocked",
+        "stage": "preflight",
+        "npu_execution": "not_run",
+        "compilation": "not_run",
+        "identity": {
+          "model_id": "Qwen/Qwen3.5-0.8B",
+          "features": "gated delta/recurrent and attention hybrid",
+          "snapshot": "/root/.cache/huggingface/hub/models--Qwen--Qwen3.5-0.8B/snapshots/2fc06364715b967f1860aea9cf38778875588b17",
+          "revision": "2fc06364715b967f1860aea9cf38778875588b17",
+          "input_scope": "synthetic deterministic smoke input; not task accuracy",
+          "config_sha256": "b90b86f35c8e6925ef74ee04d0e758f0a845c83a42089ad82bbaa948de9b4204",
+          "scope": "text-only fixed-length prefill; no cache/decode or full-context claim"
+        },
+        "parameters": 752393024,
+        "error_type": "EDFExportError",
+        "error": "909 unresolved nodes; first={'node': 'expand', 'op': 'aten.expand.default', 'reason': 'no public EDF region rule', 'category': 'rule_or_contract_gap', 'detail': 'no public EDF region rule', 'module_stack': \"{'L__self__': ('', '_tcl_preflight_fixture.fixture.<locals>.Text'), 'L__self__model': ('model', 'transformers.models.qwen3_5.modeling_qwen3_5.Qwen3_5ForCausalLM'), 'L__self__model.model': ('model.model', 'transformers.models.qwen3_5.modeling_qwen3_5.Qwen3_5TextModel')}\", 'source': 'File \"/root/hf_librarian_for_furiosa/hf_librarian/static_failures.py\", line 68, in forward\\n    return self.model(input_ids=ids, attention_mask=mask, use_cache=False, return_dict=False)[0]\\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/qwen3_5/modeling_qwen3_5.py\", line 1709, in forward\\n    outputs: BaseModelOutputWithPast = self.model(\\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/qwen3_5/modeling_qwen3_5.py\", line 1249, in forward\\n    position_ids = position_ids.view(1, 1, -1).expand(4, inputs_embeds.shape[0], -1)'}; details=/root/.cache/hf-librarian/static-failures/20261110-qwen-incremental/qwen35/model.fxb.pla",
+        "gaps": 909,
+        "groups": 158,
+        "first_failures": [
+          {
+            "category": "rule_or_contract_gap",
+            "detail": "no public EDF region rule",
+            "module_stack": "{'L__self__': ('', '_tcl_preflight_fixture.fixture.<locals>.Text'), 'L__self__model': ('model', 'transformers.models.qwen3_5.modeling_qwen3_5.Qwen3_5ForCausalLM'), 'L__self__model.model': ('model.model', 'transformers.models.qwen3_5.modeling_qwen3_5.Qwen3_5TextModel')}",
+            "node": "expand",
+            "op": "aten.expand.default",
+            "reason": "no public EDF region rule",
+            "source": "File \"/root/hf_librarian_for_furiosa/hf_librarian/static_failures.py\", line 68, in forward\n    return self.model(input_ids=ids, attention_mask=mask, use_cache=False, return_dict=False)[0]\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/qwen3_5/modeling_qwen3_5.py\", line 1709, in forward\n    outputs: BaseModelOutputWithPast = self.model(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/qwen3_5/modeling_qwen3_5.py\", line 1249, in forward\n    position_ids = position_ids.view(1, 1, -1).expand(4, inputs_embeds.shape[0], -1)"
+          },
+          {
+            "category": "rule_or_contract_gap",
+            "detail": "no public EDF region rule",
+            "module_stack": "{'L__self__': ('', '_tcl_preflight_fixture.fixture.<locals>.Text'), 'L__self__model': ('model', 'transformers.models.qwen3_5.modeling_qwen3_5.Qwen3_5ForCausalLM'), 'L__self__model.model': ('model.model', 'transformers.models.qwen3_5.modeling_qwen3_5.Qwen3_5TextModel')}",
+            "node": "slice_1",
+            "op": "aten.slice.Tensor",
+            "reason": "no public EDF region rule",
+            "source": "File \"/root/hf_librarian_for_furiosa/hf_librarian/static_failures.py\", line 68, in forward\n    return self.model(input_ids=ids, attention_mask=mask, use_cache=False, return_dict=False)[0]\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/qwen3_5/modeling_qwen3_5.py\", line 1709, in forward\n    outputs: BaseModelOutputWithPast = self.model(\n  File \"/root/miniconda3/envs/furiosa02/lib/python3.11/site-packages/transformers/models/qwen3_5/modeling_qwen3_5.py\", line 1255, in forward\n    position_ids = position_ids[1:]"
+          }
+        ],
+        "timings_s": {
+          "total": 131.14193044882268,
+          "fixture_and_import": 4.630820703692734,
+          "preflight": 126.51111105503514
+        }
+      }
+    ],
+    "20261110-incremental-regression": [
+      {
+        "case": "minilm",
+        "status": "admitted_not_compiled",
+        "stage": "preflight",
+        "npu_execution": "not_run",
+        "compilation": "not_run",
+        "identity": {
+          "model_id": "sentence-transformers/all-MiniLM-L6-v2",
+          "features": "encoder attention, layer norm, embedding",
+          "snapshot": "/root/.cache/huggingface/hub/models--sentence-transformers--all-MiniLM-L6-v2/snapshots/1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+          "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+          "input_scope": "synthetic deterministic smoke input; not task accuracy",
+          "config_sha256": "953f9c0d463486b10a6871cc2fd59f223b2c70184f49815e7efbcab5d8908b41",
+          "scope": "text-only fixed-length prefill; no cache/decode or full-context claim"
+        },
+        "parameters": 22713216,
+        "gaps": 0,
+        "groups": 0,
+        "first_failures": [],
+        "timings_s": {
+          "total": 7.0081459460780025,
+          "fixture_and_import": 4.825437118764967,
+          "preflight": 2.182709507178515
+        }
+      },
+      {
+        "case": "whisper",
+        "status": "admitted_not_compiled",
+        "stage": "preflight",
+        "npu_execution": "not_run",
+        "compilation": "not_run",
+        "identity": {
+          "model_id": "openai/whisper-tiny",
+          "features": "audio Conv1d, encoder-decoder cross attention",
+          "snapshot": "/root/.cache/huggingface/hub/models--openai--whisper-tiny/snapshots/169d4a4341b33bc18d8881c4b69c2e104e1cc0af",
+          "revision": "169d4a4341b33bc18d8881c4b69c2e104e1cc0af",
+          "input_scope": "synthetic deterministic smoke input; not task accuracy",
+          "config_sha256": "ffdccec4f3211f4c63310f2b7098f309fe70f3952cedc5e4d11e43f5b2379b98",
+          "scope": "full encoder + one decoder token; zero mel fixture, no transcription quality claim"
+        },
+        "parameters": 37760640,
+        "gaps": 0,
+        "groups": 0,
+        "first_failures": [],
+        "timings_s": {
+          "total": 8.084489593748003,
+          "fixture_and_import": 4.733764990698546,
+          "preflight": 3.3507254030555487
+        }
+      }
+    ]
+  },
+  "whisper_whole_job": {
+    "job": "/root/fxbx_tclmachine_test/whisper-native-qualification-job",
+    "result": {
+      "status": "failed",
+      "started": 1794306367.5480185,
+      "returncode": 1,
+      "signal": null,
+      "finished": 1794310207.6595187,
+      "wall_s": 3840.1115007400513,
+      "job": "/root/fxbx_tclmachine_test/whisper-native-qualification-job"
+    },
+    "claim": "npu_forward_confirmed_numerical_failed"
+  }
+}

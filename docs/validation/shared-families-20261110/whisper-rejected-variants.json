@@ -1,0 +1,410 @@
+{
+  "status": "cpu_diagnosis_complete",
+  "stage": "complete",
+  "cpu_work": "diagnostic_reference_only",
+  "npu_execution": "not_run",
+  "compile_attempts": 0,
+  "steps": [],
+  "replay_spec_sha256": "b8fa8bc389c97477c1a944d43a234b210b6c54a0dca8545acac8e7dc75270755",
+  "fxb_sha256": "b3d37c3983978bcee6df7f42503492f5a71bff1fcebf635f9cf074885a155c56",
+  "tolerances": {
+    "atol": 0.03,
+    "rtol": 0.02
+  },
+  "source_root": "/root/fxbx_tclmachine_test/final-source-validation",
+  "factory_sha256": "56ddcd2b5727d21285d9dc6d0a4c91b4b62f1f2daa8e649453d4954e1bfe24fc",
+  "original_cpu_vs_saved": [
+    {
+      "contract_matches": true,
+      "actual_dtype": "torch.bfloat16",
+      "expected_dtype": "torch.bfloat16",
+      "comparison": "floating_tolerance",
+      "integer_values_equal": null,
+      "numel": 51865,
+      "shape": [
+        1,
+        1,
+        51865
+      ],
+      "dtype": "bfloat16",
+      "nonidentical": 0,
+      "gate_mismatches": 0,
+      "nonfinite": 0,
+      "max_abs": 0.0,
+      "rmse": 0.0,
+      "reference_max_abs": 21.5,
+      "first_bad_indices": []
+    }
+  ],
+  "layer_norm_variants": [
+    {
+      "variant": "A_two_pass_affine",
+      "cpu_only": true,
+      "graph_sha256": "093ce9a2bdd5e514a681451a63082c4772cd168fd95e391b537a32da8801a4a5",
+      "operators": {
+        "aten.conv1d.default": 2,
+        "aten.gelu.default": 10,
+        "aten.permute.default": 1,
+        "aten.clone.default": 84,
+        "aten.arange.default": 5,
+        "aten.embedding.default": 2,
+        "aten.add.Tensor": 48,
+        "aten._to_copy.default": 88,
+        "aten.sum.dim_IntList": 44,
+        "aten.mul.Tensor": 134,
+        "aten.sub.Tensor": 45,
+        "aten.rsqrt.default": 22,
+        "aten.addcmul.default": 22,
+        "aten.linear.default": 65,
+        "aten.view.default": 48,
+        "aten.transpose.int": 60,
+        "aten.matmul.default": 24,
+        "aten.softmax.int": 12,
+        "aten.unsqueeze.default": 10,
+        "aten.repeat.default": 1,
+        "aten.index.Tensor": 3,
+        "aten.alias.default": 1,
+        "aten.diff.default": 1,
+        "aten.ne.Scalar": 1,
+        "aten.cumsum.default": 1,
+        "aten.new_ones.default": 1,
+        "aten.le.Tensor": 1,
+        "aten.__and__.Tensor": 2,
+        "aten.eq.Tensor": 1,
+        "aten.expand.default": 1,
+        "aten.zeros.default": 1,
+        "aten.where.ScalarOther": 1
+      },
+      "vs_original": [
+        {
+          "contract_matches": true,
+          "actual_dtype": "torch.bfloat16",
+          "expected_dtype": "torch.bfloat16",
+          "comparison": "floating_tolerance",
+          "integer_values_equal": null,
+          "numel": 51865,
+          "shape": [
+            1,
+            1,
+            51865
+          ],
+          "dtype": "bfloat16",
+          "nonidentical": 51575,
+          "gate_mismatches": 1209,
+          "nonfinite": 0,
+          "max_abs": 0.0625,
+          "rmse": 0.030781390145421028,
+          "reference_max_abs": 21.5,
+          "first_bad_indices": [
+            [
+              0,
+              0,
+              19
+            ],
+            [
+              0,
+              0,
+              82
+            ],
+            [
+              0,
+              0,
+              96
+            ],
+            [
+              0,
+              0,
+              252
+            ],
+            [
+              0,
+              0,
+              285
+            ]
+          ]
+        }
+      ],
+      "elapsed_s": 2.475073000881821
+    },
+    {
+      "variant": "B_var_mean_centered",
+      "cpu_only": true,
+      "graph_sha256": "f426d4ef24f1986b5c4d3b1b8c0613e027399f3711799bcd7b1381b2d4ff9886",
+      "operators": {
+        "aten.conv1d.default": 2,
+        "aten.gelu.default": 10,
+        "aten.permute.default": 1,
+        "aten.clone.default": 84,
+        "aten.arange.default": 5,
+        "aten.embedding.default": 2,
+        "aten.add.Tensor": 70,
+        "aten._to_copy.default": 88,
+        "aten.var_mean.dim": 22,
+        "<built-in function getitem>": 44,
+        "aten.rsqrt.default": 22,
+        "aten.sub.Tensor": 23,
+        "aten.mul.Tensor": 68,
+        "aten.linear.default": 65,
+        "aten.view.default": 48,
+        "aten.transpose.int": 60,
+        "aten.matmul.default": 24,
+        "aten.softmax.int": 12,
+        "aten.unsqueeze.default": 10,
+        "aten.repeat.default": 1,
+        "aten.index.Tensor": 3,
+        "aten.alias.default": 1,
+        "aten.diff.default": 1,
+        "aten.ne.Scalar": 1,
+        "aten.cumsum.default": 1,
+        "aten.new_ones.default": 1,
+        "aten.le.Tensor": 1,
+        "aten.__and__.Tensor": 2,
+        "aten.eq.Tensor": 1,
+        "aten.expand.default": 1,
+        "aten.zeros.default": 1,
+        "aten.where.ScalarOther": 1
+      },
+      "vs_original": [
+        {
+          "contract_matches": true,
+          "actual_dtype": "torch.bfloat16",
+          "expected_dtype": "torch.bfloat16",
+          "comparison": "floating_tolerance",
+          "integer_values_equal": null,
+          "numel": 51865,
+          "shape": [
+            1,
+            1,
+            51865
+          ],
+          "dtype": "bfloat16",
+          "nonidentical": 51761,
+          "gate_mismatches": 1808,
+          "nonfinite": 0,
+          "max_abs": 0.0703125,
+          "rmse": 0.034799858927726746,
+          "reference_max_abs": 21.5,
+          "first_bad_indices": [
+            [
+              0,
+              0,
+              14
+            ],
+            [
+              0,
+              0,
+              19
+            ],
+            [
+              0,
+              0,
+              82
+            ],
+            [
+              0,
+              0,
+              96
+            ],
+            [
+              0,
+              0,
+              100
+            ]
+          ]
+        }
+      ],
+      "elapsed_s": 2.279289140831679
+    },
+    {
+      "variant": "C_var_mean_affine",
+      "cpu_only": true,
+      "graph_sha256": "e218e9f777d42db1c74cee110483edd6daa82fd3998127fada15ffb4c74c9008",
+      "operators": {
+        "aten.conv1d.default": 2,
+        "aten.gelu.default": 10,
+        "aten.permute.default": 1,
+        "aten.clone.default": 84,
+        "aten.arange.default": 5,
+        "aten.embedding.default": 2,
+        "aten.add.Tensor": 48,
+        "aten._to_copy.default": 88,
+        "aten.var_mean.dim": 22,
+        "<built-in function getitem>": 44,
+        "aten.rsqrt.default": 22,
+        "aten.mul.Tensor": 68,
+        "aten.sub.Tensor": 23,
+        "aten.addcmul.default": 22,
+        "aten.linear.default": 65,
+        "aten.view.default": 48,
+        "aten.transpose.int": 60,
+        "aten.matmul.default": 24,
+        "aten.softmax.int": 12,
+        "aten.unsqueeze.default": 10,
+        "aten.repeat.default": 1,
+        "aten.index.Tensor": 3,
+        "aten.alias.default": 1,
+        "aten.diff.default": 1,
+        "aten.ne.Scalar": 1,
+        "aten.cumsum.default": 1,
+        "aten.new_ones.default": 1,
+        "aten.le.Tensor": 1,
+        "aten.__and__.Tensor": 2,
+        "aten.eq.Tensor": 1,
+        "aten.expand.default": 1,
+        "aten.zeros.default": 1,
+        "aten.where.ScalarOther": 1
+      },
+      "vs_original": [
+        {
+          "contract_matches": true,
+          "actual_dtype": "torch.bfloat16",
+          "expected_dtype": "torch.bfloat16",
+          "comparison": "floating_tolerance",
+          "integer_values_equal": null,
+          "numel": 51865,
+          "shape": [
+            1,
+            1,
+            51865
+          ],
+          "dtype": "bfloat16",
+          "nonidentical": 51845,
+          "gate_mismatches": 8501,
+          "nonfinite": 0,
+          "max_abs": 0.09375,
+          "rmse": 0.04835875332355499,
+          "reference_max_abs": 21.5,
+          "first_bad_indices": [
+            [
+              0,
+              0,
+              9
+            ],
+            [
+              0,
+              0,
+              10
+            ],
+            [
+              0,
+              0,
+              14
+            ],
+            [
+              0,
+              0,
+              16
+            ],
+            [
+              0,
+              0,
+              18
+            ]
+          ]
+        }
+      ],
+      "elapsed_s": 2.3213939503766596
+    }
+  ],
+  "normalized_graph_sha256": "cae4cdb5ca0e13e4882fa2e14344fb99169e888dfd37c1170e7127d178ab7e3b",
+  "expected_graph_sha256": "cae4cdb5ca0e13e4882fa2e14344fb99169e888dfd37c1170e7127d178ab7e3b",
+  "normalized_cpu_vs_original": [
+    {
+      "contract_matches": true,
+      "actual_dtype": "torch.bfloat16",
+      "expected_dtype": "torch.bfloat16",
+      "comparison": "floating_tolerance",
+      "integer_values_equal": null,
+      "numel": 51865,
+      "shape": [
+        1,
+        1,
+        51865
+      ],
+      "dtype": "bfloat16",
+      "nonidentical": 46866,
+      "gate_mismatches": 41,
+      "nonfinite": 0,
+      "max_abs": 0.0625,
+      "rmse": 0.018812544643878937,
+      "reference_max_abs": 21.5,
+      "first_bad_indices": [
+        [
+          0,
+          0,
+          1960
+        ],
+        [
+          0,
+          0,
+          2289
+        ],
+        [
+          0,
+          0,
+          2579
+        ],
+        [
+          0,
+          0,
+          3651
+        ],
+        [
+          0,
+          0,
+          4059
+        ]
+      ]
+    }
+  ],
+  "normalized_cpu_vs_saved": [
+    {
+      "contract_matches": true,
+      "actual_dtype": "torch.bfloat16",
+      "expected_dtype": "torch.bfloat16",
+      "comparison": "floating_tolerance",
+      "integer_values_equal": null,
+      "numel": 51865,
+      "shape": [
+        1,
+        1,
+        51865
+      ],
+      "dtype": "bfloat16",
+      "nonidentical": 46866,
+      "gate_mismatches": 41,
+      "nonfinite": 0,
+      "max_abs": 0.0625,
+      "rmse": 0.018812544643878937,
+      "reference_max_abs": 21.5,
+      "first_bad_indices": [
+        [
+          0,
+          0,
+          1960
+        ],
+        [
+          0,
+          0,
+          2289
+        ],
+        [
+          0,
+          0,
+          2579
+        ],
+        [
+          0,
+          0,
+          3651
+        ],
+        [
+          0,
+          0,
+          4059
+        ]
+      ]
+    }
+  ],
+  "elapsed_s": 13.828005624003708
+}
