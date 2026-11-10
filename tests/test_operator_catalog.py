@@ -1,5 +1,6 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock,patch
+from types import SimpleNamespace
 try:
  import torch
 except ImportError:
@@ -25,3 +26,14 @@ class CatalogTests(unittest.TestCase):
         r=estimator.recommend([{'id':str(i),'source':'unused.tc'} for i in range(3)])
         self.assertEqual(r['recommended_candidate'],'1');self.assertFalse(r['runtime_activation'])
         self.assertEqual(len(r['candidates']),3)
+
+    def test_inventory_additive_graph_includes_placeholders_and_output(self):
+        x=SimpleNamespace(name='x',op='placeholder',all_input_nodes=[])
+        y=SimpleNamespace(name='nested',op='call_function',all_input_nodes=[x])
+        out=SimpleNamespace(name='output',op='output',all_input_nodes=[y])
+        exported=SimpleNamespace(graph=SimpleNamespace(nodes=[x,y,out]))
+        with patch('tplmachine.operator_catalog.classify',return_value={'node':'nested','status':'candidate'}):
+            value=inventory(exported)
+        self.assertEqual(value['schema'],'tclmachine.operator-inventory.v1')
+        self.assertEqual(value['dependency_graph'],{'x':[],'nested':['x'],'output':['nested']})
+        self.assertEqual(len(value['nodes']),1)

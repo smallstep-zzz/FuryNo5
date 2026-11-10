@@ -52,7 +52,9 @@ def classify(node):
 
 
 def inventory(exported):
-    rows=[classify(n) for n in exported.graph.nodes if n.op=='call_function']
+    nodes=list(exported.graph.nodes)
+    rows=[classify(n) for n in nodes if n.op=='call_function']
     return {'schema':'tclmachine.operator-inventory.v1','nodes':rows,
+            'dependency_graph':{n.name:[i.name for i in n.all_input_nodes] for n in nodes},
             'counts':dict(Counter(r['status'] for r in rows)),
             'policy':'inventory is not runtime evidence; absence of a rule is not NPU incompatibility'}
