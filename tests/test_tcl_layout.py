@@ -54,7 +54,7 @@ class StaticLayout(unittest.TestCase):
             with self.subTest(operations=operations), self.assertRaises(ValueError):
                 build_layout((4, 8), 'bf16', operations)
         with self.assertRaisesRegex(ValueError, 'without casts'):
-            build_layout((4, 8), 'int64', [])
+            build_layout((4, 8), 'float64', [])
 
 
 if __name__ == '__main__':

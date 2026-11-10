@@ -19,7 +19,7 @@ def export_single_aten(exported, user_inputs, *, config=None, target_npu='renega
     if len(nodes)!=1 and not fused:
         raise EDFExportError('EDF_RULE_GAP','public TCL route requires one supported region; multi-region graphs use export_model')
     node=nodes[0];last=nodes[-1];target=str(node.target)
-    from .pointwise_rules import TARGETS,build_pointwise,legacy_pointwise
+    from .pointwise_rules import TARGETS,build_pointwise,legacy_pointwise,pointwise_attributes,pointwise_request
     pointwise=target in TARGETS
     embedding=target in ('aten.embedding.default','aten.index_select.default')
     candidate=None if pointwise or embedding else lower_aten_node(node)
@@ -38,6 +38,7 @@ def export_single_aten(exported, user_inputs, *, config=None, target_npu='renega
             if len(node.args)!=3 or node.args[1]!=0 or node.kwargs:
                 raise EDFExportError('EDF_RULE_GAP','index_select EDF route supports static axis0 only')
             operands=[node.args[0],node.args[2]]
+    elif pointwise:operands,_=pointwise_request(node)
     else:operands=[x for x in node.args if x is not None]
     names=[x.name for x in operands if isinstance(x,torch.fx.Node)]
     bindings={s['name']:s for s in plan.contract['inputs']}
@@ -67,7 +68,7 @@ def export_single_aten(exported, user_inputs, *, config=None, target_npu='renega
         if not legacy_pointwise(target,operands):
             from .edf_export import _tensor
             specs=[_tensor(v.meta['val'],v.name) for v in operands]
-            program=build_pointwise(TARGETS[target],specs,dict(node.kwargs))
+            program=build_pointwise(TARGETS[target],specs,pointwise_request(node)[1])
             result=last.meta['val']
             if tuple(result.shape)!=program.shape or str(result.dtype).removeprefix('torch.')!=program.dtype:
                 raise EDFExportError('EDF_RULE_GAP','pointwise PyTorch output contract differs')

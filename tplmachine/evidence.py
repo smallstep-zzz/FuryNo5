@@ -32,6 +32,31 @@ def coverage(events,expected_invocations):
             'per_operator_mapping':'unavailable; graph-only evidence'}
 
 
+def execution_plan_coverage(plan,events):
+    """Per-step official compute Tasks; static preparation is reported separately.
+
+    Producer roles are not execution evidence. Numerical/state checks remain
+    separate, and a preparation-only graph never establishes NPU computation.
+    """
+    observed={e.get('name','').split('::Task::',1)[1] for e in events if '::Task::execution_plan::' in e.get('name','')}
+    calls={e.get('name') for e in events if e.get('name','').startswith('execution_plan::')}
+    compute=[];preparation=[]
+    for entry,recipe in plan['entries'].items():
+        for i,step in enumerate(recipe['steps']):
+            kernel=plan['kernels'][step['kernel']];marker=f"execution_plan::{entry}::{i}::{step['kernel']}"
+            role=kernel.get('execution_kind','npu_compute')
+            if role=='static_value_preparation':
+                if step['inputs'] or kernel['abi']['inputs']:raise ValueError('preparation cannot hide a data-dependent call')
+                preparation.append({'step':marker,'call_observed':marker in calls,'compute_task_observed':marker in observed,'scope':'prepared constant; not an NPU compute proof'})
+            elif role=='npu_compute':compute.append(marker)
+            else:raise ValueError('unknown execution role')
+    confirmed=[n for n in compute if n in observed]
+    return {'expected_compute_graphs':len(compute),'npu_confirmed_graphs':len(confirmed),
+            'unknown_graphs':len(compute)-len(confirmed),'static_preparation_steps':preparation,
+            'npu_compute_status':'confirmed' if compute and len(confirmed)==len(compute) else 'not_established',
+            'numerical_acceptance':'separate_gate','cpu_fallback':'not_established_by_compute_coverage'}
+
+
 def proof_intact(record):
     try:
         root=Path(record['source_path']).parent.resolve();proof=record['proof_files']

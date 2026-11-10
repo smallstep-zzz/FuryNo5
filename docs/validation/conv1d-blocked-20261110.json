@@ -1,0 +1,23 @@
+[
+  {
+    "case": "conv_t9_s1_b1",
+    "kind": "conv1d",
+    "status": "failed",
+    "error_type": "EDFExportError",
+    "error": "[1/13] \ud83d\udd0d   Compiling from tcl to dfg\nDone in 0.003017285s\n[2/13] \ud83d\udd0d   Compiling from dfg to primitive\nDone in 0.09559961s\n[3/13] \ud83d\udd0d   Compiling from primitive to kernelized\nCompilation failed: there is no axis inside the row to pad\n"
+  },
+  {
+    "case": "conv_t10_s2_b0",
+    "kind": "conv1d",
+    "status": "failed",
+    "error_type": "EDFExportError",
+    "error": "[1/13] \ud83d\udd0d   Compiling from tcl to dfg\nDone in 0.002711961s\n[2/13] \ud83d\udd0d   Compiling from dfg to primitive\nDone in 0.059282735s\n[3/13] \ud83d\udd0d   Compiling from primitive to kernelized\nCompilation failed: there is no axis inside the row to pad\n"
+  },
+  {
+    "case": "conv_t9_s2_b1",
+    "kind": "conv1d",
+    "status": "failed",
+    "error_type": "EDFExportError",
+    "error": "[1/13] \ud83d\udd0d   Compiling from tcl to dfg\nDone in 0.002791793s\n[2/13] \ud83d\udd0d   Compiling from dfg to primitive\nDone in 0.07528045s\n[3/13] \ud83d\udd0d   Compiling from primitive to kernelized\nCompilation failed: there is no axis inside the row to pad\n"
+  }
+]

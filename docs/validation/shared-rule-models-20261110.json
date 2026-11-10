@@ -1,0 +1,113 @@
+{
+  "model_results": [
+    {
+      "case": "minilm",
+      "result_path": "/root/.cache/hf-librarian/static-failures/20261110-shared-rules-final/minilm/result.json",
+      "status": "failed",
+      "gaps": 79,
+      "previous_gaps": 117,
+      "failure_groups": 16,
+      "first_failures": [
+        {
+          "operator": "aten.gather.default",
+          "reason": "no public EDF region rule"
+        }
+      ],
+      "npu_execution": "not_run",
+      "cpu_fallback": "unknown"
+    },
+    {
+      "case": "lfm2",
+      "result_path": "/root/.cache/hf-librarian/static-failures/20261110-shared-rules-final/lfm2/result.json",
+      "status": "failed",
+      "gaps": 477,
+      "previous_gaps": 887,
+      "failure_groups": 97,
+      "first_failures": [
+        {
+          "operator": "aten._to_copy.default",
+          "reason": "cast requires explicit BF16/FP32 dtype only"
+        }
+      ],
+      "npu_execution": "not_run",
+      "cpu_fallback": "unknown"
+    },
+    {
+      "case": "whisper",
+      "result_path": "/root/.cache/hf-librarian/static-failures/20261110-shared-rules-v2/whisper/result.json",
+      "status": "failed",
+      "gaps": 132,
+      "previous_gaps": 240,
+      "failure_groups": 34,
+      "first_failures": [
+        {
+          "operator": "aten.gelu.default",
+          "reason": "no public EDF region rule"
+        }
+      ],
+      "npu_execution": "not_run",
+      "cpu_fallback": "unknown"
+    },
+    {
+      "case": "deit",
+      "result_path": "/root/.cache/hf-librarian/static-failures/20261110-shared-rules-v2/deit/result.json",
+      "status": "failed",
+      "gaps": 103,
+      "previous_gaps": null,
+      "failure_groups": 9,
+      "first_failures": [
+        {
+          "operator": "aten.conv2d.default",
+          "reason": "no public EDF region rule"
+        }
+      ],
+      "npu_execution": "not_run",
+      "cpu_fallback": "unknown"
+    },
+    {
+      "case": "resnet",
+      "result_path": "/root/.cache/hf-librarian/static-failures/20261110-shared-rules-v2/resnet/result.json",
+      "status": "failed",
+      "gaps": 62,
+      "previous_gaps": null,
+      "failure_groups": 5,
+      "first_failures": [
+        {
+          "operator": "aten.conv2d.default",
+          "reason": "no public EDF region rule"
+        }
+      ],
+      "npu_execution": "not_run",
+      "cpu_fallback": "unknown"
+    },
+    {
+      "case": "segformer",
+      "result_path": "/root/.cache/hf-librarian/static-failures/20261110-shared-rules-v2/segformer/result.json",
+      "status": "failed",
+      "gaps": null,
+      "previous_gaps": null,
+      "failure_groups": null,
+      "first_failures": [],
+      "npu_execution": "not_run",
+      "cpu_fallback": "unknown"
+    },
+    {
+      "case": "qwen35",
+      "result_path": "/root/.cache/hf-librarian/static-failures/20261110-shared-rules-final/qwen35/result.json",
+      "status": "failed",
+      "gaps": 9804,
+      "previous_gaps": null,
+      "failure_groups": 202,
+      "first_failures": [
+        {
+          "operator": "aten.expand.default",
+          "reason": "no public EDF region rule"
+        }
+      ],
+      "npu_execution": "not_run",
+      "cpu_fallback": "unknown"
+    }
+  ],
+  "warning": "preflight gap reduction is not compilation or full-model NPU acceptance; int64 layout and Conv1d candidate lowering still fail",
+  "source": "server5 cached checkpoints; SDK unchanged; no new HF download"
+}

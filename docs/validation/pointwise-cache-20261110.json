@@ -1,0 +1,12 @@
+{
+  "regions": 1,
+  "unique_kernels": 1,
+  "reused_kernels": 1,
+  "timings_s": {
+    "capture": 0.13645668094977736,
+    "binding_and_preflight": 0.0028950260020792484,
+    "parallel_compile": 0.10428794240579009,
+    "package": 0.006184159312397242,
+    "total": 0.24999102670699358
+  }
+}

@@ -13,7 +13,11 @@ def _eval_dropout(exported):
         if train is not False:raise ValueError('eval dropout requires static train=False')
         return input
     # ExportedProgram updates both graph and output signatures, including aliases.
-    return exported.run_decompositions({torch.ops.aten.dropout.default:identity})
+    normalized=exported.run_decompositions({torch.ops.aten.dropout.default:identity})
+    from .export import normalize_metadata_assertions
+    normalize_metadata_assertions(normalized)
+    normalize_integer_identities(normalized)
+    return normalized
 
 
 def normalize_exported(exported):
@@ -26,6 +30,9 @@ def normalize_exported(exported):
     import torch
     if not isinstance(exported,torch.export.ExportedProgram):
         raise TypeError('normalize_exported requires a torch.export.ExportedProgram')
+    from .export import normalize_metadata_assertions
+    normalize_metadata_assertions(exported)
+    normalize_integer_identities(exported)
     attrs=[n for n in exported.graph.nodes if n.op=='get_attr']
     mutable=any(n.op=='call_function' and getattr(getattr(n.target,'_schema',None),'is_mutable',False)
                 for n in exported.graph.nodes)
@@ -46,6 +53,7 @@ def normalize_exported(exported):
     normalized=exported.run_decompositions({})
     from .export import normalize_metadata_assertions
     normalize_metadata_assertions(normalized)
+    normalize_integer_identities(normalized)
     return _eval_dropout(normalized)
 
 
@@ -56,3 +64,30 @@ def capture_for_export(model,inputs):
     with torch.no_grad():
         exported=torch.export.export(model,tuple(inputs),strict=False)
     return normalize_exported(exported)
+
+
+def normalize_integer_identities(exported):
+    """Remove internal exact integer identities; floating signed-zero rules differ.
+
+    Keep output nodes unchanged because ExportedProgram output names are an ABI.
+    This is metadata-driven graph normalization, not CPU tensor evaluation.
+    """
+    import torch
+    removed=[]
+    allowed={'aten.add.Tensor':0,'aten.add.Scalar':0,'aten.sub.Tensor':0,
+             'aten.sub.Scalar':0,'aten.mul.Tensor':1,'aten.mul.Scalar':1}
+    for node in list(exported.graph.nodes):
+        if node.op!='call_function' or str(node.target) not in allowed or len(node.args)!=2:
+            continue
+        x,scalar=node.args
+        if (not isinstance(x,torch.fx.Node) or type(scalar) is not int or scalar!=allowed[str(node.target)]
+                or node.kwargs not in ({},{'alpha':1}) or any(n.op=='output' for n in node.users)):
+            continue
+        value=x.meta.get('val');result=node.meta.get('val')
+        if (not isinstance(value,torch.Tensor) or value.dtype not in (torch.int32,torch.int64)
+                or not isinstance(result,torch.Tensor) or result.dtype!=value.dtype
+                or any(type(n) is not int for n in (*value.shape,*result.shape)) or result.shape!=value.shape):
+            continue
+        node.replace_all_uses_with(x);exported.graph.erase_node(node);removed.append(node.name)
+    exported.graph.lint();exported.graph_module.recompile()
+    return removed

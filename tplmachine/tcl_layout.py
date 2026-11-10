@@ -68,9 +68,9 @@ def build_layout(input_shape, dtype, operations):
     logical_strides = _strides(original)
     try:
         dtype = {'bfloat16': 'bf16', 'bf16': 'bf16', 'float32': 'f32',
-                 'f32': 'f32', 'int32': 'i32', 'i32': 'i32'}[dtype]
+                 'f32': 'f32', 'int32': 'i32', 'i32': 'i32', 'int64': 'i64', 'i64': 'i64'}[dtype]
     except (KeyError, TypeError):
-        raise ValueError('layout supports BF16, FP32 and int32 without casts') from None
+        raise ValueError('layout supports BF16, FP32, int32 and int64 without casts') from None
     sizes = {}
 
     def axis(size):

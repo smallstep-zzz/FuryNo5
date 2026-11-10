@@ -18,6 +18,7 @@ def _operation(node, torch):
                             {'dim': 0, 'start': None, 'end': None, 'step': 1}),
         aten.select.int: ('select', ('dim', 'index'), {}),
         aten.permute.default: ('permute', ('dims',), {}),
+        aten.transpose.int: ('transpose', ('dim0','dim1'), {}),
         aten.view.default: ('view', ('size',), {}),
         aten.reshape.default: ('reshape', ('shape',), {}),
         aten.clone.default: ('clone', (), {'memory_format': None}),
@@ -38,6 +39,12 @@ def _operation(node, torch):
     attrs.update(node.kwargs)
     if set(positional) - set(attrs):
         raise ValueError(f'missing {op} attributes')
+    if op == 'transpose':
+        rank = len(node.args[0].meta['val'].shape)
+        if any(type(attrs[k]) is not int or not -rank <= attrs[k] < rank for k in ('dim0','dim1')):
+            raise ValueError('transpose requires static in-range dimensions')
+        dims=list(range(rank));a,b=attrs['dim0']%rank,attrs['dim1']%rank
+        dims[a],dims[b]=dims[b],dims[a];op='permute';attrs={'dims':dims}
     if op == 'expand':
         if attrs.pop('implicit') is not False:
             raise ValueError('implicit expand is not qualified')
@@ -82,10 +89,10 @@ def collect_layout(node, *, max_ops=8, max_value_bytes=64 << 20):
         input_spec = _tensor(input_node.meta.get('val'), input_node.name)
     except EDFExportError:
         return None
-    if not input_spec['shape'] or input_spec['dtype'] not in ('bfloat16', 'float32', 'int32'):
+    if not input_spec['shape'] or input_spec['dtype'] not in ('bfloat16', 'float32', 'int32', 'int64'):
         return None
-    element_bytes = 2 if input_spec['dtype'] == 'bfloat16' else 4
-    expected_dtype = {'bfloat16': 'bf16', 'float32': 'f32', 'int32': 'i32'}[input_spec['dtype']]
+    element_bytes = {'bfloat16':2,'float32':4,'int32':4,'int64':8}[input_spec['dtype']]
+    expected_dtype = {'bfloat16': 'bf16', 'float32': 'f32', 'int32': 'i32', 'int64': 'i64'}[input_spec['dtype']]
     if prod(input_spec['shape']) * element_bytes > max_value_bytes:
         return None
     operations, consumed, best = [], [], None
@@ -112,7 +119,10 @@ def collect_layout(node, *, max_ops=8, max_value_bytes=64 << 20):
             output_spec = _tensor(value, current.name)
         except EDFExportError:
             output_spec = None
-        if output_spec is not None and tuple(output_spec['stride']) == program.output_stride:
+        if output_spec is not None:
+            # _tensor already proves contiguity. Size-one-axis strides do not
+            # affect addresses; this value-only region promises dense storage.
+            output_spec['stride']=list(program.output_stride)
             best = {'last': current, 'consumed': tuple(consumed), 'input': input_node,
                     'operations': list(operations), 'input_spec': input_spec, 'output_spec': output_spec}
         if len(current.users) != 1:

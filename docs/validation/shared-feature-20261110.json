@@ -1,0 +1,106 @@
+[
+  {
+    "case": "rope_h4",
+    "status": "passed",
+    "coverage": {
+      "expected_compute_graphs": 1,
+      "npu_confirmed_graphs": 1,
+      "unknown_graphs": 0,
+      "static_preparation_steps": [],
+      "npu_compute_status": "confirmed",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage"
+    },
+    "exact_reference": true,
+    "repeats": 5
+  },
+  {
+    "case": "rope_h24",
+    "status": "passed",
+    "coverage": {
+      "expected_compute_graphs": 1,
+      "npu_confirmed_graphs": 1,
+      "unknown_graphs": 0,
+      "static_preparation_steps": [],
+      "npu_compute_status": "confirmed",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage"
+    },
+    "exact_reference": true,
+    "repeats": 5
+  },
+  {
+    "case": "iota_int32",
+    "status": "constant_preparation_verified",
+    "coverage": {
+      "expected_compute_graphs": 0,
+      "npu_confirmed_graphs": 0,
+      "unknown_graphs": 0,
+      "static_preparation_steps": [
+        {
+          "step": "execution_plan::forward::0::195aacb1d2bc26b2193ef6e5",
+          "call_observed": true,
+          "compute_task_observed": true,
+          "scope": "prepared constant; not an NPU compute proof"
+        }
+      ],
+      "npu_compute_status": "not_established",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage"
+    },
+    "exact_reference": true,
+    "repeats": 5
+  },
+  {
+    "case": "iota_int64",
+    "status": "constant_preparation_verified",
+    "coverage": {
+      "expected_compute_graphs": 0,
+      "npu_confirmed_graphs": 0,
+      "unknown_graphs": 0,
+      "static_preparation_steps": [
+        {
+          "step": "execution_plan::forward::0::f3a6bc803fb7a017d61a9be0",
+          "call_observed": true,
+          "compute_task_observed": true,
+          "scope": "prepared constant; not an NPU compute proof"
+        }
+      ],
+      "npu_compute_status": "not_established",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage"
+    },
+    "exact_reference": true,
+    "repeats": 5
+  },
+  {
+    "case": "singleton_slice",
+    "status": "passed",
+    "coverage": {
+      "expected_compute_graphs": 1,
+      "npu_confirmed_graphs": 1,
+      "unknown_graphs": 0,
+      "static_preparation_steps": [],
+      "npu_compute_status": "confirmed",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage"
+    },
+    "exact_reference": true,
+    "repeats": 5
+  },
+  {
+    "case": "transpose",
+    "status": "passed",
+    "coverage": {
+      "expected_compute_graphs": 1,
+      "npu_confirmed_graphs": 1,
+      "unknown_graphs": 0,
+      "static_preparation_steps": [],
+      "npu_compute_status": "confirmed",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage"
+    },
+    "exact_reference": true,
+    "repeats": 5
+  }
+]

@@ -1,0 +1,61 @@
+"""Deduplicate every preflight cause into an ordered, resumable repair ledger."""
+import argparse
+from pathlib import Path
+from ..io import read_json,write_json,digest,file_digest
+
+
+def priority(op):
+    if any(w in op for w in ('scatter','copy.default')):return 8
+    for i,words in enumerate((('binding','assert_tensor_metadata'),('arange',),
+        ('slice','transpose','permute','view','reshape','clone','unsqueeze','expand','select'),
+        ('_to_copy','typecast','to.'),('add','mul','sub','neg','relu'),('conv',),
+        ('mean','rsqrt','norm','softmax','gelu','silu'),('embedding','index'),('matmul','bmm','mm'))):
+        if any(w in op for w in words):return i
+    return 9
+
+
+def build(campaign):
+    paths=sorted(Path(campaign).glob('*/model.fxb.plan/preflight.json'))
+    if len(paths)>512:raise ValueError('repair intake exceeds 512 cases')
+    tasks={};incomplete=[]
+    for path in paths:
+        case=path.parent.parent.name;summary=read_json(path)
+        if summary.get('status')!='blocked':continue
+        all_groups=path.parent/'failure-groups.json'
+        if all_groups.exists():groups=read_json(all_groups)
+        elif 'failure_groups' in summary:
+            groups=summary['failure_groups']
+            if len(groups)<summary.get('distinct_failure_groups',len(groups)):incomplete.append(case)
+        else:groups=[{'op':'binding','reason':summary.get('code','unknown')+': '+summary.get('error','')[:300],'occurrences':1}]
+        for g in groups:
+            op=g['op'];reason=g['reason'];category=g.get('category','unclassified_legacy')
+            # Legacy bare KeyError messages are missing upstream tensor bindings,
+            # not a new TCL implementation for every node name. Keep raw reports.
+            if len(reason)>2 and reason[0]==reason[-1]=="'" and reason[1:-1].isidentifier():
+                reason='upstream tensor binding unavailable';category='binding_dependency'
+            key=digest({'operator':op,'reason':reason})[:20]
+            row=tasks.setdefault(key,{'id':key,'operator':op,'reason':reason,'priority':priority(op),
+                'status':'needs_binding_diagnosis' if category=='binding_dependency' else 'needs_shared_rule_or_guard',
+                'category':category,'occurrences':0,'cases':[]})
+            row['occurrences']+=g.get('occurrences',1)
+            row['cases'].append({'case':case,'preflight':str(path),'sha256':file_digest(path),
+                'representative_node':g.get('node'),'occurrences':g.get('occurrences',1)})
+    return {'schema':'tclmachine.repair-queue.v1','campaign':str(Path(campaign).absolute()),
+        'case_count':len(paths),'root_cause_count':len(tasks),'incomplete_group_cases':incomplete,
+        'cause_status':'operator/reason groups are triage hypotheses, not proven independent root causes',
+        'ordering':'heuristic easy-to-hard, then occurrence count; not a performance estimate',
+        'gate':'source/SDK/shape-specific numerical and NPU evidence still required; no model marked supported',
+        'tasks':sorted(tasks.values(),key=lambda x:(x['priority'],-x['occurrences'],x['id']))}
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--campaign',type=Path,required=True)
+    p.add_argument('--out',type=Path,required=True);p.add_argument('--limit',type=int,default=3);a=p.parse_args()
+    if not 1<=a.limit<=20:p.error('limit must be1..20')
+    result=build(a.campaign);write_json(a.out,result)
+    import json
+    print(json.dumps({k:result[k] for k in ('case_count','root_cause_count','incomplete_group_cases')}|
+        {'next':[{k:r[k] for k in ('id','operator','reason','priority','occurrences')} for r in result['tasks'][:a.limit]],'ledger':str(a.out)}))
+
+
+if __name__=='__main__':main()

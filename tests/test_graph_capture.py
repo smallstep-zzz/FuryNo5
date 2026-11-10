@@ -123,3 +123,27 @@ class GraphCapture(unittest.TestCase):
      with self.assertRaisesRegex(InputError,'static metadata assertion failed'):normalize_exported(original)
     functionalize.assert_called_once_with({})
    self.assertEqual(str(original.graph),before)
+
+
+class StaticCastGuards(unittest.TestCase):
+    def test_static_metadata_checks_do_not_become_model_kernels(self):
+        from tplmachine.graph_capture import capture_for_export
+        class M(torch.nn.Module):
+            def forward(self,x):return x.float()
+        ep=capture_for_export(M(),(torch.ones(8,dtype=torch.bfloat16),))
+        self.assertFalse(any(str(n.target)=='aten._assert_tensor_metadata.default' for n in ep.graph.nodes))
+        torch.testing.assert_close(ep.module()(torch.ones(8,dtype=torch.bfloat16)),torch.ones(8))
+
+class IntegerIdentityTests(unittest.TestCase):
+ def test_integer_identity_does_not_change_output_signature(self):
+  class Model(torch.nn.Module):
+   def forward(self,x):return (x+0).reshape(2,4)
+  ep=capture_for_export(Model(),(torch.arange(8),))
+  self.assertFalse(any(str(n.target).startswith('aten.add.') for n in ep.graph.nodes))
+  torch.testing.assert_close(ep.module()(torch.arange(8)),torch.arange(8).reshape(2,4))
+ def test_float_signed_zero_and_direct_output_remain(self):
+  class Model(torch.nn.Module):
+   def forward(self,x):return x+0
+  for dtype in (torch.int64,torch.float32):
+   ep=capture_for_export(Model(),(torch.ones(8,dtype=dtype),))
+   self.assertTrue(any(str(n.target).startswith('aten.add.') for n in ep.graph.nodes))

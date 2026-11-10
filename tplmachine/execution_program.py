@@ -55,6 +55,7 @@ def export_program(entries, output, *, source_metadata=None, artifact_root=None,
             tensor_map[key]=tensor;rename[original]=key
         for original,kernel in plan['kernels'].items():
             identity={k:kernel[k] for k in ('edf_sha256','abi','expected_num_fusion')}
+            identity['execution_kind']=kernel.get('execution_kind','npu_compute')
             key=sha256(json.dumps(identity,sort_keys=True).encode()).hexdigest()[:24]
             kernel_map.setdefault(key,kernel);kernel_names[original]=key
         call=plan['entries']['forward']

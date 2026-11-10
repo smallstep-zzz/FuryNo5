@@ -1,0 +1,12 @@
+[
+  {
+    "case": "Slice",
+    "status": "failed",
+    "error": "[1/13] \ud83d\udd0d   Compiling from tcl to dfg\nDone in 0.001635341s\n[2/13] \ud83d\udd0d   Compiling from dfg to primitive\nDone in 0.000556737s\n[3/13] \ud83d\udd0d   Compiling from primitive to kernelized\nDone in 0.000608028s\n[4/13] \ud83d\udd0d   Compiling from kernelized to prelower\nDone in 0.000212553s\n[5/13] \ud83d\udd0d   Compiling from prelower to postlower\nDone in 0.000997153s\n[6/13] \ud83d\udd0d   Compiling from postlower to precommandgen\nDone in 0.000251463s\n[7/13] \ud83d\udd0d   Compiling from precommandgen to commandgraph\nDone in 0.000521327s\n[8/13] \ud83d\udd0d   Compiling from commandgraph to tiledgraph\nDone in 0.000192193s\n[9/13] \ud83d\udd0d   Compiling from tiledgraph to ldfg\nDone in 0.000858591s\n[10/13] \ud83d\udd0d   Compiling from ldfg to cdfg\nCompilation failed: unlowered operator (Slice\noffset: [0, 0]\nsteps: [1, 1]\nname: layout_v0\nhistory: #tcl:O8#dfg:O0#primitive:O0#kernelized:O1#prelower:O1#postlower:O1#precommandgen:O1#commandgraph:O1#tiledgraph:O1\n)\n"
+  },
+  {
+    "case": "View",
+    "status": "failed",
+    "error": "[1/13] \ud83d\udd0d   Compiling from tcl to dfg\nCompilation failed: in fn 'layout<A0=16, A1=2, A2=8>', stmt: \nv1: [A2, A1]/raw_i64 = tk.TensorOperation(\n    %0 = read(v0)\n    write.to([A2, A1]/raw_i64))\n"
+  }
+]

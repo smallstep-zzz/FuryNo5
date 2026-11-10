@@ -27,3 +27,16 @@ class PointwiseRules(unittest.TestCase):
     def test_digest_source_not_dependent_on_fx_names(self):
         a=_tensor(torch.empty(2,8),'left');b=_tensor(torch.empty(8),'right')
         self.assertEqual(build_pointwise('add',[a,b]),build_pointwise('add',[a|{'name':'other'},b]))
+
+
+class CastRules(unittest.TestCase):
+    def test_cast_overloads_share_one_semantic_family(self):
+        from tplmachine.pointwise_rules import TARGETS,pointwise_request
+        class M(torch.nn.Module):
+            def forward(self,x):return x.float()
+        ep=torch.export.export(M(),(torch.ones(8,dtype=torch.bfloat16),),strict=False)
+        node=next(n for n in ep.graph.nodes if str(n.target) in TARGETS)
+        operands,attrs=pointwise_request(node)
+        spec=_tensor(operands[0].meta['val'],'x');program=build_pointwise('cast',[spec],attrs)
+        self.assertEqual(program.dtype,'float32');self.assertNotIn('ve.exec',program.dsl)
+        with self.assertRaises(ValueError):build_pointwise('cast',[spec],{'dtype':'int32'})

@@ -1,6 +1,6 @@
 """Evidence-aware ATen inventory. Missing rules are not hardware limitations."""
 from collections import Counter
-from .pointwise_rules import TARGETS,build_pointwise
+from .pointwise_rules import TARGETS,build_pointwise,pointwise_attributes,pointwise_request
 
 
 def classify(node):
@@ -24,8 +24,8 @@ def classify(node):
     if hasattr(value,'shape'):row['output']={'shape':[n if type(n) is int else str(n) for n in value.shape],'dtype':str(value.dtype).removeprefix('torch.')}
     if op in TARGETS:
         try:
-            build_pointwise(TARGETS[op],inputs,dict(node.kwargs))
-            if len(inputs)!=len(node.args):raise ValueError('scalar overload requires a separate rule')
+            build_pointwise(TARGETS[op],inputs,pointwise_request(node)[1])
+            if len(inputs)!=len(pointwise_request(node)[0]):raise ValueError('scalar overload requires a separate rule')
             return row|{'status':'generatable_requires_exact_validation','family':'pointwise',
                         'reason':'shape/dtype/broadcast metadata accepted; compile/numerical/trace gates remain'}
         except (ValueError,TypeError):

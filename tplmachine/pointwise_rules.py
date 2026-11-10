@@ -7,7 +7,7 @@ from math import prod
 
 TARGETS = {"aten.add.Tensor": "add", "aten.sub.Tensor": "sub",
            "aten.mul.Tensor": "mul", "aten.neg.default": "neg",
-           "aten.relu.default": "relu"}
+           "aten.relu.default": "relu", "aten._to_copy.default": "cast", "aten.to.dtype": "cast"}
 DTYPES = {"bfloat16": "bf16", "float32": "f32"}
 
 @dataclass(frozen=True)
@@ -19,10 +19,13 @@ class PointwiseProgram:
 
 def build_pointwise(operation, specs, attrs=None):
     attrs = attrs or {}
-    arity = 1 if operation in ("neg", "relu") else 2
+    arity = 1 if operation in ("neg", "relu", "cast") else 2
     if operation not in TARGETS.values() or len(specs) != arity:
         raise ValueError("unsupported pointwise operation/arity")
-    if set(attrs) - ({"alpha"} if operation in ("add", "sub") else set()) or attrs.get("alpha", 1) != 1:
+    if operation=="cast":
+        if set(attrs)!={"dtype"} or attrs["dtype"] not in DTYPES:
+            raise ValueError("cast requires explicit BF16/FP32 dtype only")
+    elif set(attrs) - ({"alpha"} if operation in ("add", "sub") else set()) or attrs.get("alpha", 1) != 1:
         raise ValueError("pointwise alpha must be one; no silent change of arithmetic")
     shapes = [tuple(s["shape"]) for s in specs]
     if any(not 1 <= len(s) <= 5 or any(type(n) is not int or n <= 0 for n in s) for s in shapes):
@@ -42,6 +45,7 @@ def build_pointwise(operation, specs, attrs=None):
     if any(n not in (1, o) for s in padded for n, o in zip(s, output)):
         raise ValueError("incompatible PyTorch broadcasting dimensions")
     dtype = "float32" if any(s["dtype"] == "float32" for s in specs) else "bfloat16"
+    if operation=="cast":dtype=attrs["dtype"]
     if (sum(prod(s)*4 for s in shapes) + prod(output)*4) > 128 << 20:
         raise ValueError("pointwise working-set budget exceeds 128 MiB")
     sizes = {f"A{i}": n for i, n in enumerate(output)}
@@ -64,8 +68,9 @@ def build_pointwise(operation, specs, attrs=None):
     parameters += [f"    {a}: Axis" for a in sizes if a not in in_axes]
     body = [f"        %{i} = read({v})" for i,v in enumerate(values)]
     expr = {"add":"%0 + %1", "sub":"%0 - %1", "mul":"%0 * %1",
-            "neg":"neg_f %0", "relu":"if %0 < f0.0 { f0.0 } else { %0 }"}[operation]
-    body += [f"        %{len(values)} = ve.exec({expr})", f"        write.to({typed(target,dtype)})"]
+            "cast":"%0", "neg":"neg_f %0", "relu":"if %0 < f0.0 { f0.0 } else { %0 }"}[operation]
+    if operation!="cast":body.append(f"        %{len(values)} = ve.exec({expr})")
+    body.append(f"        write.to({typed(target,dtype)})")
     lines.append(f"    y: {typed(target,dtype)} = tk.Elementwise(\n" + "\n".join(body) + "\n    )")
     source = "def pointwise<" + ", ".join(f"{a}={n}" for a,n in sizes.items()) + ">(\n" + ",\n".join(parameters) + f"\n) -> {typed(target,dtype)}:\n"
     source += "".join(f"    assert {a} == {n}\n" for a,n in sizes.items()) + "\n".join(lines) + "\n    return y\n"
@@ -91,3 +96,31 @@ def legacy_pointwise(target, operands):
     vals=[getattr(v,"meta",{}).get("val") for v in operands]
     return bool(vals) and all(v is not None and str(v.dtype)=="torch.bfloat16"
         and len(v.shape) in (2,3) and tuple(v.shape)==tuple(vals[0].shape) for v in vals)
+
+
+def pointwise_attributes(operation, attributes):
+    attrs=dict(attributes)
+    if operation=='cast' and 'dtype' in attrs:
+        attrs['dtype']=str(attrs['dtype']).removeprefix('torch.')
+    return attrs
+
+
+def pointwise_request(node):
+    """Canonicalize equivalent Torch overloads before generating one TCL family."""
+    operation=TARGETS[str(node.target)]
+    if operation!='cast':return list(node.args),dict(node.kwargs)
+    attrs=dict(node.kwargs)
+    if str(node.target)=='aten.to.dtype':
+        keys=('dtype','non_blocking','copy','memory_format')
+        if len(node.args)>5:raise ValueError('unknown to.dtype attributes')
+        positional=dict(zip(keys,node.args[1:]))
+        if set(attrs)&set(positional):raise ValueError('duplicate cast attributes')
+        attrs=positional|attrs
+    elif len(node.args)!=1:raise ValueError('cast requires one tensor')
+    if attrs.pop('non_blocking',False) is not False:raise ValueError('asynchronous cast is not qualified')
+    copy=attrs.pop('copy',False)
+    if type(copy) is not bool:raise ValueError('copy must be static bool')
+    memory_format=attrs.pop('memory_format',None)
+    if memory_format is not None and str(memory_format) not in ('torch.preserve_format','torch.contiguous_format'):
+        raise ValueError('cast memory format not qualified')
+    return [node.args[0]],pointwise_attributes(operation,attrs)

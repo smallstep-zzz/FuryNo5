@@ -1,0 +1,16 @@
+[
+  {
+    "case": "bfloat16_to_float32",
+    "status": "passed",
+    "exact_reference": true,
+    "repeats": 5,
+    "npu_tasks": 10
+  },
+  {
+    "case": "float32_to_bfloat16",
+    "status": "passed",
+    "exact_reference": true,
+    "repeats": 5,
+    "npu_tasks": 10
+  }
+]

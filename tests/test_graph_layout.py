@@ -97,7 +97,7 @@ class GraphLayout(unittest.TestCase):
         self.assertEqual([s['op'] for s in found['operations']], ['select', 'permute', 'reshape'])
         _, nodes = self.capture(lambda x: x.permute(1, 0), torch.randn(1, 8))
         self.assertTrue(nodes[0].meta['val'].is_contiguous())
-        self.assertIsNone(collect_layout(nodes[0]))
+        self.assertEqual(collect_layout(nodes[0])['output_spec']['stride'],[1,1])
 
     def test_value_bound_includes_intermediate_expansion_without_allocating_it(self):
         _, nodes = self.capture(lambda x: x.unsqueeze(0).expand(2, 4, 8), torch.randn(4, 8))
@@ -112,3 +112,22 @@ class GraphLayout(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class IndexLayoutRules(unittest.TestCase):
+    def test_int64_slice_allows_singleton_stride_equivalence(self):
+        class Slice(torch.nn.Module):
+            def forward(self,x):return x[:,:16]
+        ep=torch.export.export(Slice(),(torch.arange(512).reshape(1,512),),strict=False)
+        node=next(n for n in ep.graph.nodes if n.op=='call_function')
+        found=collect_layout(node)
+        self.assertIsNotNone(found);self.assertEqual(found['output_spec']['stride'],[16,1])
+        self.assertEqual(found['input_spec']['dtype'],'int64')
+    def test_transpose_collects_with_its_contiguous_boundary(self):
+        class Transpose(torch.nn.Module):
+            def forward(self,x):return x.reshape(2,8).transpose(0,1).contiguous()
+        ep=torch.export.export(Transpose(),(torch.arange(16),),strict=False)
+        node=next(n for n in ep.graph.nodes if n.op=='call_function')
+        found=collect_layout(node)
+        self.assertEqual([o['op'] for o in found['operations']],['reshape','permute','contiguous'])
+        self.assertEqual(found['output_spec']['shape'],[8,2])
