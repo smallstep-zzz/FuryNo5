@@ -5,6 +5,18 @@ from tplmachine.research.repair_queue import build
 
 
 class RepairQueue(unittest.TestCase):
+    def test_fx_value_names_do_not_duplicate_one_layout_repair(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);p=root/'one/model.fxb.plan';p.mkdir(parents=True)
+            write_json(p/'preflight.json',{'status':'blocked'})
+            write_json(p/'failure-groups.json',[
+                {'op':'aten.add.Tensor','node':name,'reason':name+': explicit packing required for noncontiguous tensors','occurrences':2}
+                for name in ('mul_1','transpose_7')])
+            value=build(root)
+            self.assertEqual(value['root_cause_count'],1)
+            self.assertEqual(value['tasks'][0]['occurrences'],4)
+            self.assertIn('mul_1:',value['tasks'][0]['cases'][0]['observed_reason'])
+
     def test_all_groups_are_kept_and_shared_failures_deduplicate(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)
@@ -24,3 +36,20 @@ class RepairQueue(unittest.TestCase):
             write_json(q/'preflight.json',{'status':'blocked','code':'LAYOUT_UNSUPPORTED','error':'packing needed'})
             r=build(root);self.assertEqual(r['incomplete_group_cases'],['one'])
             self.assertEqual(r['tasks'][0]['operator'],'binding')
+
+    def test_corpus_frequency_overrides_easy_first_and_excludes_training(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);p=root/'one/model.fxb.plan';p.mkdir(parents=True)
+            write_json(p/'preflight.json',{'status':'blocked'})
+            write_json(p/'failure-groups.json',[
+                {'op':'aten.arange.default','reason':'static','occurrences':20},
+                {'op':'aten.softmax.int','reason':'missing','occurrences':2},
+                {'op':'aten.threshold_backward.default','reason':'missing','occurrences':10},
+                {'op':'aten.add.Tensor','reason':'upstream tensor binding unavailable','category':'binding_dependency'}])
+            coverage=root/'coverage.json';write_json(coverage,{'schema':'tclmachine.core-aten-coverage.v1',
+                'priority':[{'operator':'aten.softmax.int'},{'operator':'aten.arange.default'}]})
+            value=build(root,coverage)
+            self.assertEqual(value['tasks'][0]['operator'],'aten.softmax.int')
+            self.assertEqual(value['tasks'][-1]['category'],'binding_dependency')
+            self.assertEqual(len(value['excluded_training_groups']),1)
+            self.assertFalse(any('backward' in r['operator'] for r in value['tasks']))

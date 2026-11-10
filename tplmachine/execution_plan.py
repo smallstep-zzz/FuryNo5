@@ -193,7 +193,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     ep=normalize_exported(model) if isinstance(model,torch.export.ExportedProgram) else capture_for_export(model,tuple(example_inputs))
     capture_s=time.perf_counter()-started
     from .operator_catalog import inventory
-    (work/'operator-inventory.json').write_text(_json(inventory(ep)))
+    operator_inventory=inventory(ep)
+    (work/'operator-inventory.json').write_text(_json(operator_inventory))
     preflight={'nodes':len(list(ep.graph.nodes)),
                'op_counts':dict(Counter(str(n.target) for n in ep.graph.nodes if n.op=='call_function')),
                'capture_s':capture_s,'npu_execution':'not_run'}
@@ -350,6 +351,15 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                          'detail':str(e)[:250],
                          'module_stack':str(node.meta.get('nn_module_stack',{}))[-500:],
                          'source':str(node.meta.get('stack_trace',''))[-800:]})
+    # Metadata admission includes consumed subgraph nodes, but never certifies
+    # compilation or NPU execution. Preserve dependency failures separately.
+    node_gaps={g['node']:g for g in gaps}
+    for row in operator_inventory['nodes']:
+        gap=node_gaps.get(row['node'])
+        row['admission']=gap['category'] if gap else 'metadata_admitted'
+        if gap:row['admission_reason']=gap['reason']
+    operator_inventory['admission_counts']=dict(Counter(r['admission'] for r in operator_inventory['nodes']))
+    (work/'operator-inventory.json').write_text(_json(operator_inventory))
     if gaps:
         grouped={}
         for gap in gaps:

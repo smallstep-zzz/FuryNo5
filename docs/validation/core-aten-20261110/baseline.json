@@ -1,0 +1,977 @@
+{
+  "schema": "tclmachine.core-aten-baseline.v1",
+  "torch_version": "2.10.0+cpu",
+  "source": "installed ATen overload tags: torch.Tag.core",
+  "documentation": "https://docs.pytorch.org/docs/stable/user_guide/torch_compiler/torch.compiler_ir.html",
+  "furiosa_torch_version": "2026.4.0",
+  "operator_count": 192,
+  "packet_count": 163,
+  "scope_counts": {
+    "inference": 181,
+    "excluded_training_only": 7,
+    "conditional_inference": 4
+  },
+  "operators_sha256": "2d9f3850abab1eda1d9d75c52ccf44d9b0ea741f3b5a68ad3cc49af69f0f8780",
+  "operators": [
+    {
+      "operator": "aten._adaptive_avg_pool2d.default",
+      "schema": "aten::_adaptive_avg_pool2d(Tensor self, SymInt[2] output_size) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten._adaptive_avg_pool2d_backward.default",
+      "schema": "aten::_adaptive_avg_pool2d_backward(Tensor grad_output, Tensor self) -> Tensor",
+      "scope": "excluded_training_only"
+    },
+    {
+      "operator": "aten._adaptive_avg_pool3d.default",
+      "schema": "aten::_adaptive_avg_pool3d(Tensor self, SymInt[3] output_size) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten._cdist_forward.default",
+      "schema": "aten::_cdist_forward(Tensor x1, Tensor x2, float p, int? compute_mode) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten._embedding_bag.default",
+      "schema": "aten::_embedding_bag(Tensor weight, Tensor indices, Tensor offsets, bool scale_grad_by_freq=False, int mode=0, bool sparse=False, Tensor? per_sample_weights=None, bool include_last_offset=False, int padding_idx=-1) -> (Tensor, Tensor, Tensor, Tensor)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten._fft_r2c.default",
+      "schema": "aten::_fft_r2c(Tensor self, int[] dim, int normalization, bool onesided) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten._local_scalar_dense.default",
+      "schema": "aten::_local_scalar_dense(Tensor self) -> Scalar",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten._log_softmax.default",
+      "schema": "aten::_log_softmax(Tensor self, int dim, bool half_to_float) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten._native_batch_norm_legit.default",
+      "schema": "aten::_native_batch_norm_legit(Tensor input, Tensor? weight, Tensor? bias, Tensor(a!) running_mean, Tensor(b!) running_var, bool training, float momentum, float eps) -> (Tensor, Tensor, Tensor)",
+      "scope": "conditional_inference"
+    },
+    {
+      "operator": "aten._native_batch_norm_legit.no_stats",
+      "schema": "aten::_native_batch_norm_legit.no_stats(Tensor input, Tensor? weight, Tensor? bias, bool training, float momentum, float eps) -> (Tensor, Tensor, Tensor)",
+      "scope": "conditional_inference"
+    },
+    {
+      "operator": "aten._native_batch_norm_legit_no_training.default",
+      "schema": "aten::_native_batch_norm_legit_no_training(Tensor input, Tensor? weight, Tensor? bias, Tensor running_mean, Tensor running_var, float momentum, float eps) -> (Tensor, Tensor, Tensor)",
+      "scope": "conditional_inference"
+    },
+    {
+      "operator": "aten._pdist_forward.default",
+      "schema": "aten::_pdist_forward(Tensor self, float p=2.) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten._softmax.default",
+      "schema": "aten::_softmax(Tensor self, int dim, bool half_to_float) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten._to_copy.default",
+      "schema": "aten::_to_copy(Tensor self, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None, bool non_blocking=False, MemoryFormat? memory_format=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.abs.default",
+      "schema": "aten::abs(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.acos.default",
+      "schema": "aten::acos(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.acosh.default",
+      "schema": "aten::acosh(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.adaptive_avg_pool1d.default",
+      "schema": "aten::adaptive_avg_pool1d(Tensor self, int[1] output_size) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.add.Scalar",
+      "schema": "aten::add.Scalar(Tensor self, Scalar other, Scalar alpha=1) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.add.Tensor",
+      "schema": "aten::add.Tensor(Tensor self, Tensor other, *, Scalar alpha=1) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.addmm.default",
+      "schema": "aten::addmm(Tensor self, Tensor mat1, Tensor mat2, *, Scalar beta=1, Scalar alpha=1) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.alias.default",
+      "schema": "aten::alias(Tensor(a) self) -> Tensor(a)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.amax.default",
+      "schema": "aten::amax(Tensor self, int[1] dim=[], bool keepdim=False) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.amin.default",
+      "schema": "aten::amin(Tensor self, int[1] dim=[], bool keepdim=False) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.any.default",
+      "schema": "aten::any(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.any.dim",
+      "schema": "aten::any.dim(Tensor self, int dim, bool keepdim=False) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.any.dims",
+      "schema": "aten::any.dims(Tensor self, int[]? dim=None, bool keepdim=False) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.arange.start_step",
+      "schema": "aten::arange.start_step(Scalar start, Scalar end, Scalar step=1, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.argmax.default",
+      "schema": "aten::argmax(Tensor self, int? dim=None, bool keepdim=False) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.argmin.default",
+      "schema": "aten::argmin(Tensor self, int? dim=None, bool keepdim=False) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.as_strided.default",
+      "schema": "aten::as_strided(Tensor(a) self, SymInt[] size, SymInt[] stride, SymInt? storage_offset=None) -> Tensor(a)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.asin.default",
+      "schema": "aten::asin(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.asinh.default",
+      "schema": "aten::asinh(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.atan.default",
+      "schema": "aten::atan(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.atan2.default",
+      "schema": "aten::atan2(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.atan2.out",
+      "schema": "aten::atan2.out(Tensor self, Tensor other, *, Tensor(a!) out) -> Tensor(a!)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.atanh.default",
+      "schema": "aten::atanh(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.avg_pool1d.default",
+      "schema": "aten::avg_pool1d(Tensor self, int[1] kernel_size, int[1] stride=[], int[1] padding=[0], bool ceil_mode=False, bool count_include_pad=True) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.avg_pool2d.default",
+      "schema": "aten::avg_pool2d(Tensor self, int[2] kernel_size, int[2] stride=[], int[2] padding=0, bool ceil_mode=False, bool count_include_pad=True, int? divisor_override=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.avg_pool2d_backward.default",
+      "schema": "aten::avg_pool2d_backward(Tensor grad_output, Tensor self, int[2] kernel_size, int[2] stride, int[2] padding, bool ceil_mode, bool count_include_pad, int? divisor_override) -> Tensor",
+      "scope": "excluded_training_only"
+    },
+    {
+      "operator": "aten.avg_pool3d.default",
+      "schema": "aten::avg_pool3d(Tensor self, int[3] kernel_size, int[3] stride=[], int[3] padding=0, bool ceil_mode=False, bool count_include_pad=True, int? divisor_override=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.bitwise_and.Scalar",
+      "schema": "aten::bitwise_and.Scalar(Tensor self, Scalar other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.bitwise_and.Tensor",
+      "schema": "aten::bitwise_and.Tensor(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.bitwise_not.default",
+      "schema": "aten::bitwise_not(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.bitwise_or.Scalar",
+      "schema": "aten::bitwise_or.Scalar(Tensor self, Scalar other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.bitwise_or.Tensor",
+      "schema": "aten::bitwise_or.Tensor(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.bitwise_xor.Scalar",
+      "schema": "aten::bitwise_xor.Scalar(Tensor self, Scalar other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.bitwise_xor.Tensor",
+      "schema": "aten::bitwise_xor.Tensor(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.bmm.default",
+      "schema": "aten::bmm(Tensor self, Tensor mat2) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.cat.default",
+      "schema": "aten::cat(Tensor[] tensors, int dim=0) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.ceil.default",
+      "schema": "aten::ceil(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.clamp.Tensor",
+      "schema": "aten::clamp.Tensor(Tensor self, Tensor? min=None, Tensor? max=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.clamp.default",
+      "schema": "aten::clamp(Tensor self, Scalar? min=None, Scalar? max=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.clone.default",
+      "schema": "aten::clone(Tensor self, *, MemoryFormat? memory_format=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.col2im.default",
+      "schema": "aten::col2im(Tensor self, SymInt[2] output_size, int[2] kernel_size, int[2] dilation, int[2] padding, int[2] stride) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.constant_pad_nd.default",
+      "schema": "aten::constant_pad_nd(Tensor self, SymInt[] pad, Scalar value=0) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.convolution.default",
+      "schema": "aten::convolution(Tensor input, Tensor weight, Tensor? bias, SymInt[] stride, SymInt[] padding, SymInt[] dilation, bool transposed, SymInt[] output_padding, SymInt groups) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.convolution_backward.default",
+      "schema": "aten::convolution_backward(Tensor grad_output, Tensor input, Tensor weight, SymInt[]? bias_sizes, SymInt[] stride, SymInt[] padding, SymInt[] dilation, bool transposed, SymInt[] output_padding, SymInt groups, bool[3] output_mask) -> (Tensor, Tensor, Tensor)",
+      "scope": "excluded_training_only"
+    },
+    {
+      "operator": "aten.copy.default",
+      "schema": "aten::copy(Tensor self, Tensor src, bool non_blocking=False) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.cos.default",
+      "schema": "aten::cos(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.cosh.default",
+      "schema": "aten::cosh(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.cumsum.default",
+      "schema": "aten::cumsum(Tensor self, int dim, *, ScalarType? dtype=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.diagonal.default",
+      "schema": "aten::diagonal(Tensor(a) self, int offset=0, int dim1=0, int dim2=1) -> Tensor(a)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.div.Scalar",
+      "schema": "aten::div.Scalar(Tensor self, Scalar other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.div.Scalar_mode",
+      "schema": "aten::div.Scalar_mode(Tensor self, Scalar other, *, str? rounding_mode) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.div.Tensor",
+      "schema": "aten::div.Tensor(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.div.Tensor_mode",
+      "schema": "aten::div.Tensor_mode(Tensor self, Tensor other, *, str? rounding_mode) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.elu.default",
+      "schema": "aten::elu(Tensor self, Scalar alpha=1, Scalar scale=1, Scalar input_scale=1) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.embedding.default",
+      "schema": "aten::embedding(Tensor weight, Tensor indices, SymInt padding_idx=-1, bool scale_grad_by_freq=False, bool sparse=False) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.embedding_dense_backward.default",
+      "schema": "aten::embedding_dense_backward(Tensor grad_output, Tensor indices, SymInt num_weights, SymInt padding_idx, bool scale_grad_by_freq) -> Tensor",
+      "scope": "excluded_training_only"
+    },
+    {
+      "operator": "aten.empty.memory_format",
+      "schema": "aten::empty.memory_format(SymInt[] size, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None, MemoryFormat? memory_format=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.empty_strided.default",
+      "schema": "aten::empty_strided(SymInt[] size, SymInt[] stride, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.eq.Scalar",
+      "schema": "aten::eq.Scalar(Tensor self, Scalar other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.eq.Tensor",
+      "schema": "aten::eq.Tensor(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.erf.default",
+      "schema": "aten::erf(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.exp.default",
+      "schema": "aten::exp(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.expand.default",
+      "schema": "aten::expand(Tensor(a) self, SymInt[] size, *, bool implicit=False) -> Tensor(a)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.expm1.default",
+      "schema": "aten::expm1(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.fill.Scalar",
+      "schema": "aten::fill.Scalar(Tensor self, Scalar value) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.flip.default",
+      "schema": "aten::flip(Tensor self, int[] dims) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.floor.default",
+      "schema": "aten::floor(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.fmod.Scalar",
+      "schema": "aten::fmod.Scalar(Tensor self, Scalar other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.fmod.Tensor",
+      "schema": "aten::fmod.Tensor(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.full.default",
+      "schema": "aten::full(SymInt[] size, Scalar fill_value, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.full_like.default",
+      "schema": "aten::full_like(Tensor self, Scalar fill_value, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None, MemoryFormat? memory_format=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.gather.default",
+      "schema": "aten::gather(Tensor self, int dim, Tensor index, *, bool sparse_grad=False) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.ge.Scalar",
+      "schema": "aten::ge.Scalar(Tensor self, Scalar other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.ge.Tensor",
+      "schema": "aten::ge.Tensor(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.gelu.default",
+      "schema": "aten::gelu(Tensor self, *, str approximate=\"none\") -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.grid_sampler_2d.default",
+      "schema": "aten::grid_sampler_2d(Tensor input, Tensor grid, int interpolation_mode, int padding_mode, bool align_corners) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.gt.Scalar",
+      "schema": "aten::gt.Scalar(Tensor self, Scalar other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.gt.Tensor",
+      "schema": "aten::gt.Tensor(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.hardtanh.default",
+      "schema": "aten::hardtanh(Tensor self, Scalar min_val=-1, Scalar max_val=1) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.index.Tensor",
+      "schema": "aten::index.Tensor(Tensor self, Tensor?[] indices) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.index_put.default",
+      "schema": "aten::index_put(Tensor self, Tensor?[] indices, Tensor values, bool accumulate=False) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.index_select.default",
+      "schema": "aten::index_select(Tensor self, int dim, Tensor index) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.isinf.default",
+      "schema": "aten::isinf(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.isnan.default",
+      "schema": "aten::isnan(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.le.Scalar",
+      "schema": "aten::le.Scalar(Tensor self, Scalar other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.le.Tensor",
+      "schema": "aten::le.Tensor(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.leaky_relu.default",
+      "schema": "aten::leaky_relu(Tensor self, Scalar negative_slope=0.01) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.log.default",
+      "schema": "aten::log(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.log10.default",
+      "schema": "aten::log10(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.log1p.default",
+      "schema": "aten::log1p(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.log2.default",
+      "schema": "aten::log2(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.logical_and.default",
+      "schema": "aten::logical_and(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.logical_not.default",
+      "schema": "aten::logical_not(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.logical_or.default",
+      "schema": "aten::logical_or(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.logical_xor.default",
+      "schema": "aten::logical_xor(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.lt.Scalar",
+      "schema": "aten::lt.Scalar(Tensor self, Scalar other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.lt.Tensor",
+      "schema": "aten::lt.Tensor(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.masked_scatter.default",
+      "schema": "aten::masked_scatter(Tensor self, Tensor mask, Tensor source) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.max.dim",
+      "schema": "aten::max.dim(Tensor self, int dim, bool keepdim=False) -> (Tensor values, Tensor indices)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.max_pool2d_with_indices.default",
+      "schema": "aten::max_pool2d_with_indices(Tensor self, int[2] kernel_size, int[2] stride=[], int[2] padding=0, int[2] dilation=1, bool ceil_mode=False) -> (Tensor, Tensor)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.max_pool2d_with_indices_backward.default",
+      "schema": "aten::max_pool2d_with_indices_backward(Tensor grad_output, Tensor self, int[2] kernel_size, int[2] stride, int[2] padding, int[2] dilation, bool ceil_mode, Tensor indices) -> Tensor",
+      "scope": "excluded_training_only"
+    },
+    {
+      "operator": "aten.max_pool3d_with_indices.default",
+      "schema": "aten::max_pool3d_with_indices(Tensor self, int[3] kernel_size, int[3] stride=[], int[3] padding=0, int[3] dilation=1, bool ceil_mode=False) -> (Tensor, Tensor)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.maximum.default",
+      "schema": "aten::maximum(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.mean.default",
+      "schema": "aten::mean(Tensor self, *, ScalarType? dtype=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.mean.dim",
+      "schema": "aten::mean.dim(Tensor self, int[1]? dim, bool keepdim=False, *, ScalarType? dtype=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.min.dim",
+      "schema": "aten::min.dim(Tensor self, int dim, bool keepdim=False) -> (Tensor values, Tensor indices)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.minimum.default",
+      "schema": "aten::minimum(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.mm.default",
+      "schema": "aten::mm(Tensor self, Tensor mat2) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.mul.Scalar",
+      "schema": "aten::mul.Scalar(Tensor self, Scalar other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.mul.Tensor",
+      "schema": "aten::mul.Tensor(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.native_dropout.default",
+      "schema": "aten::native_dropout(Tensor input, float p, bool? train) -> (Tensor, Tensor)",
+      "scope": "conditional_inference"
+    },
+    {
+      "operator": "aten.native_group_norm.default",
+      "schema": "aten::native_group_norm(Tensor input, Tensor? weight, Tensor? bias, SymInt N, SymInt C, SymInt HxW, int group, float eps) -> (Tensor, Tensor, Tensor)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.native_group_norm_backward.default",
+      "schema": "aten::native_group_norm_backward(Tensor grad_out, Tensor input, Tensor mean, Tensor rstd, Tensor? weight, SymInt N, SymInt C, SymInt HxW, int group, bool[3] output_mask) -> (Tensor, Tensor, Tensor)",
+      "scope": "excluded_training_only"
+    },
+    {
+      "operator": "aten.native_layer_norm.default",
+      "schema": "aten::native_layer_norm(Tensor input, SymInt[] normalized_shape, Tensor? weight, Tensor? bias, float eps) -> (Tensor, Tensor, Tensor)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.native_layer_norm_backward.default",
+      "schema": "aten::native_layer_norm_backward(Tensor grad_out, Tensor input, SymInt[] normalized_shape, Tensor mean, Tensor rstd, Tensor? weight, Tensor? bias, bool[3] output_mask) -> (Tensor, Tensor, Tensor)",
+      "scope": "excluded_training_only"
+    },
+    {
+      "operator": "aten.ne.Scalar",
+      "schema": "aten::ne.Scalar(Tensor self, Scalar other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.ne.Tensor",
+      "schema": "aten::ne.Tensor(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.neg.default",
+      "schema": "aten::neg(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.nonzero.default",
+      "schema": "aten::nonzero(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.permute.default",
+      "schema": "aten::permute(Tensor(a) self, int[] dims) -> Tensor(a)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.pow.Scalar",
+      "schema": "aten::pow.Scalar(Scalar self, Tensor exponent) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.pow.Tensor_Scalar",
+      "schema": "aten::pow.Tensor_Scalar(Tensor self, Scalar exponent) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.pow.Tensor_Tensor",
+      "schema": "aten::pow.Tensor_Tensor(Tensor self, Tensor exponent) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.prod.default",
+      "schema": "aten::prod(Tensor self, *, ScalarType? dtype=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.prod.dim_int",
+      "schema": "aten::prod.dim_int(Tensor self, int dim, bool keepdim=False, *, ScalarType? dtype=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.rand.default",
+      "schema": "aten::rand(SymInt[] size, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.randn.default",
+      "schema": "aten::randn(SymInt[] size, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.randperm.default",
+      "schema": "aten::randperm(SymInt n, *, ScalarType? dtype=4, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.reciprocal.default",
+      "schema": "aten::reciprocal(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.reflection_pad1d.default",
+      "schema": "aten::reflection_pad1d(Tensor self, SymInt[2] padding) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.reflection_pad2d.default",
+      "schema": "aten::reflection_pad2d(Tensor self, SymInt[4] padding) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.reflection_pad3d.default",
+      "schema": "aten::reflection_pad3d(Tensor self, SymInt[6] padding) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.relu.default",
+      "schema": "aten::relu(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.remainder.Scalar",
+      "schema": "aten::remainder.Scalar(Tensor self, Scalar other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.remainder.Tensor",
+      "schema": "aten::remainder.Tensor(Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.repeat.default",
+      "schema": "aten::repeat(Tensor self, SymInt[] repeats) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.replication_pad2d.default",
+      "schema": "aten::replication_pad2d(Tensor self, SymInt[4] padding) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.replication_pad3d.default",
+      "schema": "aten::replication_pad3d(Tensor self, SymInt[6] padding) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.resize_.default",
+      "schema": "aten::resize_(Tensor(a!) self, SymInt[] size, *, MemoryFormat? memory_format=None) -> Tensor(a!)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.round.default",
+      "schema": "aten::round(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.rsqrt.default",
+      "schema": "aten::rsqrt(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.scalar_tensor.default",
+      "schema": "aten::scalar_tensor(Scalar s, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.scatter.src",
+      "schema": "aten::scatter.src(Tensor self, int dim, Tensor index, Tensor src) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.scatter.value",
+      "schema": "aten::scatter.value(Tensor self, int dim, Tensor index, Scalar value) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.scatter_add.default",
+      "schema": "aten::scatter_add(Tensor self, int dim, Tensor index, Tensor src) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.scatter_reduce.two",
+      "schema": "aten::scatter_reduce.two(Tensor self, int dim, Tensor index, Tensor src, str reduce, *, bool include_self=True) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.select.int",
+      "schema": "aten::select.int(Tensor(a) self, int dim, SymInt index) -> Tensor(a)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.select_scatter.default",
+      "schema": "aten::select_scatter(Tensor self, Tensor src, int dim, SymInt index) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.sigmoid.default",
+      "schema": "aten::sigmoid(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.sign.default",
+      "schema": "aten::sign(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.sin.default",
+      "schema": "aten::sin(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.sinh.default",
+      "schema": "aten::sinh(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.slice.Tensor",
+      "schema": "aten::slice.Tensor(Tensor(a) self, int dim=0, SymInt? start=None, SymInt? end=None, SymInt step=1) -> Tensor(a)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.slice_scatter.default",
+      "schema": "aten::slice_scatter(Tensor self, Tensor src, int dim=0, SymInt? start=None, SymInt? end=None, SymInt step=1) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.sort.default",
+      "schema": "aten::sort(Tensor self, int dim=-1, bool descending=False) -> (Tensor values, Tensor indices)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.split_with_sizes.default",
+      "schema": "aten::split_with_sizes(Tensor(a -> *) self, SymInt[] split_sizes, int dim=0) -> Tensor(a)[]",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.sqrt.default",
+      "schema": "aten::sqrt(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.squeeze.dim",
+      "schema": "aten::squeeze.dim(Tensor(a) self, int dim) -> Tensor(a)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.squeeze.dims",
+      "schema": "aten::squeeze.dims(Tensor(a) self, int[] dim) -> Tensor(a)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.sub.Scalar",
+      "schema": "aten::sub.Scalar(Tensor self, Scalar other, Scalar alpha=1) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.sub.Tensor",
+      "schema": "aten::sub.Tensor(Tensor self, Tensor other, *, Scalar alpha=1) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.sum.dim_IntList",
+      "schema": "aten::sum.dim_IntList(Tensor self, int[1]? dim, bool keepdim=False, *, ScalarType? dtype=None) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.sym_is_contiguous.default",
+      "schema": "aten::sym_is_contiguous(Tensor self, MemoryFormat memory_format=0) -> SymBool",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.sym_numel.default",
+      "schema": "aten::sym_numel(Tensor self) -> SymInt",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.sym_size.int",
+      "schema": "aten::sym_size.int(Tensor self, int dim) -> SymInt",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.sym_storage_offset.default",
+      "schema": "aten::sym_storage_offset(Tensor self) -> SymInt",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.sym_stride.int",
+      "schema": "aten::sym_stride.int(Tensor self, int dim) -> SymInt",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.tan.default",
+      "schema": "aten::tan(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.tanh.default",
+      "schema": "aten::tanh(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.topk.default",
+      "schema": "aten::topk(Tensor self, SymInt k, int dim=-1, bool largest=True, bool sorted=True) -> (Tensor values, Tensor indices)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.trunc.default",
+      "schema": "aten::trunc(Tensor self) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.unsqueeze.default",
+      "schema": "aten::unsqueeze(Tensor(a) self, int dim) -> Tensor(a)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.upsample_bilinear2d.vec",
+      "schema": "aten::upsample_bilinear2d.vec(Tensor input, SymInt[]? output_size, bool align_corners, float[]? scale_factors) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.upsample_nearest2d.vec",
+      "schema": "aten::upsample_nearest2d.vec(Tensor input, SymInt[]? output_size, float[]? scale_factors) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.var.correction",
+      "schema": "aten::var.correction(Tensor self, int[1]? dim=None, *, Scalar? correction=None, bool keepdim=False) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.var.dim",
+      "schema": "aten::var.dim(Tensor self, int[1]? dim, bool unbiased=True, bool keepdim=False) -> Tensor",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.view.default",
+      "schema": "aten::view(Tensor(a) self, SymInt[] size) -> Tensor(a)",
+      "scope": "inference"
+    },
+    {
+      "operator": "aten.where.self",
+      "schema": "aten::where.self(Tensor condition, Tensor self, Tensor other) -> Tensor",
+      "scope": "inference"
+    }
+  ]
+}

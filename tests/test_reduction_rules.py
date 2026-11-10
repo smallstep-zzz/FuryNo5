@@ -1,7 +1,7 @@
 import itertools,unittest
 from unittest.mock import patch
 from pathlib import Path
-import tempfile
+import tempfile,json
 try:
  import torch
 except ImportError:
@@ -32,3 +32,5 @@ class ReductionRules(unittest.TestCase):
    path=Path(d)/'m.fxb';r=export_model(M(),(torch.ones(2,8),),path,preflight_only=True)
    self.assertEqual(r['status'],'admitted_not_compiled');self.assertFalse(path.exists());self.assertEqual(r['npu_execution'],'not_run')
    compile.assert_not_called();writer.assert_not_called()
+   inventory=json.loads((Path(str(path)+'.plan')/'operator-inventory.json').read_text())
+   self.assertTrue(all(n['admission']=='metadata_admitted' and n['npu_execution']=='unknown' for n in inventory['nodes']))

@@ -1,0 +1,3593 @@
+{
+  "schema": "tclmachine.repair-queue.v1",
+  "campaign": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission",
+  "case_count": 8,
+  "root_cause_count": 65,
+  "incomplete_group_cases": [],
+  "excluded_training_groups": [],
+  "coverage_sha256": "789d2b7f95b3c9cb6cfe8d87610f2102ce4b073199743d0a69402fd420a24396",
+  "cause_status": "operator/reason groups are triage hypotheses, not proven independent root causes",
+  "ordering": "Core ATen corpus: blocked-model breadth then direct frequency; dependencies separate; ease breaks ties",
+  "gate": "source/SDK/shape-specific numerical and NPU evidence still required; no model marked supported",
+  "tasks": [
+    {
+      "id": "526ef81d8fbae4ebf157",
+      "operator": "aten.transpose.int",
+      "reason": "no public EDF region rule",
+      "priority": 2,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 317,
+      "cases": [
+        {
+          "case": "deit",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/deit/model.fxb.plan/preflight.json",
+          "sha256": "c8e44e414f8315fdab3f24d8a83116904b7a5fa4ddc4f8d2fe207fcb74a1787e",
+          "representative_node": "transpose",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 49
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "transpose",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 38
+        },
+        {
+          "case": "minilm",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/minilm/model.fxb.plan/preflight.json",
+          "sha256": "262dc8b15fdc67d53e824ed584d1636f6a77f0f486df0e64624aec0ba9027a78",
+          "representative_node": "transpose",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 24
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "transpose",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 198
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "transpose_3",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 8
+        }
+      ]
+    },
+    {
+      "id": "3e9dd2b8fbd1e89dc3d1",
+      "operator": "aten.expand.default",
+      "reason": "no public EDF region rule",
+      "priority": 2,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 13,
+      "cases": [
+        {
+          "case": "deit",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/deit/model.fxb.plan/preflight.json",
+          "sha256": "c8e44e414f8315fdab3f24d8a83116904b7a5fa4ddc4f8d2fe207fcb74a1787e",
+          "representative_node": "expand_1",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "expand",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 7
+        },
+        {
+          "case": "minilm",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/minilm/model.fxb.plan/preflight.json",
+          "sha256": "262dc8b15fdc67d53e824ed584d1636f6a77f0f486df0e64624aec0ba9027a78",
+          "representative_node": "expand_2",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "expand",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 3
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "expand",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "ac6b35ce1b27f8edce79",
+      "operator": "aten.matmul.default",
+      "reason": "BF16 required; implicit casts are forbidden",
+      "priority": 4,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 126,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "matmul",
+          "observed_reason": "BF16 required; implicit casts are forbidden",
+          "occurrences": 126
+        }
+      ]
+    },
+    {
+      "id": "c6e5aa933fbe71b21b27",
+      "operator": "aten.matmul.default",
+      "reason": "explicit packing rule required for noncontiguous inputs",
+      "priority": 4,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 32,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "matmul",
+          "observed_reason": "explicit packing rule required for noncontiguous inputs",
+          "occurrences": 6
+        },
+        {
+          "case": "minilm",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/minilm/model.fxb.plan/preflight.json",
+          "sha256": "262dc8b15fdc67d53e824ed584d1636f6a77f0f486df0e64624aec0ba9027a78",
+          "representative_node": "matmul",
+          "observed_reason": "explicit packing rule required for noncontiguous inputs",
+          "occurrences": 12
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "matmul_24",
+          "observed_reason": "explicit packing rule required for noncontiguous inputs",
+          "occurrences": 6
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "matmul",
+          "observed_reason": "explicit packing rule required for noncontiguous inputs",
+          "occurrences": 8
+        }
+      ]
+    },
+    {
+      "id": "5e0f45555eccfd5df9ed",
+      "operator": "aten.matmul.default",
+      "reason": "only 2D/3D dense contractions have candidate rules",
+      "priority": 4,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 28,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "matmul_1",
+          "observed_reason": "only 2D/3D dense contractions have candidate rules",
+          "occurrences": 6
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "matmul_25",
+          "observed_reason": "only 2D/3D dense contractions have candidate rules",
+          "occurrences": 6
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "matmul_1",
+          "observed_reason": "only 2D/3D dense contractions have candidate rules",
+          "occurrences": 16
+        }
+      ]
+    },
+    {
+      "id": "10db58a00a87624388ed",
+      "operator": "aten.softmax.int",
+      "reason": "no public EDF region rule",
+      "priority": 6,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 30,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "softmax",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 6
+        },
+        {
+          "case": "minilm",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/minilm/model.fxb.plan/preflight.json",
+          "sha256": "262dc8b15fdc67d53e824ed584d1636f6a77f0f486df0e64624aec0ba9027a78",
+          "representative_node": "softmax",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 6
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "softmax",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 6
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "softmax",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 12
+        }
+      ]
+    },
+    {
+      "id": "7f30383a99d3d3518dc9",
+      "operator": "aten.zeros.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 22,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "zeros",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "minilm",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/minilm/model.fxb.plan/preflight.json",
+          "sha256": "262dc8b15fdc67d53e824ed584d1636f6a77f0f486df0e64624aec0ba9027a78",
+          "representative_node": "zeros",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "zeros",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 19
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "zeros",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "3a2317e69ab56f82c8c7",
+      "operator": "aten.__and__.Tensor",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 8,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "and_1",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 2
+        },
+        {
+          "case": "minilm",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/minilm/model.fxb.plan/preflight.json",
+          "sha256": "262dc8b15fdc67d53e824ed584d1636f6a77f0f486df0e64624aec0ba9027a78",
+          "representative_node": "and_1",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 2
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "and_1",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 2
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "and_1",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 2
+        }
+      ]
+    },
+    {
+      "id": "4789080599ef4daa8cd2",
+      "operator": "aten.index.Tensor",
+      "reason": "no public EDF region rule",
+      "priority": 7,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 6,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "index",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "minilm",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/minilm/model.fxb.plan/preflight.json",
+          "sha256": "262dc8b15fdc67d53e824ed584d1636f6a77f0f486df0e64624aec0ba9027a78",
+          "representative_node": "index",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "index",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "index",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 3
+        }
+      ]
+    },
+    {
+      "id": "6071c4614bef419bd77e",
+      "operator": "aten.new_ones.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 4,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "new_ones",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "minilm",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/minilm/model.fxb.plan/preflight.json",
+          "sha256": "262dc8b15fdc67d53e824ed584d1636f6a77f0f486df0e64624aec0ba9027a78",
+          "representative_node": "new_ones",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "new_ones",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "new_ones",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "baa079483540533118c0",
+      "operator": "aten.where.ScalarOther",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 4,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "where",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "minilm",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/minilm/model.fxb.plan/preflight.json",
+          "sha256": "262dc8b15fdc67d53e824ed584d1636f6a77f0f486df0e64624aec0ba9027a78",
+          "representative_node": "where",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "where",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "where",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "b667d23719870a3df02f",
+      "operator": "<built-in function getitem>",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 116,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "getitem",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 30
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "getitem",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 66
+        },
+        {
+          "case": "resnet",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/resnet/model.fxb.plan/preflight.json",
+          "sha256": "20b4d05f9b0478070f1da6d4f335d32b0b87a571b776bfacff4ae4b144885ceb",
+          "representative_node": "getitem",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 20
+        }
+      ]
+    },
+    {
+      "id": "7ab1f5efa1a7a0761512",
+      "operator": "aten._to_copy.default",
+      "reason": "explicit packing required for noncontiguous tensors",
+      "priority": 8,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 97,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_1",
+          "observed_reason": "unsqueeze_12: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_9",
+          "observed_reason": "transpose_2: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_10",
+          "observed_reason": "transpose_3: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_11",
+          "observed_reason": "transpose_4: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_12",
+          "observed_reason": "transpose_5: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_13",
+          "observed_reason": "transpose_11: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_24",
+          "observed_reason": "transpose_14: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_25",
+          "observed_reason": "transpose_15: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_26",
+          "observed_reason": "transpose_16: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_27",
+          "observed_reason": "transpose_17: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_28",
+          "observed_reason": "transpose_23: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_39",
+          "observed_reason": "transpose_26: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_40",
+          "observed_reason": "transpose_27: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_41",
+          "observed_reason": "transpose_28: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_42",
+          "observed_reason": "transpose_29: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_43",
+          "observed_reason": "transpose_35: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_52",
+          "observed_reason": "view_50: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_63",
+          "observed_reason": "transpose_43: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_64",
+          "observed_reason": "transpose_44: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_65",
+          "observed_reason": "transpose_45: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_66",
+          "observed_reason": "transpose_46: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_67",
+          "observed_reason": "transpose_52: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_78",
+          "observed_reason": "transpose_55: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_79",
+          "observed_reason": "transpose_56: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_80",
+          "observed_reason": "transpose_57: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_81",
+          "observed_reason": "transpose_58: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_82",
+          "observed_reason": "transpose_64: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_93",
+          "observed_reason": "transpose_67: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_94",
+          "observed_reason": "transpose_68: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_95",
+          "observed_reason": "transpose_69: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_96",
+          "observed_reason": "transpose_70: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_97",
+          "observed_reason": "transpose_76: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_106",
+          "observed_reason": "view_103: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_117",
+          "observed_reason": "transpose_84: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_118",
+          "observed_reason": "transpose_85: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_119",
+          "observed_reason": "transpose_86: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_120",
+          "observed_reason": "transpose_87: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_121",
+          "observed_reason": "transpose_93: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_132",
+          "observed_reason": "transpose_96: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_133",
+          "observed_reason": "transpose_97: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_134",
+          "observed_reason": "transpose_98: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_135",
+          "observed_reason": "transpose_99: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_136",
+          "observed_reason": "transpose_105: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_147",
+          "observed_reason": "transpose_108: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_148",
+          "observed_reason": "transpose_109: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_149",
+          "observed_reason": "transpose_110: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_150",
+          "observed_reason": "transpose_111: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_151",
+          "observed_reason": "transpose_117: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_160",
+          "observed_reason": "view_156: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_171",
+          "observed_reason": "transpose_125: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_172",
+          "observed_reason": "transpose_126: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_173",
+          "observed_reason": "transpose_127: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_174",
+          "observed_reason": "transpose_128: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_175",
+          "observed_reason": "transpose_134: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_186",
+          "observed_reason": "transpose_137: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_187",
+          "observed_reason": "transpose_138: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_188",
+          "observed_reason": "transpose_139: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_189",
+          "observed_reason": "transpose_140: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_190",
+          "observed_reason": "transpose_146: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_201",
+          "observed_reason": "transpose_149: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_202",
+          "observed_reason": "transpose_150: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_203",
+          "observed_reason": "transpose_151: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_204",
+          "observed_reason": "transpose_152: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_205",
+          "observed_reason": "transpose_158: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_214",
+          "observed_reason": "view_209: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_225",
+          "observed_reason": "transpose_166: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_226",
+          "observed_reason": "transpose_167: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_227",
+          "observed_reason": "transpose_168: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_228",
+          "observed_reason": "transpose_169: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_229",
+          "observed_reason": "transpose_175: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_240",
+          "observed_reason": "transpose_178: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_241",
+          "observed_reason": "transpose_179: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_242",
+          "observed_reason": "transpose_180: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_243",
+          "observed_reason": "transpose_181: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_244",
+          "observed_reason": "transpose_187: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_255",
+          "observed_reason": "transpose_190: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_256",
+          "observed_reason": "transpose_191: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_257",
+          "observed_reason": "transpose_192: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_258",
+          "observed_reason": "transpose_193: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_259",
+          "observed_reason": "transpose_199: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_268",
+          "observed_reason": "view_262: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_279",
+          "observed_reason": "transpose_207: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_280",
+          "observed_reason": "transpose_208: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_281",
+          "observed_reason": "transpose_209: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_282",
+          "observed_reason": "transpose_210: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_283",
+          "observed_reason": "transpose_216: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_294",
+          "observed_reason": "transpose_219: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_295",
+          "observed_reason": "transpose_220: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_296",
+          "observed_reason": "transpose_221: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_297",
+          "observed_reason": "transpose_222: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_298",
+          "observed_reason": "transpose_228: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_309",
+          "observed_reason": "transpose_231: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_310",
+          "observed_reason": "transpose_232: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_311",
+          "observed_reason": "transpose_233: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_312",
+          "observed_reason": "transpose_234: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_313",
+          "observed_reason": "transpose_240: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy_322",
+          "observed_reason": "view_315: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "8dd9da86f86b778d9373",
+      "operator": "aten._to_copy.default",
+      "reason": "cast requires explicit BF16/FP32 dtype only",
+      "priority": 8,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 5,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "_to_copy",
+          "observed_reason": "cast requires explicit BF16/FP32 dtype only",
+          "occurrences": 2
+        },
+        {
+          "case": "minilm",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/minilm/model.fxb.plan/preflight.json",
+          "sha256": "262dc8b15fdc67d53e824ed584d1636f6a77f0f486df0e64624aec0ba9027a78",
+          "representative_node": "_to_copy_6",
+          "observed_reason": "cast requires explicit BF16/FP32 dtype only",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_to_copy",
+          "observed_reason": "cast requires explicit BF16/FP32 dtype only",
+          "occurrences": 2
+        }
+      ]
+    },
+    {
+      "id": "ca7609ac280c30c86f8c",
+      "operator": "aten._to_copy.default",
+      "reason": "pointwise requires BF16/FP32; integer arithmetic needs a separate precision contract",
+      "priority": 8,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 1,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "_to_copy_1",
+          "observed_reason": "pointwise requires BF16/FP32; integer arithmetic needs a separate precision contract",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "8955c8615cf4dcd68892",
+      "operator": "aten.cat.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 40,
+      "cases": [
+        {
+          "case": "deit",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/deit/model.fxb.plan/preflight.json",
+          "sha256": "c8e44e414f8315fdab3f24d8a83116904b7a5fa4ddc4f8d2fe207fcb74a1787e",
+          "representative_node": "cat",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "cat",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 13
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "cat",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 26
+        }
+      ]
+    },
+    {
+      "id": "5d4830ab64b346fcb51d",
+      "operator": "aten.add.Tensor",
+      "reason": "explicit packing required for noncontiguous tensors",
+      "priority": 4,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 33,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "add_11",
+          "observed_reason": "mul_25: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "add_12",
+          "observed_reason": "mul_27: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "add_28",
+          "observed_reason": "mul_55: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "add_29",
+          "observed_reason": "mul_57: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "add_45",
+          "observed_reason": "mul_85: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "add_46",
+          "observed_reason": "mul_87: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "add_58",
+          "observed_reason": "mul_107: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "add_59",
+          "observed_reason": "mul_109: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "add_71",
+          "observed_reason": "mul_129: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "add_72",
+          "observed_reason": "mul_131: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "add_84",
+          "observed_reason": "mul_151: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "add_85",
+          "observed_reason": "mul_153: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "add_234",
+          "observed_reason": "mul_267: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "add_235",
+          "observed_reason": "mul_269: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "add_475",
+          "observed_reason": "mul_540: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "add_476",
+          "observed_reason": "mul_542: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "add_716",
+          "observed_reason": "mul_813: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "add_717",
+          "observed_reason": "mul_815: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "add_957",
+          "observed_reason": "mul_1086: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "add_958",
+          "observed_reason": "mul_1088: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "add_1198",
+          "observed_reason": "mul_1359: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "add_1199",
+          "observed_reason": "mul_1361: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "add_1439",
+          "observed_reason": "mul_1632: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "add_1440",
+          "observed_reason": "mul_1634: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "add",
+          "observed_reason": "permute: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "add_3",
+          "observed_reason": "clone: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "add_6",
+          "observed_reason": "add_3: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "add_9",
+          "observed_reason": "add_6: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "add_12",
+          "observed_reason": "add_9: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "add_15",
+          "observed_reason": "add_12: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "add_18",
+          "observed_reason": "add_15: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "add_21",
+          "observed_reason": "add_18: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "add_24",
+          "observed_reason": "add_21: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "0a7a17db13b129572991",
+      "operator": "aten.clone.default",
+      "reason": "no public EDF region rule",
+      "priority": 2,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 22,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "clone",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 6
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "clone_378",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 6
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "clone",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 10
+        }
+      ]
+    },
+    {
+      "id": "acd12753dfcde06bdd9d",
+      "operator": "aten.alias.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 3,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "alias",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "alias",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "alias",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "53d014b4e7b5b1a25e02",
+      "operator": "aten.le.Tensor",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 3,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "le",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "le",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "le",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "7f8a79b914d24b41a916",
+      "operator": "aten.slice.Tensor",
+      "reason": "no public EDF region rule",
+      "priority": 2,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 1253,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "slice_2",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 34
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "slice_1",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1219
+        }
+      ]
+    },
+    {
+      "id": "c68da813198ecc35ea52",
+      "operator": "aten.slice.Tensor",
+      "reason": "layout slice supports positive unit step only",
+      "priority": 2,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 8,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "slice_3",
+          "observed_reason": "layout slice supports positive unit step only",
+          "occurrences": 8
+        }
+      ]
+    },
+    {
+      "id": "8ea83e5c3763a84d01a5",
+      "operator": "aten.mul.Tensor",
+      "reason": "explicit packing required for noncontiguous tensors",
+      "priority": 4,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 44,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_6",
+          "observed_reason": "getitem: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_7",
+          "observed_reason": "getitem_1: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_14",
+          "observed_reason": "getitem_3: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_15",
+          "observed_reason": "getitem_4: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_25",
+          "observed_reason": "transpose_4: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_27",
+          "observed_reason": "transpose_5: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_36",
+          "observed_reason": "getitem_6: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_37",
+          "observed_reason": "getitem_7: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_44",
+          "observed_reason": "getitem_9: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_45",
+          "observed_reason": "getitem_10: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_55",
+          "observed_reason": "transpose_13: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_57",
+          "observed_reason": "transpose_14: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_66",
+          "observed_reason": "getitem_12: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_67",
+          "observed_reason": "getitem_13: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_74",
+          "observed_reason": "getitem_15: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_75",
+          "observed_reason": "getitem_16: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_85",
+          "observed_reason": "transpose_22: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_87",
+          "observed_reason": "transpose_23: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_96",
+          "observed_reason": "getitem_18: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_97",
+          "observed_reason": "getitem_19: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_107",
+          "observed_reason": "transpose_29: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_109",
+          "observed_reason": "transpose_30: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_118",
+          "observed_reason": "getitem_21: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_119",
+          "observed_reason": "getitem_22: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_129",
+          "observed_reason": "transpose_36: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_131",
+          "observed_reason": "transpose_37: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_140",
+          "observed_reason": "getitem_24: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_141",
+          "observed_reason": "getitem_25: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_151",
+          "observed_reason": "transpose_43: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_153",
+          "observed_reason": "transpose_44: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_162",
+          "observed_reason": "getitem_27: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_163",
+          "observed_reason": "getitem_28: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "mul_267",
+          "observed_reason": "slice_1909: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "mul_269",
+          "observed_reason": "slice_1911: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "mul_540",
+          "observed_reason": "slice_3807: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "mul_542",
+          "observed_reason": "slice_3809: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "mul_813",
+          "observed_reason": "slice_5705: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "mul_815",
+          "observed_reason": "slice_5707: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "mul_1086",
+          "observed_reason": "slice_7603: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "mul_1088",
+          "observed_reason": "slice_7605: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "mul_1359",
+          "observed_reason": "slice_9501: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "mul_1361",
+          "observed_reason": "slice_9503: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "mul_1632",
+          "observed_reason": "slice_11399: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "mul_1634",
+          "observed_reason": "slice_11401: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "55006054422282e82fd6",
+      "operator": "aten.mul.Tensor",
+      "reason": "pointwise requires BF16/FP32; integer arithmetic needs a separate precision contract",
+      "priority": 4,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 28,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "mul_5",
+          "observed_reason": "pointwise requires BF16/FP32; integer arithmetic needs a separate precision contract",
+          "occurrences": 10
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "mul_5",
+          "observed_reason": "pointwise requires BF16/FP32; integer arithmetic needs a separate precision contract",
+          "occurrences": 18
+        }
+      ]
+    },
+    {
+      "id": "8aec49bf35007b5e5627",
+      "operator": "aten._unsafe_view.default",
+      "reason": "no public EDF region rule",
+      "priority": 2,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 30,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "_unsafe_view",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 12
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "_unsafe_view",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 18
+        }
+      ]
+    },
+    {
+      "id": "e3e72728ef67adf43d1d",
+      "operator": "aten.conv1d.default",
+      "reason": "explicit packing required for noncontiguous tensors",
+      "priority": 5,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 28,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "conv1d",
+          "observed_reason": "mul_6: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "conv1d_1",
+          "observed_reason": "mul_14: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "conv1d_2",
+          "observed_reason": "mul_36: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "conv1d_3",
+          "observed_reason": "mul_44: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "conv1d_4",
+          "observed_reason": "mul_66: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "conv1d_5",
+          "observed_reason": "mul_74: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "conv1d_6",
+          "observed_reason": "mul_96: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "conv1d_7",
+          "observed_reason": "mul_118: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "conv1d_8",
+          "observed_reason": "mul_140: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "conv1d_9",
+          "observed_reason": "mul_162: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d",
+          "observed_reason": "transpose: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_1",
+          "observed_reason": "transpose_12: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_2",
+          "observed_reason": "transpose_24: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_3",
+          "observed_reason": "transpose_41: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_4",
+          "observed_reason": "transpose_53: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_5",
+          "observed_reason": "transpose_65: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_6",
+          "observed_reason": "transpose_82: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_7",
+          "observed_reason": "transpose_94: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_8",
+          "observed_reason": "transpose_106: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_9",
+          "observed_reason": "transpose_123: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_10",
+          "observed_reason": "transpose_135: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_11",
+          "observed_reason": "transpose_147: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_12",
+          "observed_reason": "transpose_164: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_13",
+          "observed_reason": "transpose_176: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_14",
+          "observed_reason": "transpose_188: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_15",
+          "observed_reason": "transpose_205: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_16",
+          "observed_reason": "transpose_217: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "conv1d_17",
+          "observed_reason": "transpose_229: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "078ea8fae7594667334e",
+      "operator": "aten.squeeze.dim",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 28,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "squeeze",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 10
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "squeeze",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 18
+        }
+      ]
+    },
+    {
+      "id": "38a6ea76a5d0ec9737d7",
+      "operator": "aten.neg.default",
+      "reason": "explicit packing required for noncontiguous tensors",
+      "priority": 4,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 24,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "neg",
+          "observed_reason": "slice_5: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "neg_1",
+          "observed_reason": "slice_7: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "neg_2",
+          "observed_reason": "slice_11: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "neg_3",
+          "observed_reason": "slice_13: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "neg_4",
+          "observed_reason": "slice_17: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "neg_5",
+          "observed_reason": "slice_19: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "neg_6",
+          "observed_reason": "slice_22: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "neg_7",
+          "observed_reason": "slice_24: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "neg_8",
+          "observed_reason": "slice_27: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "neg_9",
+          "observed_reason": "slice_29: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "neg_10",
+          "observed_reason": "slice_32: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "neg_11",
+          "observed_reason": "slice_34: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "neg_6",
+          "observed_reason": "slice_1914: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "neg_7",
+          "observed_reason": "slice_1916: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "neg_14",
+          "observed_reason": "slice_3812: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "neg_15",
+          "observed_reason": "slice_3814: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "neg_22",
+          "observed_reason": "slice_5710: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "neg_23",
+          "observed_reason": "slice_5712: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "neg_30",
+          "observed_reason": "slice_7608: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "neg_31",
+          "observed_reason": "slice_7610: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "neg_38",
+          "observed_reason": "slice_9506: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "neg_39",
+          "observed_reason": "slice_9508: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "neg_46",
+          "observed_reason": "slice_11404: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "neg_47",
+          "observed_reason": "slice_11406: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "2dc37f956dc8e9d1000f",
+      "operator": "aten.conv2d.default",
+      "reason": "no public EDF region rule",
+      "priority": 5,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 21,
+      "cases": [
+        {
+          "case": "deit",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/deit/model.fxb.plan/preflight.json",
+          "sha256": "c8e44e414f8315fdab3f24d8a83116904b7a5fa4ddc4f8d2fe207fcb74a1787e",
+          "representative_node": "conv2d",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "resnet",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/resnet/model.fxb.plan/preflight.json",
+          "sha256": "20b4d05f9b0478070f1da6d4f335d32b0b87a571b776bfacff4ae4b144885ceb",
+          "representative_node": "conv2d",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 20
+        }
+      ]
+    },
+    {
+      "id": "66db83a92503c023261e",
+      "operator": "aten.cumsum.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 19,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "cumsum",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 18
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "cumsum",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "7ed6dda8c6a1efe7d74f",
+      "operator": "aten.split.Tensor",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 16,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "split",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 10
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "split",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 6
+        }
+      ]
+    },
+    {
+      "id": "3ced892a58c89f4c1c9f",
+      "operator": "aten.unsqueeze.default",
+      "reason": "no public EDF region rule",
+      "priority": 2,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 7,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "unsqueeze_20",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 6
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "unsqueeze_12",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "b4ea3ca1eb25db4b14de",
+      "operator": "aten.embedding.default",
+      "reason": "embedding requires BF16 table and 1D/2D int32 indices",
+      "priority": 7,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 3,
+      "cases": [
+        {
+          "case": "minilm",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/minilm/model.fxb.plan/preflight.json",
+          "sha256": "262dc8b15fdc67d53e824ed584d1636f6a77f0f486df0e64624aec0ba9027a78",
+          "representative_node": "embedding_1",
+          "observed_reason": "embedding requires BF16 table and 1D/2D int32 indices",
+          "occurrences": 2
+        },
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "embedding",
+          "observed_reason": "embedding requires BF16 table and 1D/2D int32 indices",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "9a270589d9e8e5f7ec22",
+      "operator": "aten.cos.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 2,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "cos",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "cos",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "ea06f67f486ddbfe2b1e",
+      "operator": "aten.ge.Scalar",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 2,
+      "cases": [
+        {
+          "case": "deit",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/deit/model.fxb.plan/preflight.json",
+          "sha256": "c8e44e414f8315fdab3f24d8a83116904b7a5fa4ddc4f8d2fe207fcb74a1787e",
+          "representative_node": "ge",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "minilm",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/minilm/model.fxb.plan/preflight.json",
+          "sha256": "262dc8b15fdc67d53e824ed584d1636f6a77f0f486df0e64624aec0ba9027a78",
+          "representative_node": "ge",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "fc390862b6dec4e4096d",
+      "operator": "aten.sin.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 2,
+      "cases": [
+        {
+          "case": "lfm2",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/lfm2/model.fxb.plan/preflight.json",
+          "sha256": "4acc5158a9490c4ce94e95331a0d9d0cd80200537563c34a3679ea54df01c040",
+          "representative_node": "sin",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "sin",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "22cf67f0bda8b963f827",
+      "operator": "aten.select.int",
+      "reason": "no public EDF region rule",
+      "priority": 2,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 2268,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "select_26",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 2268
+        }
+      ]
+    },
+    {
+      "id": "7ca83e7584153d59f34c",
+      "operator": "aten.copy.default",
+      "reason": "no public EDF region rule",
+      "priority": 8,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 1156,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "copy",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1156
+        }
+      ]
+    },
+    {
+      "id": "a91c775d4166ee3d9f58",
+      "operator": "aten.select_scatter.default",
+      "reason": "no public EDF region rule",
+      "priority": 8,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 1156,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "select_scatter",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1156
+        }
+      ]
+    },
+    {
+      "id": "aa0123127122e4c14e87",
+      "operator": "aten.slice_scatter.default",
+      "reason": "no public EDF region rule",
+      "priority": 8,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 1138,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "slice_scatter",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1138
+        }
+      ]
+    },
+    {
+      "id": "2e5d1e89b2175985102e",
+      "operator": "aten.pad.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 90,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "pad",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 90
+        }
+      ]
+    },
+    {
+      "id": "e80610e51bfd9ef53924",
+      "operator": "aten.exp.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 72,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "exp",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 72
+        }
+      ]
+    },
+    {
+      "id": "78b2acfcae9e8d4c5c10",
+      "operator": "aten.type_as.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 61,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "type_as",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 61
+        }
+      ]
+    },
+    {
+      "id": "610c314d54521148ba42",
+      "operator": "aten.view.default",
+      "reason": "no public EDF region rule",
+      "priority": 2,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 60,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "view_2",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 60
+        }
+      ]
+    },
+    {
+      "id": "5a76d0f65c3dd770c776",
+      "operator": "aten._native_batch_norm_legit_no_training.default",
+      "reason": "no public EDF region rule",
+      "priority": 6,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 20,
+      "cases": [
+        {
+          "case": "resnet",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/resnet/model.fxb.plan/preflight.json",
+          "sha256": "20b4d05f9b0478070f1da6d4f335d32b0b87a571b776bfacff4ae4b144885ceb",
+          "representative_node": "_native_batch_norm_legit_no_training",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 20
+        }
+      ]
+    },
+    {
+      "id": "56a4cb359d287a49d965",
+      "operator": "aten.silu.default",
+      "reason": "explicit packing required for noncontiguous tensors",
+      "priority": 6,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 18,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu",
+          "observed_reason": "slice_19: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_3",
+          "observed_reason": "slice_649: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_6",
+          "observed_reason": "slice_1279: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_10",
+          "observed_reason": "slice_1917: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_13",
+          "observed_reason": "slice_2547: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_16",
+          "observed_reason": "slice_3177: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_20",
+          "observed_reason": "slice_3815: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_23",
+          "observed_reason": "slice_4445: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_26",
+          "observed_reason": "slice_5075: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_30",
+          "observed_reason": "slice_5713: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_33",
+          "observed_reason": "slice_6343: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_36",
+          "observed_reason": "slice_6973: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_40",
+          "observed_reason": "slice_7611: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_43",
+          "observed_reason": "slice_8241: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_46",
+          "observed_reason": "slice_8871: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_50",
+          "observed_reason": "slice_9509: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_53",
+          "observed_reason": "slice_10139: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        },
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "silu_56",
+          "observed_reason": "slice_10769: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "1fe343b670c974c0333b",
+      "operator": "aten.eye.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 18,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "eye",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 18
+        }
+      ]
+    },
+    {
+      "id": "588f085cc916d2864253",
+      "operator": "aten.masked_fill.Scalar",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 18,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "masked_fill",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 18
+        }
+      ]
+    },
+    {
+      "id": "a52e7bdb907787f3db7d",
+      "operator": "aten.ones.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 18,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "ones",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 18
+        }
+      ]
+    },
+    {
+      "id": "8a4cbb607f99d24fed67",
+      "operator": "aten.softplus.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 18,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "softplus",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 18
+        }
+      ]
+    },
+    {
+      "id": "a38a7d91d7501a6712ef",
+      "operator": "aten.split_with_sizes.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 18,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "split_with_sizes",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 18
+        }
+      ]
+    },
+    {
+      "id": "19e2bbb34972ba10f71e",
+      "operator": "aten.tril.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 18,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "tril",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 18
+        }
+      ]
+    },
+    {
+      "id": "995b29ff50082feba13b",
+      "operator": "aten.triu.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 18,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "triu",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 18
+        }
+      ]
+    },
+    {
+      "id": "6a86cd6e92329e5bfaea",
+      "operator": "aten.zeros_like.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 18,
+      "cases": [
+        {
+          "case": "qwen35",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/qwen35/model.fxb.plan/preflight.json",
+          "sha256": "66506af5c7013d7d47410c7fd7270dd4d98eac4385437ad581ab9d2fe755ac20",
+          "representative_node": "zeros_like",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 18
+        }
+      ]
+    },
+    {
+      "id": "609f5c405a38e2ddb3c4",
+      "operator": "aten.scaled_dot_product_attention.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 12,
+      "cases": [
+        {
+          "case": "deit",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/deit/model.fxb.plan/preflight.json",
+          "sha256": "c8e44e414f8315fdab3f24d8a83116904b7a5fa4ddc4f8d2fe207fcb74a1787e",
+          "representative_node": "scaled_dot_product_attention",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 12
+        }
+      ]
+    },
+    {
+      "id": "2b55830530c095632b7c",
+      "operator": "aten.sub.Tensor",
+      "reason": "pointwise requires BF16/FP32; integer arithmetic needs a separate precision contract",
+      "priority": 4,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 1,
+      "cases": [
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "sub_9",
+          "observed_reason": "pointwise requires BF16/FP32; integer arithmetic needs a separate precision contract",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "ad6eb629fc026b9e2b5d",
+      "operator": "aten.permute.default",
+      "reason": "no public EDF region rule",
+      "priority": 2,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 1,
+      "cases": [
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "permute",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "3d9d138256174a5e72dd",
+      "operator": "aten.adaptive_avg_pool2d.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 1,
+      "cases": [
+        {
+          "case": "resnet",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/resnet/model.fxb.plan/preflight.json",
+          "sha256": "20b4d05f9b0478070f1da6d4f335d32b0b87a571b776bfacff4ae4b144885ceb",
+          "representative_node": "adaptive_avg_pool2d",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "6df62fda4544d5410bcc",
+      "operator": "aten.diff.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 1,
+      "cases": [
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "diff",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "201a97b31d3837cc1bbc",
+      "operator": "aten.eq.Tensor",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 1,
+      "cases": [
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "eq",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "ec914d2f2488f474150e",
+      "operator": "aten.gather.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 1,
+      "cases": [
+        {
+          "case": "minilm",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/minilm/model.fxb.plan/preflight.json",
+          "sha256": "262dc8b15fdc67d53e824ed584d1636f6a77f0f486df0e64624aec0ba9027a78",
+          "representative_node": "gather",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "60361073ba3ffbcc116a",
+      "operator": "aten.max_pool2d.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 1,
+      "cases": [
+        {
+          "case": "resnet",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/resnet/model.fxb.plan/preflight.json",
+          "sha256": "20b4d05f9b0478070f1da6d4f335d32b0b87a571b776bfacff4ae4b144885ceb",
+          "representative_node": "max_pool2d",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "6302d366cc2b4a872665",
+      "operator": "aten.ne.Scalar",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 1,
+      "cases": [
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "ne",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "4b56045db9c747695617",
+      "operator": "aten.repeat.default",
+      "reason": "no public EDF region rule",
+      "priority": 9,
+      "status": "needs_shared_rule_or_guard",
+      "category": "rule_or_contract_gap",
+      "occurrences": 1,
+      "cases": [
+        {
+          "case": "whisper",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/whisper/model.fxb.plan/preflight.json",
+          "sha256": "805a4c3c4770b19b4c523f0b6a2095fc34504b20e5e8f757ef0e8ff6f4e9c869",
+          "representative_node": "repeat",
+          "observed_reason": "no public EDF region rule",
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "id": "0593735a67a1a6511822",
+      "operator": "binding",
+      "reason": "LAYOUT_UNSUPPORTED: conv2d_19: explicit packing required for noncontiguous tensors",
+      "priority": 0,
+      "status": "needs_shared_rule_or_guard",
+      "category": "unclassified_legacy",
+      "occurrences": 1,
+      "cases": [
+        {
+          "case": "segformer",
+          "preflight": "/root/.cache/hf-librarian/static-failures/20261110-core-aten-admission/segformer/model.fxb.plan/preflight.json",
+          "sha256": "8bad1ff03c09a45f4f1bdf66fb6cde4d86e50c4b6c3daee6042eb02dbe8f3f34",
+          "representative_node": null,
+          "observed_reason": "LAYOUT_UNSUPPORTED: conv2d_19: explicit packing required for noncontiguous tensors",
+          "occurrences": 1
+        }
+      ]
+    }
+  ]
+}
