@@ -156,6 +156,23 @@ class Producer(unittest.TestCase):
    second=writer.call_args.args[0]
    self.assertEqual(plan['kernels'],second['kernels'])
    self.assertNotEqual(plan['source_metadata']['architecture'],second['source_metadata']['architecture'])
+ def test_identity_index_view_keeps_external_bounds_for_every_lookup(self):
+  from tplmachine.execution_plan import export_model
+  class SharedLookup(torch.nn.Module):
+   def __init__(self):
+    super().__init__()
+    self.a=torch.nn.Embedding(32,8)
+    self.b=torch.nn.Embedding(17,8)
+   def forward(self,ids):
+    return self.a(ids.view(-1,77)),self.b(ids.reshape(1,77))
+  model=SharedLookup().bfloat16().eval().requires_grad_(False)
+  ids=torch.ones(1,77,dtype=torch.int32)
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('fxbex.execution_fxb.export_execution_plan',return_value={}) as writer:
+   export_model(model,(ids,),Path(d)/'m.fxb',compile_workers=1)
+   plan=writer.call_args.args[0];entry=plan['entries']['forward'];index=entry['inputs'][0]
+   self.assertEqual(plan['tensors'][index]['value_range'],{'min':0,'max_exclusive':17})
+   self.assertEqual([s['inputs'][1] for s in entry['steps']],[index,index])
+   self.assertEqual([c.args[0][0] for c in compile.call_args_list],['embedding','embedding'])
  def test_residual_state_fuses_and_preserves_shared_user_state_output(self):
   from tplmachine.execution_plan import export_model
   class Cell(torch.nn.Module):
@@ -169,6 +186,19 @@ class Producer(unittest.TestCase):
    self.assertEqual(compile.call_args.args[0][0],'region');self.assertEqual(len(entry['steps']),1)
    self.assertIn('slot',entry['steps'][0]['inputs']);self.assertEqual(entry['state_updates']['slot'],entry['outputs'][0])
    self.assertTrue(report['fusion']['applied'])
+ def test_identity_view_inside_fusion_does_not_create_an_external_input(self):
+  from tplmachine.execution_plan import export_model
+  class Block(torch.nn.Module):
+   def forward(self,x):
+    y=x+x
+    return torch.relu(y.view(-1,8)).reshape(4,8)
+  x=torch.ones(4,8,dtype=torch.bfloat16)
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile),patch('fxbex.execution_fxb.export_execution_plan',return_value={}) as writer:
+   report=export_model(Block(),(x,),Path(d)/'m.fxb',compile_workers=1)
+   entry=writer.call_args.args[0]['entries']['forward']
+   self.assertTrue(report['fusion']['applied'])
+   self.assertEqual(entry['steps'][0]['inputs'],entry['inputs'])
+   self.assertEqual(entry['steps'][0]['outputs'],entry['outputs'])
  def test_region_identity_ignores_model_class_and_parameter_names(self):
   from tplmachine.execution_plan import export_model
   class First(torch.nn.Module):

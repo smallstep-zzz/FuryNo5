@@ -59,25 +59,34 @@ def _merge_buffer_guards(destination,dependencies):
 
 
 def _bind_value_alias(node,names,tensors):
-    """Reuse a proven ATen storage alias; no copy, kernel or CPU computation."""
+    """Reuse an ATen alias or a static view that leaves its entire ABI intact."""
     import torch
-    if (str(node.target)!='aten.alias.default' or len(node.args)!=1 or node.kwargs
-            or not isinstance(node.args[0],torch.fx.Node)):
-        raise ValueError('alias requires one tensor input without attributes')
+    explicit=node.target is torch.ops.aten.alias.default
+    if explicit:
+        if len(node.args)!=1 or node.kwargs or not isinstance(node.args[0],torch.fx.Node):
+            raise ValueError('alias requires one tensor input without attributes')
+    elif (node.target not in (torch.ops.aten.view.default,torch.ops.aten.reshape.default)
+          or len(node.args)!=2 or node.kwargs or not isinstance(node.args[0],torch.fx.Node)
+          or not isinstance(node.args[1],(tuple,list)) or any(type(s) is not int for s in node.args[1])):
+        return False
     source=node.args[0];before=source.meta.get('val');after=node.meta.get('val')
     if (not isinstance(before,torch.Tensor) or not isinstance(after,torch.Tensor)
             or before.requires_grad or after.requires_grad
             or before.layout!=torch.strided or after.layout!=torch.strided
             or before.device.type!='cpu' or before.device!=after.device
+            or any(type(s) is not int for s in (*before.shape,*after.shape,*before.stride(),*after.stride(),
+                                                before.storage_offset(),after.storage_offset()))
             or before.dtype!=after.dtype or tuple(before.shape)!=tuple(after.shape)
             or tuple(before.stride())!=tuple(after.stride())
             or before.storage_offset()!=after.storage_offset()):
-        raise ValueError('alias requires identical shape/dtype/stride/offset metadata')
+        if explicit:raise ValueError('alias requires identical shape/dtype/stride/offset metadata')
+        return False
     target=names[source.name];spec=tensors[target]
     if (list(after.shape)!=spec['shape'] or list(after.stride())!=spec['stride']
             or str(after.dtype).removeprefix('torch.')!=spec['dtype']):
         raise ValueError('alias differs from its bound tensor contract')
     names[node.name]=target
+    return True
 
 
 def _compile_kernel(request):
@@ -306,7 +315,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     names={n.name:n.name for n in ep.graph.nodes if n.op=='placeholder'};states={}
     for i,state in state_inputs.items():
         if not isinstance(state,str) or not state or state in {n.name for n in ep.graph.nodes}:raise ValueError('state ID collides with graph tensor')
-        old=user[i]['name'];spec=tensors.pop(old);spec.update(kind='state',initial='zeros');tensors[state]=spec;names[old]=state;states[state]=spec
+        old=user[i]['name'];spec=tensors.pop(old);spec.update(kind='state',initial='zeros');tensors[state]=spec;names[old]=state;names[state]=state;states[state]=spec
     from .graph_rope import collect_partial_rope
     rope_records,consumed=collect_partial_rope(ep.graph)
     from .attention_mask import collect_attention_masks
@@ -382,8 +391,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         last=node;kind=None
         try:
             target=str(node.target)
-            if target=='aten.alias.default':
-                _bind_value_alias(node,names,tensors);value_aliases.append(node.name)
+            if _bind_value_alias(node,names,tensors):
+                value_aliases.append(node.name)
                 continue
             if node in prepared:
                 from .tcl_layout import _strides
@@ -720,7 +729,11 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     if preflight_only:return admission
     output_node=next(n for n in ep.graph.nodes if n.op=='output')
     raw_outputs=[n.name for n in output_node.args[0]]
-    old_groups=groups;fused=_closed_region(groups,raw_outputs)
+    old_groups=groups
+    fused=_closed_region(
+        [g|{'operands':[names[name] for name in g['operands']]} for g in groups],
+        [names[name] for name in raw_outputs],
+    )
     if fused is not None:groups=[fused]
     preflight_s=time.perf_counter()-started-capture_s;compile_started=time.perf_counter()
     fusion_rejection=None
