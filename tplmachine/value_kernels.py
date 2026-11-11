@@ -33,6 +33,9 @@ def compile_value(kind,specs,attrs,*,artifact_root=None):
     elif kind=='conv1d':
         from .tcl_conv1d import build_conv1d
         dims,shape=conv1d_geometry(specs,attrs);dtype='bfloat16';kernel=None
+    elif kind=='conv2d':
+        from .tcl_conv2d import build_conv2d,conv2d_geometry
+        dims,shape=conv2d_geometry(specs,attrs);dtype='bfloat16';kernel=None
     elif kind=='iota':
         if specs or set(attrs)!={'length','dtype'} or type(attrs['length']) is not int or not 0<attrs['length']<=1048576:
             raise ValueError('iota needs no tensor inputs and a bounded positive length')
@@ -44,6 +47,7 @@ def compile_value(kind,specs,attrs,*,artifact_root=None):
         raise ValueError('value kernel inputs must be positive static dense tensors')
     if sum(prod(v['shape'])*8 for v in specs)>128<<20:raise ValueError('value kernel input budget exceeded')
     if kind=='conv1d':source=build_conv1d(dims,bias=len(specs)==3)
+    elif kind=='conv2d':source=build_conv2d(dims,bias=len(specs)==3)
     else:
         specialized=tcl.specialize_kernel(kernel,dims)
         source=(specialized if isinstance(specialized,tcl.Kernel) else tcl.Kernel.from_edsl(specialized)).dsl

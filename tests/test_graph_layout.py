@@ -81,6 +81,71 @@ class GraphLayout(unittest.TestCase):
         self.assertTrue(actual.is_contiguous())
         torch.testing.assert_close(actual, expected)
 
+    def test_channels_last_resize_packs_only_at_a_qualified_value_boundary(self):
+        from tplmachine.graph_capture import materialize_value_inputs
+
+        def resize(x, align_corners=False):
+            return torch.ops.aten.upsample_bilinear2d.vec(x, [7, 9], align_corners, None)
+
+        def strided(x):
+            return x.permute(0, 3, 1, 2)
+
+        for dtype in (torch.bfloat16, torch.float32):
+            with self.subTest(dtype=dtype):
+                x = torch.randn(1, 4, 6, 8).to(dtype)
+                expected = resize(strided(x))
+                exported, (permute, resized) = self.capture(lambda value: resize(strided(value)), x)
+                materialize_value_inputs(exported)
+                self.assertIs(resized.args[0], permute)
+                self.assertEqual(permute.meta['tclmachine_layout_skip_reason'], 'escaping_output_layout')
+                self.assertEqual(exported.module()(x).stride(), expected.stride())
+
+                exported, (permute, resized, _) = self.capture(
+                    lambda value: resize(strided(value)).contiguous(), x)
+                materialize_value_inputs(exported)
+                self.assertEqual(resized.args[0].meta['tclmachine_layout_boundary']['source'], permute.name)
+                self.assertTrue(resized.meta['val'].is_contiguous())
+                actual = exported.module()(x)
+                self.assertTrue(actual.is_contiguous())
+                bits = torch.int16 if dtype == torch.bfloat16 else torch.int32
+                self.assertTrue(torch.equal(actual.view(bits), expected.view(bits)))
+
+        def resize_with_escaping_view(value):
+            view = strided(value)
+            return view, resize(view).contiguous()
+
+        exported, (permute, resized, _) = self.capture(resize_with_escaping_view, x)
+        materialize_value_inputs(exported)
+        self.assertIs(resized.args[0], permute)
+        escaped, _ = exported.module()(x)
+        self.assertEqual(escaped.stride(), strided(x).stride())
+        self.assertEqual(escaped.untyped_storage().data_ptr(), x.untyped_storage().data_ptr())
+
+        exported, (permute, resized, _) = self.capture(
+            lambda value: resize(strided(value), align_corners=True).contiguous(), x)
+        materialize_value_inputs(exported)
+        self.assertIs(resized.args[0], permute)
+        self.assertEqual(permute.meta['tclmachine_layout_skip_reason'], 'unqualified_bilinear_layout')
+
+    def test_failed_stride_propagation_rolls_back_the_packing_transaction(self):
+        from tplmachine.graph_capture import materialize_value_inputs
+
+        def operation(x):
+            source = x.permute(0, 3, 1, 2)
+            resized = torch.ops.aten.upsample_bilinear2d.vec(source, [7, 9], False, None)
+            return resized.permute(0, 2, 3, 1).view(1, -1)
+
+        x = torch.randn(1, 4, 6, 8)
+        exported, nodes = self.capture(operation, x)
+        expected = operation(x)
+        graph = str(exported.graph)
+        strides = [node.meta['val'].stride() for node in nodes]
+        materialize_value_inputs(exported)
+        self.assertEqual(str(exported.graph), graph)
+        self.assertEqual(nodes[0].meta['tclmachine_layout_skip_reason'], 'layout_propagation_failed')
+        self.assertEqual([node.meta['val'].stride() for node in nodes], strides)
+        self.assertTrue(torch.equal(exported.module()(x), expected))
+
     def test_default_clone_preserves_format_and_contiguous_clone_is_explicit(self):
         _, nodes = self.capture(lambda x: x.permute(1, 0).clone(), torch.randn(4, 8))
         self.assertIsNone(collect_layout(nodes[0]))

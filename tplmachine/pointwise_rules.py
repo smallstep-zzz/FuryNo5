@@ -54,12 +54,12 @@ def build_pointwise(operation, specs, attrs=None):
     if any(not 1 <= len(s) <= 5 or any(type(n) is not int or n <= 0 for n in s) for s in shapes):
         raise ValueError("pointwise requires positive static rank 1..5")
     integers = [i for i, s in enumerate(specs) if s["dtype"] in INTEGER_DTYPES]
-    mixed_mul = (operation == "mul" and not has_scalar and len(integers) == 1
-                 and all(s["dtype"] in DTYPES | INTEGER_DTYPES for s in specs)
-                 and prod(shapes[integers[0]]) > 1)
+    integer_promotion = (operation in ("add", "sub", "mul") and not has_scalar and len(integers) == 1
+                         and all(s["dtype"] in DTYPES | INTEGER_DTYPES for s in specs)
+                         and prod(shapes[integers[0]]) > 1)
     if (any(s["dtype"] not in DTYPES | INTEGER_DTYPES for s in specs)
-            or integers and not (operation == "cast" or mixed_mul)):
-        raise ValueError("pointwise requires BF16/FP32; integers need explicit float casts or nonscalar mixed multiplication")
+            or integers and not (operation == "cast" or integer_promotion)):
+        raise ValueError("pointwise requires BF16/FP32; int32 needs an explicit cast or nonscalar mixed add/sub/mul")
     if operation in ('sin','cos') and any(s['dtype']!='float32' for s in specs):
         raise ValueError('trigonometric candidates currently require explicit FP32 input/output')
     for s, shape in zip(specs, shapes):
@@ -77,7 +77,7 @@ def build_pointwise(operation, specs, attrs=None):
     dtype = "float32" if any(s["dtype"] == "float32" for s in specs) else "bfloat16"
     if operation=="cast":dtype=attrs["dtype"]
     working = sum(prod(shape) * 4 for shape in shapes) + prod(output) * 4
-    if mixed_mul:working += prod(shapes[integers[0]]) * 4
+    if integer_promotion:working += prod(shapes[integers[0]]) * 4
     if working > 128 << 20:
         raise ValueError("pointwise working-set budget exceeds 128 MiB")
     sizes = {f"A{i}": n for i, n in enumerate(output)}
@@ -96,9 +96,9 @@ def build_pointwise(operation, specs, attrs=None):
         value = f"p{i}"
         if axes != kept:
             value = f"b{i}"; lines.append(f"    {value}: {typed(kept, spec['dtype'])} = reshape(p{i})")
-        if mixed_mul and i in integers:
+        if integer_promotion and i in integers:
             # Torch rounds a nonscalar integer tensor to the common dtype
-            # before multiplication; final-output rounding alone differs.
+            # before arithmetic; final-output rounding alone differs.
             promoted = f"c{i}"
             lines.append(f"    {promoted}: {typed(kept, dtype)} = tk.Elementwise(\n"
                          f"        %0 = read({value})\n"

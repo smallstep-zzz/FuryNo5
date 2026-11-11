@@ -81,11 +81,49 @@ class PointwiseRules(unittest.TestCase):
                         self.assertEqual(program.shape,tuple(actual.shape))
                         self.assertTrue(torch.equal(actual,torch.full_like(actual,384.)))
 
+    def test_integer_promotion_before_broadcast_add_and_sub(self):
+        integer = torch.tensor([4097, 4095, 16777217, -(2**31)], dtype=torch.int32).reshape(1, 4, 1)
+        for dtype, operation, reverse in itertools.product(
+                (torch.bfloat16, torch.float32), ('add', 'sub'), (False, True)):
+            floating = torch.tensor([-4096., 4096., -16777216., 2**31], dtype=dtype)
+            floating = floating.reshape(1, 4, 1).expand(1, 4, 3).clone()
+            args = (integer, floating) if reverse else (floating, integer)
+            program = build_pointwise(operation, [_tensor(x, str(i)) for i, x in enumerate(args)])
+            op = getattr(torch, operation)
+            expected = op(*args)
+            self.assertTrue(torch.equal(expected, op(*(x.to(dtype) for x in args))))
+            self.assertEqual(program.shape, tuple(expected.shape))
+            self.assertEqual(program.dtype, str(dtype).removeprefix('torch.'))
+            self.assertIn('ve.exec(%0 to_f31)', program.dsl)
+            expected_order = '%1 - %0' if reverse else '%0 - %1'
+            if operation == 'sub':
+                self.assertIn(expected_order, program.dsl)
+
+    def test_strided_integer_operand_is_packed_in_execution_plan(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from tplmachine.execution_plan import export_model
+        try:
+            import fxbx
+        except ImportError:
+            self.skipTest('optional matching fxbX consumer')
+
+        class Model(torch.nn.Module):
+            def forward(self, value, offsets):
+                return value - offsets.transpose(0, 1)
+
+        args = (torch.zeros(16, 8), torch.arange(128, dtype=torch.int32).reshape(8, 16))
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / 'strided.fxb'
+            report = export_model(Model(), args, output, preflight_only=True)
+            self.assertEqual(report['status'], 'admitted_not_compiled')
+            self.assertEqual(report['regions'], 2)
+
     def test_integer_arithmetic_scalar_fastpath_and_unsupported_mixed_ops_stay_guarded(self):
         integer=_tensor(torch.empty(2,8,dtype=torch.int32),'integer')
         floating=_tensor(torch.empty(2,8,dtype=torch.bfloat16),'floating')
-        for operation,specs,attrs in [('mul',[integer,integer],{}),('add',[floating,integer],{}),
-                                      ('sub',[integer,floating],{}),('neg',[integer],{}),
+        for operation,specs,attrs in [('mul',[integer,integer],{}),('add',[integer,integer],{}),
+                                      ('sub',[integer,integer],{}),('neg',[integer],{}),
                                       ('mul',[integer],{'scalar':1.5}),
                                       ('mul',[floating,integer|{'shape':[1],'stride':[1]}],{}),
                                       ('mul',[floating,integer|{'dtype':'int64'}],{}),

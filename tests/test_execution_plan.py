@@ -61,6 +61,78 @@ class Producer(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel') as compile:
    with self.assertRaisesRegex(ValueError,'unique valid'):export_model(Add(),(torch.ones(4,8,dtype=torch.bfloat16),),Path(d)/'m.fxb',user_output_indices=[0,0],compile_workers=1)
    compile.assert_not_called()
+ def test_contiguous_output_opt_in_preserves_values_and_original_export(self):
+  from tclmachine import export_model
+  from tplmachine.edf_export import EDFExportError
+  from tplmachine.graph_capture import canonicalize_channels_last_outputs
+
+  class ChannelsLast(torch.nn.Module):
+   def forward(self, x):
+    return x.permute(0, 3, 1, 2)
+
+  bits = torch.arange(72, dtype=torch.int16).reshape(1, 4, 6, 3)
+  bits.flatten()[:3] = torch.tensor([-32768, 1, 0x7FC1], dtype=torch.int16)
+  inputs = (bits.view(torch.bfloat16),)
+  model = ChannelsLast()
+  exported = torch.export.export(model, inputs, strict=False)
+  expected = model(*inputs)
+  canonical, copies = canonicalize_channels_last_outputs(exported)
+  result = canonical.module()(*inputs)
+  self.assertEqual(result.shape, expected.shape)
+  self.assertEqual(result.dtype, expected.dtype)
+  self.assertTrue(result.is_contiguous())
+  self.assertTrue(torch.equal(result.view(torch.int16), expected.view(torch.int16)))
+  self.assertEqual(exported.module()(*inputs).stride(), expected.stride())
+  self.assertEqual(copies[0]['source_stride'], [72, 1, 18, 3])
+
+  with tempfile.TemporaryDirectory() as directory, patch('tplmachine.execution_plan._compile_groups') as compile:
+   options = {'source_metadata': {'architecture': 'ChannelsLast'}, 'preflight_only': True}
+   with self.assertRaises(EDFExportError) as rejected:
+    export_model(exported, inputs, Path(directory)/'preserve.fxb', **options)
+   self.assertEqual(rejected.exception.code, 'LAYOUT_UNSUPPORTED')
+   report = export_model(exported, inputs, Path(directory)/'contiguous.fxb',
+                         output_layout='contiguous', **options)
+   self.assertEqual(report['status'], 'admitted_not_compiled')
+   self.assertEqual(report['output_layout']['copies'], copies)
+   self.assertEqual(report['regions'], 1)
+   self.assertEqual(exported.module()(*inputs).stride(), expected.stride())
+   compile.assert_not_called()
+
+ def test_contiguous_output_copy_is_admitted_after_internal_packing(self):
+  from tplmachine.graph_capture import canonicalize_channels_last_outputs
+  from tplmachine.graph_layout import collect_layout
+
+  class ChannelsLastRelu(torch.nn.Module):
+   def forward(self, x):
+    return x.permute(0, 3, 1, 2).relu()
+
+  inputs = (torch.randn(1, 4, 6, 3),)
+  exported = torch.export.export(ChannelsLastRelu(), inputs, strict=False)
+  canonical, [copy] = canonicalize_channels_last_outputs(exported)
+  output = next(node for node in canonical.graph.nodes if node.name == copy['output'])
+  self.assertTrue(output.args[0].meta['val'].is_contiguous())
+  self.assertEqual(collect_layout(output)['operations'], [{'op': 'contiguous'}])
+  self.assertTrue(canonical.module()(*inputs).is_contiguous())
+  torch.testing.assert_close(canonical.module()(*inputs), exported.module()(*inputs))
+
+ def test_contiguous_output_opt_in_rejects_other_strides_and_state_updates(self):
+  from tclmachine import export_model
+  from tplmachine.edf_export import EDFExportError
+
+  class Transpose(torch.nn.Module):
+   def forward(self, x):
+    return x.transpose(2, 3)
+
+  inputs = (torch.empty(1, 3, 4, 6),)
+  with tempfile.TemporaryDirectory() as directory, patch('tplmachine.execution_plan._compile_groups') as compile:
+   options = {'output_layout': 'contiguous', 'preflight_only': True}
+   with self.assertRaises(EDFExportError) as rejected:
+    export_model(Transpose(), inputs, Path(directory)/'transpose.fxb', **options)
+   self.assertEqual(rejected.exception.code, 'LAYOUT_UNSUPPORTED')
+   with self.assertRaisesRegex(ValueError, 'stateless export'):
+    export_model(Transpose(), inputs, Path(directory)/'state.fxb', state_inputs={0: 'state'},
+                 state_updates={'state': 0}, **options)
+   compile.assert_not_called()
  def test_batched_linear_reuses_existing_public_kernel_rules(self):
   from tplmachine.execution_plan import export_model
   model=torch.nn.Sequential(torch.nn.Linear(8,12),torch.nn.ReLU()).bfloat16().eval().requires_grad_(False)

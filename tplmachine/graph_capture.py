@@ -70,6 +70,72 @@ def capture_for_export(model,inputs):
     return normalize_exported(exported)
 
 
+def canonicalize_channels_last_outputs(exported):
+    """Return a graph with explicit contiguous copies of channels-last outputs."""
+    from copy import deepcopy
+    from dataclasses import replace
+
+    import torch
+    from torch._subclasses.fake_tensor import FakeTensor
+    from torch.export.graph_signature import OutputKind, TensorArgument
+
+    output = next(node for node in exported.graph.nodes if node.op == 'output')
+    specs = exported.graph_signature.output_specs
+    if any(spec.kind != OutputKind.USER_OUTPUT or not isinstance(spec.arg, TensorArgument)
+           for spec in specs):
+        return exported, []  # The binder owns mutations and unsupported output types.
+    if len(output.args) != 1 or not isinstance(output.args[0], (tuple, list)):
+        return exported, []
+    values = output.args[0]
+    if len(values) != len(specs) or any(not isinstance(node, torch.fx.Node) or node.name != spec.arg.name
+                                      for node, spec in zip(values, specs)):
+        return exported, []
+
+    def needs_copy(node):
+        value = node.meta.get('val')
+        return (isinstance(value, FakeTensor) and value.layout == torch.strided
+                and value.device.type == 'cpu' and not value.requires_grad and value.ndim == 4
+                and value.dtype in (torch.bfloat16, torch.float32)
+                and all(type(size) is int and size > 0 for size in value.shape)
+                and not value.is_contiguous() and value.is_contiguous(memory_format=torch.channels_last))
+
+    indices = [index for index, node in enumerate(values) if needs_copy(node)]
+    if not indices:
+        return exported, []
+    # Share lifted weights and copy the graph/signature before changing the caller's output ABI.
+    graph = deepcopy(exported.graph)
+    signature = deepcopy(exported.graph_signature)
+    output = next(node for node in graph.nodes if node.op == 'output')
+    values = list(output.args[0])
+    copies = {}
+    changes = []
+    for index in indices:
+        node = values[index]
+        value = node.meta['val']
+        packed = copies.get(node)
+        if packed is None:
+            with graph.inserting_before(output):
+                packed = graph.call_function(torch.ops.aten.clone.default, (node,),
+                                             {'memory_format': torch.contiguous_format})
+            packed.meta.update(node.meta)
+            packed.meta.pop('tensor_meta', None)
+            packed.meta['val'] = value.contiguous()
+            copies[node] = packed
+        values[index] = packed
+        spec = signature.output_specs[index]
+        signature.output_specs[index] = replace(spec, arg=TensorArgument(packed.name))
+        changes.append({'index': index, 'source': node.name, 'output': packed.name,
+                        'source_stride': list(value.stride()), 'output_stride': list(packed.meta['val'].stride())})
+    output.args = (tuple(values),)
+    graph.lint()
+    canonical = torch.export.ExportedProgram(
+        root=exported.graph_module, graph=graph, graph_signature=signature,
+        state_dict=exported.state_dict, range_constraints=deepcopy(exported.range_constraints),
+        module_call_graph=deepcopy(exported.module_call_graph), example_inputs=exported.example_inputs,
+        constants=exported.constants, verifiers=exported.verifiers)
+    return materialize_value_inputs(canonical), changes
+
+
 def normalize_integer_identities(exported):
     """Remove internal exact integer identities; floating signed-zero rules differ.
 
@@ -117,12 +183,29 @@ def _value_consumer_reason(node, value_ops):
     if node.op == 'output':return 'escaping_output'
     if node.op != 'call_function':return 'unknown_consumer'
     if getattr(getattr(node.target,'_schema',None),'is_mutable',True):return 'mutable_or_unknown_consumer'
-    if str(node.target) not in value_ops:return 'stride_sensitive_or_unknown_consumer'
+    target = str(node.target)
+    if target not in value_ops:return 'stride_sensitive_or_unknown_consumer'
     result=node.meta.get('val')
     if not isinstance(result,torch.Tensor):return 'non_tensor_consumer'
+    if target == 'aten.upsample_bilinear2d.vec':
+        # Prove the value boundary independently of whether resize has an EDF rule.
+        args = node.args
+        if (node.kwargs or len(args) not in (3, 4) or args[2] is not False
+                or (len(args) == 4 and args[3] is not None)):
+            return 'unqualified_bilinear_layout'
+        size = args[1]
+        source = getattr(args[0], 'meta', {}).get('val')
+        if (not isinstance(source, torch.Tensor) or source.layout != torch.strided or source.ndim != 4
+                or source.dtype not in (torch.bfloat16, torch.float32) or source.dtype != result.dtype
+                or any(type(n) is not int or n <= 0 for n in source.shape)
+                or not source.is_contiguous(memory_format=torch.channels_last)
+                or not isinstance(size, (tuple, list)) or len(size) != 2
+                or any(type(n) is not int or n <= 0 for n in size)
+                or tuple(result.shape) != (*source.shape[:2], *size)):
+            return 'unqualified_bilinear_layout'
     # Identity casts can retain view aliases, including type_as whose ATen
     # schema does not annotate that alias. A changed dtype proves a copy.
-    if str(node.target) in ('aten.to.dtype','aten.type_as.default'):
+    if target in ('aten.to.dtype','aten.type_as.default'):
         source=getattr(node.args[0],'meta',{}).get('val') if node.args else None
         if not isinstance(source,torch.Tensor) or source.dtype==result.dtype:return 'aliasing_consumer'
     elif any(result.alias_info is not None for result in node.target._schema.returns):
@@ -145,10 +228,11 @@ def materialize_value_inputs(exported):
     from .aten import RULES
     from .functional_updates import TARGETS as UPDATES
     from .concat_rules import TARGETS as CONCAT
+    from .softmax_rules import TARGETS as SOFTMAX
     from .graph_layout import _operation,layout_frontier_reason,collect_layout
-    value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|set(UPDATES)|set(CONCAT)|{
-        'aten.conv1d.default','aten.convolution.default','aten.pad.default','aten.constant_pad_nd.default',
-        'aten.exp.default','aten.softplus.default'}
+    value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|set(UPDATES)|set(CONCAT)|set(SOFTMAX)|{
+        'aten.conv1d.default','aten.conv2d.default','aten.convolution.default','aten.pad.default','aten.constant_pad_nd.default',
+        'aten.exp.default','aten.softplus.default','aten.upsample_bilinear2d.vec','aten.max_pool2d.default'}
     changed=False
     propagator=None
     order={n:i for i,n in enumerate(exported.graph.nodes)}
@@ -174,12 +258,16 @@ def materialize_value_inputs(exported):
         with mode:
             while queue:
                 _,node=heapq.heappop(queue);pending.remove(node)
-                old=node.meta.get('val');before=metadata(old)
-                propagator.env[node]=propagator.run_node(node)
+                previous[node]=(dict(node.meta),propagator.env[node])
+                before=metadata(node.meta.get('val'))
+                try:
+                    propagator.env[node]=propagator.run_node(node)
+                except (RuntimeError,ValueError):
+                    # A downstream view may require the original producer format.
+                    return previous,'layout_propagation_failed'
                 if metadata(node.meta.get('val'))!=before:
-                    previous[node]=old
                     for user in node.users:enqueue(user)
-        return previous
+        return previous,None
     escaping_layouts={}
     for node in exported.graph.nodes:
         value=node.meta.get('val')
@@ -218,21 +306,23 @@ def materialize_value_inputs(exported):
             source=first.args[0].meta.get('val')
             return 'unpacked_source' if isinstance(source,torch.Tensor) and not source.is_contiguous() else 'region_not_closed'
         # Propagate the explicit dense boundary through value-only descendants.
-        previous=refresh(packed,node,value.fake_mode)
-        if any(metadata(output.meta.get('val'))!=contract for output,contract in escaping_layouts.items()):
-            for user in redirected:user.replace_input_with(packed,node)
-            for changed,old in previous.items():
-                changed.meta['val']=old;propagator.env[changed]=old
-            if created:
-                exported.graph.erase_node(packed);propagator.env.pop(packed,None);order.pop(packed,None)
-            return 'escaping_output_layout'
-        return None
+        previous,reason=refresh(packed,node,value.fake_mode)
+        if reason is None and any(metadata(output.meta.get('val'))!=contract for output,contract in escaping_layouts.items()):
+            reason='escaping_output_layout'
+        if reason is None:return None
+        for user in redirected:user.replace_input_with(packed,node)
+        for changed,(old_metadata,old_env) in previous.items():
+            changed.meta.clear();changed.meta.update(old_metadata)
+            propagator.env[changed]=old_env
+        if created:
+            exported.graph.erase_node(packed);propagator.env.pop(packed,None);order.pop(packed,None)
+        return reason
     def consumer_reason(node):return _value_consumer_reason(node,value_ops)
     for node in list(exported.graph.nodes):
         value=node.meta.get('val')
         if (node.op!='call_function' or not isinstance(value,torch.Tensor)
                 or value.layout!=torch.strided or value.device.type!='cpu'
-                or value.dtype not in (torch.bfloat16,torch.float32)
+                or value.dtype not in (torch.bfloat16,torch.float32,torch.int32)
                 or value.requires_grad or value.is_contiguous()
                 or not node.users or any(type(n) is not int or n<1 for n in value.shape)):
             continue

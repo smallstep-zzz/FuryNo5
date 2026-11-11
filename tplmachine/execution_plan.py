@@ -18,8 +18,9 @@ _SEMANTIC_COMPILERS={
     'fp32_contraction':('fp32_contraction','compile_fp32_contraction'),
     'bounded_trig':('bounded_trig','compile_bounded_trig'),
     'exp_family':('exp_family','compile_exp_family'),
+    'max_pool2d':('pooling_rules','compile_max_pool2d'),
 }
-_VALUE_KINDS=frozenset(_SEMANTIC_COMPILERS)|{'partial_rope','iota','conv1d'}
+_VALUE_KINDS=frozenset(_SEMANTIC_COMPILERS)|{'partial_rope','iota','conv1d','conv2d'}
 
 def _compiler_source_identity(kind,root=None):
     """Fingerprint compiler dependencies, not unrelated capture/rule edits."""
@@ -34,6 +35,7 @@ def _compiler_source_identity(kind,root=None):
     elif kind in _VALUE_KINDS:
         files.update(('value_kernels.py','tcl_primitives.py'))
         if kind=='conv1d':files.add('tcl_conv1d.py')
+        if kind=='conv2d':files.add('tcl_conv2d.py')
     else:
         files.update(('graph_capture.py','tcl_edf.py','aten.py','aten_kernels.py','research/tcl_linear.py'))
         if kind=='embedding':files.add('tcl_embedding.py')
@@ -223,7 +225,8 @@ def _compile_groups(groups,artifact_root,compile_workers):
 
 
 def export_model(model,example_inputs,output,*,source_metadata=None,artifact_root=None,
-                 state_inputs=None,state_updates=None,user_output_indices=None,compile_workers=4,preflight_only=False):
+                 state_inputs=None,state_updates=None,user_output_indices=None,compile_workers=4,preflight_only=False,
+                 output_layout='preserve'):
     """Generate one declarative plan from frozen Torch graphs, compile and package.
 
     state_inputs maps positional input indices to stable state IDs; state_updates
@@ -231,15 +234,22 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     Model-level context length is not inferred from these tensor annotations.
     preflight_only writes admission diagnostics without compiling, packaging or
     loading the NPU. Admission is not numerical/runtime qualification.
+    output_layout='contiguous' opts into value-preserving copies of rank-4
+    channels-last BF16/FP32 user outputs to contiguous strides for stateless exports.
     """
     import torch
     from fxbx import ExecutionFXB  # Resolve the matching consumer before expensive work.
     from fxbex.execution_fxb import export_execution_plan
-    from .graph_capture import capture_for_export,normalize_exported
+    from .graph_capture import capture_for_export,normalize_exported,canonicalize_channels_last_outputs,materialize_value_inputs
+    from .vision_normalization import normalize_vision_inference
     from .edf_export import bind_exported,_tensor,EDFExportError
     from .aten import lower_aten_node
     if type(preflight_only) is not bool:raise ValueError('preflight_only must be bool')
     if type(compile_workers)!=int or not 1<=compile_workers<=8:raise ValueError('compile_workers must be 1..8')
+    if type(output_layout) is not str or output_layout not in ('preserve','contiguous'):
+        raise ValueError('output_layout must be preserve or contiguous')
+    if output_layout=='contiguous' and (state_inputs or state_updates):
+        raise ValueError('contiguous output layout requires a stateless export')
     output=Path(output).absolute()
     if output.suffix!='.fxb':raise ValueError('native export output must end in .fxb')
     if output.exists() or output.is_symlink():raise FileExistsError(output)
@@ -247,6 +257,10 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     artifact_root=Path(artifact_root or os.environ.get('TCLMACHINE_ARTIFACT_ROOT',Path.home()/'.local/share/tclmachine/artifacts'))
     started=time.perf_counter()
     ep=normalize_exported(model) if isinstance(model,torch.export.ExportedProgram) else capture_for_export(model,tuple(example_inputs))
+    normalized=normalize_vision_inference(ep)
+    if normalized is not ep:
+        ep=materialize_value_inputs(normalized)
+    if output_layout=='contiguous':ep,layout_changes=canonicalize_channels_last_outputs(ep)
     capture_s=time.perf_counter()-started
     from .operator_catalog import inventory
     operator_inventory=inventory(ep)
@@ -256,11 +270,26 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                'capture_s':capture_s,'npu_execution':'not_run',
                'consumer_capabilities':{name:bool(getattr(ExecutionFXB,name,False)) for name in
                    ('supports_zero_input_kernels','supports_frozen_buffer_guards')}}
+    if output_layout=='contiguous':
+        preflight['output_layout']={'policy':output_layout,'copies':layout_changes}
     try:binding=bind_exported(ep,tuple(example_inputs))
     except EDFExportError as exc:
         (work/'preflight.json').write_text(_json(preflight|{'status':'blocked','code':exc.code,'error':str(exc)[:1000]}))
         raise
+    if output_layout=='contiguous':
+        binding.contract['source_identity']['output_layout']=preflight['output_layout']
     if any(x.requires_grad for x in binding.runtime_args):raise EDFExportError('AUTOGRAD_UNSUPPORTED','freeze model and inputs first')
+    if 'aten.scaled_dot_product_attention.default' in preflight['op_counts']:
+        from .static_sdpa import lower_static_sdpa
+        preflight['static_sdpa']=lower_static_sdpa(ep,binding)
+        if preflight['static_sdpa']:
+            ep=materialize_value_inputs(ep)
+            binding=bind_exported(ep,tuple(example_inputs))
+            if output_layout=='contiguous':
+                binding.contract['source_identity']['output_layout']=preflight['output_layout']
+            operator_inventory=inventory(ep)
+            preflight['lowered_op_counts']=dict(Counter(
+                str(n.target) for n in ep.graph.nodes if n.op=='call_function'))
     metadata=dict(source_metadata or {})
     if not metadata.get('architecture'):
         if isinstance(model,torch.export.ExportedProgram):raise ValueError('exported program requires actual architecture metadata')
@@ -416,6 +445,25 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 groups.append({'key':key,'kind':'iota','iota':attrs,'operands':[],'specs':[],'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
+            if (target=='aten.conv2d.default'
+                    or target=='aten.convolution.default' and node.args
+                    and getattr(getattr(node.args[0],'meta',{}).get('val'),'ndim',None)==4):
+                from .tcl_conv2d import conv2d_request,conv2d_geometry
+                from .tcl_layout import _strides
+                operands,attrs=conv2d_request(node)
+                specs=[{k:s[k] for k in ('shape','dtype','stride')}
+                       for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                result=_tensor(node.meta['val'],node.name)
+                _,expected=conv2d_geometry(specs,attrs)
+                if (result['shape']!=expected or result['dtype']!='bfloat16'
+                        or tuple(result['stride'])!=_strides(expected)):
+                    raise ValueError('Conv2d output contract differs')
+                signature={'kind':'conv2d','specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'conv2d',
+                    'conv2d':attrs,'operands':[v.name for v in operands],
+                    'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
             if target in ('aten.conv1d.default','aten.convolution.default'):
                 from .value_kernels import conv1d_geometry
                 if target=='aten.convolution.default':
@@ -473,7 +521,23 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                     'batched_matmul':{},'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
-            if target in ('aten.softmax.int','aten._softmax.default'):
+            if target=='aten.max_pool2d.default':
+                from .pooling_rules import max_pool2d_request,validate_max_pool2d
+                from .tcl_layout import _strides
+                operands,attrs=max_pool2d_request(node)
+                specs=[{k:s[k] for k in ('shape','dtype','stride')}
+                       for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                expected=validate_max_pool2d(specs,attrs);result=_tensor(node.meta['val'],node.name)
+                if (tuple(result['shape'])!=expected or result['dtype']!='bfloat16'
+                        or tuple(result['stride'])!=_strides(expected)):
+                    raise ValueError('MaxPool2d output contract differs')
+                signature={'kind':'max_pool2d','specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':'max_pool2d','max_pool2d':attrs,'operands':[v.name for v in operands],
+                    'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
+            if target in ('aten.softmax.int','aten._softmax.default','aten._safe_softmax.default'):
                 from .softmax_rules import softmax_request,build_softmax
                 operands,attrs=softmax_request(node)
                 specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]

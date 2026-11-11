@@ -3,6 +3,15 @@ from collections import Counter
 from .pointwise_rules import TARGETS,build_pointwise,pointwise_attributes,pointwise_request
 
 
+def _contract(tensor):
+    def dimensions(values):
+        return [n if type(n) is int else str(n) for n in values]
+
+    return {'shape': dimensions(tensor.shape),
+            'dtype': str(tensor.dtype).removeprefix('torch.'),
+            'stride': dimensions(tensor.stride())}
+
+
 def classify(node):
     op=str(node.target)
     row={'operator':op,'node':node.name,'npu_execution':'unknown',
@@ -17,11 +26,17 @@ def classify(node):
     for v in node.args:
         if hasattr(v,'meta') and hasattr(v.meta.get('val'),'shape'):
             t=v.meta['val']
-            try:inputs.append({'shape':[n if type(n) is int else str(n) for n in t.shape],'dtype':str(t.dtype).removeprefix('torch.'),'stride':[n if type(n) is int else str(n) for n in t.stride()]})
+            try:inputs.append(_contract(t))
             except (TypeError,RuntimeError):pass
     row['inputs']=inputs
     value=node.meta.get('val')
-    if hasattr(value,'shape'):row['output']={'shape':[n if type(n) is int else str(n) for n in value.shape],'dtype':str(value.dtype).removeprefix('torch.')}
+    if hasattr(value,'shape'):
+        try:row['output']=_contract(value)
+        except (TypeError,RuntimeError):pass
+    if node.meta.get('tclmachine_layout_boundary'):
+        row['layout_boundary']=node.meta['tclmachine_layout_boundary']
+    if node.meta.get('tclmachine_layout_skip_reason'):
+        row['layout_skip_reason']=node.meta['tclmachine_layout_skip_reason']
     if op in TARGETS:
         try:
             operands,attrs=pointwise_request(node)
@@ -31,9 +46,19 @@ def classify(node):
             build_pointwise(TARGETS[op],inputs,attrs);row['inputs']=inputs
             return row|{'status':'generatable_requires_exact_validation','family':'pointwise',
                         'reason':'shape/dtype/broadcast metadata accepted; compile/numerical/trace gates remain'}
-        except (ValueError,TypeError):
+        except (ValueError,TypeError) as exc:
             return row|{'status':'rule_extension_required','family':'pointwise',
-                        'reason':'outside current dtype/rank/layout/attribute contract'}
+                        'reason':str(exc)[:250]}
+    if op=='aten.conv2d.default' or op=='aten.convolution.default' and inputs and len(inputs[0]['shape'])==4:
+        from .edf_export import _tensor
+        from .tcl_conv2d import conv2d_request,conv2d_geometry
+        try:
+            operands,attrs=conv2d_request(node)
+            conv2d_geometry([_tensor(v.meta['val'],v.name) for v in operands],attrs)
+            return row|{'status':'generatable_requires_exact_validation','family':'conv2d',
+                        'attributes':attrs,'reason':'static geometry accepted; exact EDF and NPU validation required'}
+        except (ValueError,TypeError,KeyError) as exc:
+            return row|{'status':'rule_extension_required','family':'conv2d','reason':str(exc)[:250]}
     if op in ('aten.exp.default','aten.softplus.default'):
         from .exp_family import exp_family_request,validate_exp_family
         try:

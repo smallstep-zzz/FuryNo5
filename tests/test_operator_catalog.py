@@ -20,6 +20,16 @@ class CatalogTests(unittest.TestCase):
     def test_backward_is_out_of_scope_not_hardware_impossible(self):
         n=Mock();n.target='aten.threshold_backward.default';n.name='backward';n.args=();n.meta={}
         r=classify(n);self.assertEqual(r['status'],'excluded_from_inference_scope');self.assertFalse(r['implementation_target'])
+    @unittest.skipIf(torch is None,'optional PyTorch')
+    def test_conv2d_inventory_uses_static_geometry_and_records_output_stride(self):
+        model=torch.nn.Conv2d(3,8,3,stride=(1,2),padding=1).to(torch.bfloat16).eval().requires_grad_(False)
+        args=(torch.zeros((1,3,12,16),dtype=torch.bfloat16),)
+        row=next(row for row in inventory(torch.export.export(model,args,strict=False))['nodes']
+                 if row['operator']=='aten.conv2d.default')
+        self.assertEqual(row['status'],'generatable_requires_exact_validation')
+        self.assertEqual(row['attributes']['stride'],[1,2])
+        self.assertEqual(row['output']['stride'],[768,96,8,1])
+        self.assertEqual(row['npu_execution'],'unknown')
     def test_cost_recommendation_is_not_activation_and_unknown_is_not_zero(self):
         estimator=CostEstimator(tool={})
         estimator.evaluate=Mock(side_effect=[{'estimated_cycles':None},{'estimated_cycles':20,'value_origin':'official_estimator'},RuntimeError('local failure')])
