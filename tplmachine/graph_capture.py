@@ -182,10 +182,11 @@ def materialize_value_inputs(exported):
         return previous
     escaping_layouts={}
     for node in exported.graph.nodes:
-        if any(user.op=='output' for user in node.users):
-            try:operation=_operation(node,torch)
-            except (ValueError,KeyError):operation=None
-            if operation is not None:escaping_layouts[node]=metadata(node.meta.get('val'))
+        value=node.meta.get('val')
+        # Value operators can also propagate their input memory format to an output.
+        if (isinstance(value,torch.Tensor) and value.layout==torch.strided
+                and any(user.op=='output' for user in node.users)):
+            escaping_layouts[node]=metadata(value)
     def pack(node,users):
         value=node.meta['val']
         packed=next((user for user in users if user.target is torch.ops.aten.clone.default

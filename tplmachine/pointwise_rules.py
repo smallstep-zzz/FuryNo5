@@ -108,8 +108,13 @@ def build_pointwise(operation, specs, attrs=None):
         values.append(value)
         operand_axes.append(kept)
     parameters += [f"    {a}: Axis" for a in sizes if a not in in_axes]
-    body = [f"        %{i} = read({v})" for i,v in enumerate(values)]
-    expr = {"add":"%0 + %1", "sub":"%0 - %1", "mul":"%0 * %1",
+    # Elementwise needs the full output geometry on its first read when the
+    # other input broadcasts. Keep ABI parameters and arithmetic order intact.
+    right_full = len(values) == 2 and operand_axes[0] != target and operand_axes[1] == target
+    read_order = values[::-1] if right_full else values
+    lhs, rhs = ("%1", "%0") if right_full else ("%0", "%1")
+    body = [f"        %{i} = read({v})" for i,v in enumerate(read_order)]
+    expr = {"add":f"{lhs} + {rhs}", "sub":f"{lhs} - {rhs}", "mul":f"{lhs} * {rhs}",
             "square":"%0 * %0", "rsqrt":"%0",
             "gelu":"%0", "silu":"%0", "sigmoid":"%0", "cast":"%0", "exp":"exp %0", "sin":"sin %0", "cos":"cos %0", "neg":"neg_f %0", "relu":"if %0 < f0.0 { f0.0 } else { %0 }"}[operation]
     if has_scalar:expr=expr.replace('%1','f'+repr(float(scalar)))

@@ -32,6 +32,20 @@ class PointwiseRules(unittest.TestCase):
         a=_tensor(torch.empty(2,8),'left');b=_tensor(torch.empty(8),'right')
         self.assertEqual(build_pointwise('add',[a,b]),build_pointwise('add',[a|{'name':'other'},b]))
 
+    def test_elementwise_reads_full_operand_first_without_reversing_abi_or_arithmetic(self):
+        weight = _tensor(torch.empty(1024, dtype=torch.bfloat16), 'weight')
+        activation = _tensor(torch.empty(1, 16, 1024, dtype=torch.bfloat16), 'activation')
+        for operation, symbol in (('add', '+'), ('sub', '-'), ('mul', '*')):
+            with self.subTest(operation=operation):
+                program = build_pointwise(operation, [weight, activation])
+                self.assertIn('p0: [A2]/bf16,\n    p1: [A0, A1, A2]/bf16', program.dsl)
+                self.assertIn('tk.Elementwise(', program.dsl)
+                self.assertIn('%0 = read(p1)\n        %1 = read(p0)', program.dsl)
+                self.assertIn(f've.exec(%1 {symbol} %0)', program.dsl)
+                full_first = build_pointwise(operation, [activation, weight])
+                self.assertIn('%0 = read(p0)\n        %1 = read(p1)', full_first.dsl)
+                self.assertIn(f've.exec(%0 {symbol} %1)', full_first.dsl)
+
     def test_mixed_mask_multiply_preserves_torch_dtype_and_integer_rounding_order(self):
         for integer, floating, reverse in itertools.product((torch.int32,),
                                                            (torch.bfloat16,torch.float32),(False,True)):
@@ -46,7 +60,8 @@ class PointwiseRules(unittest.TestCase):
                 self.assertTrue(torch.equal(expected,x*mask.to(floating)))
                 self.assertIn('ve.exec(%0 to_f31)',program.dsl)
                 self.assertIn('read(c'+str(int(not reverse))+')',program.dsl)
-                self.assertLess(program.dsl.index('write.to('),program.dsl.index('ve.exec(%0 * %1)'))
+                expression = 've.exec(%1 * %0)' if reverse else 've.exec(%0 * %1)'
+                self.assertLess(program.dsl.index('write.to('),program.dsl.index(expression))
                 if floating==torch.bfloat16:
                     self.assertEqual(expected[0,0,0].item(),384.)
                     self.assertEqual((x.float()*mask.float()).bfloat16()[0,0,0].item(),386.)

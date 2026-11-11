@@ -55,6 +55,32 @@ class GraphLayout(unittest.TestCase):
         _, nodes = self.capture(lambda x: x.clone(memory_format=torch.contiguous_format), torch.randn(4, 8).t())
         self.assertIsNone(collect_layout(nodes[0]))
 
+    def test_value_consumer_packing_preserves_channels_last_output_abi(self):
+        from tplmachine.graph_capture import materialize_value_inputs
+
+        def operation(x):
+            return x.permute(0, 3, 1, 2).relu()
+
+        x = torch.randn(1, 4, 6, 3)
+        expected = operation(x)
+        self.assertTrue(expected.is_contiguous(memory_format=torch.channels_last))
+        self.assertFalse(expected.is_contiguous())
+        exported, (permute, relu) = self.capture(operation, x)
+        materialize_value_inputs(exported)
+        self.assertIs(relu.args[0], permute)
+        self.assertEqual(permute.meta['tclmachine_layout_skip_reason'], 'escaping_output_layout')
+        self.assertEqual(relu.meta['val'].stride(), expected.stride())
+        actual = exported.module()(x)
+        self.assertEqual(actual.stride(), expected.stride())
+        torch.testing.assert_close(actual, expected)
+
+        exported, (permute, relu, _) = self.capture(lambda x: operation(x).contiguous(), x)
+        materialize_value_inputs(exported)
+        self.assertEqual(relu.args[0].meta['tclmachine_layout_boundary']['source'], permute.name)
+        actual = exported.module()(x)
+        self.assertTrue(actual.is_contiguous())
+        torch.testing.assert_close(actual, expected)
+
     def test_default_clone_preserves_format_and_contiguous_clone_is_explicit(self):
         _, nodes = self.capture(lambda x: x.permute(1, 0).clone(), torch.randn(4, 8))
         self.assertIsNone(collect_layout(nodes[0]))

@@ -21,6 +21,10 @@ class EDFExportError(ValueError):
         super().__init__(message)
         self.code = code
 
+    def __reduce__(self):
+        # Spawned compiler workers must return the error code and message.
+        return type(self), (self.code, *self.args), self.__dict__
+
 
 def _digest(value):
     return sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()

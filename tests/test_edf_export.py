@@ -2,6 +2,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 import json
+import pickle
 import tempfile
 import unittest
 
@@ -11,6 +12,14 @@ except ImportError:
     torch = None
 
 from tplmachine.edf_export import EDFExportError, bind_exported, export_edf
+
+
+class EDFExportErrorTests(unittest.TestCase):
+    def test_compiler_error_survives_worker_serialization(self):
+        original = EDFExportError('TCL_COMPILE_FAILED', 'invalid elementwise layout')
+        restored = pickle.loads(pickle.dumps(original))
+        self.assertEqual(restored.code, original.code)
+        self.assertEqual(str(restored), str(original))
 
 
 @unittest.skipIf(torch is None, 'optional PyTorch not installed')

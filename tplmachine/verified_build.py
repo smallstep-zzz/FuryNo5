@@ -223,6 +223,7 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
         os.link(candidate, output)
         return report
     except Exception as exc:
-        report.update(status='failed', error_type=type(exc).__name__, error=str(exc), seconds=time.monotonic() - started)
+        report.update(status='failed', error_type=type(exc).__name__, error=str(exc),
+                      error_code=getattr(exc, 'code', None), seconds=time.monotonic() - started)
         _write(report_path, report)
         raise VerifiedBuildError(str(exc), report_path) from exc
