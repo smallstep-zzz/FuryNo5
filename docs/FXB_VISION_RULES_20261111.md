@@ -16,6 +16,7 @@ DeiT와 ResNet-18 전체 FXB 빌드를 서버 5에 별도 작업으로 시작했
 
 - Conv2d는 양의 정적 NCHW shape와 BF16을 기준으로 입력·가중치·출력 stride를 대조한다. 겹치지 않는 패치는 reshape와 순열을 선택한다. 일반 stride·padding은 범위가 검증된 spatial gather와 BF16 contraction을 선택한다. Depthwise는 채널당 필터 하나의 계약을 사용한다. FP32, 일반 그룹 합성곱, dilation에는 별도 검증이 필요하다.
 - 작은 padded Conv2d에서 바뀐 유한 입력 3건은 CPU와 비트 단위로 일치했다. 별도의 NaN 시험에서는 영 가중치에 해당하는 출력 1개가 달랐다. 기존 BF16 DPE Linear에서도 `0 × NaN` 차이가 재현됐다. 새 Conv2d의 수치 근거는 유한 BF16에 한정한다.
+- DeiT의 실제 패치 임베딩을 원본 체크포인트 가중치로 별도 FXB로 만들었다. BF16 `[1,3,224,224]` → `[1,192,14,14]`, 변경 입력 3회, CPU 기준 최대 절대 오차 0.00390625, CPU route 0개였다. EDF를 재사용한 패키징 포함 빌드는 6.21초였다. 산출물과 trace 요약은 아래 서버 디렉터리의 `deit-patch-verified/`에 있다.
 - SegFormer에서 추출한 dense BF16 depthwise `[1,1024,2,2]`, K3/S1/P1/D1, groups1024는 새 적재 2회와 변경 입력 4회에서 비트 차이 0개, NPU Task 8개, CPU route 0개였다. 이 시험의 입력은 packing 후 계약이다.
 - MaxPool2d는 현재 BF16 K3/S2/P1/D1 floor 모드의 정적 NCHW 계약을 처리한다. 작은 `[1,4,16,16]`에서 2회 적재와 변경 입력 12회를 수행했다. 부호 있는 0, 무한대, subnormal을 포함한 non-NaN 값의 비트 차이 0개, NaN 위치 일치, NPU Task 24개, CPU route 0개였다. 실제 ResNet stem `[1,64,112,112]` 컴파일은 별도 기록으로 구분한다.
 - 동일 배치 rank-4 SDPA에서 요청·가중치·버퍼 값에 의존하지 않는 항상 참인 bool mask는 제거할 수 있다. score 및 weighted sum은 FP32로 계산한다. 원본 출력 stride를 재현할 수 있는 경우에만 분해를 적용한다. 작은 FP32 safe softmax의 all-`-inf`, NaN, 혼합 행은 CPU 기준과 일치했고 공식 NPU Task가 관측됐다.
