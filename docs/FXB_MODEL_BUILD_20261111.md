@@ -19,6 +19,8 @@
 
 5번에서도 수정한 캠페인 명령으로 같은 체크포인트의 FXB 생성과 CPU 수치 비교를 통과했다. `--consumer-source`가 실제 모듈 위치와 기능을 검증하고, 비영구 버퍼를 원래 이름으로 로더에 넘긴다. 기존 EDF 33개를 모두 재사용한 실행은 12.92초였다. `model.fxb`와 결과는 `/root/fxbx_tclmachine_test/lfm2-verified-66251c4-20261111/minilm-cli/minilm`에 있다. 공식 `fxb show`, `fxb inspect`와 NPU 단계 330개 확인을 통과했다.
 
+5번의 새 `model.fxb`를 `/root/fxbx_tclmachine_test/minilm-native-qualification/minilm.fxb.verified/weights`의 저장 가중치와 함께 새 프로세스에서 다시 적재했다. 실제 문장 두 개가 CPU 수치 기준을 통과했고, 각 호출에서 NPU 단계 330개와 CPU 폴백 0개를 확인했다. 프로파일러의 span 시간 기록 경고 1건 이후에도 필요한 단계가 모두 기록됐다. 요약은 `minilm-cli/minilm/text-smoke/summary.json`에 있다.
+
 ```bash
 cd /root/fxbx_tclmachine_test/lfm2-verified-66251c4-20261111
 PYTHONPATH="$PWD/source" LIBRARIAN_PROVIDED_MODELS="$PWD/minilm-provided-models.json" \
