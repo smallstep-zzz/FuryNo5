@@ -82,6 +82,25 @@ class BoundedTrigTests(unittest.TestCase):
         ep, binding = capture(Parameter(), (torch.ones(1),))
         self.assertEqual(collect_bounded_trig(ep, binding), {})
 
+    def test_direct_fp32_frequency_buffer_is_guarded_without_a_copy_node(self):
+        class Rotary(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.register_buffer('frequency', torch.linspace(.01, 1, 32), persistent=False)
+
+            def forward(self, x):
+                positions = torch.arange(40).reshape(1, 40, 1).float()
+                half = positions * self.frequency
+                phase = torch.cat((half, half), dim=-1)
+                return x + phase.cos(), x + phase.sin()
+
+        model = Rotary()
+        ep, binding = capture(model, (torch.zeros(1, 40, 64),))
+        self.assertEqual(len(collect_bounded_trig(ep, binding)), 2)
+        for record in collect_bounded_trig(ep, binding).values():
+            guard, = record['frozen_buffer_guards']
+            self.assertEqual(guard['target'], 'frequency')
+            self.assertEqual(guard['sha256'], static_tensor_sha256(model.frequency))
     def test_static_only_values_need_no_buffer_guard_but_keep_proof(self):
         class Model(torch.nn.Module):
             def forward(self, x):

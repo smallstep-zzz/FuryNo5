@@ -97,3 +97,74 @@ def compile_fp32_contraction(specs, attrs=None, *, artifact_root=None):
                                 'compute_engine': 'vector','strategy':program.strategy},
             'tcl_rule': 'fp32_equal_batch_vector_contraction_v1'}
     return compile_source(program.dsl, base, artifact_root=artifact_root).contract
+
+
+def lower_fp32_linears(exported):
+    """Express bounded dense FP32 affine inference with the existing plan rules."""
+    import torch
+    from torch.fx import Node
+
+    aten = torch.ops.aten
+    graph = exported.graph
+    changes = []
+    for node in list(graph.nodes):
+        if (node.op != 'call_function' or node.target != aten.linear.default or
+                node.kwargs or len(node.args) not in (2, 3)):
+            continue
+        left, weight = node.args[:2]
+        bias = node.args[2] if len(node.args) == 3 else None
+        operands = (left, weight) if bias is None else (left, weight, bias)
+        if not all(isinstance(n, Node) for n in operands):
+            continue
+        metadata = [n.meta.get('val') for n in (*operands, node)]
+        if not all(isinstance(v, torch.Tensor) and v.dtype == torch.float32
+                   and v.device.type == 'cpu' and v.layout == torch.strided
+                   and not v.requires_grad and v.is_contiguous()
+                   and all(type(size) is int and size > 0 for size in v.shape)
+                   for v in metadata):
+            continue
+        x, w = metadata[:2]
+        output = metadata[-1]
+        if (not 1 <= x.ndim <= 5 or w.ndim != 2 or x.shape[-1] != w.shape[1]
+                or (bias is not None and metadata[2].shape != (w.shape[0],))
+                or tuple(output.shape) != (*x.shape[:-1], w.shape[0])):
+            continue
+        m, k, n = prod(x.shape[:-1]), x.shape[-1], w.shape[0]
+        matrix_specs = [{'shape': shape, 'stride': _strides(shape), 'dtype': 'float32'}
+                        for shape in ((m, k), (k, n))]
+        try:
+            build_fp32_contraction(matrix_specs)
+        except ValueError:
+            continue
+
+        inserted = []
+
+        def emit(op, *args, **kwargs):
+            value = op(*(arg.meta['val'] if isinstance(arg, Node) else arg for arg in args),
+                       **kwargs)
+            intermediate = graph.call_function(op, args, kwargs)
+            intermediate.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
+            intermediate.meta['val'] = value
+            inserted.append(intermediate)
+            return intermediate
+
+        with graph.inserting_before(node):
+            flat = left if x.ndim == 2 else emit(aten.view.default, left, [m, k])
+            rhs = emit(aten.transpose.int, weight, 0, 1)
+            rhs = emit(aten.clone.default, rhs, memory_format=torch.contiguous_format)
+            result = emit(aten.mm.default, flat, rhs)
+            if bias is not None:
+                result = emit(aten.add.Tensor, result, bias)
+            if x.ndim != 2:
+                result = emit(aten.view.default, result, list(output.shape))
+        if result.meta['val'].stride() != output.stride():
+            for intermediate in reversed(inserted):
+                graph.erase_node(intermediate)
+            continue
+        node.target, node.args, node.kwargs = result.target, result.args, result.kwargs
+        graph.erase_node(result)
+        changes.append({'node': node.name, 'input': list(x.shape), 'weight': list(w.shape)})
+    if changes:
+        graph.lint()
+        exported.graph_module.recompile()
+    return changes

@@ -35,13 +35,14 @@ def static_tensor_sha256(value):
     return sha256(dtype + b'\n' + shape + b'\n' + bytes(raw.tolist())).hexdigest()
 
 
-def collect_static_values(ep, binding, *, with_provenance=False):
+def collect_static_values(ep, binding, *, with_provenance=False, include_buffer_leaves=False):
     """Return ``node_name -> real CPU tensor`` without executing model math.
 
     With ``with_provenance=True``, return ``(values, provenance)``. Each provenance
     record includes all buffer value dependencies and their byte hashes. Callers
     must guard those buffers at independent runtime, or use only records with no
     buffer dependencies. Scalar tensors retain rank zero and their source dtype.
+    Include buffer leaves when a caller needs seeds for a guarded proof.
     Unsupported nodes are boundaries. No graph or supplied tensor is modified.
     """
     import torch
@@ -88,6 +89,13 @@ def collect_static_values(ep, binding, *, with_provenance=False):
             'name': node.name, 'target': spec.get('target'),
             'sha256': static_tensor_sha256(frozen),
             'shape': list(frozen.shape), 'dtype': str(frozen.dtype).removeprefix('torch.')}}
+        if include_buffer_leaves:
+            values[node.name] = frozen
+            provenance[node.name] = {
+                'operator': str(node.target), 'source_nodes': [],
+                'shape': list(frozen.shape), 'dtype': str(frozen.dtype).removeprefix('torch.'),
+                'buffer_dependencies': list(dependencies[node.name].values()),
+            }
         total += size
 
     names = {

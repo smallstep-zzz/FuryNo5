@@ -81,7 +81,7 @@ def collect_bounded_trig(ep, binding, *, static_values=None, static_provenance=N
     """
     import torch
     from torch._subclasses.fake_tensor import FakeTensorMode
-    from torch.export.graph_signature import OutputKind
+    from torch.export.graph_signature import InputKind, OutputKind
     nodes = list(ep.graph.nodes)
     if (any(spec.kind != OutputKind.USER_OUTPUT for spec in ep.graph_signature.output_specs)
             or any(node.op == 'call_function' and getattr(getattr(node.target, '_schema', None), 'is_mutable', False) for node in nodes)):
@@ -89,16 +89,26 @@ def collect_bounded_trig(ep, binding, *, static_values=None, static_provenance=N
     if (static_values is None) != (static_provenance is None):
         raise ValueError('static values and provenance must be supplied together')
     if static_values is None:
-        static_values, static_provenance = collect_static_values(ep, binding, with_provenance=True)
+        static_values, static_provenance = collect_static_values(
+            ep, binding, with_provenance=True, include_buffer_leaves=True)
+    buffer_targets = {spec.arg.name: spec.target for spec in ep.graph_signature.input_specs
+                      if spec.kind == InputKind.BUFFER}
     known = {}; proofs = {}; bounds = {}; total = 0
     for node in nodes:
         value = static_values.get(node.name); provenance = static_provenance.get(node.name)
-        if (node.op != 'call_function' or not isinstance(provenance, dict)
+        if (node.op != 'call_function' and node.name not in buffer_targets
+                or not isinstance(provenance, dict)
                 or provenance.get('operator') != str(node.target)
                 or not _value_matches(value, node.meta.get('val'), torch)):
             continue
         try:guards = _guards(provenance['buffer_dependencies'])
         except (KeyError, TypeError, ValueError):continue
+        if node.op == 'placeholder' and guards != [{
+                'target': buffer_targets[node.name], 'shape': list(value.shape),
+                'dtype': str(value.dtype).removeprefix('torch.'),
+                'sha256': static_tensor_sha256(value),
+        }]:
+            continue
         size = value.numel()*value.element_size()
         if total + size > _MAX_TOTAL or len(known) >= _MAX_VALUES:continue
         known[node.name] = value

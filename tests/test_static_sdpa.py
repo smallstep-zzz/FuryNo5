@@ -45,6 +45,48 @@ class StaticAttention(unittest.TestCase):
         captured = capture_for_export(Attention(), args)
         self.assertEqual(lower_static_sdpa(captured, bind_exported(captured, args)), [])
 
+    def test_shared_numeric_padding_is_dynamic_and_all_masked_rows_are_zero(self):
+        from tplmachine.attention_mask import build_attention_mask, collect_attention_masks
+        from tplmachine.edf_export import bind_exported
+        from tplmachine.graph_capture import capture_for_export
+        from tplmachine.static_sdpa import lower_static_sdpa
+
+        class Attention(torch.nn.Module):
+            def forward(self, value, padding):
+                q = value.transpose(1, 2)
+                ids = torch.arange(value.shape[1])
+                i, j = ids.view(1, 1, -1, 1), ids.view(1, 1, 1, -1)
+                keep = padding.to(torch.bool)[torch.arange(value.shape[0]).view(-1, 1, 1, 1), j]
+                mask = (keep & (i - j).abs().le(3)).expand(-1, 1, value.shape[1], -1)
+                first = torch.nn.functional.scaled_dot_product_attention(q, q, q, mask)
+                second = torch.nn.functional.scaled_dot_product_attention(q, q, q, mask)
+                return (first + second).transpose(1, 2).contiguous()
+
+        x = torch.randn(2, 7, 2, 8, generator=torch.Generator().manual_seed(26))
+        padding = torch.ones(2, 7, dtype=torch.int32)
+        args = (x, padding)
+        model = Attention()
+        captured = capture_for_export(model, args)
+        changes = lower_static_sdpa(captured, bind_exported(captured, args))
+        self.assertEqual(len(changes), 2)
+        self.assertTrue(all(change['dynamic_padding'] for change in changes))
+        matmuls = [n for n in captured.graph.nodes if n.target == torch.ops.aten.matmul.default]
+        self.assertTrue(matmuls)
+        self.assertTrue(all(tuple(n.meta['val'].shape[-2:]) == (8, 8) for n in matmuls))
+        records, _ = collect_attention_masks(captured.graph)
+        self.assertEqual(len(records), 1)
+        record = next(iter(records.values()))
+        self.assertEqual(record['attributes']['masked_value'], '-inf')
+        self.assertEqual(record['attributes']['window_radius'], 3)
+        source = build_attention_mask(record['specs'], record['attributes'])
+        self.assertIn('f-inf', source)
+        self.assertIn('local: [Q, K]/i32', source)
+        for mask in (padding, padding * 0, padding * -1, padding.roll(1).masked_fill(x[:, :, 0, 0] < 0, 0)):
+            got = captured.module()(x, mask)
+            torch.testing.assert_close(got, model(x, mask), atol=2e-6, rtol=3e-5)
+            if not mask.any():
+                self.assertTrue(got.eq(0).all())
+
     def test_static_causal_mask_preserves_values_and_is_admitted(self):
         import json
         from pathlib import Path

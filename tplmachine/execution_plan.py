@@ -272,6 +272,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     normalized=normalize_vision_inference(ep)
     if normalized is not ep:
         ep=materialize_value_inputs(normalized)
+    from .fp32_contraction import lower_fp32_linears
+    fp32_linears=lower_fp32_linears(ep)
     if output_layout=='contiguous':ep,layout_changes=canonicalize_channels_last_outputs(ep)
     capture_s=time.perf_counter()-started
     from .operator_catalog import inventory
@@ -282,6 +284,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                'capture_s':capture_s,'npu_execution':'not_run','preserve_layer_norm':preserve_layer_norm,
                'consumer_capabilities':{name:bool(getattr(ExecutionFXB,name,False)) for name in
                    ('supports_zero_input_kernels','supports_frozen_buffer_guards')}}
+    if fp32_linears:
+        preflight['fp32_linears']=fp32_linears
     if output_layout=='contiguous':
         preflight['output_layout']={'policy':output_layout,'copies':layout_changes}
     try:binding=bind_exported(ep,tuple(example_inputs))
@@ -334,12 +338,13 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         consumed.update(static_nodes)
     from .static_values import collect_static_values
     from .prepared_constants import causal_bias_request,canonical_constant,metadata_full_request,METADATA_FULL_TARGETS
-    static_values,static_provenance=collect_static_values(ep,binding,with_provenance=True)
-    static_nodes={n for n in ep.graph.nodes if n.name in static_values}
-    prepared={};buffer_guards={};consumer_deferrals=Counter()
     from .bounded_trig import TARGETS as TRIG,collect_bounded_trig,build_bounded_trig
-    trig_records=collect_bounded_trig(ep,binding,static_values=static_values,static_provenance=static_provenance) if any(
-        n.op=='call_function' and str(n.target) in TRIG for n in ep.graph.nodes) else {}
+    has_trig=any(n.op=='call_function' and str(n.target) in TRIG for n in ep.graph.nodes)
+    static_values,static_provenance=collect_static_values(
+        ep,binding,with_provenance=True,include_buffer_leaves=has_trig)
+    static_nodes={n for n in ep.graph.nodes if n.op=='call_function' and n.name in static_values}
+    prepared={};buffer_guards={};consumer_deferrals=Counter()
+    trig_records=collect_bounded_trig(ep,binding,static_values=static_values,static_provenance=static_provenance) if has_trig else {}
     for node,record in list(trig_records.items()):
         guards=record['frozen_buffer_guards']
         if guards and not getattr(ExecutionFXB,'supports_frozen_buffer_guards',False):

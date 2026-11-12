@@ -119,3 +119,81 @@ a separate gate.
 
 The related regression suite passed 74 tests on SDK 2026.4.0, including
 the existing graph, layout, mask, embedding and execution-plan cases.
+
+## Follow-up on shared attention and projection boundaries
+
+The compiler now proves full, causal and symmetric local padding masks
+from their coordinate graph. The FXB uses the actual int32 input to
+produce FP32 zero or negative-infinity bias on RNGD. It checks every
+guarded coordinate, rejects reordered positions and keeps boolean
+values with consumers outside the covered region. All-masked rows
+retain PyTorch's safe-softmax behavior.
+[PyTorch SDPA semantics](https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention).
+
+| Scoped FXB | RNGD and numerical result |
+| --- | --- |
+| 40-token Julia geometry, full mask | 3 cases exact, 1/1 Task-correlated step per call |
+| 48-token Laya geometry, local window 128 | 3 cases exact, 1/1 step per call |
+| 72-token active local mask, radius 64 | 3 cases exact, 1/1 step per call, build 7.04 s |
+| 8 tokens, 2 heads, FP32 padding and attention | 12/12 steps on all 3 replay cases, maximum error 3.84e-7, all-masked output exactly zero |
+| 40 tokens, 6 heads, FP32 padding and attention | 17/17 steps on all 3 calls, maximum error 6.56e-7, build 56.03 s, profiled calls 4.37–4.86 ms |
+| 48 tokens, 16 heads, FP32 padding and attention | 17/17 steps on all 3 replay calls, maximum error 9.54e-7, build 49.06 s, profiled replay calls 4.16–5.96 ms |
+| 40-token Julia RoPE with the actual frozen frequency | 6/6 compute steps on both calls, maximum error 2.39e-7, changed same-shape buffer rejected at reload |
+
+No CPU fallback route was seen in these scoped runs. The 8-token
+control and 48-token attention initially missed profiler events. Their
+retained packages returned full evidence on replay. The SDK's fused
+FP32 contraction failed during compilation at the 40- and 48-token
+attention geometries with `Fail to cover valid range`. The materialized
+alternative was still lowering when each 570 s trial stopped. The
+selected route pads the short irregular contraction axes to powers of
+two on device and crops scores before adding the mask. It crops the
+second contraction after computing the weighted values. Both
+all-masked outputs were exactly zero.
+
+The RoPE proof now accepts direct frozen FP32 frequency buffers
+without requiring a no-op cast in the graph. Every such buffer retains
+an enforced hash in FXB. Consumers without that capability leave
+the operations unadmitted. On a compatible consumer the mask and RoPE
+changes reduced Julia from 359 to 115 unresolved nodes, Laya from
+462 to 158, and JEV from 763 to 761 in this follow-up.
+
+Bounded FP32 Linear uses the existing packed weight transpose,
+FP32 contraction and bias-add rules. The actual Julia head fixture
+used an 8 × 384 activation and a 128 × 384 slice of the real weight
+plus bias. The native Linear export confirmed 3/3 NPU steps on each
+of two calls, with maximum absolute error 8.35e-7 and no CPU routes.
+Metadata admission reduced Julia further to 39 nodes, Laya to 154,
+and JEV to 360. Larger FP32 Linear shapes still reach the existing
+working-set limit. JEV's first remaining rule is the gated-delta QKV
+transpose. Its failure groups also include slices, reshapes, repeated
+heads, large FP32 contractions and cumulative sums. These are
+metadata counts. Full-model FXBs remain unverified.
+
+SAM 3.1's QKV projection still needs a strict device affine rule.
+The official eager `addmm` ran with fallback disabled but differed
+in 8,339 BF16-rounded values. The official AOT compiler with
+`implicit_type_casting=False` rejected the FP32 `aten::addmm` import.
+The existing split candidate is closer and retains the earlier five
+BF16 differences. CPU experiments showed that even FP64 accumulation
+changes the native CPU rounding in this fixture.
+
+The independent BF16 GELU now has a public TCL lookup candidate.
+The fixed lookup table is prepared once from the PyTorch reference
+and uploaded before execution. Runtime values remain on RNGD.
+The candidate matched 37,888 real SAM MLP activation inputs and all
+65,280 finite BF16 bit patterns exactly, with two Tasks per call and
+zero CPU routes. The profiled activation-only call took 0.86 ms on
+the SAM fixture. This qualification applies to GELU. The MLP's affine
+stage and the whole SAM encoder still require device acceptance.
+
+The follow-up mask and projection probes are
+`tests/hardware/probe_padding_attention.py` and
+`tests/hardware/probe_projection_precision.py`. Raw reports remain in
+`/root/.cache/julia-embedding-iuKLvF`,
+`/root/.cache/sam31-layout-norm-zEEZZ4`,
+`/root/.cache/laya-boundary-fCEEMy` and
+`/root/.cache/jev-latest-preflight-x9lIlB`.
+
+The final focused suite passed 103 tests on PyTorch 2.10.0 and
+Furiosa SDK 2026.4.0.

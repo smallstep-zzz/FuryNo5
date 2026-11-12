@@ -1,16 +1,15 @@
 """Prove closed numeric padding/causal masks without a boolean tensor ABI."""
-from math import isfinite, prod
+from math import copysign, prod
 
 from .edf_export import EDFExportError, _tensor
 
 
-def collect_attention_masks(graph, *, max_elements=1048576):
-    """Recognize only ``where(mask != 0, 0, value)`` broadcast over queries.
+def prove_padding_conditions(conditions, *, max_elements=1048576):
+    """Prove bounded full, causal or symmetric local predicates using coordinates.
 
     Integer coordinate labels prove indexing/broadcast semantics without reading
     model inputs or buffers. Constant evaluation accepts literal-only operations.
     A causal guard must match the exact lower triangle of the query/key grid.
-    Escaping boolean intermediates remain ordinary graph nodes.
     """
     import torch
 
@@ -20,7 +19,8 @@ def collect_attention_masks(graph, *, max_elements=1048576):
         'aten.arange.default', 'aten.arange.start', 'aten.arange.start_step',
         'aten.zeros.default', 'aten.ones.default', 'aten.unsqueeze.default',
         'aten.view.default', 'aten.reshape.default', 'aten.expand.default',
-        'aten.ge.Scalar', 'aten.ge.Tensor', 'aten.le.Tensor', 'aten.__and__.Tensor',
+        'aten.ge.Scalar', 'aten.ge.Tensor', 'aten.le.Scalar', 'aten.le.Tensor',
+        'aten.abs.default', 'aten.__and__.Tensor',
         'aten.add.Scalar', 'aten.sub.Scalar', 'aten.add.Tensor', 'aten.sub.Tensor',
     }
     layouts = {'aten.unsqueeze.default', 'aten.view.default',
@@ -133,48 +133,92 @@ def collect_attention_masks(graph, *, max_elements=1048576):
             raise ValueError('condition metadata differs from coordinate proof')
         return source, labels, dynamic | {node}, constants
 
-    for root in graph.nodes:
-        if (root.op != 'call_function' or str(root.target) != 'aten.where.ScalarOther'
-                or len(root.args) != 3 or root.kwargs):
-            continue
+    for condition in conditions:
         try:
-            condition, zero, masked = root.args
-            if (type(masked) not in (int, float) or not isfinite(masked)
-                    or not -3.4028234663852886e38 <= masked < 0):
-                continue
-            actual_zero, zero_deps = constant(zero)
-            if actual_zero.ndim != 0 or actual_zero.item() != 0:
-                continue
             source, labels, dynamic, constants = expression(condition)
             spec = _tensor(source.meta['val'], source.name)
-            result = _tensor(bounded(root), root.name)
-            shape = result['shape']
+            shape = tuple(labels.shape)
             b, k = spec['shape']
-            if (len(shape) != 4 or shape[0] != b or shape[1] != 1 or shape[3] != k
-                    or result['dtype'] not in ('bfloat16', 'float32')
-                    or actual_zero.dtype != root.meta['val'].dtype
-                    or tuple(labels.shape) != tuple(shape)):
+            if len(shape) != 4 or shape[:2] != (b, 1) or shape[-1] != k:
                 continue
             expected = torch.arange(b*k).reshape(b, 1, 1, k).expand(shape)
-            causal = False
+            attributes = {'queries': shape[2]}
             if not torch.equal(labels, expected):
-                lower = torch.arange(shape[2]).reshape(1, 1, -1, 1) >= torch.arange(k)
-                if not torch.equal(labels, torch.where(lower, expected, -1)) or shape[2] > 1024:
+                if shape[2] > 1024:
                     continue
-                causal = True
-            constants.update(zero_deps)
-            core = dynamic | constants | {root}
-            if any(set(n.users) - core for n in dynamic):
-                continue
-            records[root] = {'operands': [source], 'specs': [spec],
-                             'output_spec': result, 'core': core,
+                distance = torch.arange(shape[2]).reshape(1, 1, -1, 1) - torch.arange(k)
+                if torch.equal(labels, torch.where(distance >= 0, expected, -1)):
+                    attributes['causal'] = True
+                else:
+                    keep = distance.abs().expand(shape)[labels >= 0]
+                    if not keep.numel():
+                        continue
+                    radius = int(keep.max().item())
+                    if not torch.equal(labels, torch.where(distance.abs() <= radius, expected, -1)):
+                        continue
+                    attributes['window_radius'] = radius
+            records[condition] = {'operands': [source], 'specs': [spec],
                              'dynamic': dynamic, 'constants': constants,
-                             'attributes': {'queries': shape[2], 'dtype': result['dtype'],
-                                            'masked_value': float(masked)}}
-            if causal:
-                records[root]['attributes']['causal'] = True
+                             'attributes': attributes}
         except (ValueError, KeyError, IndexError, TypeError, RuntimeError, EDFExportError):
             continue
+    return records, constant
+
+
+def _masked_value(value):
+    if type(value) in (int, float) and -3.4028234663852886e38 <= value < 0:
+        return float(value)
+    if type(value) is float and value == float('-inf'):
+        return '-inf'
+    raise ValueError('mask bias needs a supported negative scalar')
+
+
+def collect_attention_masks(graph, *, max_elements=1048576):
+    """Recognize closed boolean padding graphs with an additive float output."""
+    from torch.fx import Node
+
+    roots = [node for node in graph.nodes if node.op == 'call_function'
+             and str(node.target) in ('aten.where.Scalar', 'aten.where.ScalarOther')
+             and len(node.args) == 3 and not node.kwargs and isinstance(node.args[0], Node)]
+    proofs, constant = prove_padding_conditions(
+        {root.args[0] for root in roots}, max_elements=max_elements)
+    records = {}
+    for root in roots:
+        condition, zero, masked = root.args
+        if condition not in proofs:
+            continue
+        proof = proofs[condition]
+        try:
+            masked = _masked_value(masked)
+            result = _tensor(root.meta['val'], root.name)
+            if result['dtype'] not in ('bfloat16', 'float32'):
+                continue
+            if str(root.target) == 'aten.where.ScalarOther':
+                actual_zero, zero_deps = constant(zero)
+                if (actual_zero.ndim != 0 or actual_zero.item() != 0
+                        or actual_zero.dtype != root.meta['val'].dtype):
+                    continue
+            elif type(zero) not in (int, float) or zero != 0 or copysign(1., zero) < 0:
+                continue
+            else:
+                zero_deps = set()
+            if result['shape'] != list(condition.meta['val'].shape):
+                continue
+            records[root] = proof | {
+                'output_spec': result, 'constants': proof['constants'] | zero_deps,
+                'attributes': proof['attributes'] | {'dtype': result['dtype'], 'masked_value': masked},
+            }
+        except (ValueError, KeyError, IndexError, TypeError, RuntimeError, EDFExportError):
+            continue
+    # A shared predicate can be removed only when all its consumers are covered.
+    while records:
+        internal = set(records).union(*(r['dynamic'] for r in records.values()))
+        escaping = {root for root, record in records.items()
+                    if any(set(n.users) - internal for n in record['dynamic'])}
+        if not escaping:
+            break
+        for root in escaping:
+            del records[root]
     consumed = set().union(*(r['dynamic'] for r in records.values())) if records else set()
     candidates = set().union(*(r['constants'] for r in records.values())) if records else set()
     for node in reversed(list(graph.nodes)):
@@ -212,6 +256,32 @@ def causal_template(queries, keys, bindings):
     return lines + ['    causal: [Q, K]/i32 = ' + operation]
 
 
+def _window_template(queries, keys, radius, bindings):
+    """Emit the exact symmetric keep band as static rows."""
+    bindings['Row'] = 1
+    lines, rows, spans = [], [], {}
+    for query in range(queries):
+        start = min(keys, max(0, query - radius))
+        end = min(keys, query + radius + 1)
+        if (start, end) not in spans:
+            parts = []
+            for label, size, keep in (('left', start, 0), ('band', end-start, 1),
+                                      ('right', keys-end, 0)):
+                if not size:
+                    continue
+                axis = f'{label.title()}{query}'
+                name = f'{label}{query}'
+                bindings[axis] = size
+                parts.append(name)
+                lines.append(f'    {name}: [Row, {axis}]/i32 = full({keep})')
+            op = 'reshape(' + parts[0] + ')' if len(parts) == 1 else 'concat([' + ', '.join(parts) + '])'
+            spans[start, end] = f'row{query}'
+            lines.append(f'    row{query}: [Row, K]/i32 = {op}')
+        rows.append(spans[start, end])
+    op = 'reshape(' + rows[0] + ')' if len(rows) == 1 else 'concat([' + ', '.join(rows) + '])'
+    return lines + ['    local: [Q, K]/i32 = ' + op]
+
+
 def build_attention_mask(specs, attrs):
     """One integer comparison and floating select; no boolean tensor ABI."""
     from .tcl_layout import _strides
@@ -219,25 +289,33 @@ def build_attention_mask(specs, attrs):
             or len(specs[0]['shape']) != 2
             or tuple(specs[0]['stride']) != _strides(specs[0]['shape'])
             or any(type(n) is not int or n < 1 for n in specs[0]['shape'])
-            or set(attrs) - {'causal'} != {'queries', 'dtype', 'masked_value'}
+            or set(attrs) - {'causal', 'window_radius'} != {'queries', 'dtype', 'masked_value'}
             or type(attrs.get('causal', False)) is not bool
             or type(attrs['queries']) is not int or attrs['queries'] < 1
             or attrs['dtype'] not in ('bfloat16', 'float32')
-            or type(attrs['masked_value']) not in (int, float)
-            or not isfinite(attrs['masked_value'])
-            or not -3.4028234663852886e38 <= attrs['masked_value'] < 0):
+            or not (attrs['masked_value'] == '-inf' or type(attrs['masked_value']) in (int, float)
+                    and -3.4028234663852886e38 <= attrs['masked_value'] < 0)):
         raise ValueError('padding mask requires dense int32[B,K] and explicit floating output')
     b, k = specs[0]['shape']; q = attrs['queries']
+    radius = attrs.get('window_radius')
+    if 'window_radius' in attrs and (type(radius) is not int or not 0 <= radius < max(q, k)
+                                     or attrs.get('causal') or q > 1024):
+        raise ValueError('symmetric local mask requires a bounded static radius')
     if b*q*k > 1048576:
         raise ValueError('padding mask exceeds bounded output budget')
     if attrs.get('causal') and q > 1024:
         raise ValueError('causal mask exceeds bounded query template')
     dtype = {'bfloat16': 'bf16', 'float32': 'f32'}[attrs['dtype']]
-    masked = repr(float(attrs['masked_value']))
+    masked = '-inf' if attrs['masked_value'] == '-inf' else repr(float(attrs['masked_value']))
     bindings = {'B': b, 'K': k, 'Q': q, 'H': 1}
     template = []
+    guard = None
     if attrs.get('causal'):
         template = causal_template(q, k, bindings)
+        guard = 'causal'
+    elif radius is not None:
+        template = _window_template(q, k, radius, bindings)
+        guard = 'local'
     source = ('def padding_mask<' + ', '.join(f'{a}={n}' for a, n in bindings.items()) + '>(\n'
             '    p0: [B, K]/i32, ' + ', '.join(f'{a}: Axis' for a in bindings if a not in ('B', 'K')) +
             f'\n) -> [B, H, Q, K]/{dtype}:\n'
@@ -249,10 +327,10 @@ def build_attention_mask(specs, attrs):
             '        %1 = read(p0)\n'
             f'        %2 = ve.exec(if %1 != i0 {{ %0 }} else {{ f{masked} }})\n'
             f'        write.to([B, H, Q, K]/{dtype})\n    )\n')
-    if template:
+    if guard:
         source += '\n'.join(template) + '\n'
         source += (f'    result: [B, H, Q, K]/{dtype} = tk.Elementwise(\n'
-                   '        %0 = read(y)\n        %1 = read(causal)\n'
+                   f'        %0 = read(y)\n        %1 = read({guard})\n'
                    f'        %2 = ve.exec(if %1 != i0 {{ %0 }} else {{ f{masked} }})\n'
                    f'        write.to([B, H, Q, K]/{dtype})\n    )\n    return result\n')
     else:

@@ -4,14 +4,14 @@ from math import isfinite, prod, sqrt
 
 
 def lower_static_sdpa(exported, binding):
-    """Lower unmasked or statically proven all-true/causal attention."""
+    """Lower static attention with a proved constant or numeric padding mask."""
     import torch
     from torch._subclasses.fake_tensor import FakeTensor
     from torch.fx import Node
     from torch.fx.node import map_arg
 
     from .static_values import collect_static_values
-    from .attention_mask import is_causal_keep_mask
+    from .attention_mask import is_causal_keep_mask, prove_padding_conditions
 
     aten = torch.ops.aten
     graph = exported.graph
@@ -20,6 +20,9 @@ def lower_static_sdpa(exported, binding):
     if not candidates:
         return []
     values, proofs = collect_static_values(exported, binding, with_provenance=True)
+    masks = {n.args[3] if len(n.args) > 3 else n.kwargs.get('attn_mask') for n in candidates}
+    padding, _ = prove_padding_conditions(
+        mask for mask in masks if isinstance(mask, Node) and mask.name not in values)
     lowered = []
     biases = {}
     for node in candidates:
@@ -37,11 +40,10 @@ def lower_static_sdpa(exported, binding):
                 or options.get('enable_gqa', False) is not False):
             continue
         mask = options.get('attn_mask')
-        if mask is not None:
-            if (not isinstance(mask, Node) or mask.name not in values
-                    or values[mask.name].dtype != torch.bool
-                    or proofs[mask.name]['buffer_dependencies']):
-                continue
+        if mask is not None and (not isinstance(mask, Node) or mask not in padding
+                                 and (mask.name not in values or values[mask.name].dtype != torch.bool
+                                      or proofs[mask.name]['buffer_dependencies'])):
+            continue
         q, k, v = node.args[:3]
         if not all(isinstance(n, Node) for n in (q, k, v)):
             continue
@@ -62,7 +64,14 @@ def lower_static_sdpa(exported, binding):
                 or 12 * prod((batch, heads, queries, keys, max(dim, features))) > 120 << 20):
             continue
         causal = False
-        if mask is not None and not values[mask.name].all().item():
+        dynamic = mask in padding
+        if dynamic:
+            mask_shape = tuple(mask.meta['val'].shape)
+            if (mask_shape[0] != batch or mask_shape[-2] not in (1, queries)
+                    or mask_shape[-1] != keys or torch.get_default_dtype() != torch.float32):
+                continue
+            causal = padding[mask]['attributes'].get('causal', False)
+        elif mask is not None and not values[mask.name].all().item():
             causal = is_causal_keep_mask(values[mask.name], queries, keys)
             if not causal or torch.get_default_dtype() != torch.float32:
                 continue
@@ -93,18 +102,39 @@ def lower_static_sdpa(exported, binding):
                 return arg
             return emit(aten._to_copy.default, arg, dtype=torch.float32)
 
+        def matmul(left, right):
+            if not dynamic:
+                return emit(aten.matmul.default, left, right)
+            m, k = left.meta['val'].shape[-2:]
+            n = right.meta['val'].shape[-1]
+            # Short irregular FP32 tiles can fail the SDK's fused reduction.
+            dm, dk, dn = tuple((1 << (size - 1).bit_length()) - size if size < 64 else 0
+                               for size in (m, k, n))
+            if not (dm or dk or dn):
+                return emit(aten.matmul.default, left, right)
+            if dk or dm:
+                left = emit(aten.constant_pad_nd.default, left, [0, dk, 0, dm], 0.)
+            if dn or dk:
+                right = emit(aten.constant_pad_nd.default, right, [0, dn, 0, dk], 0.)
+            result = emit(aten.matmul.default, left, right)
+            if dm:
+                result = emit(aten.slice.Tensor, result, -2, 0, m)
+            if dn:
+                result = emit(aten.slice.Tensor, result, -1, 0, n)
+            return result
+
         with graph.inserting_before(node):
             left = emit(aten.mul.Tensor, fp32(q), scale)
             right = emit(aten.mul.Tensor, fp32(k), scale)
             right = emit(aten.transpose.int, right, -2, -1)
-            scores = emit(aten.matmul.default, left, right)
-            if causal:
+            scores = matmul(left, right)
+            if causal or dynamic:
                 bias = biases.get(mask)
                 if bias is None:
                     bias = emit(aten.where.Scalar, mask, 0.0, float('-inf'))
                 scores = emit(aten.add.Tensor, scores, bias)
             weights = emit(aten._safe_softmax.default, scores, -1)
-            result = emit(aten.matmul.default, weights, fp32(v))
+            result = matmul(weights, fp32(v))
             if expected.dtype != torch.float32:
                 result = emit(aten._to_copy.default, result, dtype=expected.dtype)
             if not is_dense:
@@ -119,7 +149,11 @@ def lower_static_sdpa(exported, binding):
             continue
         lowered.append({'node': node.name, 'shape': list(expected.shape), 'mask': mask is not None,
                         'causal': causal})
-        if causal:
+        if dynamic:
+            lowered[-1]['dynamic_padding'] = True
+            if 'window_radius' in padding[mask]['attributes']:
+                lowered[-1]['window_radius'] = padding[mask]['attributes']['window_radius']
+        if causal or dynamic:
             biases[mask] = bias
         node.replace_all_uses_with(result)
         graph.erase_node(node)

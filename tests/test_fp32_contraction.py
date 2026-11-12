@@ -1,8 +1,9 @@
 from types import SimpleNamespace
+from importlib.util import find_spec
 import unittest
 from unittest.mock import patch
 
-from tplmachine.fp32_contraction import build_fp32_contraction, compile_fp32_contraction
+from tplmachine.fp32_contraction import build_fp32_contraction, compile_fp32_contraction, lower_fp32_linears
 from tplmachine.tcl_layout import _strides
 
 
@@ -30,6 +31,23 @@ class FP32ContractionTests(unittest.TestCase):
         self.assertIn('tk.ReduceByVe',p.dsl)
         self.assertIn('right: [B0, B1, N, K]/f32',p.dsl)
         self.assertEqual(build_fp32_contraction([spec((8,8)),spec((8,8))],{'strategy':'materialized'}).strategy,'materialized')
+
+    @unittest.skipUnless(find_spec('torch'), 'requires PyTorch')
+    def test_linear_rewrite_preserves_output_binding_and_excludes_bf16(self):
+        import torch
+        from tplmachine.edf_export import bind_exported
+        from tplmachine.graph_capture import capture_for_export
+
+        for dtype in (torch.float32, torch.bfloat16):
+            model = torch.nn.Linear(16, 24, dtype=dtype).eval().requires_grad_(False)
+            inputs = (torch.randn((2, 4, 16), dtype=dtype),)
+            expected = model(*inputs)
+            ep = capture_for_export(model, inputs)
+            changes = lower_fp32_linears(ep)
+            self.assertEqual(len(changes), int(dtype == torch.float32))
+            bind_exported(ep, inputs)
+            actual = ep.module()(*inputs)
+            torch.testing.assert_close(actual, expected, atol=2e-6, rtol=3e-5)
 
     def test_rejects_unsupported_precision_broadcast_stride_and_budget(self):
         cases=[([],{}),([spec((8,8))],{}),
