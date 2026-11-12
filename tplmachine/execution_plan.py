@@ -236,7 +236,7 @@ def _compile_groups(groups,artifact_root,compile_workers):
 
 def export_model(model,example_inputs,output,*,source_metadata=None,artifact_root=None,
                  state_inputs=None,state_updates=None,user_output_indices=None,compile_workers=4,preflight_only=False,
-                 output_layout='preserve'):
+                 output_layout='preserve',preserve_layer_norm=False):
     """Generate one declarative plan from frozen Torch graphs, compile and package.
 
     state_inputs maps positional input indices to stable state IDs; state_updates
@@ -246,11 +246,13 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     loading the NPU. Admission is not numerical/runtime qualification.
     output_layout='contiguous' opts into value-preserving copies of rank-4
     channels-last BF16/FP32 user outputs to contiguous strides for stateless exports.
+    preserve_layer_norm retains native ATen semantics. The planner still needs
+    a qualified device rule for every preserved operator.
     """
     import torch
     from fxbx import ExecutionFXB  # Resolve the matching consumer before expensive work.
     from fxbex.execution_fxb import export_execution_plan
-    from .graph_capture import capture_for_export,normalize_exported,canonicalize_channels_last_outputs,materialize_value_inputs
+    from .graph_capture import capture_for_export,canonicalize_channels_last_outputs,materialize_value_inputs
     from .vision_normalization import normalize_vision_inference
     from .edf_export import bind_exported,_tensor,EDFExportError
     from .aten import lower_aten_node
@@ -266,7 +268,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     work=output.parent/(output.name+'.plan');work.mkdir(parents=True,exist_ok=False)
     artifact_root=Path(artifact_root or os.environ.get('TCLMACHINE_ARTIFACT_ROOT',Path.home()/'.local/share/tclmachine/artifacts'))
     started=time.perf_counter()
-    ep=normalize_exported(model) if isinstance(model,torch.export.ExportedProgram) else capture_for_export(model,tuple(example_inputs))
+    ep=capture_for_export(model,tuple(example_inputs),preserve_layer_norm=preserve_layer_norm)
     normalized=normalize_vision_inference(ep)
     if normalized is not ep:
         ep=materialize_value_inputs(normalized)
@@ -277,7 +279,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     (work/'operator-inventory.json').write_text(_json(operator_inventory))
     preflight={'nodes':len(list(ep.graph.nodes)),
                'op_counts':dict(Counter(str(n.target) for n in ep.graph.nodes if n.op=='call_function')),
-               'capture_s':capture_s,'npu_execution':'not_run',
+               'capture_s':capture_s,'npu_execution':'not_run','preserve_layer_norm':preserve_layer_norm,
                'consumer_capabilities':{name:bool(getattr(ExecutionFXB,name,False)) for name in
                    ('supports_zero_input_kernels','supports_frozen_buffer_guards')}}
     if output_layout=='contiguous':

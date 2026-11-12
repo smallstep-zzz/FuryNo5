@@ -152,6 +152,13 @@ class IntegerIdentityTests(unittest.TestCase):
 
 @unittest.skipIf(torch is None,'optional PyTorch')
 class LayerNormDecompositionTests(unittest.TestCase):
+ def test_preserving_layer_norm_keeps_native_results_exact(self):
+  model=torch.nn.LayerNorm(32).eval().requires_grad_(False)
+  x=torch.randn(2,4,32,generator=torch.Generator().manual_seed(71))
+  ep=capture_for_export(model,(x,),preserve_layer_norm=True)
+  self.assertTrue(any(node.target==torch.ops.aten.layer_norm.default for node in ep.graph.nodes))
+  torch.testing.assert_close(ep.module()(x),model(x),atol=0,rtol=0)
+
  def test_public_decomposition_reuses_primitives_and_matches_cpu(self):
   class Norm(torch.nn.Module):
    def forward(self,x,w,b):return torch.nn.functional.layer_norm(x,(32,),w,b,1e-5)
@@ -161,3 +168,39 @@ class LayerNormDecompositionTests(unittest.TestCase):
    model=Norm();ep=capture_for_export(model,args)
    self.assertFalse(any(str(n.target)=='aten.layer_norm.default' for n in ep.graph.nodes))
    torch.testing.assert_close(ep.module()(*args),model(*args),atol=.002 if dtype==torch.bfloat16 else 2e-6,rtol=.01 if dtype==torch.bfloat16 else 3e-5)
+
+
+@unittest.skipIf(torch is None,'optional PyTorch')
+class LiftedConstantPruningTests(unittest.TestCase):
+ def test_only_unused_lifted_constants_are_removed(self):
+  from torch.export.graph_signature import InputKind
+  from tplmachine.edf_export import EDFExportError,bind_exported
+
+  class Lookup(torch.nn.Module):
+   def __init__(self,use_constant):
+    super().__init__()
+    self.use_constant=use_constant
+    self.lifted=torch.arange(4.)
+    self.register_buffer('bias',torch.ones(4))
+   def forward(self,x):
+    value=self.lifted+1
+    torch.ops.aten._assert_tensor_metadata.default(value,dtype=torch.float32)
+    return x+self.bias+value if self.use_constant else x+self.bias
+
+  x=torch.ones(4)
+  for live in (False,True):
+   model=Lookup(live)
+   raw=torch.export.export(model,(x,),strict=False)
+   self.assertIn('lifted',raw.constants)
+   pruned=normalize_exported(raw)
+   if live:
+    self.assertIs(pruned,raw)
+    with self.assertRaises(EDFExportError) as error:bind_exported(pruned,(x,))
+    self.assertEqual(error.exception.code,'BINDING_UNSUPPORTED')
+   else:
+    self.assertEqual([s.kind for s in pruned.graph_signature.input_specs],
+                     [InputKind.BUFFER,InputKind.USER_INPUT])
+    self.assertNotIn('lifted',pruned.constants)
+    self.assertIn('lifted',raw.constants)
+    torch.testing.assert_close(pruned.module()(x),model(x),atol=0,rtol=0)
+    bind_exported(pruned,(x,))

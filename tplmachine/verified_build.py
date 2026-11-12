@@ -55,12 +55,14 @@ def _run_worker(spec, timeout):
 def build_verified_model(model, example_inputs, output, *, validation_inputs, atol, rtol,
                          repeats=3, replay_timeout=600, compile_workers=2,
                          state_inputs=None, state_updates=None, user_output_indices=None,
-                         source_metadata=None, artifact_root=None):
+                         source_metadata=None, artifact_root=None, output_layout='preserve',
+                         preserve_layer_norm=False):
     """Return only after compiler-free fresh-process fxbX replay and NPU evidence.
 
     validation_inputs contains changed external-input tuples (state arguments
     omitted). Geometry is fixed. Tolerances are explicit caller policy. Existing
     export_model remains the low-level, unqualified research API.
+    Layout and LayerNorm policies are shared by validation and plan admission.
     """
     import torch
     from safetensors.torch import save_file
@@ -81,6 +83,12 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
     versions = {n: t._version for n, t in values.items()}
     examples = tuple(example_inputs)
     state_inputs, state_updates = dict(state_inputs or {}), dict(state_updates or {})
+    if output_layout not in ('preserve', 'contiguous'):
+        raise ValueError('output_layout must be preserve or contiguous')
+    if output_layout == 'contiguous' and (state_inputs or state_updates):
+        raise ValueError('contiguous output layout requires a stateless export')
+    if type(preserve_layer_norm) is not bool:
+        raise ValueError('preserve_layer_norm must be bool')
     if (set(state_inputs.values()) != set(state_updates) or len(set(state_inputs.values())) != len(state_inputs)
             or any(type(i) is not int or not 0 <= i < len(examples) for i in state_inputs)):
         raise ValueError('Invalid state bindings')
@@ -113,20 +121,24 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
     try:
         report['stage']='normalization_validation'
         _write(report_path,report)
-        from .graph_capture import capture_for_export
+        from .graph_capture import capture_for_export, canonicalize_channels_last_outputs
         from .edf_export import bind_exported
-        normalized=capture_for_export(model,examples)
-        bind_exported(normalized,examples)  # Reject observable mutation before real CPU evaluation.
+        normalized=capture_for_export(model,examples,preserve_layer_norm=preserve_layer_norm)
+        validated, layout_changes = (canonicalize_channels_last_outputs(normalized)
+                                     if output_layout == 'contiguous' else (normalized, []))
+        bind_exported(validated,examples)  # Reject observable mutation before real CPU evaluation.
         with torch.no_grad(),torch.random.fork_rng(devices=[]):
             rng=torch.get_rng_state()
             expected=model(*examples)
             torch.set_rng_state(rng)
-            actual=normalized.module()(*examples)
+            actual=validated.module()(*examples)
         expected=(expected,) if isinstance(expected,torch.Tensor) else tuple(expected)
         actual=(actual,) if isinstance(actual,torch.Tensor) else tuple(actual)
         if len(actual)!=len(expected):raise ValueError('Normalization changed output arity')
         report['normalization_validation']={'status':'checking','scope':'CPU source versus normalized graph before compilation',
-            'atol':atol,'rtol':rtol,'outputs':[]}
+            'atol':atol,'rtol':rtol,'outputs':[],
+            'preserve_layer_norm':preserve_layer_norm,
+            'output_layout':{'policy':output_layout,'copies':layout_changes}}
         for a,b in zip(actual,expected):
             if not isinstance(a,torch.Tensor) or not isinstance(b,torch.Tensor) or a.device.type!='cpu' or b.device.type!='cpu':
                 raise ValueError('Normalization validation needs flat CPU tensor outputs')
@@ -147,7 +159,8 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
         report['build'] = export_model(normalized, examples, candidate, compile_workers=compile_workers,
                                        state_inputs=state_inputs, state_updates=state_updates,
                                        user_output_indices=user_output_indices, source_metadata=metadata,
-                                       artifact_root=artifact_root)
+                                       artifact_root=artifact_root,output_layout=output_layout,
+                                       preserve_layer_norm=preserve_layer_norm)
         plan = read_execution_plan(candidate)
         report['stage'] = 'reference_and_weights'
         _write(report_path, report)
@@ -180,6 +193,7 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
         schedule = [(x, i == 0) for i, x in enumerate(inputs_sequence)] + [(external, True)]
         state = {}
         expected_count = None
+        packed_outputs = {change['index'] for change in layout_changes}
         for i, (inputs, reset) in enumerate(schedule):
             if reset:
                 state = {name: torch.zeros_like(examples[index]) for index, name in state_inputs.items()}
@@ -188,6 +202,8 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
             with torch.no_grad():
                 raw = model(*args)
             raw = (raw,) if isinstance(raw, torch.Tensor) else tuple(raw)
+            raw = tuple(t.contiguous() if j in packed_outputs and isinstance(t, torch.Tensor) else t
+                        for j, t in enumerate(raw))
             if any(not isinstance(t, torch.Tensor) or t.device.type != 'cpu' or not t.is_contiguous() for t in raw):
                 raise ValueError('CPU reference must have flat contiguous tensor outputs')
             if expected_count is not None and len(raw) != expected_count:

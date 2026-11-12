@@ -43,6 +43,28 @@ class TraceTests(unittest.TestCase):
 
 @unittest.skipIf(torch is None, 'optional torch is unavailable')
 class BuildTests(unittest.TestCase):
+    def test_native_norm_and_packed_layout_reach_planning_with_same_policy(self):
+        from tplmachine.verified_build import build_verified_model, VerifiedBuildError
+
+        class Norm(torch.nn.Module):
+            def forward(self, x):
+                return torch.nn.functional.layer_norm(x, (4,)).permute(0, 3, 1, 2)
+
+        x = torch.arange(24, dtype=torch.float32).reshape(1, 2, 3, 4)
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'layout.fxb'
+            with patch('tplmachine.execution_plan.export_model', side_effect=RuntimeError('stop at plan')) as plan:
+                with self.assertRaisesRegex(VerifiedBuildError, 'stop at plan'):
+                    build_verified_model(Norm().eval(), (x,), path, validation_inputs=[(x.flip(-1),)],
+                                         atol=0, rtol=0, output_layout='contiguous', preserve_layer_norm=True)
+            self.assertEqual(plan.call_args.kwargs['output_layout'], 'contiguous')
+            self.assertTrue(plan.call_args.kwargs['preserve_layer_norm'])
+            graph = plan.call_args.args[0].graph
+            self.assertTrue(any(node.target==torch.ops.aten.layer_norm.default for node in graph.nodes))
+            result = json.loads(Path(str(path)+'.verified/result.json').read_text())
+            self.assertEqual(result['normalization_validation']['status'], 'passed')
+            self.assertEqual(len(result['normalization_validation']['output_layout']['copies']), 1)
+
     def test_normalization_mismatch_stops_before_any_compilation_or_replay(self):
         from tplmachine.verified_build import build_verified_model,VerifiedBuildError
         class Source(torch.nn.Module):

@@ -1,5 +1,65 @@
 """Inference capture and narrowly scoped public normalization of grad-mode graphs."""
 
+from copy import deepcopy
+
+
+def _with_graph(exported, graph, signature, *, constants=None):
+    import torch
+
+    graph.lint()
+    return torch.export.ExportedProgram(
+        root=exported.graph_module, graph=graph, graph_signature=signature,
+        state_dict=exported.state_dict, range_constraints=deepcopy(exported.range_constraints),
+        module_call_graph=deepcopy(exported.module_call_graph), example_inputs=exported.example_inputs,
+        constants=exported.constants if constants is None else constants, verifiers=exported.verifiers,
+    )
+
+
+def prune_unused_lifted_constants(exported):
+    """Remove unused constant placeholders while preserving the public input ABI."""
+    import operator
+    import torch
+    from torch.export.graph_signature import InputKind, TensorArgument
+
+    specs = exported.graph_signature.input_specs
+    candidates = {spec.arg.name for spec in specs if spec.kind == InputKind.CONSTANT_TENSOR
+                  and isinstance(spec.arg, TensorArgument)}
+    if not candidates:
+        return exported
+    preserved = {
+        argument.name for entry in exported.module_call_graph if entry.signature is not None
+        for argument in (*entry.signature.inputs, *entry.signature.outputs)
+        if isinstance(argument, TensorArgument)
+    }
+    graph = deepcopy(exported.graph)
+
+    def keep(node):
+        if node.name in preserved or node.is_impure():
+            return True
+        if node.op == 'call_function' and node.target is not operator.getitem:
+            return not isinstance(node.target, torch._ops.OpOverload) or node.target.namespace != 'aten'
+        return node.op in ('call_module', 'call_method')
+
+    # Export can retain a dead pure branch between the constant and the output.
+    graph.eliminate_dead_code(is_impure_node=keep)
+    dead = {
+        node.name for node in graph.nodes if node.op == 'placeholder'
+        and node.name in candidates and node.name not in preserved and not node.users
+    }
+    if not dead:
+        return exported
+    for node in list(graph.nodes):
+        if node.name in dead:
+            graph.erase_node(node)
+    signature = deepcopy(exported.graph_signature)
+    signature.input_specs[:] = [spec for spec in signature.input_specs
+                                if not isinstance(spec.arg, TensorArgument) or spec.arg.name not in dead]
+    live_targets = {spec.target for spec in signature.input_specs}
+    dropped_targets = {spec.target for spec in specs if isinstance(spec.arg, TensorArgument)
+                       and spec.arg.name in dead} - live_targets
+    constants = {target: value for target, value in exported.constants.items() if target not in dropped_targets}
+    return _with_graph(exported, graph, signature, constants=constants)
+
 
 def _eval_dropout(exported):
     """Eliminate only statically proven eval dropout through the public exporter."""
@@ -20,7 +80,7 @@ def _eval_dropout(exported):
     return normalized
 
 
-def normalize_exported(exported):
+def normalize_exported(exported, *, preserve_layer_norm=False):
     """Inline grad-mode graphs and functionalize mutations; retain state semantics.
 
     An empty decomposition table functionalizes/inlines these wrappers without
@@ -31,11 +91,14 @@ def normalize_exported(exported):
     import torch
     if not isinstance(exported,torch.export.ExportedProgram):
         raise TypeError('normalize_exported requires a torch.export.ExportedProgram')
+    if type(preserve_layer_norm) is not bool:
+        raise ValueError('preserve_layer_norm must be bool')
     from .export import normalize_metadata_assertions
     normalize_metadata_assertions(exported)
+    exported=prune_unused_lifted_constants(exported)
     normalize_integer_identities(exported)
     normalize_static_splits(exported)
-    exported=normalize_layer_norm(exported)
+    if not preserve_layer_norm:exported=normalize_layer_norm(exported)
     attrs=[n for n in exported.graph.nodes if n.op=='get_attr']
     mutable=any(n.op=='call_function' and getattr(getattr(n.target,'_schema',None),'is_mutable',False)
                 for n in exported.graph.nodes)
@@ -58,21 +121,22 @@ def normalize_exported(exported):
     normalize_metadata_assertions(normalized)
     normalize_integer_identities(normalized)
     normalize_static_splits(normalized)
-    return materialize_value_inputs(_eval_dropout(normalize_layer_norm(normalized)))
+    if not preserve_layer_norm:normalized=normalize_layer_norm(normalized)
+    return materialize_value_inputs(_eval_dropout(normalized))
 
 
-def capture_for_export(model,inputs):
+def capture_for_export(model,inputs,*,preserve_layer_norm=False):
     """Capture inference only; do not mutate training flags, weights or source config."""
     import torch
-    if isinstance(model,torch.export.ExportedProgram):return normalize_exported(model)
+    if isinstance(model,torch.export.ExportedProgram):
+        return normalize_exported(model,preserve_layer_norm=preserve_layer_norm)
     with torch.no_grad():
         exported=torch.export.export(model,tuple(inputs),strict=False)
-    return normalize_exported(exported)
+    return normalize_exported(exported,preserve_layer_norm=preserve_layer_norm)
 
 
 def canonicalize_channels_last_outputs(exported):
     """Return a graph with explicit contiguous copies of channels-last outputs."""
-    from copy import deepcopy
     from dataclasses import replace
 
     import torch
@@ -127,12 +191,7 @@ def canonicalize_channels_last_outputs(exported):
         changes.append({'index': index, 'source': node.name, 'output': packed.name,
                         'source_stride': list(value.stride()), 'output_stride': list(packed.meta['val'].stride())})
     output.args = (tuple(values),)
-    graph.lint()
-    canonical = torch.export.ExportedProgram(
-        root=exported.graph_module, graph=graph, graph_signature=signature,
-        state_dict=exported.state_dict, range_constraints=deepcopy(exported.range_constraints),
-        module_call_graph=deepcopy(exported.module_call_graph), example_inputs=exported.example_inputs,
-        constants=exported.constants, verifiers=exported.verifiers)
+    canonical = _with_graph(exported, graph, signature)
     return materialize_value_inputs(canonical), changes
 
 
