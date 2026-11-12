@@ -1,4 +1,4 @@
-"""Static dense BF16 convolution via device-side patch packing and contraction.
+"""Static dense convolution via device-side patch packing and contraction.
 
 The DPE can suppress NaN products with a zero coefficient, as in BF16 Linear.
 The tested numerical contract assumes finite operands.
@@ -7,6 +7,12 @@ The tested numerical contract assumes finite operands.
 from math import prod
 
 from .tcl_layout import _strides
+
+
+# Bound one vector contraction independently of the complete image's size.
+_FP32_TILE_SIDE = 8
+_FP32_TILE_BYTES = 160 << 20
+_FP32_MAX_TILES = 128
 
 
 def _pair(value):
@@ -44,9 +50,10 @@ def conv2d_request(node):
 
 
 def conv2d_geometry(specs, attrs):
-    """Validate dense BF16 ordinary or multiplier-one depthwise convolution."""
-    if len(specs) not in (2, 3) or any(s['dtype'] != 'bfloat16' for s in specs):
-        raise ValueError('Conv2d requires BF16 input/weight/optional bias')
+    """Validate BF16 convolution or dense, complete FP32 patch projection."""
+    if len(specs) not in (2, 3) or specs[0]['dtype'] not in ('bfloat16', 'float32') or any(
+            s['dtype'] != specs[0]['dtype'] for s in specs):
+        raise ValueError('Conv2d requires one BF16 or FP32 dtype for all operands')
     if set(attrs) != {'stride', 'padding', 'dilation', 'groups'} or type(attrs['groups']) is not int:
         raise ValueError('Conv2d requires static attributes and integer groups')
     groups = attrs['groups']
@@ -75,14 +82,21 @@ def conv2d_geometry(specs, attrs):
     tap_count = kh * kw
     gathered = patch_count * tap_count
     output = [b, k, u, v]
-    working_bytes = 2 * (sum(map(prod, shapes)) + 2 * b * c * hp * wp
-                         + 2 * b * c * gathered + 2 * prod(output)) + 8 * gathered
-    if working_bytes > 128 << 20:
-        raise ValueError('Conv2d patch packing exceeds 128 MiB')
-    # The gather is over one flattened padded spatial axis with dense channel rows.
-    # shortcut: singleton gather rows/axes are not qualified by the current SDK.
-    if min(c, hp * wp, gathered) < 2:
-        raise ValueError('Conv2d patch gathering requires non-singleton spatial and channel rows')
+    if specs[0]['dtype'] == 'float32':
+        if (b != 1 or groups != 1 or len(specs) != 2 or ph or pw or (sh, sw) != (kh, kw)
+                or (h, width) != (u * kh, v * kw)):
+            raise ValueError('FP32 Conv2d requires batch-one complete nonoverlapping patches without bias')
+        if 4 * (sum(map(prod, shapes)) + 3 * prod(output)) > 128 << 20:
+            raise ValueError('FP32 Conv2d layout and output exceed 128 MiB')
+    else:
+        working_bytes = 2 * (sum(map(prod, shapes)) + 2 * b * c * hp * wp
+                             + 2 * b * c * gathered + 2 * prod(output)) + 8 * gathered
+        if working_bytes > 128 << 20:
+            raise ValueError('Conv2d patch packing exceeds 128 MiB')
+        # The gather is over one flattened padded spatial axis with dense channel rows.
+        # shortcut: singleton gather rows/axes are not qualified by the current SDK.
+        if min(c, hp * wp, gathered) < 2:
+            raise ValueError('Conv2d patch gathering requires non-singleton spatial and channel rows')
     dims = {'B': b, 'C': c, 'H': h, 'W': width, 'K': k, 'KH': kh, 'KW': kw,
             'U': u, 'V': v, 'P': patch_count, 'R': tap_count, 'F': c * tap_count,
             'HP': hp, 'WP': wp, 'S': hp * wp, 'G': gathered,
@@ -90,6 +104,108 @@ def conv2d_geometry(specs, attrs):
     if depthwise:
         dims.update(Groups=groups)
     return dims, output
+
+
+def _fp32_tile_fits(dims, rows, columns):
+    patches, features, channels = rows * columns, dims['F'], dims['K']
+    return (max(rows, columns) <= _FP32_TILE_SIDE
+            and 4 * (2 * patches * features + channels * features + patches * channels
+                     + patches * channels * features) <= _FP32_TILE_BYTES)
+
+
+def fp32_patch_tiles(dims):
+    """Choose the fewest bounded spatial tiles, preserving the full reduction axis."""
+    u, v = dims['U'], dims['V']
+    candidates = [
+        (rows, columns)
+        for rows in range(1, min(u, _FP32_TILE_SIDE) + 1)
+        for columns in range(1, min(v, _FP32_TILE_SIDE) + 1)
+        if _fp32_tile_fits(dims, rows, columns)
+    ]
+
+    def count(tile):
+        rows, columns = tile
+        return ((u + rows - 1) // rows) * ((v + columns - 1) // columns)
+
+    tile = min(candidates, key=lambda size: (count(size), -prod(size)), default=None)
+    if tile is None or count(tile) > _FP32_MAX_TILES:
+        raise ValueError('FP32 Conv2d exceeds the bounded vector tile budget')
+    return tile
+
+
+def fp32_patch_steps(dims, image, weight, output):
+    """Express large patches as ordinary device slices, reused Conv2d and concat."""
+    rows, columns = fp32_patch_tiles(dims)
+    u, v = dims['U'], dims['V']
+    if (rows, columns) == (u, v):
+        return []
+    b, c, k = dims['B'], dims['C'], dims['K']
+    kh, kw = dims['KH'], dims['KW']
+    steps = []
+
+    def slice_axis(source, name, dim, start, end, shape):
+        steps.append(('layout', {'operations': [{'op': 'slice', 'dim': dim,
+                      'start': start, 'end': end}, {'op': 'contiguous'}]}, [source], name, shape))
+
+    strips = []
+    for top in range(0, u, rows):
+        height = min(rows, u - top)
+        strip = image
+        if height != u:
+            strip = f'{output}:input:{top}'
+            slice_axis(image, strip, 2, top * kh, (top + height) * kh,
+                       [b, c, height * kh, dims['W']])
+        tiles = []
+        for left in range(0, v, columns):
+            width = min(columns, v - left)
+            tile = strip
+            if width != v:
+                tile = f'{output}:input:{top}:{left}'
+                slice_axis(strip, tile, 3, left * kw, (left + width) * kw,
+                           [b, c, height * kh, width * kw])
+            projected = f'{output}:patch:{top}:{left}'
+            steps.append(('conv2d', {'stride': [kh, kw], 'padding': [0, 0],
+                                    'dilation': [1, 1], 'groups': 1},
+                          [tile, weight], projected, [b, k, height, width]))
+            tiles.append(projected)
+        joined = tiles[0]
+        if len(tiles) > 1:
+            joined = output if height == u else f'{output}:patch:{top}'
+            steps.append(('concat', {'dim': 3}, tiles, joined, [b, k, height, v]))
+        strips.append(joined)
+    if len(strips) > 1:
+        steps.append(('concat', {'dim': 2, 'pack_suffix': True}, strips, output, [b, k, u, v]))
+    return steps
+
+
+def _fp32_patch_source(dims):
+    if not _fp32_tile_fits(dims, dims['U'], dims['V']):
+        raise ValueError('FP32 Conv2d needs bounded spatial tiles')
+    sizes = {name: dims[name] for name in ('B', 'C', 'H', 'W', 'K', 'KH', 'KW', 'U', 'V', 'P', 'F')}
+    axes = ', '.join(f'{name}={size}' for name, size in sizes.items())
+    asserts = ''.join(f'    assert {name} == {size}\n' for name, size in sizes.items())
+    return f'''def conv2d<{axes}>(
+    x: [B, C, H, W]/f32,
+    w: [K, C, KH, KW]/f32,
+    U: Axis, V: Axis, P: Axis, F: Axis
+) -> [B, K, U, V]/f32:
+{asserts}    split: [C, U, KH, V, KW]/f32 = reshape(x)
+    packed: [U, V, C, KH, KW]/f32 = tk.TensorOperation(
+        %0 = read(split)
+        write.to([U, V, C, KH, KW]/f32)
+    )
+    values: [P, F]/f32 = reshape(packed)
+    weights: [K, F]/f32 = reshape(w)
+    projected: [K, P]/f32 = tk.EinsumByVe(
+        %0 = read(values)
+        %1 = read(weights)
+        %2 = ve.exec(%0 * %1)
+        %3 = ve.exec(+ t[F] %2)
+        write.to([K, P]/f32)
+    )
+    result: [B, K, U, V]/f32 = reshape(projected)
+    return result
+'''
 
 
 def _indexed_patches(dims, sizes):
@@ -151,7 +267,11 @@ def _indexed_patches(dims, sizes):
     return lines
 
 
-def build_conv2d(dims, *, bias):
+def build_conv2d(dims, *, bias, dtype='bfloat16'):
+    if dtype == 'float32':
+        if bias:
+            raise ValueError('FP32 patch projection requires no bias')
+        return _fp32_patch_source(dims)
     depthwise = 'Groups' in dims
     sizes = {name: dims[name] for name in ('B', 'C', 'H', 'W', 'K', 'KH', 'KW', 'U', 'V', 'P', 'F')}
     parameters = ['    x: [B, C, H, W]/bf16', '    w: [K, C, KH, KW]/bf16']

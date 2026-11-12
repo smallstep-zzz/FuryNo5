@@ -13,6 +13,15 @@ from tplmachine.edf_export import _tensor
 
 @unittest.skipIf(torch is None, 'optional PyTorch')
 class ConcatRules(unittest.TestCase):
+    def test_explicit_suffix_packing_preserves_the_four_dimensional_abi(self):
+        specs = [_tensor(torch.empty(1, 16, height, 72, dtype=torch.float32), f'input{i}')
+                 for i, height in enumerate((8, 4))]
+        program = build_concat(specs, {'dim': 2, 'pack_suffix': True})
+        self.assertEqual(program.shape, (1, 16, 12, 72))
+        self.assertIn('T0=576, T1=288, F=864', program.dsl)
+        self.assertIn('concat([v0, v1])', program.dsl)
+        self.assertIn('y: [A0, A1, C, A3]', program.dsl)
+
     def test_packed_axis_semantics_and_output_abi_match_torch(self):
         from math import prod
         for rank in range(1, 6):

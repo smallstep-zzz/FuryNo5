@@ -1,6 +1,6 @@
 import unittest
 
-from tplmachine.tcl_conv2d import build_conv2d, conv2d_geometry, conv2d_request
+from tplmachine.tcl_conv2d import build_conv2d, conv2d_geometry, conv2d_request, fp32_patch_steps
 from tplmachine.tcl_layout import _strides
 
 
@@ -9,6 +9,84 @@ def spec(shape, dtype='bfloat16'):
 
 
 class Conv2dGeometry(unittest.TestCase):
+    def test_fp32_patch_uses_vector_contraction_without_casts(self):
+        attrs = {'stride': [14, 14], 'padding': [0, 0], 'dilation': [1, 1], 'groups': 1}
+        specs = [spec([1, 3, 112, 112], 'float32'), spec([1024, 3, 14, 14], 'float32')]
+        dims, output = conv2d_geometry(specs, attrs)
+        source = build_conv2d(dims, bias=False, dtype='float32')
+        self.assertEqual(output, [1, 1024, 8, 8])
+        self.assertEqual(fp32_patch_steps(dims, 'x', 'w', 'y'), [])
+        self.assertIn('tk.EinsumByVe(', source)
+        self.assertIn('ve.exec(+ t[F]', source)
+        self.assertNotIn('/bf16', source)
+        for change in ({'stride': [13, 14]}, {'padding': [1, 0]}, {'dilation': [2, 1]}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                conv2d_geometry(specs, attrs | change)
+
+    def test_fp32_patch_tiles_preserve_order_and_uneven_edges(self):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest('optional PyTorch')
+        attrs = {'stride': [2, 3], 'padding': [0, 0], 'dilation': [1, 1], 'groups': 1}
+        image = torch.arange(20 * 33, dtype=torch.float32).reshape(1, 1, 20, 33)
+        weight = torch.arange(12, dtype=torch.float32).reshape(2, 1, 2, 3)
+        values = {'x': image, 'w': weight}
+        specs = [spec(list(value.shape), 'float32') for value in values.values()]
+        dims, _ = conv2d_geometry(specs, attrs)
+        steps = fp32_patch_steps(dims, 'x', 'w', 'y')
+        self.assertEqual(sum(step[0] == 'conv2d' for step in steps), 4)
+        for kind, options, inputs, name, shape in steps:
+            operands = [values[value] for value in inputs]
+            if kind == 'layout':
+                section = options['operations'][0]
+                value = operands[0].narrow(section['dim'], section['start'],
+                                          section['end'] - section['start']).contiguous()
+            elif kind == 'conv2d':
+                value = torch.nn.functional.conv2d(*operands, **options)
+            else:
+                self.assertEqual(kind, 'concat')
+                value = torch.cat(operands, dim=options['dim'])
+            self.assertEqual(list(value.shape), shape)
+            self.assertNotIn(name, values)
+            values[name] = value
+        torch.testing.assert_close(values['y'], torch.nn.functional.conv2d(image, weight, **attrs))
+
+    def test_tiled_export_packages_the_requested_path(self):
+        try:
+            import fxbx
+            import torch
+        except ImportError:
+            self.skipTest('optional PyTorch and matching fxbX consumer')
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from tplmachine.execution_plan import export_model
+
+        class Projection(torch.nn.Module):
+            def forward(self, image, weight):
+                return torch.nn.functional.conv2d(image, weight, stride=(2, 3))
+
+        def compiled(groups, *_):
+            unique = {group['key']: group for group in groups}
+            records = [dict(edf_path='mock', edf_sha256='mock', abi={}, expected_num_fusion=8,
+                            compile_reused=False, compatibility={}, compiler_identity={},
+                            inputs=[{'user_index': i} for i in range(len(group['specs']))])
+                       for group in unique.values()]
+            return unique, records
+
+        image = torch.empty(1, 3, 32, 48)
+        weight = torch.empty(4, 3, 2, 3)
+        with TemporaryDirectory() as directory, patch('tplmachine.execution_plan._compile_groups', compiled), \
+                patch('fxbex.execution_fxb.export_execution_plan', return_value={}) as package:
+            path = Path(directory) / 'patch.fxb'
+            export_model(Projection(), (image, weight), path)
+            plan, actual_path = package.call_args.args
+            self.assertEqual(actual_path, path)
+            entry = plan['entries']['forward']
+            self.assertEqual(plan['tensors'][entry['outputs'][0]]['shape'], [1, 4, 16, 16])
+            self.assertGreater(len(entry['steps']), len(plan['kernels']))
+
     def test_nonoverlapping_patch_reorders_data_and_commits_bias_once(self):
         dims, output = conv2d_geometry(
             [spec([1, 3, 224, 224]), spec([192, 3, 16, 16]), spec([192])],

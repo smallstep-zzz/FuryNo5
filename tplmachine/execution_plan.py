@@ -466,16 +466,32 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
             if (target=='aten.conv2d.default'
                     or target=='aten.convolution.default' and node.args
                     and getattr(getattr(node.args[0],'meta',{}).get('val'),'ndim',None)==4):
-                from .tcl_conv2d import conv2d_request,conv2d_geometry
+                from .tcl_conv2d import conv2d_request,conv2d_geometry,fp32_patch_steps
                 from .tcl_layout import _strides
                 operands,attrs=conv2d_request(node)
                 specs=[{k:s[k] for k in ('shape','dtype','stride')}
                        for s in (_tensor(v.meta['val'],v.name) for v in operands)]
                 result=_tensor(node.meta['val'],node.name)
-                _,expected=conv2d_geometry(specs,attrs)
-                if (result['shape']!=expected or result['dtype']!='bfloat16'
+                dims,expected=conv2d_geometry(specs,attrs)
+                dtype=specs[0]['dtype']
+                if (result['shape']!=expected or result['dtype']!=dtype
                         or tuple(result['stride'])!=_strides(expected)):
                     raise ValueError('Conv2d output contract differs')
+                if dtype=='float32':
+                    steps=fp32_patch_steps(dims,operands[0].name,operands[1].name,node.name)
+                    if steps:
+                        bindings=dict(zip((operand.name for operand in operands),specs))
+                        for step_kind,step_attrs,inputs,name,shape in steps:
+                            inputs_specs=[bindings[value] for value in inputs]
+                            step_output={'shape':shape,'dtype':dtype,'stride':list(_strides(shape))}
+                            signature={'kind':step_kind,'specs':inputs_specs,'attrs':step_attrs}
+                            groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                                'kind':step_kind,step_kind:step_attrs,'operands':inputs,
+                                'specs':inputs_specs,'output':name,'output_spec':step_output|{'name':name}})
+                            bindings[name]=step_output
+                            tensors[name]=step_output|{'kind':'intermediate'}
+                            names[name]=name
+                        continue
                 signature={'kind':'conv2d','specs':specs,'attrs':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'conv2d',
                     'conv2d':attrs,'operands':[v.name for v in operands],

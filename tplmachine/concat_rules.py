@@ -37,7 +37,8 @@ def concat_request(node):
 
 
 def build_concat(specs, attrs):
-    if not specs or not isinstance(attrs, dict) or set(attrs) - {"dim"}:
+    if (not specs or not isinstance(attrs, dict) or set(attrs) - {"dim", "pack_suffix"}
+            or type(attrs.get("pack_suffix", False)) is not bool):
         raise ValueError("unqualified concat attributes/arity")
     shapes = [tuple(spec["shape"]) for spec in specs]
     rank = len(shapes[0])
@@ -65,19 +66,32 @@ def build_concat(specs, attrs):
     if working_bytes > 128 << 20:
         raise ValueError("concat working-set budget exceeds 128 MiB")
 
+    prefix, suffix = prod(shapes[0][:dim]), prod(shapes[0][dim+1:])
     sizes = {f"A{i}": n for i, n in enumerate(shapes[0]) if i != dim}
     sizes.update({f"C{i}": shape[dim] for i, shape in enumerate(shapes)})
-    sizes.update(P=prod(shapes[0][:dim]), S=prod(shapes[0][dim+1:]), C=output[dim])
+    if attrs.get("pack_suffix") and suffix > 1:
+        # Dense suffix dimensions are consecutive within every concatenated block.
+        # Treat them as one axis to avoid the rank-three concat tactic search.
+        extra = {"P": prefix, "C": output[dim]}
+        extra.update({f"T{i}": shape[dim] * suffix for i, shape in enumerate(shapes)})
+        extra["F"] = output[dim] * suffix
+        packed_inputs = [["P", f"T{i}"] for i in range(len(specs))]
+        packed_output = ["P", "F"]
+    else:
+        extra = {"P": prefix, "S": suffix, "C": output[dim]}
+        packed_inputs = [["P", f"C{i}", "S"] for i in range(len(specs))]
+        packed_output = ["P", "C", "S"]
+    sizes.update(extra)
     typed = lambda axes: "[" + ", ".join(axes) + "]/" + DTYPES[dtype]
     axes = lambda cat: [cat if i == dim else f"A{i}" for i in range(rank)]
     parameters = [f"    p{i}: {typed(axes(f'C{i}'))}" for i in range(len(specs))]
-    parameters += [f"    {name}: Axis" for name in ("P", "S", "C")]
+    parameters += [f"    {name}: Axis" for name in extra]
     source = "def concat<" + ", ".join(f"{name}={size}" for name, size in sizes.items())
     source += ">(\n" + ",\n".join(parameters) + "\n) -> " + typed(axes("C")) + ":\n"
     source += "".join(f"    assert {name} == {size}\n" for name, size in sizes.items())
-    for i in range(len(specs)):
-        source += f"    v{i}: {typed(['P', f'C{i}', 'S'])} = reshape(p{i})\n"
-    packed = typed(["P", "C", "S"])
+    for i, packed_axes in enumerate(packed_inputs):
+        source += f"    v{i}: {typed(packed_axes)} = reshape(p{i})\n"
+    packed = typed(packed_output)
     joined = "concat([" + ", ".join(f"v{i}" for i in range(len(specs))) + "])" if len(specs) > 1 else "reshape(v0)"
     source += f"""    joined: {packed} = {joined}
     copied: {packed} = tk.TensorOperation(
