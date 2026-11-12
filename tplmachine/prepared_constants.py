@@ -19,6 +19,61 @@ class PreparedConstantProgram:
     dtype: str
 
 
+def causal_bias_request(node, values, provenance):
+    """Accept the literal additive bias only for an independently proved mask."""
+    import torch
+    from .attention_mask import is_causal_keep_mask
+
+    if (node.target is not torch.ops.aten.where.Scalar or len(node.args) != 3
+            or node.kwargs or node.args[1:] != (0.0, float('-inf'))
+            or type(node.args[1]) not in (int, float) or copysign(1.0, node.args[1]) < 0
+            or not isinstance(node.args[0], torch.fx.Node)):
+        return None
+    name = node.args[0].name
+    value = values.get(name)
+    result = node.meta.get('val')
+    if (value is None or value.ndim not in (2, 4) or provenance[name]['buffer_dependencies']
+            or not isinstance(result, torch.Tensor) or result.dtype != torch.float32
+            or result.device.type != 'cpu' or not result.is_contiguous()
+            or result.shape != value.shape or not is_causal_keep_mask(value, *value.shape[-2:])):
+        return None
+    return {'mode': 'causal_bias', 'shape': list(value.shape), 'dtype': 'float32'}
+
+
+def _causal_bias(attrs):
+    from .attention_mask import causal_template
+
+    shape = attrs.get('shape')
+    if (set(attrs) != {'mode', 'shape', 'dtype'} or attrs['dtype'] != 'float32'
+            or not isinstance(shape, (list, tuple)) or len(shape) not in (2, 4)
+            or len(shape) == 4 and tuple(shape[:2]) != (1, 1)
+            or any(type(n) is not int or not 0 < n <= 1024 for n in shape)
+            or prod(shape) > 16384):
+        raise ValueError('causal bias requires a bounded static FP32 [Q,K] or [1,1,Q,K]')
+    q, k = shape[-2:]
+    axes = {'Q': q, 'K': k}
+    lines = causal_template(q, k, axes)
+    if len(shape) == 4:
+        axes.update(B=1, H=1)
+    typed = '[B, H, Q, K]/f32' if len(shape) == 4 else '[Q, K]/f32'
+    bindings = ', '.join(f'{a}={n}' for a, n in axes.items())
+    parameters = ', '.join(f'{a}: Axis' for a in axes)
+    source = f'def prepared_constant<{bindings}>({parameters}) -> {typed}:\n'
+    source += ''.join(f'    assert {a} == {n}\n' for a, n in axes.items())
+    source += '\n'.join(lines) + '\n'
+    source += f'''    zero: [Q, K]/f32 = full(0.0)
+    bias: [Q, K]/f32 = tk.Elementwise(
+        %0 = read(zero)
+        %1 = read(causal)
+        %2 = ve.exec(if %1 != i0 {{ %0 }} else {{ f-inf }})
+        write.to([Q, K]/f32)
+    )
+    y: {typed} = reshape(bias)
+    return y
+'''
+    return PreparedConstantProgram(source, tuple(shape), 'float32')
+
+
 def metadata_full_request(node):
     """Prove a uniform constructor from frozen metadata, without reading values."""
     import torch
@@ -162,6 +217,8 @@ def build_prepared_constant(specs, attrs):
     """Build inputless full values up to 16 MiB, or bounded 64 KiB iota values."""
     if not isinstance(specs, (list, tuple)) or specs:
         raise ValueError('prepared constant has no tensor inputs')
+    if isinstance(attrs, dict) and attrs.get('mode') == 'causal_bias':
+        return _causal_bias(attrs)
     if (not isinstance(attrs, dict) or not isinstance(attrs.get('dtype'), str)
             or attrs['dtype'] not in _DTYPES
             or attrs.get('mode') not in ('full', 'iota', 'axis_iota')):

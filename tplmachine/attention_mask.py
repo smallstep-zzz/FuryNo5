@@ -183,6 +183,35 @@ def collect_attention_masks(graph, *, max_elements=1048576):
     return records, consumed
 
 
+def is_causal_keep_mask(value, queries, keys):
+    """Prove a bounded, exact upper-left Boolean mask without reading inputs."""
+    import torch
+    if (value.device.type != 'cpu' or value.dtype != torch.bool
+            or tuple(value.shape) not in ((queries, keys), (1, 1, queries, keys))
+            or not 0 < queries * keys <= 16384 or max(queries, keys) > 1024):
+        return False
+    expected = torch.arange(queries)[:, None] >= torch.arange(keys)
+    return torch.equal(value.reshape(queries, keys), expected)
+
+
+def causal_template(queries, keys, bindings):
+    """Emit an upper-left causal predicate as a static integer TCL tensor."""
+    bindings['Row'] = 1
+    lines, rows = [], []
+    for i in range(min(queries, keys - 1)):
+        bindings[f'Keep{i}'], bindings[f'Hide{i}'] = i + 1, keys - i - 1
+        lines += [f'    keep{i}: [Row, Keep{i}]/i32 = full(1)',
+                  f'    hide{i}: [Row, Hide{i}]/i32 = full(0)',
+                  f'    row{i}: [Row, K]/i32 = concat([keep{i}, hide{i}])']
+        rows.append(f'row{i}')
+    if queries >= keys:
+        bindings['Tail'] = queries - keys + 1
+        lines.append('    tail: [Tail, K]/i32 = full(1)')
+        rows.append('tail')
+    operation = 'reshape(' + rows[0] + ')' if len(rows) == 1 else 'concat([' + ', '.join(rows) + '])'
+    return lines + ['    causal: [Q, K]/i32 = ' + operation]
+
+
 def build_attention_mask(specs, attrs):
     """One integer comparison and floating select; no boolean tensor ABI."""
     from .tcl_layout import _strides
@@ -208,20 +237,7 @@ def build_attention_mask(specs, attrs):
     bindings = {'B': b, 'K': k, 'Q': q, 'H': 1}
     template = []
     if attrs.get('causal'):
-        bindings['Row'] = 1
-        rows = []
-        for i in range(min(q, k - 1)):
-            bindings[f'Keep{i}'], bindings[f'Hide{i}'] = i + 1, k - i - 1
-            template += [f'    keep{i}: [Row, Keep{i}]/i32 = full(1)',
-                         f'    hide{i}: [Row, Hide{i}]/i32 = full(0)',
-                         f'    row{i}: [Row, K]/i32 = concat([keep{i}, hide{i}])']
-            rows.append(f'row{i}')
-        if q >= k:
-            bindings['Tail'] = q - k + 1
-            template.append('    tail: [Tail, K]/i32 = full(1)')
-            rows.append('tail')
-        operation = 'reshape(' + rows[0] + ')' if len(rows) == 1 else 'concat([' + ', '.join(rows) + '])'
-        template.append('    causal: [Q, K]/i32 = ' + operation)
+        template = causal_template(q, k, bindings)
     source = ('def padding_mask<' + ', '.join(f'{a}={n}' for a, n in bindings.items()) + '>(\n'
             '    p0: [B, K]/i32, ' + ', '.join(f'{a}: Axis' for a in bindings if a not in ('B', 'K')) +
             f'\n) -> [B, H, Q, K]/{dtype}:\n'

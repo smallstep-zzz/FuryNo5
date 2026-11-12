@@ -44,3 +44,40 @@ class StaticAttention(unittest.TestCase):
         args = (torch.randn(1, 2, 7, 8), torch.ones(7, 7, dtype=torch.bool))
         captured = capture_for_export(Attention(), args)
         self.assertEqual(lower_static_sdpa(captured, bind_exported(captured, args)), [])
+
+    def test_static_causal_mask_preserves_values_and_is_admitted(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from tplmachine.edf_export import bind_exported
+        from tplmachine.execution_plan import export_model
+        from tplmachine.graph_capture import capture_for_export
+        from tplmachine.static_sdpa import lower_static_sdpa
+
+        class Attention(torch.nn.Module):
+            def forward(self, query, key, value):
+                q, k, v = (x.transpose(1, 2) for x in (query, key, value))
+                positions = torch.arange(query.shape[1])
+                mask = (positions[None, None, None, :] <= positions[None, None, :, None])
+                mask = mask.expand(1, 1, query.shape[1], key.shape[1])
+                first = torch.nn.functional.scaled_dot_product_attention(q, k, v, mask)
+                second = torch.nn.functional.scaled_dot_product_attention(k, q, v, mask)
+                return tuple(result.transpose(1, 2).reshape(query.shape[0], query.shape[1], -1)
+                             for result in (first, second))
+
+        generator = torch.Generator().manual_seed(34)
+        args = tuple(torch.randn(1, 7, 2, 8, dtype=torch.bfloat16, generator=generator)
+                     for _ in range(3))
+        model = Attention()
+        captured = capture_for_export(model, args)
+        changes = lower_static_sdpa(captured, bind_exported(captured, args))
+        self.assertEqual(len(changes), 2)
+        self.assertTrue(all(change['causal'] for change in changes))
+        torch.testing.assert_close(captured.module()(*args), model(*args), atol=.004, rtol=.008)
+        with TemporaryDirectory() as directory:
+            target = Path(directory) / 'attention.fxb'
+            result = export_model(model, args, target, preflight_only=True)
+            self.assertEqual(result['static_preparation']['causal_biases'], 1)
+            self.assertEqual(result['status'], 'admitted_not_compiled')
+            self.assertFalse(target.exists())

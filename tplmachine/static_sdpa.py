@@ -4,13 +4,14 @@ from math import isfinite, prod, sqrt
 
 
 def lower_static_sdpa(exported, binding):
-    """Replace unmasked attention and masks proven true without model state."""
+    """Lower unmasked or statically proven all-true/causal attention."""
     import torch
     from torch._subclasses.fake_tensor import FakeTensor
     from torch.fx import Node
     from torch.fx.node import map_arg
 
     from .static_values import collect_static_values
+    from .attention_mask import is_causal_keep_mask
 
     aten = torch.ops.aten
     graph = exported.graph
@@ -20,6 +21,7 @@ def lower_static_sdpa(exported, binding):
         return []
     values, proofs = collect_static_values(exported, binding, with_provenance=True)
     lowered = []
+    biases = {}
     for node in candidates:
         if not 3 <= len(node.args) <= 6 or set(node.kwargs) - {
             'attn_mask', 'dropout_p', 'is_causal', 'scale', 'enable_gqa'
@@ -38,8 +40,7 @@ def lower_static_sdpa(exported, binding):
         if mask is not None:
             if (not isinstance(mask, Node) or mask.name not in values
                     or values[mask.name].dtype != torch.bool
-                    or proofs[mask.name]['buffer_dependencies']
-                    or not values[mask.name].all().item()):
+                    or proofs[mask.name]['buffer_dependencies']):
                 continue
         q, k, v = node.args[:3]
         if not all(isinstance(n, Node) for n in (q, k, v)):
@@ -60,6 +61,11 @@ def lower_static_sdpa(exported, binding):
                 or expected.shape != (batch, heads, queries, features)
                 or 12 * prod((batch, heads, queries, keys, max(dim, features))) > 120 << 20):
             continue
+        causal = False
+        if mask is not None and not values[mask.name].all().item():
+            causal = is_causal_keep_mask(values[mask.name], queries, keys)
+            if not causal or torch.get_default_dtype() != torch.float32:
+                continue
         merged_heads_stride = (heads * queries * features, features, heads * features, 1)
         is_dense = expected.is_contiguous()
         if not is_dense and tuple(expected.stride()) != merged_heads_stride:
@@ -92,6 +98,11 @@ def lower_static_sdpa(exported, binding):
             right = emit(aten.mul.Tensor, fp32(k), scale)
             right = emit(aten.transpose.int, right, -2, -1)
             scores = emit(aten.matmul.default, left, right)
+            if causal:
+                bias = biases.get(mask)
+                if bias is None:
+                    bias = emit(aten.where.Scalar, mask, 0.0, float('-inf'))
+                scores = emit(aten.add.Tensor, scores, bias)
             weights = emit(aten._safe_softmax.default, scores, -1)
             result = emit(aten.matmul.default, weights, fp32(v))
             if expected.dtype != torch.float32:
@@ -106,7 +117,10 @@ def lower_static_sdpa(exported, binding):
             for emitted in reversed(inserted):
                 graph.erase_node(emitted)
             continue
-        lowered.append({'node': node.name, 'shape': list(expected.shape), 'mask': mask is not None})
+        lowered.append({'node': node.name, 'shape': list(expected.shape), 'mask': mask is not None,
+                        'causal': causal})
+        if causal:
+            biases[mask] = bias
         node.replace_all_uses_with(result)
         graph.erase_node(node)
     if lowered:

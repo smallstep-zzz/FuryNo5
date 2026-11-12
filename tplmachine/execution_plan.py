@@ -42,6 +42,7 @@ def _compiler_source_identity(kind,root=None):
         if kind in ('add','relu') or kind.endswith('_relu'):files.update(('pointwise_rules.py','tcl_pointwise.py'))
     if kind in ('layout','functional_update'):files.add('static_slices.py')
     if kind=='exp_family':files.add('fp32_compensation.py')
+    if kind=='prepared_constant':files.add('attention_mask.py')
     return {'schema':'compiler-source-dependencies.v2','entrypoint':entrypoint,
             'recipe_sha256':sha256(inspect.getsource(_compile_kernel).encode()).hexdigest(),
             'files':{p:sha256((root/p).read_bytes()).hexdigest() for p in sorted(files)}}
@@ -330,7 +331,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         structured_records[node]=(operands,attrs)
         consumed.update(static_nodes)
     from .static_values import collect_static_values
-    from .prepared_constants import canonical_constant,metadata_full_request,METADATA_FULL_TARGETS
+    from .prepared_constants import causal_bias_request,canonical_constant,metadata_full_request,METADATA_FULL_TARGETS
     static_values,static_provenance=collect_static_values(ep,binding,with_provenance=True)
     static_nodes={n for n in ep.graph.nodes if n.name in static_values}
     prepared={};buffer_guards={};consumer_deferrals=Counter()
@@ -367,21 +368,27 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         prepared[node]=dict(value=value,attributes=attrs)
         _merge_buffer_guards(buffer_guards,dependencies)
     metadata_constructors=0
+    causal_biases=0
     for node in ep.graph.nodes:
         if node in consumed or node in prepared or node in structured_records:continue
-        if node.op!='call_function' or str(node.target) not in METADATA_FULL_TARGETS:continue
-        try:attrs=metadata_full_request(node)
-        except ValueError:continue
+        if node.op!='call_function':continue
+        if str(node.target) in METADATA_FULL_TARGETS:
+            try:attrs=metadata_full_request(node)
+            except ValueError:continue
+        else:
+            attrs=causal_bias_request(node,static_values,static_provenance)
+            if attrs is None:continue
         if not getattr(ExecutionFXB,'supports_zero_input_kernels',False):
             consumer_deferrals['supports_zero_input_kernels']+=1;continue
         prepared[node]={'value':None,'attributes':attrs}
-        metadata_constructors+=1
+        if attrs['mode']=='causal_bias':causal_biases+=1
+        else:metadata_constructors+=1
     # Drop only constant ancestors whose every use is already represented.
     for node in reversed(list(ep.graph.nodes)):
         if node in static_nodes and node not in prepared and set(node.users)<=consumed|set(prepared)|set(mask_records):
             consumed.add(node)
     preflight['static_preparation']={'constants':len(prepared),'frozen_buffer_guards':len(buffer_guards),
-        'metadata_only_constructors':metadata_constructors,
+        'metadata_only_constructors':metadata_constructors,'causal_biases':causal_biases,
         'consumer_capability_deferrals':dict(consumer_deferrals),
         'scope':'compile-time constants; not NPU compute coverage'}
     preflight['bounded_trig']={'proved_nodes':len(trig_records),'scope':'finite static/frozen-buffer FP32 phases only; ancestors still require executable rules'}
