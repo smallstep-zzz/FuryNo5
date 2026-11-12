@@ -62,7 +62,7 @@ def build_layout(input_shape, dtype, operations):
 
     ``operations`` is a sequence of dictionaries with ``op`` and the matching
     static attributes: unsqueeze(dim), expand(shape), slice(dim,start,end,step),
-    select(dim,index), permute(dims), view/reshape(shape), clone/contiguous().
+    select(dim,index), permute(dims), tile(repeats), view/reshape(shape), clone/contiguous().
     Positive nonunit slices require another non-singleton axis for gather rows.
     Empty/scalar outputs and noncontiguous *inputs* need
     a separate contract. Output storage is dense even for logical view/expand.
@@ -104,7 +104,66 @@ def build_layout(input_shape, dtype, operations):
              f'        %0 = {read}\n'
              f'        write.to({typed(target)})\n    )')
 
-    allowed = {'unsqueeze': {'dim'}, 'expand': {'shape'}, 'slice': {'dim', 'start', 'end', 'step'},
+    def gatherable(shape):
+        return (dtype == 'f32' and 3 <= len(shape) <= 6 and shape[-1] % 8 == 0
+                and 1 << 20 <= prod(shape) * 4 <= 64 << 20)
+
+    def gather_rows(source, target, offset=0):
+        """Materialize a permutation of complete, contiguous innermost rows."""
+        prefix = f'g{len(lines)}_'
+        row_axes = [a for a in target[:-1] if sizes[a] != 1]
+        if not row_axes:
+            row_axes = target[:-1]
+        row_shape = [sizes[a] for a in source[:-1]]
+        strides = dict(zip(source[:-1], _strides(row_shape)))
+        source_rows = axis(prod(row_shape))
+        output_rows = axis(prod(sizes[a] for a in row_axes))
+        lane = target[-1]
+        base, grid_value, offsets, indices = (prefix + name for name in ('base', 'grid', 'offsets', 'indices'))
+        lines.append(f'    {base}: {typed([source_rows, lane])} = reshape({value})')
+        coords = []
+        for i, name in enumerate(row_axes):
+            start = offset if i == 0 else 0
+            step = strides[name]
+            coord = prefix + f'coord{i}'
+            expr = f'full({start})' if sizes[name] == 1 else (
+                f'arange(start={start}, {start + sizes[name] * step}, step={step})')
+            lines.append(f'    {coord}: [{name}]/i32 = {expr}')
+            coords.append(coord)
+        grid = '[' + ', '.join(row_axes) + ']'
+        lines.append(f'    {grid_value}: {grid}/i32 = tk.TensorOperation(\n'
+                     f'        %0 = read({coords[0]}, broadcast_to={grid})\n'
+                     f'        write.to({grid}/i32)\n    )')
+        if len(coords) > 1:
+            body = [f'        %{i} = read({part})' for i, part in enumerate([grid_value, *coords[1:]])]
+            total = 0
+            for i in range(1, len(coords)):
+                dest = len(coords) + i - 1
+                body.append(f'        %{dest} = ve.exec(%{total} +_fxp %{i})')
+                total = dest
+            lines.append(f'    {offsets}: {grid}/i32 = tk.Elementwise(\n' + '\n'.join(body)
+                         + f'\n        write.to({grid}/i32)\n    )')
+        indices_from = offsets if len(coords) > 1 else grid_value
+        lines.append(f'    {indices}: [{output_rows}]/i32 = reshape({indices_from})')
+        emit([output_rows, lane], f'gather({base}, {indices}, {source_rows})')
+        emit(target, f'reshape({value})')
+
+    if (gatherable(original) and len(operations) >= 2
+            and all(isinstance(op, dict) for op in operations[:2])
+            and set(operations[0]) == {'op', 'dim', 'index'} and operations[0]['op'] == 'select'
+            and set(operations[1]) == {'op', 'dims'} and operations[1]['op'] == 'permute'):
+        dim = _dim(operations[0]['dim'], len(original))
+        dims = tuple(_dim(i, len(original) - 1) for i in operations[1]['dims'])
+        if dim != len(original) - 1 and sorted(dims) == list(range(len(original) - 1)) and dims[-1] == len(original) - 2:
+            index = _dim(operations[0]['index'], original[dim])
+            kept = [i for i in range(len(original)) if i != dim]
+            order = [kept[i] for i in dims]
+            axes = [input_axes[i] for i in order]
+            gather_rows(input_axes, axes, index * _strides(original[:-1])[dim])
+            logical_strides = tuple(logical_strides[i] for i in order)
+            operations = operations[2:]
+
+    allowed = {'unsqueeze': {'dim'}, 'expand': {'shape'}, 'tile': {'repeats'}, 'slice': {'dim', 'start', 'end', 'step'},
                'select': {'dim', 'index'}, 'permute': {'dims'}, 'reshape': {'shape'},
                'view': {'shape'}, 'clone': set(), 'contiguous': set()}
     for spec in operations:
@@ -162,6 +221,23 @@ def build_layout(input_shape, dtype, operations):
             fetch_write(expanded, broadcast=True)
             axes = expanded
             logical_strides = tuple(expanded_strides) if logical_strides is not None else None
+        elif op == 'tile':
+            repeats = _shape(spec['repeats'])
+            if len(repeats) > len(axes):
+                axes = [axis(1) for _ in range(len(repeats) - len(axes))] + axes
+                emit(axes, f'reshape({value})')
+            repeats = (1,) * (len(axes) - len(repeats)) + repeats
+            target = [sizes[name] * repeat for name, repeat in zip(axes, repeats)]
+            if prod(target) * {'bf16': 2, 'f32': 4, 'i32': 4, 'i64': 8}[dtype] > 64 << 20:
+                raise ValueError('tile output exceeds 64 MiB')
+            # Interleave missing repetition axes with input axes, then merge each pair.
+            expanded = [part for name, repeat in zip(axes, repeats)
+                        for part in ((axis(repeat), name) if repeat > 1 else (name,))]
+            fetch_write(expanded, broadcast=expanded != axes)
+            if expanded != axes:
+                axes = [axis(size) for size in target]
+                emit(axes, f'reshape({value})')
+            logical_strides = _strides(target)
         elif op == 'slice':
             dim = _dim(spec.get('dim', 0), len(axes))
             geometry = normalize_slice(shape[dim], spec.get('start'), spec.get('end'), spec.get('step', 1))
@@ -211,10 +287,31 @@ def build_layout(input_shape, dtype, operations):
             dims = tuple(_dim(x, len(axes)) for x in spec['dims'])
             if sorted(dims) != list(range(len(axes))):
                 raise ValueError('permute requires each dimension once')
-            axes = [axes[i] for i in dims]
+            output_axes = [axes[i] for i in dims]
+            # A permutation of two consecutive blocks needs only a 2D transpose.
+            target = [name for name in output_axes if sizes[name] != 1]
+            positions = {name: i for i, name in enumerate(target)}
+            runs = []
+            for name in axes:
+                if name not in positions:
+                    continue
+                if runs and positions[name] == positions[runs[-1][-1]] + 1:
+                    runs[-1].append(name)
+                else:
+                    runs.append([name])
+            if len(runs) == 2 and len(axes) > 2:
+                merged = [run[0] if len(run) == 1 else axis(prod(sizes[name] for name in run)) for run in runs]
+                emit(merged, f'reshape({value})')
+                fetch_write(list(reversed(merged)))
+                emit(output_axes, f'reshape({value})')
+            elif (len(runs) > 2 and dims[-1] == len(axes) - 1 and gatherable(shape)
+                    and _dense(shape, logical_strides)):
+                gather_rows(axes, output_axes)
+            else:
+                fetch_write(output_axes)
+            axes = output_axes
             if logical_strides is not None:
                 logical_strides = tuple(logical_strides[i] for i in dims)
-            fetch_write(axes)
         else:
             if op == 'contiguous':
                 logical_strides = _strides(shape)

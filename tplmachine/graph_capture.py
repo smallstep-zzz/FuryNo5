@@ -243,6 +243,14 @@ def _value_consumer_reason(node, value_ops):
     if node.op != 'call_function':return 'unknown_consumer'
     if getattr(getattr(node.target,'_schema',None),'is_mutable',True):return 'mutable_or_unknown_consumer'
     target = str(node.target)
+    if target in ('aten.clone.default', 'aten.contiguous.default'):
+        source = getattr(node.args[0], 'meta', {}).get('val') if len(node.args) == 1 else None
+        result = node.meta.get('val')
+        memory_format = node.kwargs.get('memory_format', torch.contiguous_format if 'contiguous' in target else None)
+        if (set(node.kwargs) <= {'memory_format'} and memory_format is torch.contiguous_format
+                and isinstance(source, torch.Tensor) and isinstance(result, torch.Tensor)
+                and not source.is_contiguous() and result.is_contiguous()):
+            return None
     if target not in value_ops:return 'stride_sensitive_or_unknown_consumer'
     result=node.meta.get('val')
     if not isinstance(result,torch.Tensor):return 'non_tensor_consumer'
@@ -289,10 +297,34 @@ def materialize_value_inputs(exported):
     from .concat_rules import TARGETS as CONCAT
     from .softmax_rules import TARGETS as SOFTMAX
     from .graph_layout import _operation,layout_frontier_reason,collect_layout
+    changed=False
+    # A default same-dtype conversion is the original tensor, including strides.
+    for node in list(exported.graph.nodes):
+        if (node.op != 'call_function' or node.target not in (torch.ops.aten.to.dtype, torch.ops.aten.type_as.default)
+                or len(node.args) != 2 or node.kwargs or not isinstance(node.args[0], torch.fx.Node)
+                or any(user.op == 'output' for user in node.users)):
+            continue
+        source, dtype = node.args
+        before, after = source.meta.get('val'), node.meta.get('val')
+        if node.target is torch.ops.aten.type_as.default:
+            other = dtype.meta.get('val') if isinstance(dtype, torch.fx.Node) else None
+            if not isinstance(other, torch.Tensor) or not isinstance(before, torch.Tensor) or other.device != before.device:
+                continue
+            dtype = other.dtype
+        if (isinstance(before, torch.Tensor) and isinstance(after, torch.Tensor)
+                and before.dtype == after.dtype == dtype and before.device == after.device
+                and before.layout == after.layout == torch.strided
+                and all(type(n) is int for n in (*before.shape, *after.shape, *before.stride(), *after.stride(),
+                                                  before.storage_offset(), after.storage_offset()))
+                and before.shape == after.shape and before.stride() == after.stride()
+                and before.storage_offset() == after.storage_offset()):
+            node.replace_all_uses_with(source)
+            exported.graph.erase_node(node)
+            changed = True
     value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|set(UPDATES)|set(CONCAT)|set(SOFTMAX)|{
         'aten.conv1d.default','aten.conv2d.default','aten.convolution.default','aten.pad.default','aten.constant_pad_nd.default',
-        'aten.exp.default','aten.softplus.default','aten.upsample_bilinear2d.vec','aten.max_pool2d.default'}
-    changed=False
+        'aten.exp.default','aten.softplus.default','aten.upsample_bilinear2d.vec','aten.max_pool2d.default',
+        'aten.scaled_dot_product_attention.default','aten.conv_transpose2d.input'}
     propagator=None
     order={n:i for i,n in enumerate(exported.graph.nodes)}
     def metadata(value):
@@ -409,7 +441,7 @@ def materialize_value_inputs(exported):
 
 
 def normalize_static_splits(exported):
-    """Expose static split/getitem as ordinary slices, retaining output names.
+    """Expose static split and unbind consumers as ordinary slices or selects.
 
     Only closed tuple consumers and static positive chunks are rewritten. This
     is value/layout normalization; global mutation/alias guards remain in force.
@@ -420,40 +452,77 @@ def normalize_static_splits(exported):
     changed=0
     for node in list(exported.graph.nodes):
         target=str(node.target)
-        if node.op!='call_function' or target not in ('aten.split.Tensor','aten.split_with_sizes.default'):
+        if node.op!='call_function' or target not in ('aten.split.Tensor','aten.split_with_sizes.default','aten.unbind.int'):
             continue
-        if not 2<=len(node.args)<=3 or not isinstance(node.args[0],torch.fx.Node):continue
+        unbind = target == 'aten.unbind.int'
+        arity = (1, 2) if unbind else (2, 3)
+        if len(node.args) not in arity or not isinstance(node.args[0],torch.fx.Node):continue
         attrs=dict(node.kwargs)
-        if len(node.args)==3:
+        if len(node.args)==arity[-1]:
             if 'dim' in attrs:continue
-            attrs['dim']=node.args[2]
+            attrs['dim']=node.args[-1]
         if set(attrs)-{'dim'}:continue
         source=node.args[0];value=source.meta.get('val')
         if not isinstance(value,torch.Tensor) or any(type(n) is not int or n<=0 for n in value.shape):continue
         try:dim=_dim(attrs.get('dim',0),value.ndim)
         except ValueError:continue
-        size=value.shape[dim];chunks=node.args[1]
-        if target=='aten.split.Tensor':
+        size=value.shape[dim]
+        if unbind:
+            if size>256:continue
+            sizes=[1]*size
+        elif target=='aten.split.Tensor':
+            chunks=node.args[1]
             if type(chunks) is not int or chunks<=0:continue
             sizes=[min(chunks,size-start) for start in range(0,size,chunks)]
         else:
+            chunks=node.args[1]
             if not isinstance(chunks,(tuple,list)) or any(type(n) is not int or n<=0 for n in chunks):continue
             sizes=list(chunks)
             if sum(sizes)!=size:continue
         if not sizes or len(sizes)>256 or not node.users:continue
+        # Push the select through a static permute so split branches can pack
+        # directly from the original input without copying the full Q/K/V tensor.
+        permutation = None
+        if unbind and source.target is torch.ops.aten.permute.default and len(source.args) == 2 and not source.kwargs:
+            parent, dims = source.args
+            if (isinstance(parent, torch.fx.Node) and isinstance(parent.meta.get('val'), torch.Tensor)
+                    and parent.meta['val'].ndim == value.ndim and isinstance(dims, (list, tuple))
+                    and len(dims) == value.ndim
+                    and all(type(axis) is int and -value.ndim <= axis < value.ndim for axis in dims)):
+                normalized = [axis % value.ndim for axis in dims]
+                if len(set(normalized)) == value.ndim:
+                    permutation = normalized
         replacements=[]
         for user in node.users:
             if (user.op!='call_function' or user.target is not operator.getitem or user.kwargs
                     or len(user.args)!=2 or user.args[0] is not node or type(user.args[1]) is not int
                     or not -len(sizes)<=user.args[1]<len(sizes)):break
             index=user.args[1]%len(sizes);start=sum(sizes[:index]);shape=list(value.shape);shape[dim]=sizes[index]
+            if unbind:del shape[dim]
             result=user.meta.get('val')
             if not isinstance(result,torch.Tensor) or list(result.shape)!=shape or result.dtype!=value.dtype:break
             replacements.append((user,start,start+sizes[index]))
         else:
             for user,start,end in replacements:
-                user.target=torch.ops.aten.slice.Tensor;user.args=(source,dim,start,end,1);user.kwargs={}
+                if permutation is not None:
+                    axis = permutation[dim]
+                    with exported.graph.inserting_before(user):
+                        selected = exported.graph.call_function(torch.ops.aten.select.int, (parent, axis, start))
+                    selected.meta = dict(user.meta)
+                    selected.meta.pop('tensor_meta', None)
+                    selected.meta['val'] = parent.meta['val'].select(axis, start)
+                    user.target = torch.ops.aten.permute.default
+                    user.args = (selected, [index - int(index > axis) for index in permutation if index != axis])
+                elif unbind:
+                    user.target = torch.ops.aten.select.int
+                    user.args = (source, dim, start)
+                else:
+                    user.target = torch.ops.aten.slice.Tensor
+                    user.args = (source, dim, start, end, 1)
+                user.kwargs={}
             exported.graph.erase_node(node);changed+=1
+            if permutation is not None and not source.users:
+                exported.graph.erase_node(source)
     if changed:
         exported.graph.lint();exported.graph_module.recompile();exported.validate()
     return changed

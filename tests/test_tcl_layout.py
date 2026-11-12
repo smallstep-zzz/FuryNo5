@@ -4,6 +4,45 @@ from tplmachine.tcl_layout import build_layout
 
 
 class StaticLayout(unittest.TestCase):
+    def test_tile_pads_repeat_dimensions_and_checks_allocation_before_compiling(self):
+        program = build_layout((2, 4), 'float32', [{'op': 'tile', 'repeats': (3, 2, 5)}])
+        self.assertEqual(program.output_shape, (3, 4, 20))
+        self.assertEqual(program.output_stride, (80, 20, 1))
+        self.assertIn('broadcast_to=', program.dsl)
+        for repeats in ((-1, 1), (0, 3), (2**24, 2)):
+            with self.subTest(repeats=repeats), self.assertRaises(ValueError):
+                build_layout((2, 4), 'float32', [{'op': 'tile', 'repeats': repeats}])
+
+    def test_permuted_selection_can_gather_whole_rows(self):
+        program = build_layout((9, 576, 3, 16, 64), 'float32', [
+            {'op': 'select', 'dim': 2, 'index': -1},
+            {'op': 'permute', 'dims': (0, 2, 1, 3)},
+            {'op': 'contiguous'},
+        ])
+        self.assertEqual(program.output_shape, (9, 16, 576, 64))
+        self.assertIn('arange(start=32, 248864, step=27648)', program.dsl)
+        self.assertIn('gather(g0_base, g0_indices', program.dsl)
+        self.assertTrue(program.logical_contiguous)
+
+    def test_permute_of_two_blocks_uses_a_matrix_transpose(self):
+        program = build_layout((1, 72, 72, 1024), 'float32', [
+            {'op': 'permute', 'dims': (0, 3, 1, 2)},
+            {'op': 'contiguous'},
+        ])
+        self.assertEqual(program.output_shape, (1, 1024, 72, 72))
+        self.assertIn('A4=5184', program.dsl)
+        self.assertIn('write.to([A3, A4]/f32)', program.dsl)
+
+    def test_window_permutation_uses_row_gather_with_the_original_axis_order(self):
+        program = build_layout((1, 72, 72, 1024), 'float32', [
+            {'op': 'reshape', 'shape': (1, 3, 24, 3, 24, 1024)},
+            {'op': 'permute', 'dims': (0, 1, 3, 2, 4, 5)},
+            {'op': 'reshape', 'shape': (9, 24, 24, 1024)},
+        ])
+        self.assertEqual(program.output_shape, (9, 24, 24, 1024))
+        self.assertIn('gather(g1_base, g1_indices', program.dsl)
+        self.assertIn('arange(start=0, 72, step=24)', program.dsl)
+
     def test_composed_unsqueeze_expand_slice_preserves_dtype(self):
         for dtype in ('bf16', 'f32', 'i32'):
             program = build_layout((4, 8), dtype, [

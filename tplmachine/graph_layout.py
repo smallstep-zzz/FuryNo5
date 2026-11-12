@@ -15,6 +15,8 @@ def _operation(node, torch):
         aten.unsqueeze.default: ('unsqueeze', ('dim',), {}),
         aten.squeeze.dim: ('squeeze', ('dim',), {}),
         aten.expand.default: ('expand', ('size', 'implicit'), {'implicit': False}),
+        aten.tile.default: ('tile', ('dims',), {}),
+        aten.repeat.default: ('tile', ('repeats',), {}),
         aten.slice.Tensor: ('slice', ('dim', 'start', 'end', 'step'),
                             {'dim': 0, 'start': None, 'end': None, 'step': 1}),
         aten.select.int: ('select', ('dim', 'index'), {}),
@@ -67,6 +69,8 @@ def _operation(node, torch):
         if attrs.pop('implicit') is not False:
             raise ValueError('implicit expand is not qualified')
         attrs['shape'] = attrs.pop('size')
+    elif op == 'tile':
+        attrs = {'repeats': next(iter(attrs.values()))}
     elif op == 'view':
         attrs['shape'] = attrs.pop('size')
     elif op in ('clone', 'contiguous'):
@@ -76,7 +80,7 @@ def _operation(node, torch):
         elif op != 'clone' or (memory_format is not None and memory_format is not torch.preserve_format):
             raise ValueError(f'unqualified {op} memory_format')
     for name, value in attrs.items():
-        if name in ('shape', 'dims'):
+        if name in ('shape', 'dims', 'repeats'):
             if not isinstance(value, (tuple, list)) or not value or any(type(x) is not int for x in value):
                 raise ValueError(f'{op} requires static integer {name}')
         elif value is not None and type(value) is not int:

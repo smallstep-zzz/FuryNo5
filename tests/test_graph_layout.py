@@ -19,6 +19,50 @@ class GraphLayout(unittest.TestCase):
         calls = [n for n in ep.graph.nodes if n.op == 'call_function']
         return ep, calls
 
+    def test_static_tile_composes_with_a_strided_layout(self):
+        def operation(x):
+            return x.transpose(0, 1).tile((2, 3)).transpose(0, 1).contiguous()
+
+        value = torch.arange(24, dtype=torch.float32).reshape(4, 6)
+        exported, nodes = self.capture(operation, value)
+        region = collect_layout(nodes[0])
+        self.assertEqual([op['op'] for op in region['operations']],
+                         ['permute', 'tile', 'permute', 'contiguous'])
+        self.assertEqual(region['output_spec']['shape'], [12, 12])
+        torch.testing.assert_close(exported.module()(value), operation(value), atol=0, rtol=0)
+
+    def test_permute_unbind_moves_select_to_each_branch(self):
+        from tplmachine.graph_capture import normalize_static_splits
+
+        def operation(x):
+            return tuple(t.contiguous() for t in x.permute(2, 0, 3, 1, 4).unbind())
+
+        value = torch.arange(192, dtype=torch.float32).reshape(2, 4, 3, 2, 4)
+        exported, _ = self.capture(operation, value)
+        self.assertEqual(normalize_static_splits(exported), 1)
+        nodes = [node for node in exported.graph.nodes if node.target is torch.ops.aten.select.int]
+        self.assertEqual([node.args[1:] for node in nodes], [(2, 0), (2, 1), (2, 2)])
+        for node in nodes:
+            self.assertEqual([op['op'] for op in collect_layout(node)['operations']],
+                             ['select', 'permute', 'contiguous'])
+        torch.testing.assert_close(exported.module()(value), operation(value), atol=0, rtol=0)
+
+    def test_type_as_is_only_removed_when_dtype_and_device_are_unchanged(self):
+        from tplmachine.graph_capture import capture_for_export
+
+        class Cast(torch.nn.Module):
+            def forward(self, x, template):
+                return -x.type_as(template)
+
+        model = Cast()
+        value = torch.arange(24, dtype=torch.float32).reshape(4, 6)
+        for dtype in (torch.float32, torch.bfloat16):
+            template = torch.empty(1, dtype=dtype)
+            exported = capture_for_export(model, (value, template))
+            targets = {node.target for node in exported.graph.nodes}
+            self.assertEqual(torch.ops.aten.type_as.default in targets, dtype != value.dtype)
+            torch.testing.assert_close(exported.module()(value, template), model(value, template), atol=0, rtol=0)
+
     def test_composed_layout_dense_final_and_bitexact_cpu_values(self):
         def operation(x):
             expanded = x.unsqueeze(0).expand(2, 4, 8)
