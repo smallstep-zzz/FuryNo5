@@ -19,6 +19,14 @@ class GraphLayout(unittest.TestCase):
         calls = [n for n in ep.graph.nodes if n.op == 'call_function']
         return ep, calls
 
+    def test_numpy_t_layout_uses_the_existing_permutation(self):
+        value = torch.arange(24, dtype=torch.float32).reshape(2, 3, 4)
+        exported, nodes = self.capture(lambda x: torch.ops.aten.numpy_T.default(x).contiguous(), value)
+        layout = collect_layout(nodes[0])
+        self.assertEqual(layout['operations'][0], {'op': 'permute', 'dims': [2, 1, 0]})
+        self.assertEqual(layout['output_spec']['shape'], [4, 3, 2])
+        torch.testing.assert_close(exported.module()(value), value.permute(2, 1, 0).contiguous())
+
     def test_static_tile_composes_with_a_strided_layout(self):
         def operation(x):
             return x.transpose(0, 1).tile((2, 3)).transpose(0, 1).contiguous()

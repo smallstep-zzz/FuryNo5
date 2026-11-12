@@ -2,9 +2,31 @@ import unittest
 try:
  import torch
 except ImportError:torch=None
-from tplmachine.public_decompositions import embedding_as_index_select,stable_log1p,inference_mean,inference_layer_norm,lower_boolean_casts
+from tplmachine.public_decompositions import checked_int32_token_ids,embedding_as_index_select,stable_log1p,inference_mean,inference_layer_norm,lower_boolean_casts
 @unittest.skipIf(torch is None,'PyTorch optional')
 class EmbeddingTests(unittest.TestCase):
+ def test_inverted_numeric_mask_uses_one_comparison(self):
+  from tplmachine.export import normalize_metadata_assertions
+  class Mask(torch.nn.Module):
+   def forward(self,x):return ~x.bool()
+  value=torch.tensor([0.,-0.,1.,-2.,float('nan'),float('inf')])
+  ep=torch.export.export(Mask(),(value,),strict=False).run_decompositions({})
+  self.assertEqual(lower_boolean_casts(ep),2)
+  normalize_metadata_assertions(ep)
+  ops=[n.target for n in ep.graph.nodes if n.op=='call_function']
+  self.assertEqual(ops,[torch.ops.aten.eq.Scalar])
+  self.assertTrue(torch.equal(ep.module()(value),~value.bool()))
+
+ def test_token_id_adapter_checks_before_narrowing(self):
+  ids=torch.tensor([[3,0],[7,2]],dtype=torch.int64).t()
+  converted=checked_int32_token_ids(ids,8)
+  self.assertEqual(converted.dtype,torch.int32)
+  self.assertTrue(converted.is_contiguous())
+  self.assertTrue(torch.equal(converted.long(),ids))
+  for invalid in ([-1],[8],[2**32+1]):
+   with self.subTest(invalid=invalid),self.assertRaisesRegex(ValueError,'outside vocabulary'):
+    checked_int32_token_ids(torch.tensor(invalid),8)
+
  def test_boolean_cast_rewrite_keeps_values_and_output_contract(self):
   class Bool(torch.nn.Module):
    def forward(self,x):return x.to(torch.bool)

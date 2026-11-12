@@ -50,19 +50,20 @@ def export_single_aten(exported, user_inputs, *, config=None, target_npu='renega
     if embedding:
         weight,indices=(x.meta.get('val') for x in operands)
         if (not isinstance(weight,torch.Tensor) or not isinstance(indices,torch.Tensor)
-                or weight.dtype!=torch.bfloat16 or indices.dtype!=torch.int32
+                or weight.dtype not in (torch.bfloat16,torch.float32) or indices.dtype!=torch.int32
                 or weight.ndim!=2 or indices.ndim not in (1,2)
                 or (target=='aten.index_select.default' and indices.ndim!=1)
                 or not weight.is_contiguous() or not indices.is_contiguous()):
-            raise EDFExportError('EDF_RULE_GAP','embedding requires contiguous BF16[V,D] weight and 1D/2D int32 indices; no implicit cast')
+            raise EDFExportError('EDF_RULE_GAP','embedding requires contiguous BF16/FP32[V,D] weight and 1D/2D int32 indices; no implicit cast')
         result=last.meta.get('val');expected=tuple(indices.shape)+(weight.shape[1],)
-        if not isinstance(result,torch.Tensor) or tuple(result.shape)!=expected or result.dtype!=torch.bfloat16:
+        if not isinstance(result,torch.Tensor) or tuple(result.shape)!=expected or result.dtype!=weight.dtype:
             raise EDFExportError('EDF_RULE_GAP','embedding output metadata differs from gather contract')
-        from .tcl_embedding import embedding_1d,embedding_2d
-        kernel=embedding_1d if indices.ndim==1 else embedding_2d
+        from .tcl_embedding import embedding_1d,embedding_2d,embedding_fp32_1d,embedding_fp32_2d
+        kernels=(embedding_fp32_1d,embedding_fp32_2d) if weight.dtype==torch.float32 else (embedding_1d,embedding_2d)
+        kernel=kernels[indices.ndim-1]
         dimensions={'V':weight.shape[0],'D':weight.shape[1]}
         dimensions.update({'I':indices.shape[0]} if indices.ndim==1 else {'B':indices.shape[0],'T':indices.shape[1]})
-        rule='bf16_embedding_i32_v1'
+        rule='fp32_embedding_i32_v1' if weight.dtype==torch.float32 else 'bf16_embedding_i32_v1'
         input_constraints=[{'input':operands[1].name,'kind':'integer_range','minimum':0,'maximum_exclusive':weight.shape[0]}]
     elif pointwise:
         if not legacy_pointwise(target,operands):

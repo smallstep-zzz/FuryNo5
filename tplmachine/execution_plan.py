@@ -696,9 +696,9 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 if operands[1] in prepared:
                     specs[1]=dict(tensors[names[operands[1].name]],name=operands[1].name)
                 weight,indices=specs
-                if (len(weight['shape'])!=2 or weight['dtype']!='bfloat16' or indices['dtype']!='int32'
-                        or len(indices['shape']) not in (1,2) or result['dtype']!='bfloat16'
-                        or result['shape']!=indices['shape']+[weight['shape'][1]]):raise ValueError('embedding requires BF16 table and 1D/2D int32 indices')
+                if (len(weight['shape'])!=2 or weight['dtype'] not in ('bfloat16','float32') or indices['dtype']!='int32'
+                        or len(indices['shape']) not in (1,2) or result['dtype']!=weight['dtype']
+                        or result['shape']!=indices['shape']+[weight['shape'][1]]):raise ValueError('embedding requires a BF16/FP32 table and 1D/2D int32 indices')
                 index_tensor=tensors[names[operands[1].name]]
                 if operands[1] in prepared:
                     value=prepared[operands[1]]['value']

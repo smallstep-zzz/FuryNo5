@@ -13,6 +13,21 @@ def embedding_as_index_select(weight, indices, padding_idx=-1, scale_grad_by_fre
     return weight.index_select(0, indices.reshape(-1)).reshape(*indices.shape, weight.shape[1])
 
 
+def checked_int32_token_ids(indices, vocab_size):
+    """Adapt external CPU token IDs to the public embedding input contract."""
+    import torch
+    if type(vocab_size) is not int or not 0 < vocab_size <= 2**31:
+        raise ValueError('invalid vocabulary size for signed int32 indices')
+    if (not isinstance(indices, torch.Tensor) or indices.device.type != 'cpu'
+            or indices.dtype not in (torch.int32, torch.int64) or indices.layout != torch.strided
+            or indices.ndim not in (1, 2) or not indices.numel()):
+        raise ValueError('expected nonempty rank-one or rank-two CPU integer token IDs')
+    low, high = torch.aminmax(indices)
+    if low.item() < 0 or high.item() >= vocab_size:
+        raise ValueError('token ID outside vocabulary range')
+    return indices.to(torch.int32).contiguous()
+
+
 def inference_decompositions():
     import torch
     from torch._decomp import get_decompositions
@@ -72,11 +87,25 @@ def inference_batch_norm(x, weight, bias, mean, variance, momentum, eps):
 
 
 def lower_boolean_casts(exported):
-    """Numeric -> bool is exactly x != 0, including NaNs and signed zero."""
+    """Use numeric comparisons for boolean casts and their negation."""
     import torch
     count=0
     for node in exported.graph.nodes:
-        if node.op!='call_function' or node.target!=torch.ops.aten._to_copy.default or node.kwargs.get('dtype')!=torch.bool:continue
+        if node.op!='call_function':continue
+        if node.target in (torch.ops.aten.bitwise_not.default,torch.ops.aten.logical_not.default):
+            if len(node.args)!=1 or node.kwargs:continue
+            source=node.args[0]
+            value=getattr(source,'meta',{}).get('val')
+            if not isinstance(value,torch.Tensor) or value.dtype!=torch.bool:continue
+            # !(numeric != 0) is numeric == 0, including NaNs and signed zero.
+            previous=(source.target is torch.ops.aten.ne.Scalar and len(source.args)==2
+                      and source.args[1]==0 and not source.kwargs)
+            node.target=torch.ops.aten.eq.Scalar
+            node.args=(source.args[0],0) if previous else (source,False)
+            if previous and not source.users:exported.graph.erase_node(source)
+            count+=1
+            continue
+        if node.target!=torch.ops.aten._to_copy.default or node.kwargs.get('dtype')!=torch.bool:continue
         if node.kwargs.get('memory_format') not in (None,torch.preserve_format):continue
         target=node.kwargs.get('device')
         if target is not None and torch.device(target).type!='cpu':continue

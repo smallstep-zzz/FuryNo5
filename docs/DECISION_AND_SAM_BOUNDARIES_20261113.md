@@ -1,0 +1,121 @@
+# SAM 3.1 and decision-model boundaries on RNGD
+
+## SAM 3.1 FP32 LayerNorm
+
+The saved PyTorch 2.10 CPU implementation dispatches LayerNorm to the
+eight-lane AVX2 path on the test host. Its row moments use ordered Welford
+updates, stack merges and per-lane merges. The CPU oracle matched the
+native mean, reciprocal standard deviation, FP32 output and BF16-rounded
+output for all 65 original-frame captures (345,047,040 output values).
+Separately disabling fusion at any of six FMA sites changed the FP32 result.
+
+The opt-in ordered device runner uses the same update order, processes
+independent full chunks in parallel and uses the public compensated FP32
+FMA EDF. The first failure was the rounding of the hardware square root.
+For one captured row the returned root was `0x3e4c8d8f` and the CPU root
+was `0x3e4c8d90`. A compensated residual correction before reciprocal
+matched the rounded CPU result for all 336,960 captured scales. The
+unrefined square root differed in 3,233 cases, with 2,859 differences in
+reciprocal standard deviation.
+
+On SDK 2026.4.0, the corrected first LayerNorm matched mean, variance, scale,
+FP32 output and BF16-rounded output for the original `[5184,1024]`
+activation, using the actual affine weights. Official Tasks covered all
+FMA sites and square-root correction, with zero CPU route events and
+fallback disabled. The cold profiled call took 17.32 s and recorded 540
+Task events. The research runner's compensated arithmetic is qualified
+only within the tested input distribution. No automatic FXB selection
+has been added.
+
+The next FP32 Q/K/V projection was tested on eight original activation
+rows and the full 3,072 output channels. Its split FP32 matmul and bias
+add ran with 2/2 NPU steps and no fallback, with maximum absolute error
+1.91e-6 and zero FP32 tolerance violations. Five BF16-rounded values
+differed from native `addmm`. The BF16 MLP source uses affine rounding
+before GELU. The CPU check on eight real rows and all 4,736 channels was
+bit-exact with that boundary. The direct BF16 device compiler reached
+its 160 s limit for the full projection and 155 s for a 592-channel
+band. An alternative FP32 vector path used eight reusable bands and
+explicit BF16 rounding before GELU. It compiled in 7.50 s, with 5/5 NPU
+stages and zero CPU routes. Five BF16 affine values and 64 GELU outputs
+differed bitwise, with maximum absolute errors of 0.0009765625 and
+0.00048828125 respectively. Both projection probes remain experiments.
+
+Before the final FMA adjustment, both 1008 × 1008 frame runs had
+bit-identical final feature maps (three per frame). All 130 LayerNorm
+calls had a correlated NPU Task. The horizontal flip exposed 184 FP32
+differences in the last LayerNorm and zero differences after BF16
+rounding. The strict operator-level check therefore failed. The first
+difference came from the 12th Welford chunk-mean update at row 1787.
+For the FP32 triple below, rounding the intermediate compensation
+erased the bit that distinguishes a midpoint from a value just beyond it.
+
+```text
+addend = -0.3242703080177307
+left = 0.0833333358168602
+right = 1.7881393432617188e-07
+expected = -0.3242702782154083
+```
+
+Retaining that bit by rounding the compensation to odd matched the
+isolated failure and five other controls in a 2,048-element RNGD probe.
+The EDF compiled in 0.84 s. All six calls had Tasks and zero CPU routes.
+The ordered runner uses this correction at the chunk-mean site only.
+The tested arithmetic domain is finite normal intermediates.
+See [the authors' round-to-odd analysis](https://guillaume.melquiond.fr/doc/05-imacs17_1-article.pdf).
+
+The final hybrid check passed on server 5. All 130 LayerNorm calls
+had correlated NPU Tasks and zero CPU fallback events. FP32 bit
+differences fell from 184 to zero. BF16 differences remained zero.
+The six final feature maps again matched exactly at the original
+`atol=0.02, rtol=0.02` and bit for bit. Warm LayerNorm call time,
+including transfers and trace, had a median of 211.6 ms. The six
+research EDFs took 4.63 s to prepare. Outside LayerNorm the encoder
+ran on CPU in this diagnostic. Layout checks for permute and tile are
+recorded in [the capture report](SAM31_CAPTURE_20261112.md).
+
+## Decision-model results
+
+| Model | Verified boundary | Remaining whole-model gap |
+| --- | --- | --- |
+| Julia-1 | Actual FP32 `[256000,384]` table with checked int32 IDs from the original 40-token case. Two RNGD calls matched bit for bit. An out-of-range ID was rejected before execution. Build took 2.05 s. | Updated preflight reports 359 unresolved nodes. The first is the ModernBERT boolean mask conversion. |
+| JEV-9B | Actual FP32 LoRA B `[4096,16]` with a 34-row projection. FP32 delta and BF16 residual output are separate boundaries. Three calls matched bit for bit, and 6/6 plan steps had Tasks. | The isolated projection was packaged and executed. Whole-model FXB and logits remain unverified. |
+| Laya Typed-Decisions | Actual FP32 `[50368,1024]` runtime table and a 48-token request. The FP16 checkpoint was widened exactly as in the CPU loader. Two RNGD calls matched bit for bit. Build took 1.09 s. | Updated preflight reports 462 unresolved nodes. The first is the same ModernBERT mask conversion. The old server-3 job's termination is unknown. |
+
+The planner accepts FP32 tables and preserves the output dtype. External
+host inputs use checked int32 token IDs. The execution plan checks the
+range again before upload. The complete Julia and Laya CPU decision
+outputs were bit-identical after input narrowing. The isolated inverted
+integer mask at 40 and 48 tokens also ran via official SDK comparison,
+with 4 Tasks and zero CPU routes at each size. That probe covers the
+inverted numeric mask used in the direct path. It does not qualify the
+full ModernBERT mask construction or attention.
+
+The JEV fix reuses the existing layout and FP32 contraction rules and
+recognizes static `aten.numpy_T` as an axis reversal. Its isolated
+FXB took 140.65 s to build, and its child peak RSS was about 1.42 GiB.
+The repeated requests took approximately 0.89–1.06 ms including transfers.
+
+## Reproduction
+
+Server 5 retains SAM activations and traces under
+`/root/.cache/sam31-layout-norm-zEEZZ4`, the final hybrid receipt in
+`hybrid-odd/summary.json` under that directory, and the Julia build under
+`/root/.cache/julia-embedding-iuKLvF`. Server 25 retains JEV, Julia replay
+and SAM scale probes under `/root/.cache/jev-projection-G8VGmV`.
+Laya receipts are under `/root/.cache/laya-boundary-fCEEMy`.
+
+```bash
+python tests/hardware/probe_sam_fp32_norm_reference.py FIXTURES --all --rows 0
+python tests/hardware/probe_sam_fp32_norm_device.py prepare NEW_KERNEL_DIR --rows 5184
+python tests/hardware/probe_sam_fp32_norm_device.py run NEW_KERNEL_DIR --rows 5184 --fixture FIXTURES/norm-00.pt
+python tests/hardware/probe_sam_fp32_norm_hybrid.py SNAPSHOT FRAME NEW_KERNEL_DIR NEW_REPORT_DIR
+python tests/hardware/probe_fp32_embedding.py CHECKPOINT WEIGHT_KEY INPUTS NEW_REPORT_DIR
+```
+
+The hybrid command compares two complete encoder outputs while keeping
+operations outside LayerNorm on CPU. Whole-model NPU execution requires
+a separate gate.
+
+The related regression suite passed 74 tests on SDK 2026.4.0, including
+the existing graph, layout, mask, embedding and execution-plan cases.

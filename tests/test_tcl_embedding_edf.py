@@ -46,10 +46,19 @@ class EmbeddingEDF(unittest.TestCase):
                     'minimum': 0, 'maximum_exclusive': 16}])
                 self.assertEqual(contract['tcl_rule'], 'bf16_embedding_i32_v1')
 
-    def test_int64_and_fp32_fail_before_compiler(self):
+    def test_fp32_table_preserves_output_precision(self):
+        for shape in ((4,), (1, 4)):
+            model = torch.nn.Embedding(16, 8).float().eval().requires_grad_(False)
+            ids = torch.tensor([0, 2, 2, 15], dtype=torch.int32).reshape(shape)
+            contract = self.export(model, ids)
+            self.assertEqual(contract['tcl_rule'], 'fp32_embedding_i32_v1')
+            self.assertEqual(contract['outputs'][0]['dtype'], 'float32')
+            self.assertEqual(contract['outputs'][0]['shape'], list(shape) + [8])
+
+    def test_int64_and_fp16_fail_before_compiler(self):
         from tplmachine.tcl_edf import export_single_aten
         for weight_dtype, index_dtype in ((torch.bfloat16, torch.int64),
-                                           (torch.float32, torch.int32)):
+                                           (torch.float16, torch.int32)):
             model = torch.nn.Embedding(16, 8).to(weight_dtype).eval().requires_grad_(False)
             ids = torch.tensor([0, 15], dtype=index_dtype)
             program = torch.export.export(model, (ids,), strict=False)

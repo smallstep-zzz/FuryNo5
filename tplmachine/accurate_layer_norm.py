@@ -180,7 +180,7 @@ def precision_probe_source(kind, width=32):
     The compensated core deliberately has no special-value repair. Its device
     gate records those failures before considering a complete LayerNorm kernel.
     """
-    if kind not in ('compensated', 'f64') or type(width) is not int or width < 32:
+    if kind not in ('compensated', 'compensated_odd', 'f64') or type(width) is not int or width < 32:
         raise ValueError('precision probe needs a known candidate and static width >=32')
     import furiosa.tcl as tcl
     op = tcl.operation
@@ -195,6 +195,38 @@ def precision_probe_source(kind, width=32):
         product = op.mulf(wide_left,wide_right)
         result = op.addf(product,wide_addend)
         return tcl.commit.typecast(result,tcl.f32)
+
+    @tcl.tensor_operation
+    def abs_bits(x):
+        return tcl.commit.typecast(op.bit_andi(x, 0x7fffffff), tcl.i32)
+
+    @tcl.tensor_operation
+    def has_residual(magnitude):
+        return tcl.commit.typecast(op.where(magnitude > 0, 1, 0), tcl.i32)
+
+    @tcl.tensor_operation
+    def even_bits(x):
+        return tcl.commit.typecast(op.bit_andi(op.bit_xori(x, 1), 1), tcl.i32)
+
+    @tcl.tensor_operation
+    def mask_and(a, b):
+        return tcl.commit.typecast(op.bit_andi(a, b), tcl.i32)
+
+    @tcl.tensor_operation
+    def signs_differ(hi, lo):
+        return tcl.commit.typecast(op.shr_arith(op.bit_xori(hi, lo), 31), tcl.i32)
+
+    @tcl.tensor_operation
+    def decrement_twice(needed, signs):
+        return tcl.commit.typecast(op.shl(op.bit_andi(needed, signs), 1), tcl.i32)
+
+    @tcl.tensor_operation
+    def step_bits(needed, decrement):
+        return tcl.commit.typecast(op.subi(needed, decrement), tcl.i32)
+
+    @tcl.tensor_operation
+    def apply_odd(hi, step):
+        return tcl.commit.typecast(op.addi(hi, step), tcl.i32)
 
     @tcl.kernel
     def probe(p0: tcl.f32[N], p1: tcl.f32[N], p2: tcl.f32[N]) -> tcl.f32[N]:
@@ -221,7 +253,27 @@ def precision_probe_source(kind, width=32):
             second_error: tcl.f32[N] = subtract(p2,recovered)
             sum_error: tcl.f32[N] = add(first_error,second_error)
             correction: tcl.f32[N] = add(product_error,sum_error)
-            y: tcl.f32[N] = add(total,correction)
+            if kind == 'compensated_odd':
+                # An odd intermediate carries the sticky bit through the final addition.
+                back: tcl.f32[N] = subtract(correction,product_error)
+                prod_high: tcl.f32[N] = subtract(correction,back)
+                prod_low: tcl.f32[N] = subtract(product_error,prod_high)
+                sum_low: tcl.f32[N] = subtract(sum_error,back)
+                low: tcl.f32[N] = add(prod_low,sum_low)
+                hi: tcl.i32[N] = tcl.transmute(correction)
+                lo: tcl.i32[N] = tcl.transmute(low)
+                magnitude: tcl.i32[N] = abs_bits(lo)
+                nonzero: tcl.i32[N] = has_residual(magnitude)
+                even: tcl.i32[N] = even_bits(hi)
+                needed: tcl.i32[N] = mask_and(nonzero,even)
+                signs: tcl.i32[N] = signs_differ(hi,lo)
+                decrement: tcl.i32[N] = decrement_twice(needed,signs)
+                step: tcl.i32[N] = step_bits(needed,decrement)
+                rounded: tcl.i32[N] = apply_odd(hi,step)
+                odd: tcl.f32[N] = tcl.transmute(rounded)
+                y: tcl.f32[N] = add(total,odd)
+            else:
+                y: tcl.f32[N] = add(total,correction)
         return y
 
     return tcl.specialize_kernel(probe,{'N':width}).dsl

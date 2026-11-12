@@ -23,6 +23,7 @@ def _operation(node, torch):
         aten.permute.default: ('permute', ('dims',), {}),
         aten.transpose.int: ('transpose', ('dim0','dim1'), {}),
         aten.t.default: ('t', (), {}),
+        aten.numpy_T.default: ('t', (), {}),
         aten.view.default: ('view', ('size',), {}),
         aten._unsafe_view.default: ('view', ('size',), {}),
         aten.reshape.default: ('reshape', ('shape',), {}),
@@ -57,7 +58,8 @@ def _operation(node, torch):
         op = 'reshape';attrs = {'shape': shape}
     elif op == 't':
         rank=len(node.args[0].meta['val'].shape)
-        if rank not in (1,2):raise ValueError('t requires rank one or two')
+        if rank == 0 or (node.target == aten.t.default and rank not in (1,2)):
+            raise ValueError('t requires a non-scalar input and supports rank one or two')
         op='permute';attrs={'dims':list(reversed(range(rank)))}
     elif op == 'transpose':
         rank = len(node.args[0].meta['val'].shape)
