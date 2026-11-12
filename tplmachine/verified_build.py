@@ -67,8 +67,8 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
     from .execution_plan import export_model
     from fxbex.execution_fxb import read_execution_plan
     output = Path(output).absolute()
-    if output.suffix != '.fxb' or output.exists() or output.is_symlink():
-        raise ValueError('Expected a new .fxb output path')
+    if output.suffix not in ('.fxbx', '.fxb') or output.exists() or output.is_symlink():
+        raise ValueError('Expected a new .fxbx or .fxb output path')
     if type(repeats) is not int or repeats < 1 or not math.isfinite(replay_timeout) or replay_timeout <= 0:
         raise ValueError('Positive repeats and replay timeout required')
     if any(type(x) not in (int, float) or not math.isfinite(x) or x < 0 for x in (atol, rtol)):

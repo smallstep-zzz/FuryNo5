@@ -261,7 +261,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     if output_layout=='contiguous' and (state_inputs or state_updates):
         raise ValueError('contiguous output layout requires a stateless export')
     output=Path(output).absolute()
-    if output.suffix!='.fxb':raise ValueError('native export output must end in .fxb')
+    if output.suffix not in ('.fxbx', '.fxb'):raise ValueError('native export output must end in .fxbx or .fxb')
     if output.exists() or output.is_symlink():raise FileExistsError(output)
     work=output.parent/(output.name+'.plan');work.mkdir(parents=True,exist_ok=False)
     artifact_root=Path(artifact_root or os.environ.get('TCLMACHINE_ARTIFACT_ROOT',Path.home()/'.local/share/tclmachine/artifacts'))

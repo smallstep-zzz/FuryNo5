@@ -18,7 +18,7 @@ def export_program(entries, output, *, source_metadata=None, artifact_root=None,
     from .execution_plan import export_model
     from fxbex.execution_fxb import export_execution_plan
     output=Path(output).absolute()
-    if output.suffix!='.fxb':raise ValueError('program output must end in .fxb')
+    if output.suffix not in ('.fxbx', '.fxb'):raise ValueError('program output must end in .fxbx or .fxb')
     if output.exists() or output.is_symlink():raise FileExistsError(output)
     if not isinstance(entries,dict) or not entries or any(not isinstance(k,str) or not k or len(k)>64 for k in entries):
         raise ValueError('program needs named entry specifications')
