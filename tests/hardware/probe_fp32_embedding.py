@@ -65,7 +65,8 @@ def main():
                 raise
         else:
             raise AssertionError('Invalid ID reached execution')
-        for source in (ids, ids.roll(1, -1)):
+        changed = (ids + 1) % weight.shape[0] if ids.numel() == 1 else ids.roll(1, -1)
+        for source in (ids, changed):
             prepared = checked_int32_token_ids(source, weight.shape[0])
             expected = model(source)
             started = perf_counter()

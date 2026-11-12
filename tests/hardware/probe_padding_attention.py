@@ -26,16 +26,32 @@ def main(args):
         keep = padding.to(torch.bool)
         return (guard & keep[batches, cols]).expand(batch, 1, tokens, tokens)
 
+    def key_bias(padding):
+        hidden = ~padding.bool()
+        return torch.zeros_like(hidden, dtype=torch.float32).masked_fill(hidden, float('-inf'))
+
     class Bias(torch.nn.Module):
         def forward(self, padding):
+            if args.key_padding_bias:
+                return key_bias(padding)
             return torch.where(keep_mask(padding), 0., float('-inf'))
 
     class Attention(torch.nn.Module):
         def forward(self, query, key, value, padding):
             batch, tokens, heads, depth = query.shape
-            q, k, v = (tensor.transpose(1, 2) for tensor in (query, key, value))
+            if args.key_padding_bias:
+                q = query.squeeze(0).transpose(0, 1).unsqueeze(0)
+                k, v = key, value
+            else:
+                q, k, v = (tensor.transpose(1, 2) for tensor in (query, key, value))
+            if args.key_padding_bias == 'additive':
+                mask = key_bias(padding)[:, None, None, :].expand(batch, heads, 1, tokens).contiguous()
+            elif args.key_padding_bias == 'roundtrip':
+                mask = key_bias(padding)[:, None, None, :] == 0
+            else:
+                mask = keep_mask(padding)
             result = torch.nn.functional.scaled_dot_product_attention(
-                q, k, v, keep_mask(padding), scale=0.125)
+                q, k, v, mask, scale=0.125)
             return result.transpose(1, 2).reshape(batch, tokens, heads * depth).contiguous()
 
     args.output.mkdir(parents=True, exist_ok=args.run_only)
@@ -43,6 +59,9 @@ def main(args):
     generator = torch.Generator().manual_seed(18)
     values = () if args.mask_only else tuple(
         torch.randn((1, args.tokens, args.heads, 64), generator=generator) for _ in range(3))
+    if args.key_padding_bias and values:
+        query, key, value = values
+        values = (query, key.transpose(1, 2).contiguous(), value.transpose(1, 2).contiguous())
     full = torch.ones((1, args.tokens), dtype=torch.int32)
     partial = full.clone()
     partial[:, ::3] = 0
@@ -96,6 +115,7 @@ if __name__ == '__main__':
     parser.add_argument('--heads', type=int, required=True)
     parser.add_argument('--window', type=int)
     parser.add_argument('--mask-only', action='store_true')
+    parser.add_argument('--key-padding-bias', choices=('additive', 'roundtrip'))
     parser.add_argument('--artifact-root', type=Path)
     parser.add_argument('--run-only', action='store_true')
     os.environ.setdefault('FURIOSA_TORCH_PROFILE', 'trace')

@@ -49,6 +49,23 @@ class FP32ContractionTests(unittest.TestCase):
             actual = ep.module()(*inputs)
             torch.testing.assert_close(actual, expected, atol=2e-6, rtol=3e-5)
 
+    @unittest.skipUnless(find_spec('torch'), 'requires PyTorch')
+    def test_oversized_linear_tiles_output_and_preserves_tail_bias_and_stride(self):
+        import torch
+        from tplmachine.edf_export import bind_exported
+        from tplmachine.graph_capture import capture_for_export
+
+        model = torch.nn.Linear(1024, 513).eval().requires_grad_(False)
+        x = torch.randn((1, 40, 1024), generator=torch.Generator().manual_seed(4))
+        ep = capture_for_export(model, (x,))
+        change, = lower_fp32_linears(ep)
+        self.assertEqual(change['tiles'], [128, 128, 128, 128, 1])
+        self.assertEqual(change['padded_rows'], 64)
+        bind_exported(ep, (x,))
+        actual, expected = ep.module()(x), model(x)
+        self.assertEqual(actual.stride(), expected.stride())
+        torch.testing.assert_close(actual, expected, atol=2e-6, rtol=3e-5)
+
     def test_rejects_unsupported_precision_broadcast_stride_and_budget(self):
         cases=[([],{}),([spec((8,8))],{}),
                ([spec((8,8),'bfloat16'),spec((8,8))],{}),

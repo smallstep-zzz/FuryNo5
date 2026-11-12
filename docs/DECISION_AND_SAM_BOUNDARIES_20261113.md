@@ -197,3 +197,72 @@ The follow-up mask and projection probes are
 
 The final focused suite passed 103 tests on PyTorch 2.10.0 and
 Furiosa SDK 2026.4.0.
+
+## Common-rule follow-up and model-specific checks
+
+An oversized dense FP32 Linear now uses the existing packed layouts,
+FP32 contraction, concat and bias add. The planner splits output
+channels, keeps each dot product's K extent intact, and applies the
+existing short-axis alignment to the activation once. It crops rows
+before the original bias add. A projection already inside the budget
+still uses one contraction. The tile planner enforces the source layout
+and per-contraction memory bounds as well as the final concat bound.
+
+| Actual checkpoint projection | Build | Device checks |
+| --- | ---: | --- |
+| Julia MLP `[1,40,384] → [1,40,2304]` | 43.75 s | 40/40 NPU steps on both inputs, max error 6.68e-6, 11.2–12.8 ms profiled |
+| Laya QKV `[1,48,1024] → [1,48,3072]` | 24.36 s | 52/52 steps on both inputs, max error 3.82e-6, 13.1–13.8 ms profiled |
+
+Every output stayed inside the existing tolerance, with no CPU route.
+The rank-two inverted key-padding bias uses the same integer mask EDF
+family. FP32 attention accepts an explicit additive bias and can recover
+the keep predicate when a proved zero/negative-infinity bias is compared
+with zero. The two head probes cover three padding conditions each,
+including fully padded rows. Question-type indices use the existing
+checked int32 adapter and FP32 embedding. The real 3-row tables from
+both models passed two exact NPU lookups and rejected an out-of-range
+index. The full CPU outputs were unchanged with this input preparation.
+The attention rewrite also admits equivalent strides on singleton axes
+inside the region. With checked int32 index inputs, model-wide preflight
+fell from 39 to 4 unresolved nodes for Julia and from 154 to 17 for Laya.
+Their remaining common boundary is the marker gather and boolean score
+mask. Laya also reaches its confidence feature calculations.
+The next minimal case can compare the expanded gather indices with a
+checked row gather, keeping the original invalid-index behavior and
+testing both true and false score-mask positions.
+The singleton-stride head probes recorded 16/16 Julia and 15/15 Laya
+NPU steps on each of three padding cases. Maximum errors were 6.56e-7
+and 9.54e-7 respectively. Both all-masked outputs were zero and neither
+probe recorded CPU fallback. This attention-only fixture supplies
+already packed K/V and exercises the original singleton-stride Q path.
+The first fixture also included K/V packing and stopped in preflight on
+an unresolved transpose before NPU execution.
+
+JEV's QKV transpose and split now reach the existing packing frontier.
+Static head repetition materializes complete rows with a gather where
+the row contract allows it. The direct broadcast candidate reached the
+240 s compiler limit. The gather route passed two tests on the actual
+BF16 `[1,8192,34]` convolution result. Each of the three Q/K/V tensors
+matched bit for bit with 4/4 NPU steps per call and no CPU routes.
+Full-model preflight dropped from 360 to 96 gaps. The first is FP32
+`cumsum`, followed by `exp` and oversized batched contractions.
+
+SAM's actual FP32 QKV `[8,1024] × [1024,3072]` matched native CPU
+bits by accumulating 192-term K panels in order and applying bias
+after the first panel. The existing compensated FP32 FMA EDF and
+the public cast EDF matched all 24,576 FP32 and BF16 values on RNGD.
+All 256 FMA sites and the BF16 cast had official Tasks. The trace
+also recorded the packing and panel-add tasks, with no CPU routes.
+The profiled call took 4.61 s. This measured CPU accumulation order
+is available as an explicit research route. The automatic fast
+projection rule keeps its existing selection. The BF16 MLP uses a
+different affine accumulation order. The best tested CPU candidate
+still differed in 3 affine and 3 GELU values, with maximum affine
+error 6.11e-5. Its strict gate remains open.
+
+Reproduce the tiled Linear with
+`tests/hardware/probe_large_fp32_linear.py` and the SAM affine with
+`tests/hardware/probe_ordered_affine.py --panel 192`. The new logs,
+retained FXBs and raw traces are under
+`/root/.cache/linear-tiles-followup` on servers 5 and 25. The focused
+SDK suite passed 119 tests. Whole-model FXB qualification remains open.

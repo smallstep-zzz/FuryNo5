@@ -324,7 +324,7 @@ def materialize_value_inputs(exported):
     value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|set(UPDATES)|set(CONCAT)|set(SOFTMAX)|{
         'aten.conv1d.default','aten.conv2d.default','aten.convolution.default','aten.pad.default','aten.constant_pad_nd.default',
         'aten.exp.default','aten.softplus.default','aten.upsample_bilinear2d.vec','aten.max_pool2d.default',
-        'aten.scaled_dot_product_attention.default','aten.conv_transpose2d.input'}
+        'aten.scaled_dot_product_attention.default','aten.conv_transpose2d.input','aten.repeat_interleave.self_int'}
     propagator=None
     order={n:i for i,n in enumerate(exported.graph.nodes)}
     def metadata(value):

@@ -17,6 +17,7 @@ def _operation(node, torch):
         aten.expand.default: ('expand', ('size', 'implicit'), {'implicit': False}),
         aten.tile.default: ('tile', ('dims',), {}),
         aten.repeat.default: ('tile', ('repeats',), {}),
+        aten.repeat_interleave.self_int: ('repeat_interleave', ('repeats', 'dim'), {'dim': None, 'output_size': None}),
         aten.slice.Tensor: ('slice', ('dim', 'start', 'end', 'step'),
                             {'dim': 0, 'start': None, 'end': None, 'step': 1}),
         aten.select.int: ('select', ('dim', 'index'), {}),
@@ -73,6 +74,17 @@ def _operation(node, torch):
         attrs['shape'] = attrs.pop('size')
     elif op == 'tile':
         attrs = {'repeats': next(iter(attrs.values()))}
+    elif op == 'repeat_interleave':
+        source = node.args[0].meta.get('val')
+        dim, repeats = attrs['dim'], attrs['repeats']
+        if (not isinstance(source, torch.Tensor)
+                or type(dim) is not int or not -source.ndim <= dim < source.ndim
+                or type(repeats) is not int or repeats < 1
+                or type(source.shape[dim]) is not int
+                or attrs['output_size'] is not None
+                and (type(attrs['output_size']) is not int or attrs['output_size'] != source.shape[dim]*repeats)):
+            raise ValueError('repeat_interleave needs static positive repeats and an explicit axis')
+        attrs.pop('output_size')
     elif op == 'view':
         attrs['shape'] = attrs.pop('size')
     elif op in ('clone', 'contiguous'):
@@ -82,7 +94,7 @@ def _operation(node, torch):
         elif op != 'clone' or (memory_format is not None and memory_format is not torch.preserve_format):
             raise ValueError(f'unqualified {op} memory_format')
     for name, value in attrs.items():
-        if name in ('shape', 'dims', 'repeats'):
+        if name in ('shape', 'dims') or name == 'repeats' and op == 'tile':
             if not isinstance(value, (tuple, list)) or not value or any(type(x) is not int for x in value):
                 raise ValueError(f'{op} requires static integer {name}')
         elif value is not None and type(value) is not int:
@@ -139,10 +151,13 @@ def layout_boundary_reason(node):
             return 'layout_value_limit'
         replay_input = torch.empty_strided(source.shape, source.stride(), dtype=source.dtype, device='meta')
         replay = node.target(replay_input, *node.args[1:], **node.kwargs)
+        offset = result.storage_offset()
+        if operation['op'] != 'repeat_interleave':
+            offset -= source.storage_offset()
         if (tuple(replay.shape) != tuple(result.shape) or replay.dtype != result.dtype
                 or any(size != 1 and actual != expected for size, actual, expected
                        in zip(replay.shape, result.stride(), replay.stride()))
-                or replay.storage_offset() != result.storage_offset() - source.storage_offset()):
+                or replay.storage_offset() != offset):
             return 'layout_metadata'
     except (ValueError, RuntimeError, KeyError, TypeError):
         return 'layout_attributes'

@@ -4,6 +4,30 @@ from math import copysign, prod
 from .edf_export import EDFExportError, _tensor
 
 
+def _inverted_zero_fill(node):
+    """Identify the checked equivalent of where(keep, positive_zero, fill)."""
+    import torch
+    from torch.fx import Node
+
+    if str(node.target) != 'aten.masked_fill.Scalar' or len(node.args) != 3 or node.kwargs:
+        return None
+    base, inverse, _ = node.args
+    if (not isinstance(base, Node) or not isinstance(inverse, Node)
+            or str(inverse.target) not in ('aten.bitwise_not.default', 'aten.logical_not.default')
+            or len(inverse.args) != 1 or inverse.kwargs or not isinstance(inverse.args[0], Node)
+            or str(base.target) != 'aten.zeros_like.default' or base.args != (inverse,)
+            or set(base.kwargs) - {'dtype', 'device', 'layout', 'pin_memory', 'memory_format'}
+            or base.kwargs.get('pin_memory') not in (None, False)
+            or base.kwargs.get('memory_format') not in (None, torch.preserve_format, torch.contiguous_format)):
+        return None
+    zero, condition, output = (n.meta.get('val') for n in (base, inverse, node))
+    if (not all(isinstance(value, torch.Tensor) for value in (zero, condition, output))
+            or condition.dtype != torch.bool or zero.shape != condition.shape or output.shape != zero.shape
+            or zero.dtype != output.dtype or zero.device != output.device or zero.layout != output.layout):
+        return None
+    return inverse.args[0], {base, inverse}
+
+
 def prove_padding_conditions(conditions, *, max_elements=1048576):
     """Prove bounded full, causal or symmetric local predicates using coordinates.
 
@@ -80,6 +104,12 @@ def prove_padding_conditions(conditions, *, max_elements=1048576):
         if value.dtype != torch.bool or node.op != 'call_function':
             raise ValueError('padding condition must be boolean')
         target = str(node.target)
+        if (target == 'aten.eq.Scalar' and len(node.args) == 2 and not node.kwargs
+                and type(node.args[1]) in (int, float) and node.args[1] == 0):
+            source, labels, dynamic, constants = bias_condition(node.args[0])
+            if tuple(labels.shape) != tuple(value.shape):
+                raise ValueError('bias comparison shape differs from padding condition')
+            return source, labels, dynamic | {node}, constants
         if target in ('aten._to_copy.default','aten.to.dtype'):
             from .pointwise_rules import pointwise_request
             operands,attrs=pointwise_request(node)
@@ -133,12 +163,32 @@ def prove_padding_conditions(conditions, *, max_elements=1048576):
             raise ValueError('condition metadata differs from coordinate proof')
         return source, labels, dynamic | {node}, constants
 
+    def bias_condition(node):
+        value = bounded(node)
+        if value.dtype not in (torch.bfloat16, torch.float32):
+            raise ValueError('padding comparison requires floating bias')
+        match = _inverted_zero_fill(node)
+        if match and node.args[2] == float('-inf'):
+            condition, extra = match
+            source, labels, dynamic, constants = expression(condition)
+            return source, labels, dynamic | extra | {node}, constants
+        if (str(node.target) not in layouts or not node.args or node.kwargs
+                or any(isinstance(x, torch.fx.Node) for x in node.args[1:])):
+            raise ValueError('zero comparison requires a proved additive padding bias')
+        source, labels, dynamic, constants = bias_condition(node.args[0])
+        return source, node.target(labels, *node.args[1:]), dynamic | {node}, constants
+
     for condition in conditions:
         try:
             source, labels, dynamic, constants = expression(condition)
             spec = _tensor(source.meta['val'], source.name)
             shape = tuple(labels.shape)
             b, k = spec['shape']
+            if shape == (b, k) and torch.equal(labels, torch.arange(b*k).reshape(b, k)):
+                records[condition] = {'operands': [source], 'specs': [spec],
+                                      'dynamic': dynamic, 'constants': constants,
+                                      'attributes': {'queries': 1, 'rank2': True}}
+                continue
             if len(shape) != 4 or shape[:2] != (b, 1) or shape[-1] != k:
                 continue
             expected = torch.arange(b*k).reshape(b, 1, 1, k).expand(shape)
@@ -177,14 +227,23 @@ def collect_attention_masks(graph, *, max_elements=1048576):
     """Recognize closed boolean padding graphs with an additive float output."""
     from torch.fx import Node
 
-    roots = [node for node in graph.nodes if node.op == 'call_function'
-             and str(node.target) in ('aten.where.Scalar', 'aten.where.ScalarOther')
-             and len(node.args) == 3 and not node.kwargs and isinstance(node.args[0], Node)]
+    roots = {}
+    for node in graph.nodes:
+        if node.op != 'call_function' or len(node.args) != 3 or node.kwargs:
+            continue
+        first, second, masked = node.args
+        target = str(node.target)
+        if target in ('aten.where.Scalar', 'aten.where.ScalarOther') and isinstance(first, Node):
+            roots[node] = (first, second, masked, set())
+        elif target == 'aten.masked_fill.Scalar':
+            match = _inverted_zero_fill(node)
+            if match:
+                condition, extra = match
+                roots[node] = (condition, 0., masked, extra)
     proofs, constant = prove_padding_conditions(
-        {root.args[0] for root in roots}, max_elements=max_elements)
+        {condition for condition, _, _, _ in roots.values()}, max_elements=max_elements)
     records = {}
-    for root in roots:
-        condition, zero, masked = root.args
+    for root, (condition, zero, masked, extra_dynamic) in roots.items():
         if condition not in proofs:
             continue
         proof = proofs[condition]
@@ -206,6 +265,7 @@ def collect_attention_masks(graph, *, max_elements=1048576):
                 continue
             records[root] = proof | {
                 'output_spec': result, 'constants': proof['constants'] | zero_deps,
+                'dynamic': proof['dynamic'] | extra_dynamic,
                 'attributes': proof['attributes'] | {'dtype': result['dtype'], 'masked_value': masked},
             }
         except (ValueError, KeyError, IndexError, TypeError, RuntimeError, EDFExportError):
@@ -289,14 +349,18 @@ def build_attention_mask(specs, attrs):
             or len(specs[0]['shape']) != 2
             or tuple(specs[0]['stride']) != _strides(specs[0]['shape'])
             or any(type(n) is not int or n < 1 for n in specs[0]['shape'])
-            or set(attrs) - {'causal', 'window_radius'} != {'queries', 'dtype', 'masked_value'}
+            or set(attrs) - {'causal', 'window_radius', 'rank2'} != {'queries', 'dtype', 'masked_value'}
             or type(attrs.get('causal', False)) is not bool
+            or type(attrs.get('rank2', False)) is not bool
             or type(attrs['queries']) is not int or attrs['queries'] < 1
             or attrs['dtype'] not in ('bfloat16', 'float32')
             or not (attrs['masked_value'] == '-inf' or type(attrs['masked_value']) in (int, float)
                     and -3.4028234663852886e38 <= attrs['masked_value'] < 0)):
         raise ValueError('padding mask requires dense int32[B,K] and explicit floating output')
     b, k = specs[0]['shape']; q = attrs['queries']
+    rank2 = attrs.get('rank2', False)
+    if rank2 and (q != 1 or attrs.get('causal') or 'window_radius' in attrs):
+        raise ValueError('rank-two padding has no query guard')
     radius = attrs.get('window_radius')
     if 'window_radius' in attrs and (type(radius) is not int or not 0 <= radius < max(q, k)
                                      or attrs.get('causal') or q > 1024):
@@ -307,7 +371,9 @@ def build_attention_mask(specs, attrs):
         raise ValueError('causal mask exceeds bounded query template')
     dtype = {'bfloat16': 'bf16', 'float32': 'f32'}[attrs['dtype']]
     masked = '-inf' if attrs['masked_value'] == '-inf' else repr(float(attrs['masked_value']))
-    bindings = {'B': b, 'K': k, 'Q': q, 'H': 1}
+    bindings = {'B': b, 'K': k}
+    if not rank2:
+        bindings.update(Q=q, H=1)
     template = []
     guard = None
     if attrs.get('causal'):
@@ -316,17 +382,18 @@ def build_attention_mask(specs, attrs):
     elif radius is not None:
         template = _window_template(q, k, radius, bindings)
         guard = 'local'
+    geometry = '[B, K]' if rank2 else '[B, H, Q, K]'
+    inputs = ['p0: [B, K]/i32', *(f'{a}: Axis' for a in bindings if a not in ('B', 'K'))]
     source = ('def padding_mask<' + ', '.join(f'{a}={n}' for a, n in bindings.items()) + '>(\n'
-            '    p0: [B, K]/i32, ' + ', '.join(f'{a}: Axis' for a in bindings if a not in ('B', 'K')) +
-            f'\n) -> [B, H, Q, K]/{dtype}:\n'
+            '    ' + ', '.join(inputs) + f'\n) -> {geometry}/{dtype}:\n'
             + ''.join(f'    assert {a} == {n}\n' for a, n in bindings.items()) +
             # The public VE select needs a floating mainstream and integer substream.
-            '    zero: [B, H, Q, K]/f32 = full(0.0)\n'
-            f'    y: [B, H, Q, K]/{dtype} = tk.Elementwise(\n'
+            f'    zero: {geometry}/f32 = full(0.0)\n'
+            f'    y: {geometry}/{dtype} = tk.Elementwise(\n'
             '        %0 = read(zero)\n'
             '        %1 = read(p0)\n'
             f'        %2 = ve.exec(if %1 != i0 {{ %0 }} else {{ f{masked} }})\n'
-            f'        write.to([B, H, Q, K]/{dtype})\n    )\n')
+            f'        write.to({geometry}/{dtype})\n    )\n')
     if guard:
         source += '\n'.join(template) + '\n'
         source += (f'    result: [B, H, Q, K]/{dtype} = tk.Elementwise(\n'
@@ -342,7 +409,7 @@ def compile_attention_mask(specs, attrs, *, artifact_root=None):
     from .tcl_compiler import compile_source
     from .tcl_layout import _strides
     source = build_attention_mask(specs, attrs)
-    b, k = specs[0]['shape']; shape = [b, 1, attrs['queries'], k]
+    b, k = specs[0]['shape']; shape = [b, k] if attrs.get('rank2') else [b, 1, attrs['queries'], k]
     contract = {'inputs': [dict(specs[0], name='p0', kind='user_input', user_index=0)],
                 'outputs': [{'name': 'y', 'shape': shape, 'dtype': attrs['dtype'],
                              'stride': list(_strides(shape))}],

@@ -62,7 +62,8 @@ def build_layout(input_shape, dtype, operations):
 
     ``operations`` is a sequence of dictionaries with ``op`` and the matching
     static attributes: unsqueeze(dim), expand(shape), slice(dim,start,end,step),
-    select(dim,index), permute(dims), tile(repeats), view/reshape(shape), clone/contiguous().
+    select(dim,index), permute(dims), tile(repeats), repeat_interleave(dim,repeats),
+    view/reshape(shape), clone/contiguous().
     Positive nonunit slices require another non-singleton axis for gather rows.
     Empty/scalar outputs and noncontiguous *inputs* need
     a separate contract. Output storage is dense even for logical view/expand.
@@ -165,6 +166,7 @@ def build_layout(input_shape, dtype, operations):
 
     allowed = {'unsqueeze': {'dim'}, 'expand': {'shape'}, 'tile': {'repeats'}, 'slice': {'dim', 'start', 'end', 'step'},
                'select': {'dim', 'index'}, 'permute': {'dims'}, 'reshape': {'shape'},
+               'repeat_interleave': {'dim', 'repeats'},
                'view': {'shape'}, 'clone': set(), 'contiguous': set()}
     for spec in operations:
         if not isinstance(spec, dict) or spec.get('op') not in allowed:
@@ -237,6 +239,35 @@ def build_layout(input_shape, dtype, operations):
             if expanded != axes:
                 axes = [axis(size) for size in target]
                 emit(axes, f'reshape({value})')
+            logical_strides = _strides(target)
+        elif op == 'repeat_interleave':
+            dim = _dim(spec['dim'], len(axes))
+            repeat = _integer(spec['repeats'])
+            target = list(shape)
+            target[dim] *= repeat
+            if repeat < 1 or prod(target) * {'bf16': 2, 'f32': 4, 'i32': 4, 'i64': 8}[dtype] > 64 << 20:
+                raise ValueError('repeat_interleave exceeds bounded layout geometry')
+            if dim == len(axes)-2 and dtype in ('bf16', 'f32') and shape[-1] >= 32 and shape[-1] % 8 == 0:
+                # Each repeated head is one complete row. Broadcast its index,
+                # then gather the rows with the existing static layout ABI.
+                rows = axis(prod(shape[:-1]))
+                count = axis(repeat)
+                out = axis(prod(target[:-1]))
+                lane = axes[-1]
+                prefix = f'r{len(lines)}_'
+                table, seq, expanded, indices = (prefix + name for name in ('table', 'seq', 'repeat', 'indices'))
+                lines.append(f'    {table}: {typed([rows, lane])} = reshape({value})')
+                lines.append(f'    {seq}: [{rows}]/i32 = arange(start=0, {prod(shape[:-1])}, step=1)')
+                lines.append(f'    {expanded}: [{rows}, {count}]/i32 = tk.TensorOperation(\n'
+                             f'        %0 = read({seq}, broadcast_to=[{rows}, {count}])\n'
+                             f'        write.to([{rows}, {count}]/i32)\n    )')
+                lines.append(f'    {indices}: [{out}]/i32 = reshape({expanded})')
+                emit([out, lane], f'gather({table}, {indices}, {rows})')
+            else:
+                expanded = axes[:dim+1] + [axis(repeat)] + axes[dim+1:]
+                fetch_write(expanded, broadcast=True)
+            axes = [axis(size) for size in target]
+            emit(axes, f'reshape({value})')
             logical_strides = _strides(target)
         elif op == 'slice':
             dim = _dim(spec.get('dim', 0), len(axes))

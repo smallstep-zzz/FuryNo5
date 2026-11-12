@@ -105,6 +105,24 @@ class AttentionMaskTests(unittest.TestCase):
         for operand in escaping_key.all_input_nodes:
             self.assertNotIn(operand, consumed)
 
+    def test_inverted_key_padding_uses_existing_bias_compiler(self):
+        from tplmachine.graph_capture import capture_for_export
+
+        class Mask(torch.nn.Module):
+            def forward(self, mask):
+                hidden = ~mask.bool()
+                zero = torch.zeros_like(hidden, dtype=torch.float32)
+                return zero.masked_fill(hidden, -float('inf')), zero.masked_fill(hidden, -5.)
+
+        mask = torch.tensor([[0, -1, 1, 0]], dtype=torch.int32)
+        ep = capture_for_export(Mask(), (mask,))
+        records, consumed = collect_attention_masks(ep.graph)
+        self.assertEqual(len(records), 2)
+        self.assertTrue(all(r['attributes']['rank2'] for r in records.values()))
+        self.assertEqual(consumed, {n for n in ep.graph.nodes if n.op == 'call_function'} - set(records))
+        record = next(iter(records.values()))
+        self.assertIn('-> [B, K]/f32', build_attention_mask(record['specs'], record['attributes']))
+
     def test_metadata_mismatch_and_bounded_proofs_fail_closed(self):
         ep, _ = self.capture()
         self.assertEqual(collect_attention_masks(ep.graph, max_elements=8), ({}, set()))

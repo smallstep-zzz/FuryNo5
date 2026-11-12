@@ -39,6 +39,29 @@ class GraphLayout(unittest.TestCase):
         self.assertEqual(region['output_spec']['shape'], [12, 12])
         torch.testing.assert_close(exported.module()(value), operation(value), atol=0, rtol=0)
 
+    def test_static_repeat_interleave_closes_branches_after_transpose(self):
+        from tplmachine.graph_capture import capture_for_export
+
+        class SplitHeads(torch.nn.Module):
+            def forward(self, value):
+                q, k, v = value.transpose(1, 2).split([256, 256, 512], dim=-1)
+                shape = (1, 7, -1, 128)
+                return (q.reshape(shape).repeat_interleave(2, dim=2),
+                        k.reshape(shape).repeat_interleave(2, dim=2),
+                        v.reshape(shape).float().contiguous())
+
+        x = torch.arange(7168, dtype=torch.bfloat16).view(1, 1024, 7)
+        model = SplitHeads()
+        ep = capture_for_export(model, (x,))
+        transpose = next(n for n in ep.graph.nodes if n.target == torch.ops.aten.transpose.int)
+        self.assertIsNotNone(collect_layout(transpose))
+        region = next(collect_layout(n) for n in ep.graph.nodes
+                      if n.op == 'call_function' and n.target == torch.ops.aten.slice.Tensor)
+        self.assertIn('gather(', build_layout(region['input_spec']['shape'], 'bfloat16',
+                                              region['operations']).dsl)
+        for got, expected in zip(ep.module()(x), model(x)):
+            torch.testing.assert_close(got, expected, atol=0, rtol=0)
+
     def test_permute_unbind_moves_select_to_each_branch(self):
         from tplmachine.graph_capture import normalize_static_splits
 

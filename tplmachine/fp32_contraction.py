@@ -99,10 +99,49 @@ def compile_fp32_contraction(specs, attrs=None, *, artifact_root=None):
     return compile_source(program.dsl, base, artifact_root=artifact_root).contract
 
 
+def aligned_short_axis(size):
+    return 1 << (size - 1).bit_length() if size < 64 else size
+
+
+def _linear_tiles(rows, features, channels):
+    """Keep the proven single contraction, then try bounded output-channel tiles."""
+    from .concat_rules import build_concat
+
+    def spec(shape):
+        return {'shape': shape, 'stride': _strides(shape), 'dtype': 'float32'}
+
+    def contraction(m, n):
+        return build_fp32_contraction([spec((m, features)), spec((features, n))])
+
+    try:
+        contraction(rows, channels)
+    except ValueError:
+        if features * channels * 4 > 64 << 20:
+            return None  # The layout rule must be able to address the unsliced weight.
+        padded_rows = aligned_short_axis(rows)
+        # Keep individual tactic searches small and preserve K's reduction order.
+        for width in (128, 64, 32, 16, 8):
+            if width >= channels or channels > width * 64:
+                continue
+            sizes = (width,) * (channels // width)
+            if channels % width:
+                sizes += (channels % width,)
+            try:
+                for size in set(sizes):
+                    contraction(padded_rows, size)
+                build_concat([spec((padded_rows, size)) for size in sizes], {'dim': 1})
+            except ValueError:
+                continue
+            return padded_rows, sizes
+        return None
+    return rows, (channels,)
+
+
 def lower_fp32_linears(exported):
     """Express bounded dense FP32 affine inference with the existing plan rules."""
     import torch
     from torch.fx import Node
+    from torch.fx.node import map_arg
 
     aten = torch.ops.aten
     graph = exported.graph
@@ -130,18 +169,15 @@ def lower_fp32_linears(exported):
                 or tuple(output.shape) != (*x.shape[:-1], w.shape[0])):
             continue
         m, k, n = prod(x.shape[:-1]), x.shape[-1], w.shape[0]
-        matrix_specs = [{'shape': shape, 'stride': _strides(shape), 'dtype': 'float32'}
-                        for shape in ((m, k), (k, n))]
-        try:
-            build_fp32_contraction(matrix_specs)
-        except ValueError:
+        plan = _linear_tiles(m, k, n)
+        if plan is None:
             continue
+        padded_rows, tiles = plan
 
         inserted = []
 
         def emit(op, *args, **kwargs):
-            value = op(*(arg.meta['val'] if isinstance(arg, Node) else arg for arg in args),
-                       **kwargs)
+            value = op(*map_arg(args, lambda arg: arg.meta['val']), **kwargs)
             intermediate = graph.call_function(op, args, kwargs)
             intermediate.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
             intermediate.meta['val'] = value
@@ -150,9 +186,19 @@ def lower_fp32_linears(exported):
 
         with graph.inserting_before(node):
             flat = left if x.ndim == 2 else emit(aten.view.default, left, [m, k])
-            rhs = emit(aten.transpose.int, weight, 0, 1)
-            rhs = emit(aten.clone.default, rhs, memory_format=torch.contiguous_format)
-            result = emit(aten.mm.default, flat, rhs)
+            if padded_rows != m:
+                flat = emit(aten.constant_pad_nd.default, flat, [0, 0, 0, padded_rows-m], 0.)
+            chunks = []
+            start = 0
+            for size in tiles:
+                tile = weight if size == n else emit(aten.slice.Tensor, weight, 0, start, start+size)
+                rhs = emit(aten.transpose.int, tile, 0, 1)
+                rhs = emit(aten.clone.default, rhs, memory_format=torch.contiguous_format)
+                chunks.append(emit(aten.mm.default, flat, rhs))
+                start += size
+            result = chunks[0] if len(chunks) == 1 else emit(aten.cat.default, chunks, 1)
+            if padded_rows != m:
+                result = emit(aten.slice.Tensor, result, 0, 0, m)
             if bias is not None:
                 result = emit(aten.add.Tensor, result, bias)
             if x.ndim != 2:
@@ -163,7 +209,10 @@ def lower_fp32_linears(exported):
             continue
         node.target, node.args, node.kwargs = result.target, result.args, result.kwargs
         graph.erase_node(result)
-        changes.append({'node': node.name, 'input': list(x.shape), 'weight': list(w.shape)})
+        change = {'node': node.name, 'input': list(x.shape), 'weight': list(w.shape)}
+        if len(tiles) > 1:
+            change.update(tiles=list(tiles), padded_rows=padded_rows)
+        changes.append(change)
     if changes:
         graph.lint()
         exported.graph_module.recompile()

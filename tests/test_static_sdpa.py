@@ -45,6 +45,27 @@ class StaticAttention(unittest.TestCase):
         captured = capture_for_export(Attention(), args)
         self.assertEqual(lower_static_sdpa(captured, bind_exported(captured, args)), [])
 
+    def test_additive_head_mask_accepts_equivalent_singleton_batch_stride(self):
+        from tplmachine.edf_export import bind_exported
+        from tplmachine.graph_capture import capture_for_export
+        from tplmachine.static_sdpa import lower_static_sdpa
+
+        class Attention(torch.nn.Module):
+            def forward(self, query, bias):
+                q = query.squeeze(0).transpose(0, 1).unsqueeze(0)
+                k = q.contiguous()
+                return torch.nn.functional.scaled_dot_product_attention(q, k, k, bias).transpose(1, 2)
+
+        args = (torch.randn(1, 8, 2, 16), torch.zeros(1, 2, 1, 8))
+        model = Attention()
+        ep = capture_for_export(model, args)
+        changes = lower_static_sdpa(ep, bind_exported(ep, args))
+        self.assertEqual(len(changes), 1)
+        self.assertTrue(changes[0]['additive_bias'])
+        masked = args[1].clone()
+        masked[..., ::2] = -float('inf')
+        torch.testing.assert_close(ep.module()(args[0], masked), model(args[0], masked), atol=2e-6, rtol=3e-5)
+
     def test_shared_numeric_padding_is_dynamic_and_all_masked_rows_are_zero(self):
         from tplmachine.attention_mask import build_attention_mask, collect_attention_masks
         from tplmachine.edf_export import bind_exported

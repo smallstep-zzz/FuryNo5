@@ -4,7 +4,7 @@ from math import isfinite, prod, sqrt
 
 
 def lower_static_sdpa(exported, binding):
-    """Lower static attention with a proved constant or numeric padding mask."""
+    """Lower static attention with a proved predicate or explicit FP32 additive bias."""
     import torch
     from torch._subclasses.fake_tensor import FakeTensor
     from torch.fx import Node
@@ -12,6 +12,7 @@ def lower_static_sdpa(exported, binding):
 
     from .static_values import collect_static_values
     from .attention_mask import is_causal_keep_mask, prove_padding_conditions
+    from .fp32_contraction import aligned_short_axis
 
     aten = torch.ops.aten
     graph = exported.graph
@@ -40,9 +41,17 @@ def lower_static_sdpa(exported, binding):
                 or options.get('enable_gqa', False) is not False):
             continue
         mask = options.get('attn_mask')
-        if mask is not None and (not isinstance(mask, Node) or mask not in padding
-                                 and (mask.name not in values or values[mask.name].dtype != torch.bool
-                                      or proofs[mask.name]['buffer_dependencies'])):
+        if mask is not None and not isinstance(mask, Node):
+            continue
+        mask_value = mask.meta.get('val') if mask is not None else None
+        additive = (isinstance(mask_value, FakeTensor) and mask_value.layout == torch.strided
+                    and mask_value.device.type == 'cpu' and mask_value.dtype == torch.float32
+                    and not mask_value.requires_grad and 1 <= mask_value.ndim <= 4
+                    and all(type(s) is int and s > 0 for s in mask_value.shape))
+        dynamic = mask in padding and not padding[mask]['attributes'].get('rank2')
+        if (mask is not None and not (dynamic or additive)
+                and (mask.name not in values or values[mask.name].dtype != torch.bool
+                     or proofs[mask.name]['buffer_dependencies'])):
             continue
         q, k, v = node.args[:3]
         if not all(isinstance(n, Node) for n in (q, k, v)):
@@ -64,8 +73,12 @@ def lower_static_sdpa(exported, binding):
                 or 12 * prod((batch, heads, queries, keys, max(dim, features))) > 120 << 20):
             continue
         causal = False
-        dynamic = mask in padding
-        if dynamic:
+        if additive:
+            if mq.dtype != torch.float32 or any(
+                    dim not in (1, expected_dim) for dim, expected_dim in
+                    zip(reversed(mask_value.shape), (keys, queries, heads, batch))):
+                continue
+        elif dynamic:
             mask_shape = tuple(mask.meta['val'].shape)
             if (mask_shape[0] != batch or mask_shape[-2] not in (1, queries)
                     or mask_shape[-1] != keys or torch.get_default_dtype() != torch.float32):
@@ -77,7 +90,12 @@ def lower_static_sdpa(exported, binding):
                 continue
         merged_heads_stride = (heads * queries * features, features, heads * features, 1)
         is_dense = expected.is_contiguous()
-        if not is_dense and tuple(expected.stride()) != merged_heads_stride:
+        # Interior singleton axes do not affect the attention result's addressing.
+        def same_indexing(strides):
+            return all(size == 1 or actual == wanted
+                       for size, actual, wanted in zip(expected.shape, strides, expected.stride()))
+
+        if not is_dense and not same_indexing(merged_heads_stride):
             continue
         scale = options.get('scale')
         if scale is None:
@@ -103,13 +121,12 @@ def lower_static_sdpa(exported, binding):
             return emit(aten._to_copy.default, arg, dtype=torch.float32)
 
         def matmul(left, right):
-            if not dynamic:
+            if not (dynamic or additive):
                 return emit(aten.matmul.default, left, right)
             m, k = left.meta['val'].shape[-2:]
             n = right.meta['val'].shape[-1]
             # Short irregular FP32 tiles can fail the SDK's fused reduction.
-            dm, dk, dn = tuple((1 << (size - 1).bit_length()) - size if size < 64 else 0
-                               for size in (m, k, n))
+            dm, dk, dn = (aligned_short_axis(size) - size for size in (m, k, n))
             if not (dm or dk or dn):
                 return emit(aten.matmul.default, left, right)
             if dk or dm:
@@ -128,7 +145,9 @@ def lower_static_sdpa(exported, binding):
             right = emit(aten.mul.Tensor, fp32(k), scale)
             right = emit(aten.transpose.int, right, -2, -1)
             scores = matmul(left, right)
-            if causal or dynamic:
+            if additive:
+                scores = emit(aten.add.Tensor, scores, mask)
+            elif causal or dynamic:
                 bias = biases.get(mask)
                 if bias is None:
                     bias = emit(aten.where.Scalar, mask, 0.0, float('-inf'))
@@ -141,9 +160,9 @@ def lower_static_sdpa(exported, binding):
                 result = emit(aten.transpose.int, result, 1, 2)
                 result = emit(aten.clone.default, result, memory_format=torch.contiguous_format)
                 result = emit(aten.transpose.int, result, 1, 2)
-            elif result.meta['val'].stride() != expected.stride():
+            elif not same_indexing(result.meta['val'].stride()):
                 result = emit(aten.clone.default, result, memory_format=torch.contiguous_format)
-        if result.meta['val'].stride() != expected.stride():
+        if not same_indexing(result.meta['val'].stride()):
             for emitted in reversed(inserted):
                 graph.erase_node(emitted)
             continue
@@ -153,6 +172,8 @@ def lower_static_sdpa(exported, binding):
             lowered[-1]['dynamic_padding'] = True
             if 'window_radius' in padding[mask]['attributes']:
                 lowered[-1]['window_radius'] = padding[mask]['attributes']['window_radius']
+        elif additive:
+            lowered[-1]['additive_bias'] = True
         if causal or dynamic:
             biases[mask] = bias
         node.replace_all_uses_with(result)
