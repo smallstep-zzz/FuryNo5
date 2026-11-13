@@ -20,13 +20,33 @@ class ScoreFeatures(torch.nn.Module):
         return torch.stack((top[:, 0], top[:, 0] - top[:, 1], entropy, count / 255.), -1)
 
 
-def run(output, choices, fixture=None, *, prepare_only=False, reuse=False):
+class ActionFeatures(torch.nn.Module):
+    def __init__(self, state):
+        super().__init__()
+        hidden, inputs = state['0.weight'].shape
+        outputs, projection = state['2.weight'].shape
+        if inputs <= 4 or projection != hidden:
+            raise ValueError('Expected a two-layer GELU head with four confidence features')
+        self.features = ScoreFeatures()
+        self.head = torch.nn.Sequential(torch.nn.Linear(inputs, hidden), torch.nn.GELU(),
+                                        torch.nn.Linear(hidden, outputs))
+        self.head.load_state_dict(state)
+        self.requires_grad_(False)
+
+    def forward(self, logits, keep, pooled):
+        features = self.features(logits, keep)
+        return features, self.head(torch.cat((pooled, features), -1))
+
+
+def run(output, choices, fixture=None, *, prepare_only=False, reuse=False, action_head=False):
     from fxbx import ExecutionFXB
     from furiosa.torch.config import get_cpu_fallback
     from furiosa.torch.profiler import Profiler
     from tplmachine.evidence import execution_plan_coverage
     from tplmachine.execution_plan import export_model
 
+    if action_head and fixture is None:
+        raise ValueError('An action-head fixture is required')
     model = ScoreFeatures().eval()
     positions = torch.arange(choices, dtype=torch.float32).view(1, choices)
     all_keep = torch.ones_like(positions, dtype=torch.int32)
@@ -40,6 +60,13 @@ def run(output, choices, fixture=None, *, prepare_only=False, reuse=False):
         if any(x.shape != positions.shape for x in inputs):
             raise ValueError('checkpoint fixture differs from the static test shape')
         cases = (inputs, *cases)
+    weights = None
+    if action_head:
+        model = ActionFeatures(data['head']).eval()
+        cases = tuple((*args, data['pooled']) for args in cases)
+        with torch.no_grad():
+            torch.testing.assert_close(model(*cases[0])[1], data['action'], atol=0, rtol=0)
+        weights = dict(model.named_parameters())
     receipt = output/'build.json'
     if reuse:
         build = json.loads(receipt.read_text())
@@ -53,28 +80,42 @@ def run(output, choices, fixture=None, *, prepare_only=False, reuse=False):
         return 0
     plan = json.loads(Path(build['plan']).read_text())
     report = {'choices': choices, 'build_s': build['timings_s'], 'cases': []}
-    with ExecutionFXB(output/'features.fxb') as runner:
+    with ExecutionFXB(output/'features.fxb', weights=weights) as runner:
         assert not get_cpu_fallback()
         for i, args in enumerate(cases):
-            reference = model(*args)
+            with torch.no_grad():
+                reference = model(*args)
             runner.predict(args)
             for attempt in range(5):
                 path = output/f'{i}-{attempt}.trace.json'
                 with Profiler(str(path)):
-                    actual, = runner.predict(args)
+                    actual = runner.predict(args)
                 events = json.loads(path.read_text())['traceEvents']
                 coverage = execution_plan_coverage(plan, events)
                 cpu = sum(e.get('name') in ('run_by_cpu','run_on_cpu','cpu_fallback') for e in events)
                 if cpu or not coverage['unknown_graphs']:
                     break
+            if not action_head:
+                reference = (reference,)
+            if len(actual) != len(reference):
+                raise ValueError('Unexpected confidence output arity')
+            errors = []
+            for j, (got, expected) in enumerate(zip(actual, reference)):
+                atol, rtol = (2e-6, 3e-5) if j == 0 else (2e-2, 2e-5)
+                errors.append({'max_abs': (got-expected).abs().max().item(),
+                               'outside': int((~torch.isclose(got, expected, atol=atol, rtol=rtol)).sum())})
             row = {'case': i, 'npu_steps': coverage['npu_confirmed_graphs'],
                    'unknown': coverage['unknown_graphs'], 'cpu_routes': cpu,
-                   'max_abs': (actual-reference).abs().max().item(),
-                   'outside': int((~torch.isclose(actual, reference, atol=2e-6, rtol=3e-5)).sum())}
+                   **errors[0]}
+            if action_head:
+                row['action'] = errors[1]
+                row['action']['choice_unchanged'] = torch.equal(actual[1].argmax(-1), reference[1].argmax(-1))
             report['cases'].append(row)
     (output/'summary.json').write_text(json.dumps(report, indent=2)+'\n')
     print(json.dumps(report), flush=True)
-    return int(any(row['outside'] or row['unknown'] or row['cpu_routes'] for row in report['cases']))
+    return int(any(row['outside'] or row['unknown'] or row['cpu_routes']
+                   or row.get('action', {}).get('outside')
+                   or not row.get('action', {}).get('choice_unchanged', True) for row in report['cases']))
 
 
 if __name__ == '__main__':
@@ -82,6 +123,7 @@ if __name__ == '__main__':
     parser.add_argument('output', type=Path)
     parser.add_argument('--choices', type=int, default=3)
     parser.add_argument('--fixture', type=Path)
+    parser.add_argument('--action-head', action='store_true')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--prepare-only', action='store_true')
     mode.add_argument('--reuse', action='store_true')
@@ -90,4 +132,4 @@ if __name__ == '__main__':
     os.environ['FURIOSA_TORCH_PROFILE'] = 'trace'
     torch.set_num_threads(2)
     raise SystemExit(run(args.output, args.choices, args.fixture,
-                         prepare_only=args.prepare_only, reuse=args.reuse))
+                         prepare_only=args.prepare_only, reuse=args.reuse, action_head=args.action_head))

@@ -281,6 +281,11 @@ int32 and both CPU outputs stayed bit-identical after conversion.
 Full 42-token preflight reported
 7,126 regions and 244 unique kernel requests with zero rule gaps.
 This receipt records metadata admission only.
+The actual confidence-to-action-head fixture also matched the CPU
+action output bit for bit and admitted all ten regions. In a separate
+100 s compile probe, the first Linear's FP32 weight transpose
+`[256,1028] → [1028,256]` and contraction `[1,1028] × [1028,256]`
+were still in the compiler when the limit expired.
 
 The [32-row exact scan probe](../tests/hardware/probe_prefix_scan_parallel_rows.py)
 preserves the original serial FP64 addition order within each row.
@@ -316,6 +321,8 @@ Server 5 retains follow-up artifacts and replay scripts in
 `/root/.cache/five-models-20261113/fix-c1` and
 `/tmp/ordered-ln-plan-ccX91w`. Server 3 retains the original Laya
 fixture and preflight in `/root/.cache/decision-fxbx`.
+The `replay-followups.sh` job waits for the exclusive server 5 NPU
+lease, then records an independent log and exit code for each probe.
 The latest Wan UMT5 build observation on server 25 showed the compiler
 still running at roughly one hour. Subsequent SSH attempts timed out
 before authentication, so the exit status and runnable remain unverified.
