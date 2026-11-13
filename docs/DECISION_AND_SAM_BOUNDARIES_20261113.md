@@ -319,10 +319,13 @@ approximately 0.78 MiB under the 4 MiB plan cap for other regions.
 
 Server 5 retains follow-up artifacts and replay scripts in
 `/root/.cache/five-models-20261113/fix-c1` and
-`/tmp/ordered-ln-plan-ccX91w`. Server 3 retains the original Laya
-fixture and preflight in `/root/.cache/decision-fxbx`.
-The `replay-followups.sh` job waits for the exclusive server 5 NPU
-lease, then records an independent log and exit code for each probe.
+`/tmp/ordered-ln-plan-ccX91w`. The pending replay moved to server 3
+under `/root/.cache/decision-fxbx/npu-followup-20261113`. Its SDK
+overlay uses Torch 2.10.0+cpu, Furiosa Torch 2026.4.0 and TCC 2026.4.1.
+The two confidence FXBs and the 32-row composed LayerNorm FXB built
+and passed package checks on this stack. The replay waits for the
+active process to exit using the OS process event, then rechecks
+exclusive NPU ownership. Each probe records its own log and exit code.
 The latest Wan UMT5 build observation on server 25 showed the compiler
 still running at roughly one hour. Subsequent SSH attempts timed out
 before authentication, so the exit status and runnable remain unverified.
