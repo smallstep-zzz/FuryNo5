@@ -129,12 +129,14 @@ def _compile_kernel(request):
             rejected=receipt.with_suffix('.rejected.json')
             if rejected.exists():
                 prior=json.loads(rejected.read_text())
-                raise EDFExportError(prior['code'],'cached exact-contract rejection: '+prior['error'])
+                raise EDFExportError(prior['code'],f'cached exact-contract rejection for {kind} {specs}: '+prior['error'])
             try:return call()
             except EDFExportError as error:
                 if error.code in ('TCL_COMPILE_FAILED','ABI_ARITY_MISMATCH','ABI_METADATA_MISMATCH'):
                     staged=rejected.with_suffix('.'+str(os.getpid())+'.tmp')
-                    staged.write_text(_json({'code':error.code,'error':str(error)[:1800]}));os.replace(staged,rejected)
+                    staged.write_text(_json({'code':error.code,'error':str(error)[:1800],
+                                            'kind':kind,'specs':specs,'attributes':scope.get('attributes')}))
+                    os.replace(staged,rejected)
                 raise
         if value_kind:
             if kind in _SEMANTIC_COMPILERS:
@@ -273,8 +275,9 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     normalized=normalize_vision_inference(ep)
     if normalized is not ep:
         ep=materialize_value_inputs(normalized)
-    from .fp32_contraction import lower_fp32_linears
+    from .fp32_contraction import lower_fp32_linears,lower_oversized_fp32_batches
     fp32_linears=lower_fp32_linears(ep)
+    fp32_batches=lower_oversized_fp32_batches(ep)
     if output_layout=='contiguous':ep,layout_changes=canonicalize_channels_last_outputs(ep)
     capture_s=time.perf_counter()-started
     from .operator_catalog import inventory
@@ -287,6 +290,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                    ('supports_zero_input_kernels','supports_frozen_buffer_guards')}}
     if fp32_linears:
         preflight['fp32_linears']=fp32_linears
+    if fp32_batches:
+        preflight['fp32_batches']=fp32_batches
     if output_layout=='contiguous':
         preflight['output_layout']={'policy':output_layout,'copies':layout_changes}
     try:binding=bind_exported(ep,tuple(example_inputs))
@@ -679,8 +684,9 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
                 result=_tensor(node.meta['val'],node.name)
                 try:exp_metadata=validate_exp_family(specs,attrs)
-                except ValueError:
-                    axis,tiles=plan_exp_tiles(specs[0],attrs)
+                except ValueError as original:
+                    try:axis,tiles=plan_exp_tiles(specs[0],attrs)
+                    except ValueError:raise original from None
                     if any(result[k]!=specs[0][k] for k in ('shape','dtype')) or tuple(result['stride'])!=_strides(result['shape']):
                         raise ValueError('tiled exp output contract differs')
                     bindings={operands[0].name:specs[0]};parts=[]

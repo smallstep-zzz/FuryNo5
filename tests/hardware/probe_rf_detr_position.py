@@ -6,25 +6,27 @@ import os
 from pathlib import Path
 from time import perf_counter
 
-import torch
-import furiosa.torch as ft
-from furiosa.torch.export import ExportedProgramWeight
-from furiosa.torch.profiler import Profiler
-from fxbex.settings import npu_lock
-from transformers.models.rf_detr.modeling_rf_detr import encode_sinusoidal_position_embedding
-from tplmachine.export import normalize_metadata_assertions
-from tplmachine.public_decompositions import fold_static_frequency_tables, inference_decompositions, lower_boolean_casts
-
-class Reference(torch.nn.Module):
-    def forward(self, positions):
-        return encode_sinusoidal_position_embedding(positions)
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     out = parser.parse_args().output
     os.environ.setdefault('FURIOSA_TORCH_PROFILE', 'trace')
     out.mkdir(exist_ok=False)
+    import torch
+    import furiosa.torch as ft
+    from furiosa.torch.export import ExportedProgramWeight
+    from furiosa.torch.profiler import Profiler
+    from fxbex.settings import npu_lock
+    from transformers.models.rf_detr.modeling_rf_detr import encode_sinusoidal_position_embedding
+    from tplmachine.export import normalize_metadata_assertions
+    from tplmachine.public_decompositions import (
+        fold_static_frequency_tables, inference_decompositions, lower_boolean_casts,
+    )
+
+    class Reference(torch.nn.Module):
+        def forward(self, positions):
+            return encode_sinusoidal_position_embedding(positions)
+
     model=Reference()
     generator=torch.Generator().manual_seed(31)
     inputs=[torch.rand(1,256,4,generator=generator),torch.rand(1,256,4,generator=generator)]

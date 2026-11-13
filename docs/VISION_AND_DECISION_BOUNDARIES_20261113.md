@@ -39,14 +39,24 @@ The original whole-detector compiler ID `O14222` has no demonstrated
 mapping to that node. Whole detector, recognition and depth outputs
 still require end-to-end qualification.
 
+The next whole-graph checks stop at transpose in RF-DETR Nano
+(165 gaps) and Seg Nano (204), and at permute in DA3 Small (308).
+These are static admission counts.
+
 ## Decision heads and precision
 
 - Julia's whole graph reached zero static gaps, with 2,577 regions and
   122 unique signatures. Checked int32 index and mask inputs preserved
   the actual CPU logits. The generic row gather and numeric score
   select passed exact NPU tests in both direct and clamped forms and
-  rejected an upper-out-of-range index. Julia's full SDK build is
-  running on server 5. Laya preflight has 12 gaps in its confidence
+  rejected an upper-out-of-range index. Julia's first full build
+  failed in tactic population for the numeric score mask. With the
+  corrected fixed-axis mask, the 40-token model published a 7.33 MB FXB
+  execution package with external weights. Five independent replays
+  each confirmed all 2,577 NPU steps and zero CPU routes. The replay
+  allowed no producer imports or compiler calls and passed the .02/.02
+  comparison. The successful build reused its kernel cache and took
+  24.72 s including replay. Laya preflight has 12 gaps in its confidence
   tail. Entropy/count and top-k compiled separately. The joined
   native SDK tail failed scheduling, and isolated native top-k
   changed values by up to 0.0015625. FP32 pairwise min/max gave
@@ -60,6 +70,13 @@ still require end-to-end qualification.
   65,536-element tiles. The actual and subnormal-stress cases recorded
   5/5 NPU steps each with no mismatches outside the original
   `atol=0, rtol=3e-5` and no nonzero outputs flushed to zero.
+  JEV whole-graph preflight dropped from 96 to 72 gaps after the
+  exp change. Independent batch-axis tiling was then added for the
+  oversized contractions. The real geometry with synthetic operands
+  passed four independent FXB replays, keeping each complete K reduction.
+  The refreshed whole-model preflight admitted all 48 of those
+  contractions and left only the 24 cumulative scans. The exact
+  multi-stage scan remains outside the default planner.
 - SAM 3.1's retained hybrid qualification matches the current research
   sources byte-for-byte. The 65 LayerNorm sites on two frames had
   130/130 Task-confirmed calls and bit-exact results. The surrounding

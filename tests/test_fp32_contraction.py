@@ -12,6 +12,26 @@ def spec(shape, dtype='float32'):
 
 
 class FP32ContractionTests(unittest.TestCase):
+    @unittest.skipUnless(find_spec('torch'), 'requires PyTorch')
+    def test_large_batch_tiles_preserve_complete_reduction(self):
+        import torch
+        from tplmachine.fp32_contraction import lower_oversized_fp32_batches
+        from tplmachine.graph_capture import capture_for_export
+
+        class Contract(torch.nn.Module):
+            def forward(self, a, b):
+                return a @ b
+
+        generator = torch.Generator().manual_seed(91)
+        a = torch.randn(1, 32, 64, 128, generator=generator) / 8
+        b = torch.randn(1, 32, 128, 128, generator=generator) / 8
+        model = Contract().eval()
+        ep = capture_for_export(model, (a,b))
+        change, = lower_oversized_fp32_batches(ep)
+        self.assertEqual(change['axis'], 1)
+        self.assertEqual(change['tiles'], [16,16])
+        torch.testing.assert_close(ep.module()(a,b), model(a,b), atol=0, rtol=0)
+
     def test_aligned_geometry_uses_public_vector_contraction_without_downcast(self):
         for batch in ((),(2,),(1,16),(1,16,1)):
             p=build_fp32_contraction([spec(batch+(64,128)),spec(batch+(128,64))])

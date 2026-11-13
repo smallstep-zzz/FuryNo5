@@ -103,6 +103,90 @@ def aligned_short_axis(size):
     return 1 << (size - 1).bit_length() if size < 64 else size
 
 
+def lower_oversized_fp32_batches(exported):
+    """Split one independent outer batch axis while preserving every dot's K."""
+    import torch
+    from torch.fx.node import map_arg
+
+    from .concat_rules import build_concat
+
+    aten = torch.ops.aten
+    graph = exported.graph
+    changes = []
+    for node in list(graph.nodes):
+        if (node.target not in (aten.matmul.default, aten.bmm.default)
+                or node.op != 'call_function' or len(node.args) != 2 or node.kwargs):
+            continue
+        left, right = node.args
+        operands = [getattr(v, 'meta', {}).get('val') for v in (left, right)]
+        output = node.meta.get('val')
+        if not all(isinstance(v, torch.Tensor) and v.device.type == 'cpu' and v.is_contiguous()
+                   and v.dtype == torch.float32 and not v.requires_grad and 3 <= v.ndim <= 5
+                   and all(type(n) is int and n > 0 for n in v.shape)
+                   for v in (*operands, output)):
+            continue
+        a, b = (list(v.shape) for v in operands)
+        if (a[:-2] != b[:-2] or a[-1] != b[-2] or list(output.shape) != a[:-1] + [b[-1]]
+                or any(prod(shape)*4 > 64 << 20 for shape in (a, b, output.shape))):
+            continue
+
+        def contraction(shapes):
+            return build_fp32_contraction([{'shape':s, 'stride':_strides(s), 'dtype':'float32'} for s in shapes])
+
+        try:
+            contraction((a,b))
+        except ValueError:
+            pass
+        else:
+            continue
+        axis = next((i for i, size in enumerate(a[:-2]) if size > 1), None)
+        if axis is None:
+            continue
+        width = a[axis]
+        tiles = None
+        for chunk in (16, 8, 4, 2, 1):
+            if chunk >= width or (width + chunk - 1) // chunk > 32:
+                continue
+            candidate = [min(chunk, width-start) for start in range(0, width, chunk)]
+            try:
+                for size in set(candidate):
+                    contraction([shape[:axis]+[size]+shape[axis+1:] for shape in (a,b)])
+            except ValueError:
+                continue
+            tiles = candidate
+            break
+        if tiles is None:
+            continue
+        try:
+            tile_shapes = [list(output.shape[:axis]) + [size] + list(output.shape[axis+1:]) for size in tiles]
+            build_concat([{'shape':s,'stride':_strides(s),'dtype':'float32'} for s in tile_shapes],
+                         {'dim':axis})
+        except ValueError:
+            continue
+
+        def emit(op, *args, **kwargs):
+            val = op(*map_arg(args, lambda v: v.meta['val']), **kwargs)
+            inserted = graph.call_function(op, args, kwargs)
+            inserted.meta = {k:v for k,v in node.meta.items() if k not in ('val','tensor_meta')}
+            inserted.meta['val'] = val
+            return inserted
+
+        with graph.inserting_before(node):
+            parts = []
+            start = 0
+            for size in tiles:
+                pair = [emit(aten.clone.default,emit(aten.slice.Tensor,operand,axis,start,start+size),
+                             memory_format=torch.contiguous_format) for operand in (left, right)]
+                parts.append(emit(node.target, *pair))
+                start += size
+        node.target, node.args = aten.cat.default, (parts, axis)
+        changes.append({'node':node.name,'axis':axis,'tiles':tiles})
+    if changes:
+        graph.lint()
+        exported.graph_module.recompile()
+    return changes
+
+
 def _linear_tiles(rows, features, channels):
     """Keep the proven single contraction, then try bounded output-channel tiles."""
     from .concat_rules import build_concat

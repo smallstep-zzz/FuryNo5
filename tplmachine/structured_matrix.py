@@ -209,12 +209,20 @@ def build_structured(specs, attrs):
         geometry = '[' + ', '.join(axes) + ']'
         typed = f'{geometry}/{DTYPES[dtype]}'
         literal = _float_literal(attrs['value'], dtype)
-        source = (f'def numeric_masked_fill<{bindings}>(p0: {typed}, p1: {geometry}/i32) -> {typed}:\n'
-                  + checks +
-                  f'    y: {typed} = tk.Elementwise(\n'
-                  '        %0 = read(p0)\n        %1 = read(p1)\n'
+        # Flatten equivalent dense tensors before the mixed integer/float select.
+        # This also fixes the compiler's untagged singleton batch shape.
+        bindings += f', N={prod(shape)}'
+        checks += f'    assert N == {prod(shape)}\n'
+        flat = f'[N]/{DTYPES[dtype]}'
+        source = (f'def numeric_masked_fill<{bindings}>(p0: {typed}, p1: {geometry}/i32, N: Axis) -> {typed}:\n'
+                  + checks
+                  + f'    values: {flat} = reshape(p0)\n'
+                  '    predicate: [N]/i32 = reshape(p1)\n'
+                  f'    selected: {flat} = tk.Elementwise(\n'
+                  '        %0 = read(values)\n        %1 = read(predicate)\n'
                   f'        %2 = ve.exec(if %1 != i0 {{ %0 }} else {{ {literal} }})\n'
-                  f'        write.to({typed})\n    )\n    return y\n')
+                  f'        write.to({flat})\n    )\n'
+                  f'    y: {typed} = reshape(selected)\n    return y\n')
         return StructuredProgram(source, shape, dtype)
     if operation == 'eye':
         if specs or set(attrs) != {'operation', 'shape', 'dtype'}:
