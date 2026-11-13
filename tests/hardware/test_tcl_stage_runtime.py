@@ -24,6 +24,8 @@ class TclStageRuntime(unittest.TestCase):
                 (directory/'memory.current').write_text(str(current))
                 (directory/'memory.stat').write_text('inactive_file 999999999999\n')
             self.assertEqual(available_memory(proc_root=proc,cgroup_root=cgroup),15<<30)
+            (cgroup/'a/memory.stat').write_text(f'inactive_file {8 << 30}\n')
+            self.assertEqual(available_memory(proc_root=proc,cgroup_root=cgroup,reclaim_inactive_file=True),23<<30)
 
     def test_compile_bindings_and_plan_keep_typed_frontiers_resident(self):
         partition=partition_tcl(fixture(),max_tactics=4)

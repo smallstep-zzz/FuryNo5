@@ -1,6 +1,6 @@
 """Full64 synthetic cumsum feature with resident integer FP64 state.
 
-Reuse the twelve compiled single-add stages. Compile only small NPU layout,
+Reuse compiled single-add stages. Compile only small NPU layout,
 index/zero and balanced binary-concat glue. No whole model or registration.
 """
 import argparse
@@ -24,31 +24,32 @@ def spec(shape,dtype='float32',name=None):
     return value
 
 
-def glue_sources():
+def glue_sources(rows=16):
     from tplmachine.concat_rules import build_concat
     from tplmachine.tcl_layout import build_layout
-    zero = '''def zero<R=16, Five=5, One=1>(
+    shape = (1, rows, 1, 64)
+    zero = f'''def zero<R={rows}, Five=5, One=1>(
     R: Axis,
     Five: Axis,
     One: Axis
 ) -> [Five, R]/i32, [One]/i32:
-    assert R == 16
+    assert R == {rows}
     assert Five == 5
     assert One == 1
     state: [Five, R]/i32 = full(0)
     index: [One]/i32 = full(0)
     return state, index
 '''
-    yield 'zero',zero,[],[spec((5,16),'int32','state'),spec((1,),'int32','index')],'static_value_preparation'
-    pack = '''def pack<B=1, H=16, T=1, C=64, R=16>(
+    yield 'zero',zero,[],[spec((5,rows),'int32','state'),spec((1,),'int32','index')],'static_value_preparation'
+    pack = f'''def pack<B=1, H={rows}, T=1, C=64, R={rows}>(
     x: [B, H, T, C]/f32,
     R: Axis
 ) -> [C, R]/f32:
     assert B == 1
-    assert H == 16
+    assert H == {rows}
     assert T == 1
     assert C == 64
-    assert R == 16
+    assert R == {rows}
     ordered: [C, B, H, T]/f32 = tk.TensorOperation(
         %0 = read(x)
         write.to([C, B, H, T]/f32)
@@ -56,13 +57,13 @@ def glue_sources():
     data: [C, R]/f32 = reshape(ordered)
     return data
 '''
-    yield 'pack',pack,[spec(SHAPE,name='x')],[spec((64,16),name='data')],'npu_compute'
-    extract = '''def extract<C=64, R=16, One=1>(
+    yield 'pack',pack,[spec(shape,name='x')],[spec((64,rows),name='data')],'npu_compute'
+    extract = f'''def extract<C=64, R={rows}, One=1>(
     data: [C, R]/f32,
     index: [One]/i32
 ) -> [R, One]/f32, [One]/i32:
     assert C == 64
-    assert R == 16
+    assert R == {rows}
     assert One == 1
     gathered: [One, R]/f32 = gather(data, index, C)
     column: [R, One]/f32 = tk.TensorOperation(
@@ -76,21 +77,22 @@ def glue_sources():
     )
     return column, next_index
 '''
-    yield 'extract',extract,[spec((64,16),name='data'),spec((1,),'int32','index')],[spec((16,1),name='column'),spec((1,),'int32','next_index')],'npu_compute'
+    yield 'extract',extract,[spec((64,rows),name='data'),spec((1,),'int32','index')],[spec((rows,1),name='column'),spec((1,),'int32','next_index')],'npu_compute'
     for width in (1,2,4,8,16,32):
-        inputs = [spec((16,width),name='p0'),spec((16,width),name='p1')]
+        inputs = [spec((rows,width),name='p0'),spec((rows,width),name='p1')]
         program = build_concat(inputs,{'dim':1})
-        yield 'cat'+str(width),program.dsl,inputs,[spec((16,2*width),name='y')],'npu_compute'
-    program = build_layout((16,64),'float32',[{'op':'reshape','shape':list(SHAPE)}])
-    yield 'restore',program.dsl,[spec((16,64),name='value')],[spec(SHAPE,name='y')],'npu_compute'
+        yield 'cat'+str(width),program.dsl,inputs,[spec((rows,2*width),name='y')],'npu_compute'
+    program = build_layout((rows,64),'float32',[{'op':'reshape','shape':list(shape)}])
+    yield 'restore',program.dsl,[spec((rows,64),name='value')],[spec(shape,name='y')],'npu_compute'
 
 
-def compile_glue(root):
+def compile_glue(root, rows=16, *, min_available_bytes=40 << 30, reclaim_inactive_file=False):
     from tplmachine.tcl_compiler import compile_source
     from tests.hardware.tcl_stage_runtime import available_memory
     records = {}
-    for name,source,inputs,outputs,role in glue_sources():
-        if available_memory()<40 << 30:raise MemoryError('raw cgroup/host admission floor below 40 GiB')
+    for name,source,inputs,outputs,role in glue_sources(rows):
+        if available_memory(reclaim_inactive_file=reclaim_inactive_file)<min_available_bytes:
+            raise MemoryError('cgroup/host admission floor exceeded')
         directory = root/'glue'/name;directory.mkdir(parents=True,exist_ok=False)
         (directory/'source.tc').write_text(source)
         base = {'inputs':[dict(v,kind='user_input',user_index=i) for i,v in enumerate(inputs)],
@@ -105,17 +107,18 @@ def compile_glue(root):
     return records
 
 
-def full_plan(add_plan,glue):
+def full_plan(add_plan,glue,rows=16,*,diagnostics=True):
     entry = add_plan['entries']['forward']
-    if entry['inputs']!=['x','state'] or entry['outputs']!=['y','finalstate'] or len(entry['steps'])!=12:
+    if entry['inputs']!=['x','state'] or entry['outputs']!=['y','finalstate'] or not 1<=len(entry['steps'])<=12:
         raise ValueError('exact retained single-add plan required')
-    if add_plan['tensors']['x']['shape']!=[16,1] or add_plan['tensors']['state']['shape']!=[5,16]:
+    if add_plan['tensors']['x']['shape']!=[rows,1] or add_plan['tensors']['state']['shape']!=[5,rows]:
         raise ValueError('retained single-add input contract differs')
+    shape = (1, rows, 1, 64)
     plan = {key:add_plan[key] for key in ('schema','compatibility','compiler_identity','device_config')}
     plan.update(source_metadata={'architecture':'ResidentIntegerCumsumFeature'},
-                source_identity={'kind':'research-resident-integer-fp64-cumsum','shape':list(SHAPE),'dim':3,
+                source_identity={'kind':'research-resident-integer-fp64-cumsum','shape':list(shape),'dim':3,
                                  'rounding':'serial FP64 RNE state; FP32 RNE per prefix','registration':False},
-                tensors={'x':spec(SHAPE)|{'kind':'user_input'}},kernels=dict(add_plan['kernels']))
+                tensors={'x':spec(shape)|{'kind':'user_input'}},kernels=dict(add_plan['kernels']))
     for name,record in glue.items():
         if record['compatibility']!=plan['compatibility'] or record['compiler_identity']!=plan['compiler_identity']:
             raise ValueError('glue and retained arithmetic SDK identities differ')
@@ -151,7 +154,8 @@ def full_plan(add_plan,glue):
             glue_step('cat'+str(width),prefixes[i:i+2],[name]);joined.append(name)
         prefixes,width = joined,width*2
     glue_step('restore',[prefixes[0]],['y'])
-    plan['entries'] = {'forward':{'inputs':['x'],'outputs':['y',state,index],
+    outputs = ['y',state,index] if diagnostics else ['y']
+    plan['entries'] = {'forward':{'inputs':['x'],'outputs':outputs,
                                   'state_updates':{},'steps':steps}}
     return plan
 

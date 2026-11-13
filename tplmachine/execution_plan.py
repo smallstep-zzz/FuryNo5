@@ -20,6 +20,7 @@ _SEMANTIC_COMPILERS={
     'exp_family':('exp_family','compile_exp_family'),
     'max_pool2d':('pooling_rules','compile_max_pool2d'),
     'row_gather':('row_gather','compile_row_gather'),
+    'confidence_features':('confidence_features','compile_confidence_features'),
 }
 _VALUE_KINDS=frozenset(_SEMANTIC_COMPILERS)|{'partial_rope','iota','conv1d','conv2d'}
 
@@ -224,6 +225,16 @@ def _closed_region(groups,outputs):
             'output_spec':groups[-1]['output_spec'],'region':data}
 
 
+def _compile_group(request):
+    kind,specs,root,*_=request
+    if kind!='ordered_norm':return _compile_kernel(request)
+    from .research.ordered_layer_norm_plan import build_ordered_layer_norm_plan,compile_ordered_layer_norm_plan
+    program=build_ordered_layer_norm_plan(specs[0]['shape'])
+    fragment=compile_ordered_layer_norm_plan(program,artifact_root=Path(root))
+    return {'fragment':fragment,'compatibility':fragment['compatibility'],
+            'compiler_identity':fragment['compiler_identity'],'compile_reused':False}
+
+
 def _compile_groups(groups,artifact_root,compile_workers):
     unique={g['key']:g for g in groups}
     requests=[(g['kind'],g['specs'],str(artifact_root),g[g['kind']]) if g['kind'] in _VALUE_KINDS|{'region','layout'}
@@ -232,14 +243,15 @@ def _compile_groups(groups,artifact_root,compile_workers):
         import multiprocessing
         from concurrent.futures import ProcessPoolExecutor
         with ProcessPoolExecutor(max_workers=min(compile_workers,len(requests)),mp_context=multiprocessing.get_context('spawn')) as pool:
-            records=list(pool.map(_compile_kernel,requests))
-    else:records=[_compile_kernel(r) for r in requests]
+            records=list(pool.map(_compile_group,requests))
+    else:records=[_compile_group(r) for r in requests]
     return unique,records
 
 
 def export_model(model,example_inputs,output,*,source_metadata=None,artifact_root=None,
                  state_inputs=None,state_updates=None,user_output_indices=None,compile_workers=4,preflight_only=False,
-                 output_layout='preserve',preserve_layer_norm=False):
+                 output_layout='preserve',preserve_layer_norm=False,ordered_layer_norm=False,
+                 confidence_features=False):
     """Generate one declarative plan from frozen Torch graphs, compile and package.
 
     state_inputs maps positional input indices to stable state IDs; state_updates
@@ -251,6 +263,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     channels-last BF16/FP32 user outputs to contiguous strides for stateless exports.
     preserve_layer_norm retains native ATen semantics. The planner still needs
     a qualified device rule for every preserved operator.
+    ordered_layer_norm opts into the fixture-qualified finite FP32 staged recipe.
+    confidence_features opts into the finite FP32 confidence feature recipe.
     """
     import torch
     from fxbx import ExecutionFXB  # Resolve the matching consumer before expensive work.
@@ -260,6 +274,9 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     from .edf_export import bind_exported,_tensor,EDFExportError
     from .aten import lower_aten_node
     if type(preflight_only) is not bool:raise ValueError('preflight_only must be bool')
+    if type(ordered_layer_norm) is not bool or ordered_layer_norm and not preserve_layer_norm:
+        raise ValueError('ordered_layer_norm requires preserve_layer_norm=True')
+    if type(confidence_features) is not bool:raise ValueError('confidence_features must be bool')
     if type(compile_workers)!=int or not 1<=compile_workers<=8:raise ValueError('compile_workers must be 1..8')
     if type(output_layout) is not str or output_layout not in ('preserve','contiguous'):
         raise ValueError('output_layout must be preserve or contiguous')
@@ -336,6 +353,10 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     consumed.update(mask_consumed)
     from .structured_matrix import TARGETS as STRUCTURED,structured_request,build_structured,numeric_masked_fill_request
     from .row_gather import row_gather_request,row_gather_index_range
+    confidence_records,confidence_consumed={},set()
+    if confidence_features:
+        from .graph_confidence import collect_confidence_features
+        confidence_records,confidence_consumed=collect_confidence_features(ep.graph)
     structured_records={}
     row_gathers={}
     for node in ep.graph.nodes:
@@ -357,6 +378,16 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
             except (ValueError,KeyError,EDFExportError):continue
         structured_records[node]=(operands,attrs)
         consumed.update(static_nodes)
+    consumed.update(confidence_consumed)
+    # A mask cast can be shared between a score mask and its confidence reduction.
+    # Remove the conversion once both regions have claimed all of its consumers.
+    for node in confidence_records:
+        _,keep=confidence_records[node][0]
+        for cast in keep.users:
+            if (str(cast.target) in ('aten.to.dtype','aten._to_copy.default')
+                    and getattr(cast.meta.get('val'),'dtype',None)==torch.bool
+                    and set(cast.users)<=consumed):
+                consumed.add(cast)
     from .static_values import collect_static_values
     from .prepared_constants import causal_bias_request,canonical_constant,metadata_full_request,METADATA_FULL_TARGETS
     from .bounded_trig import TARGETS as TRIG,collect_bounded_trig,build_bounded_trig
@@ -421,13 +452,45 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         'scope':'compile-time constants; not NPU compute coverage'}
     preflight['bounded_trig']={'proved_nodes':len(trig_records),'scope':'finite static/frozen-buffer FP32 phases only; ancestors still require executable rules'}
     groups=[];gaps=[];value_aliases=[]
+    ordered_regions=0
     for node in ep.graph.nodes:
         if node.op!='call_function' or node in consumed:continue
         last=node;kind=None
         try:
             target=str(node.target)
+            if ordered_layer_norm and target in ('aten.layer_norm.default','aten.native_layer_norm.default'):
+                if not getattr(ExecutionFXB,'supports_zero_input_kernels',False):
+                    raise ValueError('ordered LayerNorm needs zero-input EDF support')
+                from .research.ordered_layer_norm_plan import ordered_layer_norm_request
+                operands,program,aliases=ordered_layer_norm_request(node)
+                specs=[{k:s[k] for k in ('shape','stride','dtype')} for s in
+                       (_tensor(v.meta['val'],v.name) for v in operands)]
+                outputs=[f'ln{ordered_regions:x}:{i}' for i in range(len(program.outputs))]
+                for alias,index in aliases.items():
+                    names[alias.name]=outputs[index]
+                    if alias is not node:consumed.add(alias)
+                for name,local in zip(outputs,program.outputs):
+                    tensors[name]=program.tensors[local]
+                    names[name]=name
+                key=sha256(_json({'kind':'ordered_norm','specs':specs}).encode()).hexdigest()[:24]
+                groups.append({'key':key,'kind':'ordered_norm','specs':specs,
+                    'operands':[v.name for v in operands],'output':outputs[0],'outputs':outputs,
+                    'scope':f'ln{ordered_regions:x}','steps':len(program.steps)})
+                ordered_regions+=1
+                continue
             if _bind_value_alias(node,names,tensors):
                 value_aliases.append(node.name)
+                continue
+            if node in confidence_records:
+                operands,specs,result=confidence_records[node]
+                attrs={}
+                signature={'kind':'confidence_features','specs':specs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':'confidence_features','confidence_features':attrs,
+                    'operands':[v.name for v in operands],'specs':specs,
+                    'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                names[node.name]=node.name
                 continue
             if node in row_gathers:
                 operands,attrs=row_gathers[node]
@@ -787,6 +850,11 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                          'module_stack':str(node.meta.get('nn_module_stack',{}))[-500:],
                          'source':str(node.meta.get('stack_trace',''))[-800:]})
     preflight['noncomputational_value_aliases']=value_aliases
+    if confidence_features:
+        preflight['confidence_feature_regions']=sum(g['kind']=='confidence_features' for g in groups)
+    if ordered_layer_norm:
+        preflight['ordered_layer_norm']={'regions':ordered_regions,
+            'unshared_steps':sum(g['steps'] for g in groups if g['kind']=='ordered_norm')}
     # Metadata admission includes consumed subgraph nodes, but never certifies
     # compilation or NPU execution. Preserve dependency failures separately.
     node_gaps={g['node']:g for g in gaps}
@@ -834,6 +902,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         unique,records=_compile_groups(groups,artifact_root,compile_workers)
     compile_s=time.perf_counter()-compile_started;kernels={};by_key=dict(zip(unique,records))
     for key,record in by_key.items():
+        if 'fragment' in record:continue
         kernels[key]={k:record[k] for k in ('edf_path','edf_sha256','abi','expected_num_fusion')}
         kernels[key]['execution_kind']='static_value_preparation' if record.get('source_identity',{}).get('operation') in ('iota','prepared_constant') else 'npu_compute'
     if not records:raise ValueError('graph has no executable regions')
@@ -842,6 +911,11 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     steps=[]
     for g in groups:
         record=by_key[g['key']]
+        if 'fragment' in record:
+            from .ordered_norm_binding import append_ordered_norm
+            append_ordered_norm(record['fragment'],[names[n] for n in g['operands']],g['outputs'],
+                                tensors,steps,kernels,g['scope'])
+            continue
         arguments=[names[g['operands'][s['user_index']]] for s in record['inputs']]
         steps.append({'kernel':g['key'],'inputs':arguments,'outputs':[g['output']]})
     outputs=[names[n] for n in raw_outputs]
@@ -856,6 +930,10 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
           'compiler_identity':first['compiler_identity'],'device_config':{'fusion':8,'mesh':'single'},
           'tensors':tensors,'kernels':kernels,'entries':{'forward':{'inputs':[s['name'] for i,s in enumerate(user) if i not in state_inputs],
               'steps':steps,'outputs':[outputs[i] for i in visible],'state_updates':updates}}}
+    if ordered_regions:
+        plan['source_identity']=dict(plan['source_identity'],ordered_layer_norm='finite_fp32_opt_in')
+    if confidence_records:
+        plan['source_identity']=dict(plan['source_identity'],confidence_features='finite_fp32_opt_in')
     if buffer_guards:
         plan['frozen_buffer_guards']=[buffer_guards[k] for k in sorted(buffer_guards)]
         plan['source_identity']=dict(plan['source_identity'],compile_time_buffer_specialization=True)
@@ -864,7 +942,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     result=export_execution_plan(plan,output)
     report={'status':'built_not_runtime_validated','contract_owner':'TCLMachine','output':str(output),
             'plan':str(work/'execution-plan.json'),'preflight':str(work/'preflight.json'),
-            'regions':len(groups),'unique_kernels':len(unique),
+            'regions':len(groups),'unique_kernels':len(kernels),'execution_steps':len(steps),
             'reused_kernels':sum(r['compile_reused'] for r in records),'package':result,
             'fusion':{'applied':fused is not None and fusion_rejection is None,
                       'original_regions':len(old_groups),'rejection':fusion_rejection},

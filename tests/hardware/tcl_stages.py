@@ -132,8 +132,8 @@ def rename_statement(statement, names):
 def partition_tcl(source, *, max_tactics=32, max_inputs=64, max_outputs=32,
                   max_bytes=128 << 20, required_cuts=()):
     """Cut between typed statements; retain requested original statement boundaries."""
-    if any(type(value) is not int or value<1 for value in (max_tactics,max_inputs,max_outputs,max_bytes)) or max_tactics>64:
-        raise ValueError('stage bounds require positive integers and at most64 tactics')
+    if any(type(value) is not int or value<1 for value in (max_tactics,max_inputs,max_outputs,max_bytes)) or max_tactics>128:
+        raise ValueError('stage bounds require positive integers and at most128 tactics')
     parsed=parse_generated_tcl(source,max_tensor_bytes=max_bytes)
     statements=parsed['statements'];tensors=parsed['tensors'];sizes=parsed['axes']
     cuts=tuple(required_cuts)

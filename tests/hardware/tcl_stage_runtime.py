@@ -64,8 +64,8 @@ def compile_stage(root,index):
         raise
 
 
-def available_memory(*,proc_root='/proc',cgroup_root='/sys/fs/cgroup'):
-    """Raw minimum of host free memory and visible ancestor cgroup headroom."""
+def available_memory(*,proc_root='/proc',cgroup_root='/sys/fs/cgroup',reclaim_inactive_file=False):
+    """Use the minimum of host memory and visible ancestor cgroup headroom."""
     proc=Path(proc_root);base=Path(cgroup_root).resolve();available=None
     for line in (proc/'meminfo').read_text().splitlines():
         if line.startswith('MemAvailable:'):available=int(line.split()[1])*1024
@@ -83,11 +83,17 @@ def available_memory(*,proc_root='/proc',cgroup_root='/sys/fs/cgroup'):
         maximum=directory/'memory.max'
         if maximum.exists() and maximum.read_text().strip()!='max':
             limit=int(maximum.read_text());used=int((directory/'memory.current').read_text())
+            if reclaim_inactive_file:
+                stat=directory/'memory.stat'
+                if stat.is_file():
+                    inactive=next((int(line.split()[1]) for line in stat.read_text().splitlines()
+                                   if line.startswith('inactive_file ')),0)
+                    used=max(0,used-inactive)
             available=min(available,max(0,limit-used))
     return available
 
 
-def compile_remaining(root, *, workers=4, rayon=4, min_available_bytes=40 << 30):
+def compile_remaining(root, *, workers=4, rayon=4, min_available_bytes=40 << 30, reclaim_inactive_file=False):
     """Bound independent compiler subprocesses; never stop an active compiler."""
     if any(type(value) is not int or value<1 for value in (workers,rayon,min_available_bytes)) or workers>4 or rayon>4:
         raise ValueError('stage compilation is bounded to4 workers and4 Rayon threads')
@@ -99,7 +105,7 @@ def compile_remaining(root, *, workers=4, rayon=4, min_available_bytes=40 << 30)
     logs=root/'compile-logs';logs.mkdir(exist_ok=True)
 
     def one(index):
-        while available_memory()<min_available_bytes:time.sleep(2)
+        while available_memory(reclaim_inactive_file=reclaim_inactive_file)<min_available_bytes:time.sleep(2)
         env=dict(os.environ,RAYON_NUM_THREADS=str(rayon))
         started=time.monotonic()
         with (logs/f'stage-{index:04d}.log').open('wb') as stream:
@@ -116,7 +122,8 @@ def compile_remaining(root, *, workers=4, rayon=4, min_available_bytes=40 << 30)
     summary={'status':'all_stages_compiled' if complete else 'stage_rejections','stages':len(manifest['stages']),
              'unique_sources':len(unique),'deduplicated':len(duplicates),'new_compiles':rows,
              'workers':workers,'rayon_threads_per_worker':rayon,'min_available_bytes':min_available_bytes,
-             'memory_guard':'minimum host/visible ancestor cgroup raw headroom; no cache credit',
+             'memory_guard':('minimum host/visible ancestor cgroup headroom with inactive file credit'
+                             if reclaim_inactive_file else 'minimum host/visible ancestor cgroup raw headroom; no cache credit'),
              'wall_s':time.monotonic()-started,'compiler_timeout':'none','npu_execution':'not_run'}
     _write(root/'compile-summary.json',summary)
     return summary

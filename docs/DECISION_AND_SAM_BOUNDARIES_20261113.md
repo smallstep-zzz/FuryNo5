@@ -266,3 +266,68 @@ Reproduce the tiled Linear with
 retained FXBs and raw traces are under
 `/root/.cache/linear-tiles-followup` on servers 5 and 25. The focused
 SDK suite passed 119 tests. Whole-model FXB qualification remains open.
+
+## Confidence, exact cumulative sum, and resident LayerNorm plans
+
+The confidence matcher recognizes the closed FP32 last-axis softmax,
+top-two gap, normalized entropy, and valid-count formula. It keeps any
+index or tensor with an outside consumer. The explicit
+`confidence_features=True` export option requires finite softmax values.
+On the real Laya 42-token graph the matcher selected one region. The
+one-choice and three-choice scoped FXBs built in 3.91 s and 4.70 s.
+The SDK's reported confidence calibration is separate from these four
+features. On the original 42-token fixture, all integer inputs fit
+int32 and both CPU outputs stayed bit-identical after conversion.
+Full 42-token preflight reported
+7,126 regions and 244 unique kernel requests with zero rule gaps.
+This receipt records metadata admission only.
+
+The [32-row exact scan probe](../tests/hardware/probe_prefix_scan_parallel_rows.py)
+preserves the original serial FP64 addition order within each row.
+The independent rows now share each dispatch. Increasing the maximum
+tactics per stage from 32 to 64 reduced the two-plan, 1,799-step baseline
+to 514 steps. On server 5, all four checks had 514 Task-correlated NPU
+steps and zero CPU routes. The actual checkpoint capture, reordered
+heads, cancellation/overflow, and special/subnormal cases matched the
+FP32 prefixes and five-word final carry. The index was 64 in all cases.
+Profiled call time fell from 416.9–430.4 ms to 121.3–143.8 ms. This is
+an isolated FP32 `[1,32,1,64]` scan with Torch 2.10 CPU as the oracle.
+The 128-tactic candidate also compiled and packaged with 322 steps.
+The exact scan remains outside automatic model selection.
+
+The opt-in `ordered_layer_norm=True, preserve_layer_norm=True` options
+bind finite FP32 ordered LayerNorm to the same resident execution-plan
+format as the rest of the graph. Native `y`, `mean` and `rstd` have
+individual bindings. Identical input-free constants are shared across
+regions. The scoped residual-add, LayerNorm, and BF16 cast graph was
+captured and packaged with 317 steps and 110 unique EDFs. The isolated
+full-shape `[1,72,72,1024]` LayerNorm packaged with 315 steps and 108
+unique EDFs in 110.97 s. These compile receipts require separate device
+replay before performance or numerical acceptance.
+
+SAM 3.1 full-encoder preflight admitted all 65 LayerNorm regions and
+reported 293 unresolved nodes in other regions. Its first remaining
+gap is the FP32 QKV projection, whose full shape exceeds the currently
+qualified route. A 65-layer normalization-only composition passed FXB
+plan validation at 3,380,453 JSON bytes (18,299 steps). This leaves
+approximately 0.78 MiB under the 4 MiB plan cap for other regions.
+
+Server 5 retains follow-up artifacts and replay scripts in
+`/root/.cache/five-models-20261113/fix-c1` and
+`/tmp/ordered-ln-plan-ccX91w`. Server 3 retains the original Laya
+fixture and preflight in `/root/.cache/decision-fxbx`.
+The latest Wan UMT5 build observation on server 25 showed the compiler
+still running at roughly one hour. Subsequent SSH attempts timed out
+before authentication, so the exit status and runnable remain unverified.
+
+Use the existing exclusive NPU lease when running these probes. Each
+`prepare` or `--prepare-only` phase builds without acquiring the NPU.
+
+```bash
+python tests/hardware/probe_confidence_features.py NEW_DIR --choices 3 --prepare-only
+python tests/hardware/probe_confidence_features.py NEW_DIR --choices 3 --fixture LOGITS_PT --reuse
+python tests/hardware/probe_ordered_layer_norm_plan.py prepare-exported NEW_NORM_DIR NORM_PT --rows 32
+python tests/hardware/probe_ordered_layer_norm_plan.py run NEW_NORM_DIR NORM_PT --rows 32
+python -m tests.hardware.probe_prefix_scan_parallel_rows --phase prepare --out NEW_SCAN_DIR --max-tactics 64
+python -m tests.hardware.probe_prefix_scan_parallel_rows --phase run --out NEW_SCAN_DIR --fixture SCAN_PT
+```

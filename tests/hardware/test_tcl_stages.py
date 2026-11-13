@@ -104,7 +104,7 @@ class TclStages(unittest.TestCase):
             with self.subTest(source=source[:30]),self.assertRaises(ValueError):parse_generated_tcl(source)
 
     def test_typed_frontier_and_byte_bounds_are_enforced(self):
-        for kwargs in ({'max_tactics':True},{'max_tactics':65},{'max_tactics':1},
+        for kwargs in ({'max_tactics':True},{'max_tactics':129},{'max_tactics':1},
                        {'max_inputs':1},{'max_bytes':16}):
             with self.subTest(kwargs=kwargs),self.assertRaises(ValueError):partition_tcl(fixture(),**kwargs)
 
