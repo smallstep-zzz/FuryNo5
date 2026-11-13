@@ -210,7 +210,10 @@ def build_ordered_layer_norm_plan(shape, eps=1e-5, *, surrounding=False):
     root = unary(value, 'sqrt %0')
     residual = fma('sqrt_residual', value, unary(root, 'neg_f %0'), root)
     rounded_root = binary(root, '+', binary(residual, '/', binary(root, '*', 2.)))
-    rstd = unary(rounded_root, 'f1.0 / %0')
+    reciprocal = unary(rounded_root, 'f1.0 / %0')
+    # The VE division estimate can differ from IEEE FP32 by one bit.
+    error = fma('reciprocal', constant(rows, 1.), unary(rounded_root, 'neg_f %0'), reciprocal)
+    rstd = fma('reciprocal', reciprocal, error, reciprocal)
 
     def broadcast(name, axes):
         return layout(name, {'op': 'reshape', 'shape': axes}, {'op': 'expand', 'shape': (rows, width)},

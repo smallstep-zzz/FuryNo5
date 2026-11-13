@@ -297,7 +297,9 @@ heads, cancellation/overflow, and special/subnormal cases matched the
 FP32 prefixes and five-word final carry. The index was 64 in all cases.
 Profiled call time fell from 416.9–430.4 ms to 121.3–143.8 ms. This is
 an isolated FP32 `[1,32,1,64]` scan with Torch 2.10 CPU as the oracle.
-The 128-tactic candidate also compiled and packaged with 322 steps.
+The 128-tactic candidate passed the same four server 5 NPU cases with
+322 correlated steps per call, zero CPU routes, and exact prefixes,
+carry and index. Profiled calls took 79.6–82.6 ms, including transfers.
 The exact scan remains outside automatic model selection.
 
 The opt-in `ordered_layer_norm=True, preserve_layer_norm=True` options
@@ -329,6 +331,46 @@ exclusive NPU ownership. Each probe records its own log and exit code.
 The latest Wan UMT5 build observation on server 25 showed the compiler
 still running at roughly one hour. Subsequent SSH attempts timed out
 before authentication, so the exit status and runnable remain unverified.
+
+### Server 5 replay
+
+The one- and three-choice confidence FXBs passed 11 cases with 2/2
+correlated device steps each. The 10-step confidence-to-action FXB
+compiled in 67.76 s and passed six cases using the real frozen head,
+including one original request and five altered logits/masks. Maximum
+absolute error was 1.20e-7 for the confidence features and 0.001954
+for action logits. The action choice matched the CPU result in all
+six cases. All ten steps had NPU Tasks and no CPU route events.
+
+For the initial resident LayerNorm, variance, epsilon addition and the
+corrected square root matched CPU. The explicit TCL reciprocal differed
+for 301/5,184 rows of the first fixture, with max error 1.91e-6.
+Replacing the literal numerator with an FP32 ones tensor produced the
+same error. Eager Torch device division on those inputs matched CPU.
+The resident plan now refines the reciprocal using compensated FMA
+for both the residual and the final correction. No host transfer is
+needed between the graph stages.
+
+The corrected 32-row residual/LayerNorm/cast FXB passed both inputs
+bit for bit with 286/286 correlated compute steps per call. The
+full-shape LayerNorm FXB matched all three outputs bit for bit on
+all 65 original-frame LayerNorm captures plus the last-layer capture
+from the flipped frame. All 66 calls had 284/284 correlated NPU steps,
+zero CPU route events, and zero host transfers inside the trace.
+Median profiled device-resident wall time was 35.73 ms, including
+dispatch and synchronization. These traces cover LayerNorm, and the
+earlier full-encoder preflight still has separate QKV and other gaps.
+The next FP32 QKV was checked on 64 actual rows, sampling the beginning
+and end of the 5,184-row input. The 192-wide panel recipe matched all
+196,608 FP32 values and their BF16 casts bit for bit. Its 256 FMA sites
+and final cast had correlated Tasks, with zero CPU routes. This probe
+compiled in 15.94 s and took 21.26 s to run under profiling. The
+panel recipe remains a scoped reference for the full-size projection.
+
+The server 5 receipts are in `fix-c1/laya-action-retry/summary.json`,
+`fix-c1/jev-prefix-32row-128t/run-summary.json` and
+`fix-c1/sam-rstd-checkpoint/summary.json` under
+`/root/.cache/five-models-20261113`.
 
 Use the existing exclusive NPU lease when running these probes. Each
 `prepare` or `--prepare-only` phase builds without acquiring the NPU.
