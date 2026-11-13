@@ -1,7 +1,7 @@
 # Direct model verification on server5
 
 These scripts are deployed to `/root/TCLMachine_test`. They need its existing
-`.venv`, the editable TCLMachine source in `src/`, installed matching Furiosa SDK,
+`.venv`, the editable furyNo5 source in `src/`, installed matching Furiosa SDK,
 and the exact cached checkpoints/revisions listed in `run_model.py`. They do not
 download models, edit model configuration or rename serialized artifacts as FXB.
 

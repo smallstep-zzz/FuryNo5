@@ -12,7 +12,7 @@ predicted, total_work, total_transfer_bytes, operation_count,
 measured, source
 ```
 
-`source`는 hardware 또는 synthetic입니다. hardware는 caller의 출처 선언이지 TPLMachine의 인증이 아닙니다. compiler estimate, simulator prediction은 label로 허용하지 않습니다. synthetic은 명시적 opt-in이 필요하고 모델에도 synthetic 표시가 남습니다. 실제 숫자가 없는 최초 배포에서는 synthetic 예제만 사용했습니다.
+`source`는 hardware 또는 synthetic입니다. hardware는 caller의 출처 선언이지 furyNo5의 인증이 아닙니다. compiler estimate, simulator prediction은 label로 허용하지 않습니다. synthetic은 명시적 opt-in이 필요하고 모델에도 synthetic 표시가 남습니다. 실제 숫자가 없는 최초 배포에서는 synthetic 예제만 사용했습니다.
 
 한 group은 동일 프로그램/feature의 반복 측정입니다. group마다 median으로 묶고, 결정적인 해시 순서로 train/calibration/test를 나눕니다. 같은 program hash를 다른 group으로 나누면 거부합니다. 학습에 쓰지 않은 test set의 MAPE가 원래 모델보다 나쁘면 ranking 사용을 권장하지 않습니다. shape 변형이 다른 group이면 같은 kernel family가 여러 split에 들어갈 수 있습니다. **이 평가를 새로운 kernel family로의 일반화 증거로 읽으면 안 됩니다.** 후속 workload-family holdout도 필요합니다.
 

@@ -1,4 +1,4 @@
-# TCLMachine이 완료를 판정하는 FXB 생성
+# furyNo5이 완료를 판정하는 FXB 생성
 
 `build_verified_model`은 생성, 패키징, CPU 기준 계산, 새 프로세스의 fxbX 재적재/실행을 한 호출로 끝낸다. 검증을 통과해야 최종 `.fxb` 경로를 만든다. 검증 실패는 `VerifiedBuildError`이며 후보와 오류 증거는 남는다. fxbX는 기존 `GraphFXB`, safetensors 가중치 적재, 실행·상태 관리만 수행한다. 그래프 의미 분석이나 새 컴파일 엔진을 fxbX에 추가하지 않는다.
 
@@ -17,7 +17,7 @@ report = tclmachine.build_verified_model(
 assert report['status'] == 'verified'
 ```
 
-TCLMachine이 허용 오차를 자동 완화하지 않는다. `atol`, `rtol`은 사용자가 지정한다. FP32/정수 등 다른 계약은 해당 연산 규칙이 실제로 지원해야 한다. 입력/CPU 기준 출력/가중치는 현재 평탄한 연속 CPU tensor로 제한한다. 모델의 모든 모듈이 eval이고 parameter/buffer가 frozen이어야 한다. 지원하지 않는 연산을 새로 지원하는 API가 아니며, 기존 export 규칙의 실패는 그대로 보존한다.
+furyNo5이 허용 오차를 자동 완화하지 않는다. `atol`, `rtol`은 사용자가 지정한다. FP32/정수 등 다른 계약은 해당 연산 규칙이 실제로 지원해야 한다. 입력/CPU 기준 출력/가중치는 현재 평탄한 연속 CPU tensor로 제한한다. 모델의 모든 모듈이 eval이고 parameter/buffer가 frozen이어야 한다. 지원하지 않는 연산을 새로 지원하는 API가 아니며, 기존 export 규칙의 실패는 그대로 보존한다.
 
 `validation_inputs`는 실제 값이 달라지는 외부 입력 tuple들의 목록이다. shape/dtype/stride는 예제와 같아야 한다. 입력 없는 정적 상수 그래프는 변경 입력 검사를 적용하지 않는다. 예제, 변경 입력, 마지막 입력 반복, reset 후 예제의 순서로 비교한다. 상태 모델은 `state_inputs`, `state_updates`, `user_output_indices`를 기존 export_model과 같은 의미로 지정한다. validation_inputs에서는 상태 인자를 빼고 전달한다. 상태 예제는 runtime의 zero-init과 일치해야 한다. CPU 기준 경로도 동일하게 순차 상태를 갱신한다.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish this verified source bundle into the user's EMPTY TPLMachine repo.
+"""Publish this verified source bundle into the user's EMPTY furyNo5 repo.
 
 Uses existing local Git credentials. Never asks for tokens, changes visibility,
 overwrites remote history, pushes to another repository, or force-pushes.
@@ -16,8 +16,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 REMOTES = (
-    "https://github.com/smallstep-zzz/TPLMachine.git",
-    "git@github.com:smallstep-zzz/TPLMachine.git",
+    "https://github.com/smallstep-zzz/furyNo5.git",
+    "git@github.com:smallstep-zzz/furyNo5.git",
 )
 
 
@@ -77,7 +77,7 @@ def main(argv=None):
             run(["git", "config", "user.name", author_name], cwd=destination)
             run(["git", "config", "user.email", author_email], cwd=destination)
             run(["git", "add", "--all"], cwd=destination)
-            run(["git", "commit", "-m", "Initial TPLMachine: placement validation, offline simulation, calibration and integration contracts"], cwd=destination)
+            run(["git", "commit", "-m", "Initial furyNo5: placement validation, offline simulation, calibration and integration contracts"], cwd=destination)
             run(["git", "remote", "add", "origin", remote], cwd=destination)
             # Ordinary push fails safely if a concurrent writer created main.
             run(["git", "push", "-u", "origin", "main"], cwd=destination)
@@ -86,7 +86,7 @@ def main(argv=None):
             if local != actual:
                 raise RuntimeError("Push finished, but remote main no longer matches this commit. Inspect GitHub.")
             print(f"Published and verified main: {actual}")
-            print("https://github.com/smallstep-zzz/TPLMachine")
+            print("https://github.com/smallstep-zzz/furyNo5")
         return 0
     except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as exc:
         print(f"Publish stopped safely: {exc}", file=sys.stderr)

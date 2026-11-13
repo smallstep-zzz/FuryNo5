@@ -6,8 +6,8 @@ behaviour. Importing the public package does not launch collection or training.
 
 | Owner/mode | Work | Prohibited automatic action |
 |---|---|---|
-| TCLMachine improvement | Generate typed workloads, deduplicate tool observations, fit a bounded proposal, group issues | Kernel repair, SDK upgrade, deployment |
-| TCLMachine runtime | Verify a frozen decision and load its exact prepared programs | Search, collection, fitting, acceptance from predicted costs |
+| furyNo5 improvement | Generate typed workloads, deduplicate tool observations, fit a bounded proposal, group issues | Kernel repair, SDK upgrade, deployment |
+| furyNo5 runtime | Verify a frozen decision and load its exact prepared programs | Search, collection, fitting, acceptance from predicted costs |
 | FHA | Repair a missing/incorrect kernel or its model integration using one minimal packet | Read the entire corpus, weaken precision/trace gates, duplicate an existing repair |
 | FXBEX | Package/load a separately accepted model | Treat an estimate or issue-resolution note as model acceptance |
 
@@ -140,7 +140,7 @@ does not imply every shape is fixed.
 
 Compiler, numerical, NPU-execution and CPU-fallback failures go to **FHA**.
 Estimator limitations, profiling schema gaps, missing evidence, storage and
-surrogate-generalization problems stay with **TCLMachine**. Import structured
+surrogate-generalization problems stay with **furyNo5**. Import structured
 worker failures without an LLM:
 
 ```bash
@@ -151,13 +151,13 @@ python -m tclmachine improvement-report --data-root ~/.cache/TCLMachine/improvem
 Each input needs `stage`, `message`, `context` and `sample_key`; retain `operator`,
 `dtype`, `environment`, `tool_scope`, `reproduce` when known. The resulting
 `tclmachine.repair-packet.v1` is an owner-routed **handoff**, not an agent launch.
-TCLMachine does not invoke Codex SDK or change TCL on its own. FHA should load one
+furyNo5 does not invoke Codex SDK or change TCL on its own. FHA should load one
 packet, reproduce it, match existing rules, and request only that kernel's missing
 implementation. See FHA's `references/tclmachine-feedback.md` for the bounded flow.
 
 ## Direct checks and unattended multi-model campaigns
 
-FHA may invoke TCLMachine directly for a known reproducer or focused rule fix.
+FHA may invoke furyNo5 directly for a known reproducer or focused rule fix.
 hf-librarian is used for category intake, many models and training automation,
 not as a mandatory intermediary. Its detached controller runs CPU worker
 processes at2 →3 after2 successes →5 after5 successes, constrained by effective
@@ -203,7 +203,7 @@ lookup. Use it explicitly with `ExportedProgram.run_decompositions(...)` and the
 public Furiosa compiler. It does not silently change `tclmachine.optimize`, install
 an ATen override or claim all graphs are supported. FHA owns model-specific input
 packing and numerical/trace/independent-package acceptance. The common rules live
-in TCLMachine rather than being copied for every model.
+in furyNo5 rather than being copied for every model.
 
 `bind_exported` resolves nonpersistent BUFFER inputs from the public `constants`
 map; persistent parameters/buffers still require `state_dict`. Missing mappings,

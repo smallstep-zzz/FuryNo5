@@ -11,7 +11,7 @@ from . import __version__
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="tplmachine", description="Performance hypotheses and explicit optional hardware tuning; not safety certification")
+    parser = argparse.ArgumentParser(prog=Path(sys.argv[0]).name if Path(sys.argv[0]).name == "furyNo5" else "tplmachine", description="Performance hypotheses and explicit optional hardware tuning; not safety certification")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
     for command in ("validate", "simulate", "tune"):
@@ -188,7 +188,7 @@ def main(argv=None):
             print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
         return exitcode
     except (InputError, OSError, ValueError, KeyError, TypeError) as exc:
-        print(f"TPLMachine: {exc}", file=sys.stderr)
+        print(f"furyNo5: {exc}", file=sys.stderr)
         return 2
 
 

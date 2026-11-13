@@ -26,7 +26,7 @@
 
 ## 2. 메모리의 지역성
 
-메모리 `region` 이름은 배치 단위입니다. 예: `spm.pe0`, `spm.pe1`, `hbm.chip0`. 각 region에 개별 capacity/alignment가 있으며, region 간 용량을 합산해 지역 초과를 허용하지 않습니다. cost entry의 `accessible_regions`는 해당 실행 경로가 실제 접근할 수 있다고 사용자가 선언한 영역입니다. 이 선언 자체의 실리콘 진위는 TPLMachine이 알 수 없습니다.
+메모리 `region` 이름은 배치 단위입니다. 예: `spm.pe0`, `spm.pe1`, `hbm.chip0`. 각 region에 개별 capacity/alignment가 있으며, region 간 용량을 합산해 지역 초과를 허용하지 않습니다. cost entry의 `accessible_regions`는 해당 실행 경로가 실제 접근할 수 있다고 사용자가 선언한 영역입니다. 이 선언 자체의 실리콘 진위는 furyNo5이 알 수 없습니다.
 
 주소 충돌은 영역과 `[offset, offset+allocation_bytes)`로 검사합니다. 다른 buffer가 같은 범위를 쓰려면, 이전 buffer의 모든 사용이 다음 buffer의 모든 사용보다 DAG상 앞서야 합니다. 입력(`initialized=true`)은 시간 0부터 존재하고 출력(`output=true`)은 종료까지 보존합니다. 따라서 예측기가 임의로 정한 시작/종료 시간을 근거로 주소 alias를 허용하지 않습니다. 보수적이어서 일부 합법적인 정교한 sub-buffer 재사용도 거부합니다.
 

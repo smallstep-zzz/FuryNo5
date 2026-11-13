@@ -1,6 +1,6 @@
 # Semantic region tuning, not another device compiler
 
-TCLMachine keeps Furiosa's compiler responsible for instruction selection, tiling,
+furyNo5 keeps Furiosa's compiler responsible for instruction selection, tiling,
 layout, physical memory planning and scheduling. It explores **what computation
 and boundaries to hand to that compiler**. No-change is a valid winning choice.
 

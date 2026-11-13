@@ -8,13 +8,13 @@ of every model moved to the device.
 The supplied `/Users/dong-jin/Downloads/aten2tcl_rule_converter` prototype was
 reviewed as source, without installing it or executing its CLI/model loader.
 Its useful contribution is a finite shape/dtype/layout rule registry, per-node
-candidate source and structured support gaps. TCLMachine implements these ideas
+candidate source and structured support gaps. furyNo5 implements these ideas
 in `tplmachine.aten`, using the public `tcl.Tensor` and `contract(to=...)` API
 already used by this project's public TCL implementation. The supplied prototype
 uses a different `Axis`/`out=` template; that syntax was not assumed compatible.
 
 The prototype's SDK-check bridge imports Python identified by a plan. That is
-arbitrary Python execution even with a directory traversal check. TCLMachine does
+arbitrary Python execution even with a directory traversal check. furyNo5 does
 not load Python from plans, import external model files, or install that package.
 `write_plan` creates JSON exclusively and never overwrites an existing file.
 Candidate source is data; planning never imports the SDK or computes an operator.

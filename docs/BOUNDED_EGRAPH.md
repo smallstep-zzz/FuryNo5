@@ -1,4 +1,4 @@
-# Bounded e-graph experiment — relocated outside TCLMachine
+# Bounded e-graph experiment — relocated outside furyNo5
 
 The optimizer implementation and experiment runner now live in the separate
 [Optimization Playground](../optimization_playground/README.md):
@@ -7,7 +7,7 @@ The optimizer implementation and experiment runner now live in the separate
 - `optimization_playground/compare_npu.py`
 - `optimization_playground/tests/test_egraph.py`
 
-They are excluded from the TCLMachine wheel and serving path. The former
+They are excluded from the furyNo5 wheel and serving path. The former
 `research.mlp_egraph` module and `candidate_search='mlp_egraph'` core hook were
 removed. Import/architecture tests enforce that core packages never import the
 Playground. The safe SDK backend and evidence gates are reused as dependencies,
