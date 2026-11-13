@@ -55,8 +55,11 @@ These are static admission counts.
   execution package with external weights. Five independent replays
   each confirmed all 2,577 NPU steps and zero CPU routes. The replay
   allowed no producer imports or compiler calls and passed the .02/.02
-  comparison. The successful build reused its kernel cache and took
-  24.72 s including replay. Laya preflight has 12 gaps in its confidence
+  comparison. The final flattened-mask build was verified again with
+  five complete traces and took 27.68 s with kernel-cache reuse. Its
+  package and receipt are `julia-tail-model-v6.fxbx` and
+  `julia-tail-model-v6.fxbx.verified/result.json` under
+  `/root/.cache/linear-tiles-followup` on server 5. Laya preflight has 12 gaps in its confidence
   tail. Entropy/count and top-k compiled separately. The joined
   native SDK tail failed scheduling, and isolated native top-k
   changed values by up to 0.0015625. FP32 pairwise min/max gave
