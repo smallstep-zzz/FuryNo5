@@ -9,12 +9,13 @@ import torch
 
 
 class PatchProjection(torch.nn.Module):
-    def __init__(self, weight):
+    def __init__(self, weight, bias=None):
         super().__init__()
         self.weight = torch.nn.Parameter(weight, requires_grad=False)
+        self.bias = None if bias is None else torch.nn.Parameter(bias, requires_grad=False)
 
     def forward(self, image):
-        return torch.nn.functional.conv2d(image, self.weight, stride=self.weight.shape[-2:])
+        return torch.nn.functional.conv2d(image, self.weight, self.bias, stride=self.weight.shape[-2:])
 
 
 def main():
@@ -25,7 +26,7 @@ def main():
     from tplmachine.execution_plan import export_model
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('fixture', type=Path, help='torch weights-only dictionary with frame and weight')
+    parser.add_argument('fixture', type=Path, help='torch weights-only dictionary with frame, weight and optional bias')
     parser.add_argument('output', type=Path)
     parser.add_argument('--patches', nargs=2, type=int)
     parser.add_argument('--compile-workers', type=int, default=4)
@@ -36,10 +37,13 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     fixture = torch.load(args.fixture, map_location='cpu', weights_only=True)
     weight, frame = fixture['weight'], fixture['frame']
+    bias = fixture.get('bias')
+    alternate = fixture.get('alternate_frame', frame.flip(-1).contiguous())
     if args.patches:
         u, v = args.patches
-        frame = frame[:, :, :u * weight.size(-2), :v * weight.size(-1)].contiguous()
-    model = PatchProjection(weight).eval()
+        h, w = u * weight.size(-2), v * weight.size(-1)
+        frame, alternate = (value[:, :, :h, :w].contiguous() for value in (frame, alternate))
+    model = PatchProjection(weight, bias).eval()
     fxb = args.output / 'patch.fxb'
     print('building patch projection', list(frame.shape), list(weight.shape), flush=True)
     build = export_model(model, (frame,), fxb, artifact_root=args.output.parent / 'artifacts',
@@ -50,10 +54,13 @@ def main():
     covered = set()
     task_count = cpu_routes = 0
     started = perf_counter()
-    with ExecutionFXB(fxb, weights={'weight': weight}) as runtime:
+    weights = {'weight': weight}
+    if bias is not None:
+        weights['bias'] = bias
+    with ExecutionFXB(fxb, weights=weights) as runtime:
         load_s = perf_counter() - started
         assert get_cpu_fallback() is False
-        for image in (frame, frame.flip(-1).contiguous(), -frame):
+        for image in (frame, alternate, -frame):
             expected = model(image)
             started = perf_counter()
             actual, = runtime.predict((image,))
@@ -78,6 +85,7 @@ def main():
     passed = (not cpu_routes and not coverage['unknown_graphs'] and task_count > 0
               and all(not row['outside'] and row['finite'] for row in cases))
     report = {'passed': passed, 'input_shape': list(frame.shape), 'weight_shape': list(weight.shape),
+              'bias': bias is not None,
               'compiled_kernels': build['unique_kernels'], 'build_s': build['timings_s'],
               'load_s': load_s, 'cases': cases, 'npu_tasks': task_count,
               'coverage': coverage, 'cpu_routes': cpu_routes, 'fxb': str(fxb)}

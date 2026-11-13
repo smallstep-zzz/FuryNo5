@@ -26,13 +26,17 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
     ft.set_fusion(8)
     ft.set_mesh_kind(ft.MeshKind.Single())
     started = time.perf_counter()
-    from .public_decompositions import inference_decompositions,lower_boolean_casts
+    from .public_decompositions import inference_decompositions,lower_boolean_casts,fold_static_frequency_tables
     from torch._decomp import get_decompositions
     decompositions = inference_decompositions()
     decompositions.update(get_decompositions([torch.ops.aten.linalg_vector_norm.default]))
     from .public_decompositions import inference_batch_norm
     decompositions[torch.ops.aten._native_batch_norm_legit_no_training.default] = inference_batch_norm
-    exported = torch.export.export(model.eval(), tuple(example_inputs), strict=False).run_decompositions(decompositions)
+    exported = torch.export.export(model.eval(), tuple(example_inputs), strict=False)
+    folded, frequency_tables = fold_static_frequency_tables(exported)
+    if frequency_tables:
+        exported = torch.export.export(folded, tuple(example_inputs), strict=False)
+    exported = exported.run_decompositions(decompositions)
     boolean_cast_rewrites=lower_boolean_casts(exported)
     convolution_rewrites=0
     if spatial_convolutions:
@@ -84,6 +88,7 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
                 if destination.read_bytes() != content: raise RuntimeError('concurrent artifact conflict')
         finally: os.unlink(staged)
     report = dict(contract, artifact_path=str(path.resolve()),convolution_rewrites=convolution_rewrites,boolean_cast_rewrites=boolean_cast_rewrites,
+                  static_frequency_tables=frequency_tables,
                   retained_artifact_reused=reused,compiler_called=not reused,
                   export_s=export_s, compile_s=compile_s)
     program = None

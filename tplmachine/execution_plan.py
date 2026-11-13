@@ -19,6 +19,7 @@ _SEMANTIC_COMPILERS={
     'bounded_trig':('bounded_trig','compile_bounded_trig'),
     'exp_family':('exp_family','compile_exp_family'),
     'max_pool2d':('pooling_rules','compile_max_pool2d'),
+    'row_gather':('row_gather','compile_row_gather'),
 }
 _VALUE_KINDS=frozenset(_SEMANTIC_COMPILERS)|{'partial_rope','iota','conv1d','conv2d'}
 
@@ -62,7 +63,7 @@ def _merge_buffer_guards(destination,dependencies):
 def _bind_value_alias(node,names,tensors):
     """Reuse an ATen alias or a static view that leaves its entire ABI intact."""
     import torch
-    explicit=node.target is torch.ops.aten.alias.default
+    explicit=node.target in (torch.ops.aten.alias.default,torch.ops.aten.detach.default)
     if explicit:
         if len(node.args)!=1 or node.kwargs or not isinstance(node.args[0],torch.fx.Node):
             raise ValueError('alias requires one tensor input without attributes')
@@ -328,12 +329,27 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     from .attention_mask import collect_attention_masks
     mask_records,mask_consumed=collect_attention_masks(ep.graph)
     consumed.update(mask_consumed)
-    from .structured_matrix import TARGETS as STRUCTURED,structured_request,build_structured
+    from .structured_matrix import TARGETS as STRUCTURED,structured_request,build_structured,numeric_masked_fill_request
+    from .row_gather import row_gather_request,row_gather_index_range
     structured_records={}
+    row_gathers={}
     for node in ep.graph.nodes:
+        if node.op=='call_function' and str(node.target)=='aten.gather.default':
+            try:
+                operands,attrs,index_nodes=row_gather_request(node)
+                index=tensors[names[operands[1].name]]
+                limits=row_gather_index_range(index,operands[0].meta['val'].shape[-2],**attrs)
+            except (ValueError,KeyError):continue
+            index['value_range']=limits
+            row_gathers[node]=(operands,attrs)
+            consumed.update(index_nodes)
+            continue
         if node.op!='call_function' or str(node.target) not in STRUCTURED:continue
         try:operands,attrs,static_nodes=structured_request(node)
-        except (ValueError,KeyError,EDFExportError):continue
+        except (ValueError,KeyError,EDFExportError):
+            if str(node.target)!='aten.masked_fill.Scalar':continue
+            try:operands,attrs,static_nodes=numeric_masked_fill_request(node)
+            except (ValueError,KeyError,EDFExportError):continue
         structured_records[node]=(operands,attrs)
         consumed.update(static_nodes)
     from .static_values import collect_static_values
@@ -407,6 +423,18 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
             target=str(node.target)
             if _bind_value_alias(node,names,tensors):
                 value_aliases.append(node.name)
+                continue
+            if node in row_gathers:
+                operands,attrs=row_gathers[node]
+                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in
+                       (_tensor(v.meta['val'],v.name) for v in operands)]
+                result=_tensor(node.meta['val'],node.name)
+                signature={'kind':'row_gather','specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':'row_gather','row_gather':attrs,'operands':[v.name for v in operands],
+                    'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                names[node.name]=node.name
                 continue
             if node in prepared:
                 from .tcl_layout import _strides
@@ -482,8 +510,9 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 if (result['shape']!=expected or result['dtype']!=dtype
                         or tuple(result['stride'])!=_strides(expected)):
                     raise ValueError('Conv2d output contract differs')
-                if dtype=='float32':
-                    steps=fp32_patch_steps(dims,operands[0].name,operands[1].name,node.name)
+                if dtype=='float32' and 'Groups' not in dims:
+                    steps=fp32_patch_steps(dims,operands[0].name,operands[1].name,node.name,
+                                           bias=operands[2].name if len(operands)==3 else None)
                     if steps:
                         bindings=dict(zip((operand.name for operand in operands),specs))
                         for step_kind,step_attrs,inputs,name,shape in steps:
@@ -644,10 +673,36 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
             if target in ('aten.exp.default','aten.softplus.default'):
-                from .exp_family import exp_family_request,validate_exp_family
+                from .exp_family import exp_family_request,plan_exp_tiles,validate_exp_family
+                from .tcl_layout import _strides
                 operands,attrs=exp_family_request(node)
                 specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
-                exp_metadata=validate_exp_family(specs,attrs);result=_tensor(node.meta['val'],node.name)
+                result=_tensor(node.meta['val'],node.name)
+                try:exp_metadata=validate_exp_family(specs,attrs)
+                except ValueError:
+                    axis,tiles=plan_exp_tiles(specs[0],attrs)
+                    if any(result[k]!=specs[0][k] for k in ('shape','dtype')) or tuple(result['stride'])!=_strides(result['shape']):
+                        raise ValueError('tiled exp output contract differs')
+                    bindings={operands[0].name:specs[0]};parts=[]
+                    def emit(kind,options,inputs,name,output_spec):
+                        inputs_specs=[bindings[v] for v in inputs]
+                        signature={'kind':kind,'specs':inputs_specs,'attrs':options}
+                        groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                            'kind':kind,kind:options,'operands':inputs,'specs':inputs_specs,
+                            'output':name,'output_spec':output_spec|{'name':name}})
+                        bindings[name]=output_spec
+                        tensors[name]=output_spec|{'kind':'intermediate'}
+                        names[name]=name
+                    for start,stop,spec in tiles:
+                        sliced=f'{node.name}:slice:{start}'
+                        emit('layout',{'operations':[{'op':'slice','dim':axis,'start':start,'end':stop}]},
+                             [operands[0].name],sliced,spec)
+                        part=f'{node.name}:exp:{start}'
+                        emit('exp_family',attrs,[sliced],part,spec)
+                        parts.append(part)
+                    emit('concat',{'dim':axis,'pack_suffix':True},parts,node.name,
+                         {k:result[k] for k in ('shape','dtype','stride')})
+                    continue
                 if tuple(result['shape'])!=exp_metadata['shape'] or result['dtype']!=exp_metadata['dtype']:
                     raise ValueError('qualified exp-family output contract differs')
                 signature={'kind':'exp_family','specs':specs,'attrs':attrs}
@@ -710,8 +765,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                     if value.numel() and (value.min().item()<0 or value.max().item()>=weight['shape'][0]):raise ValueError('prepared embedding indices outside table range')
                 else:
                     if index_tensor['kind'] not in ('user_input','parameter','buffer'):raise ValueError('embedding indices require an externally checked value range')
-                    old=index_tensor.get('value_range',{}).get('max_exclusive',weight['shape'][0])
-                    index_tensor['value_range']={'min':0,'max_exclusive':min(old,weight['shape'][0])}
+                    index_tensor['value_range']=row_gather_index_range(index_tensor,weight['shape'][0])
             elif any(s['dtype']!='bfloat16' for s in [*specs,result]) or len(specs[0]['shape']) not in (2,3) or len(result['shape'])!=len(specs[0]['shape']):
                 raise ValueError('qualified region requires BF16 tensors and 2D/3D activations')
             if kind=='add' and (len(specs)!=2 or specs[0]['shape']!=specs[1]['shape']):raise ValueError('broadcast add is not qualified')

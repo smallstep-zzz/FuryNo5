@@ -524,6 +524,37 @@ def validate_exp_family(specs, attrs):
     return {'shape':tuple(shape),'dtype':dtype,'operation':operation}
 
 
+def plan_exp_tiles(spec, attrs):
+    """Reuse the qualified elementwise kernel on bounded outer-axis tiles."""
+    if attrs != {'operation': 'exp'}:
+        raise ValueError('only exp has a tiled route')
+    from .concat_rules import build_concat
+    from .tcl_layout import _strides
+
+    shape = list(spec['shape'])
+    if (not 2 <= len(shape) <= 5 or any(type(n) is not int or n < 1 for n in shape)
+            or spec.get('requires_grad', False) is not False
+            or len(spec['stride']) != len(shape)
+            or any(type(s) is not int or s < 0 for s in spec['stride'])
+            or any(n > 1 and s != dense for n, s, dense in zip(shape, spec['stride'], _strides(shape)))
+            or not 65536 < prod(shape) <= 16 * 65536):
+        raise ValueError('exp tiling requires a bounded dense tensor above the single-kernel limit')
+    axis = next(i for i, n in enumerate(shape) if n > 1)
+    rows_per_tile = 65536 // prod(shape[axis+1:])
+    if rows_per_tile < 1:
+        raise ValueError('one exp row exceeds the qualified kernel budget')
+    tiles = []
+    for start in range(0, shape[axis], rows_per_tile):
+        stop = min(start + rows_per_tile, shape[axis])
+        part = shape.copy()
+        part[axis] = stop - start
+        part_spec = {'shape':part,'stride':list(_strides(part)),'dtype':spec['dtype']}
+        validate_exp_family([part_spec], attrs)
+        tiles.append((start, stop, part_spec))
+    build_concat([part for _, _, part in tiles], {'dim':axis, 'pack_suffix':True})
+    return axis, tiles
+
+
 def _ranked_bf16_source(shape):
     import furiosa.tcl as tcl
     exp = _official_exp_kernels()['bfloat16']

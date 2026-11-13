@@ -184,8 +184,9 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
             save_file({target: tensor.detach()}, str(weights / name))
             files['weights/' + name] = _sha(weights / name)
             weight_map[target] = name
-        _write(weights / 'model.safetensors.index.json', {'weight_map': weight_map})
-        files['weights/model.safetensors.index.json'] = _sha(weights / 'model.safetensors.index.json')
+        if weight_map:
+            _write(weights / 'model.safetensors.index.json', {'weight_map': weight_map})
+            files['weights/model.safetensors.index.json'] = _sha(weights / 'model.safetensors.index.json')
         calls = []
         inputs_sequence = [external] + variants
         # Repeat the final input, then reset and replay the first input again.

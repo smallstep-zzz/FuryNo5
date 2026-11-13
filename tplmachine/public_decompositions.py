@@ -28,6 +28,73 @@ def checked_int32_token_ids(indices, vocab_size):
     return indices.to(torch.int32).contiguous()
 
 
+def fold_static_frequency_tables(exported):
+    """Bind input-independent FP32 arange/floor/power schedules as buffers."""
+    import torch
+    from torch.fx import Node
+    from torch.export.graph_signature import OutputKind
+
+    aten = torch.ops.aten
+    if any(spec.kind != OutputKind.USER_OUTPUT for spec in exported.graph_signature.output_specs):
+        return None, []
+    schedules = []
+    for power in exported.graph.nodes:
+        if power.target != aten.pow.Scalar or len(power.args) != 2 or power.kwargs:
+            continue
+        base, tail = power.args
+        if type(base) not in (int, float) or not 0 < base <= 1e9:
+            continue
+        chain = [power]
+        for operation in (aten.div.Tensor, aten.mul.Tensor, aten.div.Tensor_mode):
+            if (not isinstance(tail, Node) or tail.target != operation or len(tail.args) != 2
+                    or type(tail.args[1]) not in (int, float) or not 0 < tail.args[1] <= 1e9):
+                break
+            expected_options = {'rounding_mode': 'floor'} if operation == aten.div.Tensor_mode else {}
+            if tail.kwargs != expected_options:
+                break
+            chain.append(tail)
+            tail = tail.args[0]
+        if (len(chain) != 4 or not isinstance(tail, Node) or tail.target != aten.arange.default
+                or len(tail.args) != 1 or type(tail.args[0]) is not int or not 0 < tail.args[0] <= 4096
+                or set(tail.kwargs) - {'dtype', 'device', 'pin_memory', 'layout'}
+                or tail.kwargs.get('dtype') != torch.float32
+                or tail.kwargs.get('device') != torch.device('cpu')
+                or tail.kwargs.get('pin_memory') not in (None, False)
+                or tail.kwargs.get('layout', torch.strided) != torch.strided):
+            continue
+        with torch.no_grad():
+            table = tail.target(*tail.args, **tail.kwargs)
+            for node in reversed(chain[1:]):
+                table = node.target(table, node.args[1], **node.kwargs)
+            table = power.target(base, table)
+        expected = power.meta.get('val')
+        if (not isinstance(expected, torch.Tensor) or expected.dtype != table.dtype
+                or tuple(expected.shape) != tuple(table.shape) or not torch.isfinite(table).all()):
+            continue
+        schedules.append((power.name, table))
+    if not schedules:
+        return None, []
+    module = exported.module()
+    graph = module.graph
+    nodes = {node.name: node for node in graph.nodes}
+    folded = []
+    for power_name, table in schedules:
+        power = nodes[power_name]
+        name = f'_tclmachine_frequency_{power_name}'
+        if hasattr(module, name):
+            raise ValueError(f'frequency buffer already exists: {name}')
+        module.register_buffer(name, table)
+        with graph.inserting_before(power):
+            value = graph.get_attr(name)
+            value.meta = dict(power.meta)
+        power.replace_all_uses_with(value)
+        folded.append(name)
+    graph.eliminate_dead_code()
+    graph.lint()
+    module.recompile()
+    return module, folded
+
+
 def inference_decompositions():
     import torch
     from torch._decomp import get_decompositions

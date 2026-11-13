@@ -1,4 +1,33 @@
 import unittest
+
+
+class StaticFrequencyTables(unittest.TestCase):
+    def test_folds_only_input_independent_frequency_schedule(self):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest('optional PyTorch')
+        from tplmachine.public_decompositions import fold_static_frequency_tables
+
+        class Phase(torch.nn.Module):
+            def forward(self, position):
+                axis = torch.arange(128, dtype=torch.float32, device=position.device)
+                table = 10000 ** (2 * torch.div(axis, 2, rounding_mode='floor') / 128)
+                dynamic = torch.div(position * 3, 2, rounding_mode='floor')
+                return (position / table).sin(), (2 ** (2 * dynamic / 128))
+
+        model = Phase().eval()
+        args = (torch.linspace(0, 1, 128),)
+        original = torch.export.export(model, args, strict=False)
+        lowered, names = fold_static_frequency_tables(original)
+        self.assertEqual(len(names), 1)
+        self.assertEqual(dict(lowered.named_buffers())[names[0]].dtype, torch.float32)
+        self.assertEqual(sum(str(n.target) == 'aten.div.Tensor_mode' for n in lowered.graph.nodes), 1)
+        self.assertTrue(any(str(n.target) == 'aten.arange.default' for n in original.graph.nodes))
+        for position in (args[0], -args[0]):
+            torch.testing.assert_close(lowered(position), model(position), atol=0, rtol=0)
+        dynamic_only = torch.export.export(torch.nn.Sigmoid(), args, strict=False)
+        self.assertEqual(fold_static_frequency_tables(dynamic_only), (None, []))
 try:
  import torch
 except ImportError:torch=None

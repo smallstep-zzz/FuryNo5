@@ -154,10 +154,68 @@ def _float_literal(value, dtype):
     return 'f' + repr(value)
 
 
+def numeric_masked_fill_request(node):
+    """Select a scalar by a dense int32 predicate without creating a bool EDF edge."""
+    import torch
+
+    if len(node.args) != 3 or node.kwargs:
+        raise ValueError('masked fill requires explicit positional operands')
+    source, mask, fill = node.args
+    if not isinstance(source, torch.fx.Node) or not isinstance(mask, torch.fx.Node):
+        raise ValueError('masked fill requires tensor operands')
+    if (str(mask.target) not in ('aten.bitwise_not.default', 'aten.logical_not.default')
+            or len(mask.args) != 1 or mask.kwargs):
+        raise ValueError('masked fill needs a closed numeric predicate')
+    truth = mask.args[0]
+    if (not isinstance(truth, torch.fx.Node) or not (
+            str(truth.target) == 'aten.to.dtype' and len(truth.args) == 2
+            and truth.args[1] == torch.bool and not truth.kwargs
+            or str(truth.target) == 'aten._to_copy.default' and len(truth.args) == 1
+            and truth.kwargs == {'dtype': torch.bool})):
+        raise ValueError('predicate needs an explicit numeric to bool conversion')
+    condition = truth.args[0]
+    if not isinstance(condition, torch.fx.Node) or set(mask.users) != {node}:
+        raise ValueError('numeric mask intermediate escapes')
+    operands = [source, condition]
+    specs = [_tensor(v.meta.get('val'), v.name) for v in operands]
+    attrs = {'operation': 'numeric_masked_fill', 'value': _encoded_fill(fill)}
+    program = build_structured(specs, attrs)
+    output = _tensor(node.meta.get('val'), node.name)
+    if tuple(output['shape']) != program.shape or output['dtype'] != program.dtype:
+        raise ValueError('numeric masked fill output contract differs')
+    consumed = {mask}
+    if set(truth.users) == {mask}:
+        consumed.add(truth)
+    return operands, attrs, consumed
+
+
 def build_structured(specs, attrs):
     if not isinstance(specs, (list, tuple)) or not isinstance(attrs, dict):
         raise ValueError('structured matrix needs tensor specifications and static attributes')
     operation = attrs.get('operation')
+    if operation == 'numeric_masked_fill':
+        if len(specs) != 2 or set(attrs) != {'operation', 'value'}:
+            raise ValueError('numeric masked fill needs values, predicate and a scalar')
+        values, condition = specs
+        shape, dtype = tuple(values['shape']), values['dtype']
+        if (dtype not in DTYPES or condition['dtype'] != 'int32' or tuple(condition['shape']) != shape
+                or not 1 <= len(shape) <= 5 or any(type(n) is not int or n < 1 for n in shape)
+                or any(tuple(s['stride']) != _strides(shape) for s in specs)
+                or 12 * prod(shape) > 128 << 20):
+            raise ValueError('numeric masked fill needs equal dense float and int32 shapes')
+        axes = [f'A{i}' for i in range(len(shape))]
+        bindings = ', '.join(f'{axis}={size}' for axis, size in zip(axes, shape))
+        checks = ''.join(f'    assert {axis} == {size}\n' for axis, size in zip(axes, shape))
+        geometry = '[' + ', '.join(axes) + ']'
+        typed = f'{geometry}/{DTYPES[dtype]}'
+        literal = _float_literal(attrs['value'], dtype)
+        source = (f'def numeric_masked_fill<{bindings}>(p0: {typed}, p1: {geometry}/i32) -> {typed}:\n'
+                  + checks +
+                  f'    y: {typed} = tk.Elementwise(\n'
+                  '        %0 = read(p0)\n        %1 = read(p1)\n'
+                  f'        %2 = ve.exec(if %1 != i0 {{ %0 }} else {{ {literal} }})\n'
+                  f'        write.to({typed})\n    )\n    return y\n')
+        return StructuredProgram(source, shape, dtype)
     if operation == 'eye':
         if specs or set(attrs) != {'operation', 'shape', 'dtype'}:
             raise ValueError('eye preparation has no runtime inputs and needs explicit shape/dtype')
@@ -214,7 +272,8 @@ def compile_structured(specs, attrs, *, artifact_root=None):
     program = build_structured(specs, attrs)
     preparation = attrs['operation'] == 'eye'
     attributes = dict(attrs)
-    if attrs['operation'] == 'masked_fill':attributes['value'] = _encoded_fill(attrs['value'])
+    if attrs['operation'] in ('masked_fill', 'numeric_masked_fill'):
+        attributes['value'] = _encoded_fill(attrs['value'])
     contract = {'inputs': [dict(spec, name=f'p{i}', kind='user_input', user_index=i) for i, spec in enumerate(specs)],
                 'outputs': [{'name': 'y', 'shape': list(program.shape), 'dtype': program.dtype,
                              'stride': list(_strides(program.shape))}],

@@ -11,7 +11,8 @@ except ImportError:
     torch = None
 
 from tplmachine.structured_matrix import (
-    build_structured, compile_structured, condition_template, matrix_condition, structured_request,
+    build_structured, compile_structured, condition_template, matrix_condition,
+    numeric_masked_fill_request, structured_request,
 )
 from tplmachine.tcl_layout import _strides
 
@@ -21,6 +22,34 @@ def spec(shape=(3, 5), dtype='float32', stride=None):
 
 
 class StructuredMatrixTests(unittest.TestCase):
+    @unittest.skipIf(torch is None, 'optional PyTorch')
+    def test_numeric_masked_fill_preserves_nonzero_truth_and_requires_closed_edges(self):
+        from tplmachine.graph_capture import capture_for_export
+
+        class Mask(torch.nn.Module):
+            def __init__(self, escapes=False):
+                super().__init__()
+                self.escapes = escapes
+
+            def forward(self, x, mask):
+                hidden = ~mask.bool()
+                y = x.masked_fill(hidden, -1e4)
+                return (y, hidden) if self.escapes else y
+
+        args = (torch.tensor([[1., float('inf'), -0.]]), torch.tensor([[0, -2, 1]], dtype=torch.int32))
+        for escapes in (False, True):
+            ep = capture_for_export(Mask(escapes), args)
+            node = next(n for n in ep.graph.nodes if str(n.target) == 'aten.masked_fill.Scalar')
+            if escapes:
+                with self.assertRaisesRegex(ValueError, 'escape'):
+                    numeric_masked_fill_request(node)
+                continue
+            operands, attrs, consumed = numeric_masked_fill_request(node)
+            self.assertEqual(len(consumed), 2)
+            self.assertEqual([n.op for n in operands], ['placeholder', 'placeholder'])
+            program = build_structured([spec((1, 3)), spec((1, 3), 'int32')], attrs)
+            self.assertIn('if %1 != i0 { %0 } else { f-10000.0 }', program.dsl)
+
     def test_row_template_is_bounded_for_triangles_and_rectangular_eye(self):
         for operation in ('tril', 'triu', 'eye'):
             sizes, lines = condition_template(operation, 128, 7, -2)

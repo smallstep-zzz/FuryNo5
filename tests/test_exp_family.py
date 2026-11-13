@@ -96,6 +96,18 @@ class ExpBitsCPUResearch(unittest.TestCase):
 
 
 class ExpQualifiedMetadata(unittest.TestCase):
+    def test_tiled_exp_reuses_the_same_per_tile_contract(self):
+        from tplmachine.exp_family import plan_exp_tiles, validate_exp_family
+        spec = {'shape':[1,32,1,64,64], 'stride':[131072,4096,4096,64,1], 'dtype':'float32'}
+        attrs = {'operation':'exp'}
+        axis, tiles = plan_exp_tiles(spec, attrs)
+        self.assertEqual(axis, 1)
+        self.assertEqual([(start, stop) for start, stop, _ in tiles], [(0,16),(16,32)])
+        for _, _, tile in tiles:
+            self.assertEqual(validate_exp_family([tile],attrs)['shape'],(1,16,1,64,64))
+        with self.assertRaises(ValueError):
+            plan_exp_tiles(spec|{'stride':[1,1,1,64,1]},attrs)
+
     def test_bf16_admission_is_pure_and_dense_rank_bounded(self):
         from tplmachine.exp_family import validate_exp_family
         for shape in ([16], [1,16,64], [1,1,2,2,4]):

@@ -131,6 +131,7 @@ class BuildTests(unittest.TestCase):
         from safetensors.torch import load_file
         def replay(spec, timeout):
             data = json.loads(spec.read_text())
+            self.assertNotIn('weights/model.safetensors.index.json', data['files'])
             expected = [load_file(str(spec.parent / c['expected'][0]))['value'][0, 0].item() for c in data['calls']]
             self.assertEqual(expected, [1, 3, 5, 1])
             self.assertEqual([c['reset'] for c in data['calls']], [True, False, False, True])

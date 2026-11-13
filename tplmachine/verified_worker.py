@@ -67,7 +67,9 @@ def replay(spec_path):
         # Imports initialize the public SDK first. No model Python code is loaded.
         with patch.object(compiler, 'compile', forbidden), patch.object(torch, 'compile', forbidden), patch.object(subprocess, 'Popen', forbidden):
             report['stage'] = 'reload'
-            with fxbx.GraphFXB(root / spec['fxb'], weights=fxbx.SafeTensorWeights(root / 'weights')) as runtime:
+            weight_index = 'weights/model.safetensors.index.json'
+            weights = fxbx.SafeTensorWeights(root / 'weights') if weight_index in spec['files'] else None
+            with fxbx.GraphFXB(root / spec['fxb'], weights=weights) as runtime:
                 for i, call in enumerate(spec['calls']):
                     report['stage'] = f'call:{i}'
                     if call['reset']:

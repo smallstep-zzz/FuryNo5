@@ -31,10 +31,11 @@ class Conv2dGeometry(unittest.TestCase):
         attrs = {'stride': [2, 3], 'padding': [0, 0], 'dilation': [1, 1], 'groups': 1}
         image = torch.arange(20 * 33, dtype=torch.float32).reshape(1, 1, 20, 33)
         weight = torch.arange(12, dtype=torch.float32).reshape(2, 1, 2, 3)
-        values = {'x': image, 'w': weight}
+        bias = torch.tensor([-5., 17.])
+        values = {'x': image, 'w': weight, 'bias': bias}
         specs = [spec(list(value.shape), 'float32') for value in values.values()]
         dims, _ = conv2d_geometry(specs, attrs)
-        steps = fp32_patch_steps(dims, 'x', 'w', 'y')
+        steps = fp32_patch_steps(dims, 'x', 'w', 'y', bias='bias')
         self.assertEqual(sum(step[0] == 'conv2d' for step in steps), 4)
         for kind, options, inputs, name, shape in steps:
             operands = [values[value] for value in inputs]
@@ -43,6 +44,7 @@ class Conv2dGeometry(unittest.TestCase):
                 value = operands[0].narrow(section['dim'], section['start'],
                                           section['end'] - section['start']).contiguous()
             elif kind == 'conv2d':
+                self.assertEqual(inputs[-1], 'bias')
                 value = torch.nn.functional.conv2d(*operands, **options)
             else:
                 self.assertEqual(kind, 'concat')
@@ -50,7 +52,42 @@ class Conv2dGeometry(unittest.TestCase):
             self.assertEqual(list(value.shape), shape)
             self.assertNotIn(name, values)
             values[name] = value
-        torch.testing.assert_close(values['y'], torch.nn.functional.conv2d(image, weight, **attrs))
+        torch.testing.assert_close(values['y'], torch.nn.functional.conv2d(image, weight, bias, **attrs))
+
+    def test_fp32_patch_bias_is_added_in_fp32_before_nchw_reshape(self):
+        attrs = {'stride': [12, 12], 'padding': [0, 0], 'dilation': [1, 1], 'groups': 1}
+        specs = [spec(shape, 'float32') for shape in ([1, 3, 48, 48], [384, 3, 12, 12], [384])]
+        dims, output = conv2d_geometry(specs, attrs)
+        self.assertEqual(output, [1, 384, 4, 4])
+        self.assertEqual(fp32_patch_steps(dims, 'x', 'w', 'y', bias='b'), [])
+        source = build_conv2d(dims, bias=True, dtype='float32')
+        self.assertIn('bias: [K]/f32', source)
+        self.assertIn('shifted: [K, P]/f32', source)
+        self.assertIn('reshape(shifted)', source)
+        self.assertNotIn('/bf16', source)
+        with self.assertRaisesRegex(ValueError, 'geometry'):
+            conv2d_geometry([*specs[:2], spec([383], 'float32')], attrs)
+
+    def test_horizontal_fp32_depthwise_reuses_packing_with_vector_contraction(self):
+        attrs = {'stride': [1, 1], 'padding': [0, 3], 'dilation': [1, 1], 'groups': 120}
+        specs = [spec([1, 120, 1, 40], 'float32'), spec([120, 1, 1, 7], 'float32')]
+        dims, output = conv2d_geometry(specs, attrs)
+        self.assertEqual(output, [1, 120, 1, 40])
+        source = build_conv2d(dims, bias=False, dtype='float32')
+        self.assertIn('gather(pixels, indices, S)', source)
+        self.assertIn('tk.ReduceByVe(', source)
+        self.assertNotIn('/bf16', source)
+        with self.assertRaises(ValueError):
+            conv2d_geometry([spec([1, 120, 2, 40], 'float32'), specs[1]], attrs)
+
+    def test_single_fp32_patch_reduces_without_spatial_axis(self):
+        attrs = {'stride': [1, 1], 'padding': [0, 0], 'dilation': [1, 1], 'groups': 1}
+        specs = [spec(shape, 'float32') for shape in ([1, 96, 1, 1], [24, 96, 1, 1], [24])]
+        dims, output = conv2d_geometry(specs, attrs)
+        self.assertEqual(output, [1, 24, 1, 1])
+        source = build_conv2d(dims, bias=True, dtype='float32')
+        self.assertIn('projected: [K]/f32 = tk.ReduceByVe', source)
+        self.assertIn('shifted: [K]/f32', source)
 
     def test_tiled_export_packages_the_requested_path(self):
         try:
