@@ -53,7 +53,9 @@ def main():
         for i,x in enumerate(inputs):
             args=tuple(v.to(device) for v in binder.flatten_inputs((x,),{},preserve_zero_tensors=True))
             reference=model(x)
-            for attempt in range(3):
+            runnable(*args)
+            ft.current_stream(device).synchronize()
+            for attempt in range(5):
                 trace=out/f'{i}-{attempt}.json'
                 started=perf_counter()
                 with Profiler(str(trace)):
@@ -66,12 +68,13 @@ def main():
                 if tasks or cpu: break
             actual=actual.cpu()
             torch.testing.assert_close(actual,reference,atol=2e-5,rtol=3e-5)
-            assert tasks and not cpu and not ft.config.get_cpu_fallback()
             cases.append({'tasks':tasks,'cpu':cpu,'seconds':elapsed,'max_abs':float((actual-reference).abs().max())})
-    receipt={'compile_s':compile_s,'tables':tables,'cases':cases}
+    passed=not ft.config.get_cpu_fallback() and all(row['tasks'] and not row['cpu'] for row in cases)
+    receipt={'passed':passed,'compile_s':compile_s,'tables':tables,'cases':cases}
     (out/'summary.json').write_text(json.dumps(receipt,indent=2))
     print(json.dumps(receipt),flush=True)
+    return int(not passed)
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())
