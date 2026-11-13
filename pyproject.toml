@@ -9,10 +9,11 @@ description = "Semantic performance models, bounded adaptive tuning and an optio
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "Apache-2.0"}
-authors = [{name = "furyNo5 contributors"}]
+authors = [{name = "FuryNo5 contributors"}]
 dependencies = []
 
 [project.scripts]
+FuryNo5 = "tplmachine.cli:main"
 furyNo5 = "tplmachine.cli:main"
 tplmachine = "tplmachine.cli:main"
 tclmachine = "tplmachine.cli:main"

@@ -76,7 +76,7 @@ establish installed-SDK compilation, numerical correctness or NPU execution.
 Successful `export_edf` now retains the verified EDF and its contract automatically
 under `~/.local/share/tclmachine/artifacts/edf/<contract-hash>/`. Set
 `TCLMACHINE_ARTIFACT_ROOT` or the API's `artifact_root` for a deployment-owned
-persistent volume. This is furyNo5's artifact repository, independent of the
+persistent volume. This is FuryNo5's artifact repository, independent of the
 SDK compiler cache. Keep that volume in backups; removing SDK cache must not remove
 these artifacts. Compilation remains cache-disabled by default.
 
@@ -92,7 +92,7 @@ cache-hit assertion or NPU acceptance.
 
 The current server5 2026.4.0 native_common compiler module also lacks a public
 `compile`. `export_edf` now routes a single supported static contiguous BF16 2D
-mm/linear to existing furyNo5 kernels and installed `furiosa-tcc`. No compiler
+mm/linear to existing FuryNo5 kernels and installed `furiosa-tcc`. No compiler
 is rewritten. Actual kernel argument order replaces lifted Torch order in the
 EDF contract; target, source, SDK/compiler identity and exact ABI are retained.
 Trainable, aliased, multi-op or unsupported-config graphs stop before compilation.

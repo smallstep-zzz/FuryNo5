@@ -5,7 +5,7 @@ an explicit model-level path using the installed official Furiosa Torch compiler
 It does not use the native FXB architecture registry. It exports the static model,
 applies the existing public inference decompositions (plus norm/BatchNorm routes),
 compiles the whole graph with CPU fallback disabled, retains the genuine SDK
-Runnable serialization in furyNo5's artifact directory, uploads external state
+Runnable serialization in FuryNo5's artifact directory, uploads external state
 and returns a context-managed callable. It does not automatically synthesize TCL
 for arbitrary missing operations or tune candidates. Existing `optimize` and
 `prepare_region` APIs retain their narrower prepared-TCL contracts.

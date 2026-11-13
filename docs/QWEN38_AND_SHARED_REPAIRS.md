@@ -55,13 +55,13 @@ The existing hf-librarian collector reused immutable cached checkpoints, same
 SDK and inputs for MiniLM, LFM2-350M and Whisper tiny. No HF weight download or
 cache deletion was needed. Its completion event returned after all three cases.
 
-| furyNo5 issue | Old gaps → new gaps | First remaining blocker |
+| FuryNo5 issue | Old gaps → new gaps | First remaining blocker |
 |---|---:|---|
 | #3 MiniLM | 145 → 117 | static slice/position layout |
 | #2 LFM2 | 918 → 887 | arange (embedding guard resolved) |
 | #7 Whisper | 289 → 240 | conv1d |
 
-These are **furyNo5 preflight gaps, not SDK unsupported-op counts**. Public
+These are **FuryNo5 preflight gaps, not SDK unsupported-op counts**. Public
 export normalization can remove or canonicalize several kinds of node; absent
 gap kinds do not mean new NPU kernels were written for them. The full models
 still stopped before execution; their CPU fallback status remains unknown.

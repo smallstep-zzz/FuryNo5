@@ -1,6 +1,6 @@
-# furyNo5
+# FuryNo5
 
-**0.5.1 소스:** [공통 native FXB 실행 계약](docs/NATIVE_EXECUTION_PLAN.md)과 [자동 영역 융합·layout 검증](docs/NATIVE_REGION_VALIDATION.md)을 제공합니다. 모델 이름별 예외 없이 furyNo5이 그래프·EDF·상태 연결을 소유하고, fxbX가 검증·적재합니다. 전체 모델 지원 범위는 실제 NPU 증거와 구분합니다.
+**0.5.1 소스:** [공통 native FXB 실행 계약](docs/NATIVE_EXECUTION_PLAN.md)과 [자동 영역 융합·layout 검증](docs/NATIVE_REGION_VALIDATION.md)을 제공합니다. 모델 이름별 예외 없이 FuryNo5이 그래프·EDF·상태 연결을 소유하고, fxbX가 검증·적재합니다. 전체 모델 지원 범위는 실제 NPU 증거와 구분합니다.
 
 [최신 공통 처리군·실제 FXB 재적재 결과](docs/COMMON_MECHANISM_REPAIR_20261110.md):
 의존성 기반 실패 분류, layout·FP32 contraction·정적 수열·stepped read/update를
@@ -55,7 +55,7 @@ python -m tplmachine tune examples/placement.json \
 python -m unittest discover -s tests -v
 ```
 
-설치해서 사용하려면 `python -m pip install -e .` 후 `furyNo5 --help`를 사용합니다. Python 3.10 이상이며, 실행 코어는 표준 라이브러리만 사용합니다. 설치 빌드에는 setuptools가 필요합니다. SDK·드라이버·PyTorch를 설치하거나 변경하지 않습니다.
+설치해서 사용하려면 `python -m pip install -e .` 후 `FuryNo5 --help`를 사용합니다. Python 3.10 이상이며, 실행 코어는 표준 라이브러리만 사용합니다. 설치 빌드에는 setuptools가 필요합니다. SDK·드라이버·PyTorch를 설치하거나 변경하지 않습니다.
 
 합성 예제는 동일한 메모리 영역에서 두 연산이 같은 bank를 쓰면 **40 가상 ns**, 겹치지 않는 bank로 배치하면 **20 가상 ns**가 되는 설정입니다. **RNGD에서 2배 빨라졌다는 뜻이 아닙니다.** 구조 검사는 통과해도 숫자 정확성/하드웨어 안전을 인증하지 않습니다.
 
@@ -130,7 +130,7 @@ python -m tplmachine fxbex-sidecar prediction.json \
   --artifact /path/to/model.fxbex -o model.tplmachine.json
 ```
 
-0.3에서는 furyNo5이 실험 선택·결과 소비를 소유하고 공식 SDK 실행 backend에 컴파일·NPU 측정을 위임합니다. FHA는 미지원 구현 보완에 사용하며, FXBEX 코어를 컴파일러나 튜너로 바꾸지 않습니다. [구체적인 통합 계약](docs/INTEGRATION.md)을 참고하세요.
+0.3에서는 FuryNo5이 실험 선택·결과 소비를 소유하고 공식 SDK 실행 backend에 컴파일·NPU 측정을 위임합니다. FHA는 미지원 구현 보완에 사용하며, FXBEX 코어를 컴파일러나 튜너로 바꾸지 않습니다. [구체적인 통합 계약](docs/INTEGRATION.md)을 참고하세요.
 
 ## 의미 기반 후보 탐색과 서빙
 
@@ -201,7 +201,7 @@ This is predictor quality, not a whole-model throughput claim.
 root-cause deduplication, exact resumption and separate source/evidence scopes.
 
 Optimizer experiments are isolated in [Optimization Playground](optimization_playground/README.md),
-outside the installed furyNo5 package. Convert verified observations, train
+outside the installed FuryNo5 package. Convert verified observations, train
 rankers and compare strategies there; results never auto-update serving.
 
 ### Opt-in adaptive candidate optimization
@@ -221,4 +221,4 @@ Native FXB weights remain separate; functional state is not paged KV support.
 
 ### 생성부터 독립 실행 검증까지
 
-furyNo5이 생성과 검증 완료를 책임지고 fxbX의 기존 런타임으로 새 프로세스에서 재적재·실행합니다. [단일 호출 사용법과 검증 범위](docs/VERIFIED_BUILD.md)를 참고하세요.
+FuryNo5이 생성과 검증 완료를 책임지고 fxbX의 기존 런타임으로 새 프로세스에서 재적재·실행합니다. [단일 호출 사용법과 검증 범위](docs/VERIFIED_BUILD.md)를 참고하세요.

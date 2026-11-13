@@ -1,9 +1,9 @@
 # Native execution owner — 0.5.0 source
 
-furyNo5 owns inference capture, public normalization, weight binding, region
+FuryNo5 owns inference capture, public normalization, weight binding, region
 selection, genuine EDF compilation and the declarative tensor execution plan.
 fxbX0.8.0 owns transport, validation and loading. The projects remain separate;
-loading does not require furyNo5 or a compiler.
+loading does not require FuryNo5 or a compiler.
 
 No model ID, architecture name or Python class selects a rule. Those fields are
 provenance. Rules use ATen semantics, static shape/dtype/layout and explicit state.

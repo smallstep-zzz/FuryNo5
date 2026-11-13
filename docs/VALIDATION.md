@@ -46,4 +46,4 @@ python3 scripts/publish.py
 python3 scripts/publish.py --ssh
 ```
 
-대상은 `smallstep-zzz/furyNo5`에 고정돼 있습니다. 저장소가 비어 있을 때만 최초 main 커밋을 만들고 push합니다. 비어 있지 않으면 중단하며 force push하지 않습니다. 로컬 Git의 사용자 정보와 기존 인증을 사용하고 저장소 공개/비공개 설정을 바꾸지 않습니다. 소스가 수정돼 manifest와 다르면 자동 게시를 중단하므로, 수정본은 검토 후 일반 Git 절차로 게시하세요.
+대상은 `smallstep-zzz/FuryNo5`에 고정돼 있습니다. 저장소가 비어 있을 때만 최초 main 커밋을 만들고 push합니다. 비어 있지 않으면 중단하며 force push하지 않습니다. 로컬 Git의 사용자 정보와 기존 인증을 사용하고 저장소 공개/비공개 설정을 바꾸지 않습니다. 소스가 수정돼 manifest와 다르면 자동 게시를 중단하므로, 수정본은 검토 후 일반 Git 절차로 게시하세요.
