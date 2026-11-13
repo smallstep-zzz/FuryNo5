@@ -342,6 +342,32 @@ absolute error was 1.20e-7 for the confidence features and 0.001954
 for action logits. The action choice matched the CPU result in all
 six cases. All ten steps had NPU Tasks and no CPU route events.
 
+The full Laya decision model at 42 tokens also passed independent
+fxbX replay. Capture, planning, compile and packaging took 836.25 s,
+including 829.79 s of compile, with 244 unique EDFs. Each of five calls
+had 7,126 correlated NPU steps, no CPU routes and no compiler calls.
+Both the decision and action logits passed `atol=0.02, rtol=0.02`.
+Profiled execution-plan spans took 0.875–0.997 s per call. The FXB is
+15,400,425 bytes and uses the separately retained weights. The current
+receipt covers the fixed 42-token, three-choice input profile.
+Reproduce with Laya 0.4.31, the pinned checkpoint and
+`python tests/hardware/probe_laya_checkpoint.py SNAPSHOT NEW.fxb`.
+
+On server 5 the Wan UMT5 encoder's first block preserved CPU output
+through capture. Strict SDK import rejected its first BF16 query
+Linear at `[1,32,4096]` with a `[4096,4096]` weight. The isolated
+full-width TCL projection was still compiling at the 300 s limit.
+A 512-output-channel FXB built in 169.54 s and passed both inputs with
+one correlated NPU step per call, zero CPU routes, and a maximum
+absolute error of 1.53e-5. Reusing the same EDF for all eight weight
+tiles covered the complete query projection on two inputs. Each had
+8/8 correlated tile calls, zero CPU routes, and max absolute error
+0.000977. The sum of profiled tile-call wall times was 2.08–2.29 ms,
+with activation and weights resident. These observations refer to
+the server 5 reproduction. An independent FXB with the eight tiles
+and device concat then passed all five calls with 9/9 correlated
+NPU steps, no CPU routes, and no compiler calls.
+
 For the initial resident LayerNorm, variance, epsilon addition and the
 corrected square root matched CPU. The explicit TCL reciprocal differed
 for 301/5,184 rows of the first fixture, with max error 1.91e-6.
@@ -360,12 +386,26 @@ zero CPU route events, and zero host transfers inside the trace.
 Median profiled device-resident wall time was 35.73 ms, including
 dispatch and synchronization. These traces cover LayerNorm, and the
 earlier full-encoder preflight still has separate QKV and other gaps.
+The corrected 65-layer normalization-only plan passed static
+validation at 18,494 steps and 3,417,051 JSON bytes.
 The next FP32 QKV was checked on 64 actual rows, sampling the beginning
 and end of the 5,184-row input. The 192-wide panel recipe matched all
 196,608 FP32 values and their BF16 casts bit for bit. Its 256 FMA sites
 and final cast had correlated Tasks, with zero CPU routes. This probe
 compiled in 15.94 s and took 21.26 s to run under profiling. The
 panel recipe remains a scoped reference for the full-size projection.
+The warm LayerNorm-to-QKV chain kept the tested rows resident and
+matched the CPU QKV bits with 284 normalization Tasks, all 256
+affine FMA sites, zero CPU routes and zero host transfers. The cold
+chain included 14 SDK `compile_and_load` H2D events for eager layout
+operations. The warm chain is a feature test with an eager affine
+tail, so it does not establish compiler-free full-encoder FXB replay.
+
+A naive repetition of the 322-step scan for 24 calls exceeded the
+consumer's 4 MiB plan limit from the step and tensor records alone
+(4,220,919 bytes with short identifiers, before other model regions).
+The model-level integration needs reusable region calls or a more
+compact scan lowering.
 
 The server 5 receipts are in `fix-c1/laya-action-retry/summary.json`,
 `fix-c1/jev-prefix-32row-128t/run-summary.json` and
