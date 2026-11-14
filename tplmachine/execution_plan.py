@@ -684,8 +684,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                     'softmax':attrs,'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
-            if target=='aten.cat.default':
-                from .concat_rules import concat_request,build_concat
+            from .concat_rules import TARGETS as CONCAT,concat_request,build_concat
+            if target in CONCAT:
                 operands,attrs=concat_request(node)
                 specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
                 program=build_concat(specs,attrs);result=_tensor(node.meta['val'],node.name)

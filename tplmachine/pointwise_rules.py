@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from math import prod,isfinite
 
 TARGETS = {"aten.add.Tensor": "add", "aten.sub.Tensor": "sub",
-           "aten.mul.Tensor": "mul", "aten.neg.default": "neg",
+           "aten.mul.Tensor": "mul", "aten.div.Tensor": "div",
+           "aten.div.Scalar": "div", "aten.neg.default": "neg",
            "aten.relu.default": "relu", "aten.silu.default":"silu", "aten.sigmoid.default":"sigmoid", "aten.rsqrt.default":"rsqrt",
            "aten.gelu.default":"gelu", "aten.pow.Tensor_Scalar":"square",
            "aten.add.Scalar":"add", "aten.sub.Scalar":"sub", "aten.mul.Scalar":"mul", "aten._to_copy.default": "cast", "aten.to.dtype": "cast", "aten.type_as.default":"cast"}
@@ -45,7 +46,7 @@ def build_pointwise(operation, specs, attrs=None):
             raise ValueError("cast requires explicit BF16/FP32 dtype only")
     else:
         allowed={"alpha"} if operation in ("add","sub") else set()
-        if operation in ("add","sub","mul"):allowed.add("scalar")
+        if operation in ("add","sub","mul","div"):allowed.add("scalar")
         if set(attrs)-allowed or attrs.get("alpha",1)!=1:
             raise ValueError("unqualified pointwise attributes")
         if has_scalar and (type(scalar) not in (int,float) or abs(scalar)>3.4028234663852886e38 or not isfinite(scalar)):
@@ -62,6 +63,8 @@ def build_pointwise(operation, specs, attrs=None):
         raise ValueError("pointwise requires BF16/FP32; int32 needs an explicit cast or nonscalar mixed add/sub/mul")
     if operation in ('sin','cos') and any(s['dtype']!='float32' for s in specs):
         raise ValueError('trigonometric candidates currently require explicit FP32 input/output')
+    if operation == "div" and any(s["dtype"] != "float32" for s in specs):
+        raise ValueError("true division requires FP32 operands")
     for s, shape in zip(specs, shapes):
         expected = 1
         for size, stride in zip(reversed(shape), reversed(s["stride"])):
@@ -114,7 +117,7 @@ def build_pointwise(operation, specs, attrs=None):
     read_order = values[::-1] if right_full else values
     lhs, rhs = ("%1", "%0") if right_full else ("%0", "%1")
     body = [f"        %{i} = read({v})" for i,v in enumerate(read_order)]
-    expr = {"add":f"{lhs} + {rhs}", "sub":f"{lhs} - {rhs}", "mul":f"{lhs} * {rhs}",
+    expr = {"add":f"{lhs} + {rhs}", "sub":f"{lhs} - {rhs}", "mul":f"{lhs} * {rhs}", "div":f"{lhs} / {rhs}",
             "square":"%0 * %0", "rsqrt":"%0",
             "gelu":"%0", "silu":"%0", "sigmoid":"%0", "cast":"%0", "exp":"exp %0", "sin":"sin %0", "cos":"cos %0", "neg":"neg_f %0", "relu":"if %0 < f0.0 { f0.0 } else { %0 }"}[operation]
     if has_scalar:expr=expr.replace('%1','f'+repr(float(scalar)))
@@ -215,7 +218,7 @@ def pointwise_request(node):
         return [node.args[0]],{}
     if operation!='cast':
         attrs=dict(node.kwargs)
-        if operation in ('add','sub','mul') and len(node.args)==2 and type(node.args[1]) in (int,float):
+        if operation in ('add','sub','mul','div') and len(node.args)==2 and type(node.args[1]) in (int,float):
             attrs['scalar']=node.args[1];return [node.args[0]],attrs
         return list(node.args),attrs
     attrs=dict(node.kwargs)

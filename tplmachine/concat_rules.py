@@ -1,4 +1,4 @@
-"""Static dense concatenation through the public TCL concat operation.
+"""Static dense concatenation and stacking through the public TCL concat operation.
 
 Pack prefix/suffix dimensions into rank three before concatenation, materialize
 the value, then restore the exact output ABI. No dtype promotion or tensor values.
@@ -9,7 +9,7 @@ from math import prod
 from .tcl_layout import _strides
 
 
-TARGETS = {"aten.cat.default": "concat"}
+TARGETS = {"aten.cat.default": "concat", "aten.stack.default": "stack"}
 DTYPES = {"bfloat16": "bf16", "float32": "f32"}
 
 
@@ -22,8 +22,9 @@ class ConcatProgram:
 
 
 def concat_request(node):
-    """Flatten the static Tensor[] argument while retaining cat's dimension."""
-    if str(node.target) not in TARGETS or not 1 <= len(node.args) <= 2:
+    """Flatten the static Tensor[] argument and retain the concat or stack axis."""
+    operation = TARGETS.get(str(node.target))
+    if operation is None or not 1 <= len(node.args) <= 2:
         raise ValueError("unsupported concat overload/arity")
     if set(node.kwargs) - {"dim"} or len(node.args) == 2 and "dim" in node.kwargs:
         raise ValueError("unknown or duplicate concat attributes")
@@ -33,21 +34,27 @@ def concat_request(node):
     dim = node.args[1] if len(node.args) == 2 else node.kwargs.get("dim", 0)
     if type(dim) is not int:
         raise ValueError("concat requires a static integer dim")
-    return list(tensors), {"dim": dim}
+    attrs = {"dim": dim}
+    if operation == "stack":
+        attrs["stack"] = True
+    return list(tensors), attrs
 
 
 def build_concat(specs, attrs):
-    if (not specs or not isinstance(attrs, dict) or set(attrs) - {"dim", "pack_suffix"}
-            or type(attrs.get("pack_suffix", False)) is not bool):
+    if (not specs or not isinstance(attrs, dict) or set(attrs) - {"dim", "pack_suffix", "stack"}
+            or type(attrs.get("pack_suffix", False)) is not bool
+            or type(attrs.get("stack", False)) is not bool):
         raise ValueError("unqualified concat attributes/arity")
     shapes = [tuple(spec["shape"]) for spec in specs]
     rank = len(shapes[0])
+    stack = attrs.get("stack", False)
+    output_rank = rank + int(stack)
     dtype = specs[0]["dtype"]
-    if (not 1 <= rank <= 5 or any(len(shape) != rank or
+    if (rank < 1 or output_rank > 5 or any(len(shape) != rank or
             any(type(n) is not int or n < 1 for n in shape) for shape in shapes)
             or type(dtype) is not str or dtype not in DTYPES
             or any(spec["dtype"] != dtype for spec in specs)):
-        raise ValueError("concat needs positive static rank 1..5 tensors of one BF16/FP32 dtype; no implicit casts")
+        raise ValueError("concat/stack needs positive static rank 1..5 tensors of one BF16/FP32 dtype; no implicit casts")
     for spec, shape in zip(specs, shapes):
         strides = tuple(spec["stride"])
         if (len(strides) != rank or any(type(n) is not int for n in strides)
@@ -55,9 +62,13 @@ def build_concat(specs, attrs):
                        for size, stride, expected in zip(shape, strides, _strides(shape)))):
             raise ValueError("concat requires dense inputs; pack views explicitly")
     dim = attrs.get("dim", 0)
-    if type(dim) is not int or not -rank <= dim < rank:
+    if type(dim) is not int or not -output_rank <= dim < output_rank:
         raise ValueError("concat requires one static in-range dim")
-    dim %= rank
+    dim %= output_rank
+    if stack:
+        # Insert a singleton axis for the join, keeping each input ABI unchanged.
+        shapes = [shape[:dim] + (1,) + shape[dim:] for shape in shapes]
+    rank = output_rank
     if any(any(shape[i] != shapes[0][i] for i in range(rank) if i != dim) for shape in shapes):
         raise ValueError("concat non-concatenated dimensions must match")
     output = tuple(sum(shape[i] for shape in shapes) if i == dim else shapes[0][i] for i in range(rank))
@@ -81,10 +92,17 @@ def build_concat(specs, attrs):
         extra = {"P": prefix, "S": suffix, "C": output[dim]}
         packed_inputs = [["P", f"C{i}", "S"] for i in range(len(specs))]
         packed_output = ["P", "C", "S"]
+    if stack and not (attrs.get("pack_suffix") and suffix > 1):
+        extra.update({f"C{i}": 1 for i in range(len(specs))})
     sizes.update(extra)
     typed = lambda axes: "[" + ", ".join(axes) + "]/" + DTYPES[dtype]
     axes = lambda cat: [cat if i == dim else f"A{i}" for i in range(rank)]
-    parameters = [f"    p{i}: {typed(axes(f'C{i}'))}" for i in range(len(specs))]
+    parameters = []
+    for i in range(len(specs)):
+        input_axes = axes(f"C{i}")
+        if stack:
+            del input_axes[dim]
+        parameters.append(f"    p{i}: {typed(input_axes)}")
     parameters += [f"    {name}: Axis" for name in extra]
     source = "def concat<" + ", ".join(f"{name}={size}" for name, size in sizes.items())
     source += ">(\n" + ",\n".join(parameters) + "\n) -> " + typed(axes("C")) + ":\n"
@@ -108,11 +126,12 @@ def compile_concat(specs, attrs, *, artifact_root=None):
     from .tcl_compiler import compile_source
 
     program = build_concat(specs, attrs)
+    operation = "stack" if attrs.get("stack") else "concat"
     base = {
         "inputs": [dict(spec, name=f"p{i}", kind="user_input", user_index=i) for i, spec in enumerate(specs)],
         "outputs": [{"name": "y", "shape": list(program.shape), "dtype": program.dtype,
                      "stride": list(_strides(program.shape))}],
-        "source_identity": {"kind": "public-concat-family", "dim": program.dim},
-        "tcl_rule": "dense_concat_packed_v1",
+        "source_identity": {"kind": f"public-{operation}-family", "dim": program.dim},
+        "tcl_rule": f"dense_{operation}_packed_v1",
     }
     return compile_source(program.dsl, base, artifact_root=artifact_root).contract
