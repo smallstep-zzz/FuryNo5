@@ -18,7 +18,7 @@ def main():
     from furiosa.torch.config import set_cpu_fallback
     from furiosa.torch.profiler import Profiler
     from fxbx import GraphFXB
-    from fxbex.execution_fxb import export_execution_plan
+    from tplmachine.fxb_export.execution_fxb import export_execution_plan
     from tplmachine.tcl_compiler import compile_source
     from tplmachine.edf_export import _tensor
 

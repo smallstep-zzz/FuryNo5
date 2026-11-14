@@ -44,7 +44,7 @@ def compile_job(job):
  import furiosa.torch as ft
  from ..export import normalize_metadata_assertions
  from ..contracts import graph_links
- from fxbex.replay import capture
+ from tplmachine.fxb_export.capture import capture
  os.environ['RAYON_NUM_THREADS']=str(job.get('threads',24));torch.set_num_threads(job.get('torch_threads',1))
  ft.set_fusion(8);ft.set_mesh_kind(ft.MeshKind.Single());ft.config.set_cpu_fallback(False)
  root=Path(job['output']);root.mkdir(parents=True,exist_ok=True)

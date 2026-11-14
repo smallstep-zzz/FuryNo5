@@ -49,7 +49,7 @@ def optimize(spec,output,budget,*,strategy='adaptive',profile=None,records=()):
 
 def deliver(result,output,*,group=None):
     """A provisional archive is never a validated BuildBundle; reload twice in fresh workers."""
-    from fxbex.package import build
+    from tplmachine.fxb_export.package import build
     from .delivery import build_bundle,package
     output=Path(output);groups=result['best_by_group']
     if group is None:

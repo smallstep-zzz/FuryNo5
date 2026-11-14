@@ -115,7 +115,7 @@ class Conv2dGeometry(unittest.TestCase):
         image = torch.empty(1, 3, 32, 48)
         weight = torch.empty(4, 3, 2, 3)
         with TemporaryDirectory() as directory, patch('tplmachine.execution_plan._compile_groups', compiled), \
-                patch('fxbex.execution_fxb.export_execution_plan', return_value={}) as package:
+                patch('tplmachine.fxb_export.execution_fxb.export_execution_plan', return_value={}) as package:
             path = Path(directory) / 'patch.fxb'
             export_model(Projection(), (image, weight), path)
             plan, actual_path = package.call_args.args

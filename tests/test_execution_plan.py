@@ -16,7 +16,7 @@ class Producer(unittest.TestCase):
    def forward(self,ids):return self.table(ids)
   model=Lookup().bfloat16().eval().requires_grad_(False);ids=torch.tensor([[3,1]],dtype=torch.int32)
   self.assertTrue(torch.equal(model(ids)[0,0],torch.full((8,),7,dtype=torch.bfloat16)))
-  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('fxbex.execution_fxb.export_execution_plan',return_value={}):
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}):
    export_model(model,(ids,),Path(d)/'m.fxb',compile_workers=1)
    self.assertEqual(compile.call_args.args[0][0],'embedding')
  def compile(self,request):
@@ -27,7 +27,7 @@ class Producer(unittest.TestCase):
  def test_biased_multilayer_graph_fuses_relu_and_binds_external_weights(self):
   from tplmachine.execution_plan import export_model
   model=torch.nn.Sequential(torch.nn.Linear(8,12),torch.nn.ReLU(),torch.nn.Linear(12,8)).bfloat16().eval().requires_grad_(False)
-  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('fxbex.execution_fxb.export_execution_plan',return_value={}) as writer:
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
    result=export_model(model,(torch.ones(4,8,dtype=torch.bfloat16),),Path(d)/'m.fxb',compile_workers=1)
    self.assertEqual([c.args[0][0] for c in compile.call_args_list],['region'])
    plan=writer.call_args.args[0];self.assertEqual(len(plan['entries']['forward']['steps']),1)
@@ -41,7 +41,7 @@ class Producer(unittest.TestCase):
     y=x+state
     return y,y
   x=torch.ones(4,8,dtype=torch.bfloat16)
-  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile),patch('fxbex.execution_fxb.export_execution_plan',return_value={}) as writer:
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile),patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
    export_model(Cell(),(x,torch.zeros_like(x)),Path(d)/'m.fxb',state_inputs={1:'state_slot'},state_updates={'state_slot':1},compile_workers=1)
    plan=writer.call_args.args[0];entry=plan['entries']['forward']
    self.assertEqual(len(entry['inputs']),1);self.assertEqual(len(entry['outputs']),1)
@@ -136,7 +136,7 @@ class Producer(unittest.TestCase):
  def test_batched_linear_reuses_existing_public_kernel_rules(self):
   from tplmachine.execution_plan import export_model
   model=torch.nn.Sequential(torch.nn.Linear(8,12),torch.nn.ReLU()).bfloat16().eval().requires_grad_(False)
-  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('fxbex.execution_fxb.export_execution_plan',return_value={}):
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}):
    report=export_model(model,(torch.ones(2,4,8,dtype=torch.bfloat16),),Path(d)/'m.fxb',compile_workers=1)
    self.assertEqual(compile.call_args.args[0][0],'batch_linear_relu');self.assertEqual(report['regions'],1)
  def test_lookup_bounds_and_typed_semantics_do_not_depend_on_class_name(self):
@@ -146,7 +146,7 @@ class Producer(unittest.TestCase):
    def forward(self,ids):return self.table(ids)
   class DifferentName(Lookup):pass
   model=Lookup().bfloat16().eval().requires_grad_(False)
-  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('fxbex.execution_fxb.export_execution_plan',return_value={}) as writer:
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
    export_model(model,(torch.ones(2,8,dtype=torch.int32),),Path(d)/'m.fxb',compile_workers=1)
    plan=writer.call_args.args[0];index=plan['entries']['forward']['inputs'][0]
    self.assertEqual(plan['tensors'][index]['value_range'],{'min':0,'max_exclusive':32})
@@ -167,7 +167,7 @@ class Producer(unittest.TestCase):
     return self.a(ids.view(-1,77)),self.b(ids.reshape(1,77))
   model=SharedLookup().bfloat16().eval().requires_grad_(False)
   ids=torch.ones(1,77,dtype=torch.int32)
-  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('fxbex.execution_fxb.export_execution_plan',return_value={}) as writer:
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
    export_model(model,(ids,),Path(d)/'m.fxb',compile_workers=1)
    plan=writer.call_args.args[0];entry=plan['entries']['forward'];index=entry['inputs'][0]
    self.assertEqual(plan['tensors'][index]['value_range'],{'min':0,'max_exclusive':17})
@@ -180,7 +180,7 @@ class Producer(unittest.TestCase):
     y=torch.relu(x+state)+x
     return y,y
   x=torch.ones(4,8,dtype=torch.bfloat16)
-  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('fxbex.execution_fxb.export_execution_plan',return_value={}) as writer:
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
    report=export_model(Cell(),(x,torch.zeros_like(x)),Path(d)/'m.fxb',state_inputs={1:'slot'},state_updates={'slot':1},compile_workers=1)
    plan=writer.call_args.args[0];entry=plan['entries']['forward']
    self.assertEqual(compile.call_args.args[0][0],'region');self.assertEqual(len(entry['steps']),1)
@@ -193,7 +193,7 @@ class Producer(unittest.TestCase):
     y=x+x
     return torch.relu(y.view(-1,8)).reshape(4,8)
   x=torch.ones(4,8,dtype=torch.bfloat16)
-  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile),patch('fxbex.execution_fxb.export_execution_plan',return_value={}) as writer:
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile),patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
    report=export_model(Block(),(x,),Path(d)/'m.fxb',compile_workers=1)
    entry=writer.call_args.args[0]['entries']['forward']
    self.assertTrue(report['fusion']['applied'])
@@ -207,7 +207,7 @@ class Producer(unittest.TestCase):
   class Second(torch.nn.Module):
    def __init__(self):super().__init__();self.different=torch.nn.Linear(8,8)
    def forward(self,x):return self.different(x)+x
-  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('fxbex.execution_fxb.export_execution_plan',return_value={}) as writer:
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
    for i,cls in enumerate((First,Second)):
     export_model(cls().bfloat16().eval().requires_grad_(False),(torch.ones(4,8,dtype=torch.bfloat16),),Path(d)/f'{i}.fxb',compile_workers=1)
    self.assertEqual(compile.call_args_list[0].args[0],compile.call_args_list[1].args[0])
@@ -219,7 +219,7 @@ class Producer(unittest.TestCase):
     y=x
     for _ in range(9):y=y+x
     return y
-  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('fxbex.execution_fxb.export_execution_plan',return_value={}) as writer:
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
    report=export_model(Large(),(torch.ones(4,8,dtype=torch.bfloat16),),Path(d)/'large.fxb',compile_workers=1)
    self.assertFalse(report['fusion']['applied']);self.assertEqual(report['regions'],9)
    self.assertEqual({c.args[0][0] for c in compile.call_args_list},{'add'})
@@ -228,7 +228,7 @@ class Producer(unittest.TestCase):
   def rejected(request):
    if request[0]=='region':raise EDFExportError('TCL_COMPILE_FAILED','fixture rejection')
    return self.compile(request)
-  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=rejected),patch('fxbex.execution_fxb.export_execution_plan',return_value={}) as writer:
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=rejected),patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
    report=export_model(Small(),(torch.ones(4,8,dtype=torch.bfloat16),),Path(d)/'small.fxb',compile_workers=1)
    self.assertFalse(report['fusion']['applied']);self.assertEqual(report['regions'],3)
    self.assertEqual(report['fusion']['rejection']['code'],'TCL_COMPILE_FAILED')
@@ -237,7 +237,7 @@ class Producer(unittest.TestCase):
   class Layout(torch.nn.Module):
    def forward(self,x):return x[None].expand(2,4,8)[:,1:3].contiguous()
   for dtype in (torch.bfloat16,torch.float32,torch.int32):
-   with self.subTest(dtype=dtype),tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('fxbex.execution_fxb.export_execution_plan',return_value={}) as writer:
+   with self.subTest(dtype=dtype),tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
     result=export_model(Layout(),(torch.ones(4,8,dtype=dtype),),Path(d)/'m.fxb',compile_workers=1)
     self.assertEqual(result['regions'],1);self.assertEqual(compile.call_args.args[0][0],'layout')
     plan=writer.call_args.args[0];out=plan['entries']['forward']['outputs'][0]

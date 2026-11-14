@@ -13,7 +13,7 @@ os.environ.setdefault('RAYON_NUM_THREADS','2')
 
 
 def prepare(root,eps):
-    from fxbex.execution_fxb import export_execution_plan
+    from tplmachine.fxb_export.execution_fxb import export_execution_plan
     from tplmachine.accurate_layer_norm import build_accurate_layer_norm
     from tplmachine.tcl_compiler import compile_source
     from tplmachine.tcl_layout import _strides

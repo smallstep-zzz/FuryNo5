@@ -142,7 +142,7 @@ def source_for(case):
 
 
 def package(record,path):
-    from fxbex.execution_fxb import export_execution_plan
+    from tplmachine.fxb_export.execution_fxb import export_execution_plan
     inputs,outputs = record['inputs'],record['outputs']
     plan = {'schema':'tclmachine.execution-plan.v1',
             'source_metadata':{'architecture':'IntegerPackingProbe'},

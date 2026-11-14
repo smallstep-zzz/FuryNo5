@@ -28,7 +28,7 @@ def main():
         model = model.bfloat16().eval().requires_grad_(False)
         try:
             if '--through-fxbx' in sys.argv:
-                from fxbx import build_model
+                from tplmachine.fxb_export.model_export import build_model
                 envelope = build_model(model, root / (name + '.fxb'), example_inputs=args, concurrency=2,
                     verification={'validation_inputs': [(changed,)], 'atol': .02, 'rtol': .02,
                                   'repeats': 2, 'replay_timeout': 300}, **options)

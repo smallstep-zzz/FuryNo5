@@ -85,7 +85,7 @@ class ExpCaptureTests(unittest.TestCase):
         source={'architecture':'ExpFixture','scope':'small numerical fixture'}
         with tempfile.TemporaryDirectory() as directory, \
                 patch('tplmachine.execution_plan._compile_kernel',side_effect=Producer().compile), \
-                patch('fxbex.execution_fxb.export_execution_plan',return_value={}) as writer:
+                patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
             export_model(self.model(),(torch.ones(16,dtype=torch.bfloat16),),
                          Path(directory)/'exp.fxb',source_metadata=source,compile_workers=1)
             self.assertEqual(writer.call_args.args[0]['source_metadata'],source)

@@ -28,7 +28,7 @@ class ReductionRules(unittest.TestCase):
   except ImportError:self.skipTest("optional matching fxbX consumer")
   class M(torch.nn.Module):
    def forward(self,x):return torch.mean(x,[-1],True)
-  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_groups') as compile,patch('fxbex.execution_fxb.export_execution_plan') as writer:
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_groups') as compile,patch('tplmachine.fxb_export.execution_fxb.export_execution_plan') as writer:
    path=Path(d)/'m.fxb';r=export_model(M(),(torch.ones(2,8),),path,preflight_only=True)
    self.assertEqual(r['status'],'admitted_not_compiled');self.assertFalse(path.exists());self.assertEqual(r['npu_execution'],'not_run')
    compile.assert_not_called();writer.assert_not_called()

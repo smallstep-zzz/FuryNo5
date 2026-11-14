@@ -22,7 +22,7 @@ def spec(shape, dtype):
 def prepare(root, name, dtype):
     from tplmachine.functional_updates import compile_functional_update
     from tplmachine.static_slices import normalize_slice
-    from fxbex.execution_fxb import export_execution_plan
+    from tplmachine.fxb_export.execution_fxb import export_execution_plan
     directory = root/(name+'_'+dtype)
     directory.mkdir(parents=True, exist_ok=False)
     start, end, step = CASES[name]

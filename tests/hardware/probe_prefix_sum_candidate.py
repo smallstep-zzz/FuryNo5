@@ -67,7 +67,7 @@ def oracle_cases():
 
 
 def package(record, root):
-    from fxbex.execution_fxb import export_execution_plan
+    from tplmachine.fxb_export.execution_fxb import export_execution_plan
     tensors = {v['name']: {k: v[k] for k in ('shape', 'stride', 'dtype')} | {'kind': kind}
                for kind, values in (('user_input', record['inputs']), ('intermediate', record['outputs']))
                for v in values}

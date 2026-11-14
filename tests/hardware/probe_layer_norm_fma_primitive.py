@@ -13,7 +13,7 @@ os.environ.setdefault('RAYON_NUM_THREADS','2')
 
 
 def prepare(root,candidate):
-    from fxbex.execution_fxb import export_execution_plan
+    from tplmachine.fxb_export.execution_fxb import export_execution_plan
     from tplmachine.accurate_layer_norm import precision_probe_source
     from tplmachine.tcl_compiler import compile_source
     directory=root/candidate

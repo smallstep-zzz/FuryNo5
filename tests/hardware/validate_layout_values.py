@@ -4,7 +4,8 @@ from pathlib import Path
 import torch
 import furiosa.torch as sdk
 from furiosa.torch.profiler import Profiler
-from fxbex.execution_fxb import export_execution_plan,ExecutionFXB
+from tplmachine.fxb_export.execution_fxb import export_execution_plan
+from fxbex.execution_fxb import ExecutionFXB
 from tplmachine.tcl_layout import build_layout
 
 os.environ['FXBX_TRACE_STEPS']='1'

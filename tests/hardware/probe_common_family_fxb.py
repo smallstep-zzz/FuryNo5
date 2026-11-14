@@ -82,7 +82,7 @@ def source_identity(snapshot):
 
 
 def build(root, snapshot, fixture_name='common'):
-    from fxbx import build_model
+    from tplmachine.fxb_export.model_export import build_model
     root.mkdir(parents=True, exist_ok=False)
     identity = source_identity(snapshot)
     os.environ['TCLMACHINE_ARTIFACT_ROOT'] = str(root/'artifacts')

@@ -161,7 +161,7 @@ def full_plan(add_plan,glue,rows=16,*,diagnostics=True):
 
 
 def prepare(root,add_plan_path):
-    from fxbex.execution_fxb import export_execution_plan
+    from tplmachine.fxb_export.execution_fxb import export_execution_plan
     root.mkdir(parents=True,exist_ok=False)
     add_plan = json.loads(add_plan_path.read_text())
     started = time.monotonic();glue = compile_glue(root)

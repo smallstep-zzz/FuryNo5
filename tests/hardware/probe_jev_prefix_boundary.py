@@ -73,7 +73,7 @@ def cpu_diagnostics(value):
 
 
 def prepare(out, producer_plan):
-    from fxbex.execution_fxb import export_execution_plan
+    from tplmachine.fxb_export.execution_fxb import export_execution_plan
     from tplmachine.concat_rules import build_concat
     from tplmachine.tcl_compiler import compile_source
     from tplmachine.tcl_layout import build_layout

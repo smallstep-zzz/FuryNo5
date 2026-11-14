@@ -16,7 +16,7 @@ def verify(meta):
 def compile_job(job,fixture,data,plan,root):
  import torch
  import furiosa.torch as ft
- from fxbex.replay import capture
+ from tplmachine.fxb_export.capture import capture
  from ..export import normalize_metadata_assertions
  from ..contracts import graph_links
  root=Path(root);start=time.monotonic();args=tuple(data['args']);bundle=l2_rules.RuleBundle(fixture['contract']['family']);runtime=bundle.validate(fixture['contract'],plan,args,data['reference']);lowered=bundle.lower(fixture['contract'],plan,args,runtime=runtime)

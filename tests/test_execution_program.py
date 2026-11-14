@@ -23,7 +23,7 @@ class ExecutionProgramTests(unittest.TestCase):
         return {'model':model,'example_inputs':(x,torch.zeros_like(x)),
                 'state_inputs':{1:'slot'},'state_updates':{'slot':1}}
     def test_named_calls_share_state_and_deduplicate_identical_kernels(self):
-        with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compiler),patch('fxbex.execution_fxb.export_execution_plan',return_value={}):
+        with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compiler),patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}):
             result=export_program({'prefill':self.entry(self.cell()),'decode':self.entry(self.cell())},Path(d)/'p.fxb',compile_workers=1)
             plan=json.loads(Path(result['plan']).read_text())
             from fxbex.execution_fxb import validate_execution_plan
@@ -33,7 +33,7 @@ class ExecutionProgramTests(unittest.TestCase):
             self.assertEqual(list(plan['entries']['prefill']['state_updates']),['state:slot'])
             self.assertNotEqual(plan['entries']['prefill']['inputs'],plan['entries']['decode']['inputs'])
     def test_incompatible_state_shape_is_not_silently_reallocated(self):
-        with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compiler),patch('fxbex.execution_fxb.export_execution_plan',return_value={}):
+        with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compiler),patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}):
             out=Path(d)/'p.fxb'
             with self.assertRaisesRegex(ValueError,'shared tensor contracts differ'):
                 export_program({'prefill':self.entry(self.cell()),'decode':self.entry(self.cell(),rows=3)},out,compile_workers=1)
@@ -44,7 +44,7 @@ class ExecutionProgramTests(unittest.TestCase):
             def forward(self,x,state):
                 y=x+self.weight+state
                 return y,y
-        with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compiler),patch('fxbex.execution_fxb.export_execution_plan',return_value={}):
+        with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compiler),patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}):
             with self.assertRaisesRegex(ValueError,'same tensor object'):
                 export_program({'a':self.entry(Cell()),'b':self.entry(Cell())},Path(d)/'p.fxb',compile_workers=1)
 

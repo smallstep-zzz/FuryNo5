@@ -29,7 +29,8 @@ Decisions:
 ## Custom functional programs
 
 ```python
-from fxbx import build_program, GraphFXB
+from fxbx import GraphFXB
+from tplmachine.fxb_export.model_export import build_program
 # wrappers must share the same parameter objects and external target names
 def entry(module, inputs):
     return dict(model=module, example_inputs=inputs,

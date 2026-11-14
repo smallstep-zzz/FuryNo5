@@ -2,7 +2,8 @@
 import argparse,json,os,time
 from pathlib import Path
 import torch
-from fxbx import GraphFXB,build_program
+from tplmachine.fxb_export.model_export import build_program
+from fxbx import GraphFXB
 from furiosa.torch.profiler import Profiler
 
 os.environ['FXBX_TRACE_STEPS']='1'

@@ -54,7 +54,8 @@ def identity(snapshot):
 
 
 def run(root, snapshot, *, resume=False):
-    from fxbx import build_model, GraphFXB
+    from tplmachine.fxb_export.model_export import build_model
+    from fxbx import GraphFXB
     import furiosa.torch as sdk
     import furiosa.torch.compiler as compiler
     from furiosa.torch import config

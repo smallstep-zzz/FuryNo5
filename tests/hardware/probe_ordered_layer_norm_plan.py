@@ -25,7 +25,7 @@ def arguments(path, rows, *, surrounding):
 
 
 def prepare(output, fixture, rows, *, surrounding):
-    from fxbex.execution_fxb import export_execution_plan
+    from tplmachine.fxb_export.execution_fxb import export_execution_plan
 
     output.mkdir(parents=True, exist_ok=True)
     if (output / 'ordered.fxb').exists() or (output / 'plan.json').exists():

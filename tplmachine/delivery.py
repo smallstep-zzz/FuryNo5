@@ -8,7 +8,7 @@ def build_bundle(source,acceptance,*,selection=None):
     source=Path(source)
     if (source/'build_bundle.json').exists():raise InputError('preserve existing BuildBundle; use a fresh source directory')
     if any(p.is_symlink() for p in source.rglob('*')):raise InputError('bundle source symlinks forbidden')
-    from fxbex.buildbundle import prepare_source
+    from tplmachine.fxb_export.buildbundle import prepare_source
     prepare_source(source)
     manifest=read_json(source/'manifest.json')
     files={str(p.relative_to(source)):file_digest(p) for p in sorted(source.rglob('*'))
@@ -23,6 +23,6 @@ def build_bundle(source,acceptance,*,selection=None):
 
 def package(source,output):
     from fxbex.buildbundle import validate
-    from fxbex.package import build
+    from tplmachine.fxb_export.package import build
     validate(source,read_json(Path(source)/'manifest.json'))
     return build(source,output,standalone=True)

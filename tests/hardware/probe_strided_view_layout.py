@@ -29,7 +29,7 @@ CASES = {'split_view': (SplitView, (1, 6144, 16)),
 
 
 def prepare(root):
-    from fxbex.execution_fxb import export_execution_plan
+    from tplmachine.fxb_export.execution_fxb import export_execution_plan
     from tplmachine.graph_layout import collect_layout
     from tplmachine.tcl_compiler import compile_source
     from tplmachine.tcl_layout import build_layout

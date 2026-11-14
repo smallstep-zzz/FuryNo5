@@ -35,7 +35,7 @@ def traits(root,crate):
 def prepare(root,crate):
     import furiosa.tcl as tcl
     from tplmachine.tcl_compiler import compile_source
-    from fxbex.execution_fxb import export_execution_plan
+    from tplmachine.fxb_export.execution_fxb import export_execution_plan
     root.mkdir(parents=True,exist_ok=False)
     started=time.monotonic()
     fma=tcl.visa.from_rust(crate_root=crate,device_function='fma_two_dynamic')

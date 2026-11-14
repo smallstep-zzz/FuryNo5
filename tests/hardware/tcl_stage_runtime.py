@@ -166,7 +166,7 @@ def build_plan(root,indices=None):
 
 
 def package(root,path,indices=None):
-    from fxbex.execution_fxb import export_execution_plan
+    from tplmachine.fxb_export.execution_fxb import export_execution_plan
     plan=build_plan(root,indices)
     export_execution_plan(plan,Path(path))
     _write(Path(path).with_suffix('.plan.json'),plan)

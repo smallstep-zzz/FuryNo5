@@ -16,7 +16,7 @@ class Program:
 
 def export_program(entries, output, *, source_metadata=None, artifact_root=None, compile_workers=4):
     from .execution_plan import export_model
-    from fxbex.execution_fxb import export_execution_plan
+    from tplmachine.fxb_export.execution_fxb import export_execution_plan
     output=Path(output).absolute()
     if output.suffix not in ('.fxbx', '.fxb'):raise ValueError('program output must end in .fxbx or .fxb')
     if output.exists() or output.is_symlink():raise FileExistsError(output)

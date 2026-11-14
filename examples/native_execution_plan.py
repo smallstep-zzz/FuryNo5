@@ -12,7 +12,7 @@ def main():
     model=torch.nn.Sequential(torch.nn.Linear(8,12),torch.nn.ReLU(),torch.nn.Linear(12,8)).bfloat16().eval().requires_grad_(False)
     x=torch.randn(4,8,dtype=torch.bfloat16)
     if a.action=='build':
-        from fxbx import build_model
+        from tplmachine.fxb_export.model_export import build_model
         report=build_model(model,a.package,example_inputs=(x,),concurrency=4)['result']
         print(json.dumps({k:report[k] for k in ('status','output','regions','unique_kernels','reused_kernels','timings_s')}))
     else:

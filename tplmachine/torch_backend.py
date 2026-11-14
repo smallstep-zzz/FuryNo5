@@ -75,7 +75,8 @@ class TorchRunner:
     def __call__(self,candidate):
         torch,ft=setup()
         from fxbex.settings import npu_lock
-        from fxbex.replay import capture,replay
+        from tplmachine.fxb_export.capture import capture
+        from fxbex.replay import replay
         root=self.output/candidate['id'];result_path=root/'measurement.json'
         if result_path.exists():
             old=read_json(result_path)

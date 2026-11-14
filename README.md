@@ -120,6 +120,17 @@ python -m tplmachine capture \
 
 **원본 vendor JSON/vISA 문법을 추측해서 파싱하지 않습니다.** v0.1은 완전한 실제 schedule fixture를 확보하지 못했습니다. `inspect-schedule --mapping ...`은 사용자가 지정한 필드의 시간 구간만 관찰하며, 의존성·메모리 의미를 복원하거나 재스케줄하지 않습니다. 합성 예제를 실제 Furiosa fixture라고 표시하지 않습니다.
 
+## 모델 패키지 생성
+
+FuryNo5의 생산 기능을 사용할 때는 호환 Furiosa SDK 환경에서 `python -m pip install -e '.[fxb]'`를 실행합니다. 컴파일된 파일과 실행 계획, 매니페스트가 준비된 폴더를 다음과 같이 묶습니다.
+
+```bash
+python -m tplmachine.fxb_export ./compiled_model -o model.fxbx --standalone
+fxbx run model.fxbx --input inputs.json
+```
+
+SDK에서 직접 확인할 작은 예제는 `python examples/portable_runnable.py ./demo`입니다. BF16 텐서를 두 배로 만드는 커널, `demo/double.fxbx`, 예제 입력과 CPU 기준값을 생성합니다. `fxbx run demo/double.fxbx --input demo/input.json`으로 실행합니다. 공식 FXB와 다중 EDF의 실행계약 생성은 [FXB 생산 경로](docs/fxbx-producer/MODEL_EXPORT.md)를 참고하세요. 생산 기능은 [별도 회귀 테스트](docs/fxbx-producer/README.md)에서 확인합니다.
+
 ## FHA / FXBEX 연결 예
 
 ```bash

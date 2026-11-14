@@ -12,6 +12,9 @@ license = {text = "Apache-2.0"}
 authors = [{name = "FuryNo5 contributors"}]
 dependencies = []
 
+[project.optional-dependencies]
+fxb = ["fxbx>=0.8.11,<0.10"]
+
 [project.scripts]
 FuryNo5 = "tplmachine.cli:main"
 furyNo5 = "tplmachine.cli:main"

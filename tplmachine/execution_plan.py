@@ -268,7 +268,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     """
     import torch
     from fxbx import ExecutionFXB  # Resolve the matching consumer before expensive work.
-    from fxbex.execution_fxb import export_execution_plan
+    from tplmachine.fxb_export.execution_fxb import export_execution_plan
     from .graph_capture import capture_for_export,canonicalize_channels_last_outputs,materialize_value_inputs
     from .vision_normalization import normalize_vision_inference
     from .edf_export import bind_exported,_tensor,EDFExportError

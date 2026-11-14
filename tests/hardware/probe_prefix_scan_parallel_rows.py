@@ -22,7 +22,7 @@ def partition_add(max_tactics):
 
 
 def prepare(out, max_tactics, workers, *, prefix_only=False, reclaim_inactive_file=False):
-    from fxbex.execution_fxb import export_execution_plan
+    from tplmachine.fxb_export.execution_fxb import export_execution_plan
     from tests.hardware.probe_prefix_scan_full import compile_glue, full_plan
     from tests.hardware.tcl_stage_runtime import build_plan, compile_remaining
     from tests.hardware.tcl_stages import write_stages
