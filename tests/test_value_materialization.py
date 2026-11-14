@@ -44,6 +44,16 @@ class ValueMaterialization(unittest.TestCase):
   for node in ep.graph.nodes:
    if str(node.target)=='aten.add.Tensor':self.assertTrue(node.meta['val'].is_contiguous())
   torch.testing.assert_close(ep.module()(*args),fn(*args),rtol=0,atol=0)
+ def test_packed_attention_can_materialize_a_previously_dense_view(self):
+  def fn(x):
+   q=x.transpose(1,2)
+   y=torch.nn.functional.scaled_dot_product_attention(q,q,q)
+   return y.transpose(1,2).view(x.shape[0],x.shape[1],-1).clone()
+  x=torch.randn(2,17,6,8)
+  ep=self.capture(fn,(x,))
+  torch.testing.assert_close(ep.module()(x),fn(x),atol=1e-6,rtol=1e-6)
+  self.assertTrue(self.boundaries(ep))
+  self.assertTrue(any(node.target == torch.ops.aten.reshape.default for node in ep.graph.nodes))
  def test_independent_branches_do_not_replay_the_entire_graph_per_boundary(self):
   from unittest.mock import patch
   from torch.fx.passes.fake_tensor_prop import FakeTensorProp

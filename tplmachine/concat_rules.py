@@ -9,7 +9,7 @@ from math import prod
 from .tcl_layout import _strides
 
 
-TARGETS = {"aten.cat.default": "concat", "aten.stack.default": "concat"}
+TARGETS = {"aten.cat.default": "concat", "aten.stack.default": "stack"}
 DTYPES = {"bfloat16": "bf16", "float32": "f32"}
 _MAX_TILE_JOIN_INPUTS = 16
 
@@ -32,7 +32,8 @@ def join_tiles(parts, combine):
 
 def concat_request(node):
     """Flatten the static Tensor[] argument while retaining the axis."""
-    if str(node.target) not in TARGETS or not 1 <= len(node.args) <= 2:
+    operation = TARGETS.get(str(node.target))
+    if operation is None or not 1 <= len(node.args) <= 2:
         raise ValueError("unsupported concat overload/arity")
     if set(node.kwargs) - {"dim"} or len(node.args) == 2 and "dim" in node.kwargs:
         raise ValueError("unknown or duplicate concat attributes")
@@ -43,7 +44,7 @@ def concat_request(node):
     if type(dim) is not int:
         raise ValueError("concat requires a static integer dim")
     attrs = {"dim": dim}
-    if str(node.target) == "aten.stack.default":
+    if operation == "stack":
         attrs["stack"] = True
     return list(tensors), attrs
 
@@ -145,12 +146,12 @@ def compile_concat(specs, attrs, *, artifact_root=None):
     from .tcl_compiler import compile_source
 
     program = build_concat(specs, attrs)
+    operation = "stack" if attrs.get("stack") else "concat"
     base = {
         "inputs": [dict(spec, name=f"p{i}", kind="user_input", user_index=i) for i, spec in enumerate(specs)],
         "outputs": [{"name": "y", "shape": list(program.shape), "dtype": program.dtype,
                      "stride": list(_strides(program.shape))}],
-        "source_identity": {"kind": "public-concat-family", "dim": program.dim,
-                            "stack": attrs.get("stack", False)},
-        "tcl_rule": "dense_concat_packed_v1",
+        "source_identity": {"kind": f"public-{operation}-family", "dim": program.dim},
+        "tcl_rule": f"dense_{operation}_packed_v1",
     }
     return compile_source(program.dsl, base, artifact_root=artifact_root).contract
