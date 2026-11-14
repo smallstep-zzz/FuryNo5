@@ -29,6 +29,56 @@ def _write(path, value):
     temp.write_text(json.dumps(value, indent=2, allow_nan=False) + '\n')
     os.replace(temp, path)
 
+def write_plan_weights(plan, model, destination):
+    """Write just the plan's external checkpoint tensors in bounded shards."""
+    from safetensors.torch import save_file
+
+    values = dict(model.named_parameters(remove_duplicate=False)) | dict(model.named_buffers(remove_duplicate=False))
+    targets = {}
+    for spec in plan['tensors'].values():
+        if spec['kind'] in ('parameter', 'buffer'):
+            signature = tuple(spec['shape']), spec['dtype'], tuple(spec['stride'])
+            if targets.setdefault(spec['target'], signature) != signature:
+                raise ValueError('Conflicting external tensor contract: ' + spec['target'])
+    for target, signature in targets.items():
+        tensor = values.get(target)
+        if tensor is None:
+            raise ValueError('Missing frozen producer weight/buffer: ' + target)
+        if (tensor.device.type != 'cpu' or tensor.requires_grad or not tensor.is_contiguous()
+                or (tuple(tensor.shape), str(tensor.dtype).removeprefix('torch.'), tuple(tensor.stride())) != signature):
+            raise ValueError('External weight or buffer differs from its frozen CPU contract: ' + target)
+
+    destination = Path(destination)
+    destination.mkdir()
+    weight_map = {}
+    shard = {}
+    shard_bytes = 0
+    sequence = 0
+    shard_limit = 64 << 20
+
+    def save_shard():
+        nonlocal sequence, shard_bytes
+        name = f'{sequence:06d}.safetensors'
+        save_file(shard, str(destination / name))
+        weight_map.update(dict.fromkeys(shard, name))
+        shard.clear()
+        shard_bytes = 0
+        sequence += 1
+
+    for target in sorted(targets):
+        tensor = values[target].detach()
+        size = tensor.numel() * tensor.element_size()
+        if shard and shard_bytes + size > shard_limit:
+            save_shard()
+        # Safetensors rejects shared backing storage within one file.
+        shard[target] = tensor.clone() if size <= shard_limit else tensor
+        shard_bytes += size
+    if shard:
+        save_shard()
+    if weight_map:
+        _write(destination / 'model.safetensors.index.json', {'weight_map': weight_map})
+    return tuple(sorted(destination.iterdir()))
+
 
 def _run_worker(spec, timeout):
     worker = Path(__file__).with_name('verified_worker.py')
@@ -56,7 +106,8 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
                          repeats=3, replay_timeout=600, compile_workers=2,
                          state_inputs=None, state_updates=None, user_output_indices=None,
                          source_metadata=None, artifact_root=None, output_layout='preserve',
-                         preserve_layer_norm=False, ordered_layer_norm=False, confidence_features=False):
+                         preserve_layer_norm=False, ordered_layer_norm=False, confidence_features=False,
+                         fp32_tile_mib=128):
     """Return only after compiler-free fresh-process fxbX replay and NPU evidence.
 
     validation_inputs contains changed external-input tuples (state arguments
@@ -166,7 +217,7 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
                                        artifact_root=artifact_root,output_layout=output_layout,
                                        preserve_layer_norm=preserve_layer_norm,
                                        ordered_layer_norm=ordered_layer_norm,
-                                       confidence_features=confidence_features)
+                                       confidence_features=confidence_features,fp32_tile_mib=fp32_tile_mib)
         plan = read_execution_plan(candidate)
         report['stage'] = 'reference_and_weights'
         _write(report_path, report)
@@ -176,23 +227,8 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
             save_file({'value': tensor.detach()}, str(path))
             files[relative] = _sha(path)
             return relative
-        weights = root / 'weights'; weights.mkdir()
-        weight_map = {}
-        targets = sorted({s['target'] for s in plan['tensors'].values() if s['kind'] in ('parameter', 'buffer')})
-        # Write one tensor at a time; do not clone a complete checkpoint on CPU.
-        for i, target in enumerate(targets):
-            if target not in values:
-                raise ValueError('Missing frozen producer weight/buffer: ' + target)
-            tensor = values[target]
-            if tensor.device.type != 'cpu' or not tensor.is_contiguous():
-                raise ValueError('Streaming validation weights require contiguous CPU tensors')
-            name = f'{i:06d}.safetensors'
-            save_file({target: tensor.detach()}, str(weights / name))
-            files['weights/' + name] = _sha(weights / name)
-            weight_map[target] = name
-        if weight_map:
-            _write(weights / 'model.safetensors.index.json', {'weight_map': weight_map})
-            files['weights/model.safetensors.index.json'] = _sha(weights / 'model.safetensors.index.json')
+        for path in write_plan_weights(plan, model, root / 'weights'):
+            files[path.relative_to(root).as_posix()] = _sha(path)
         calls = []
         inputs_sequence = [external] + variants
         # Repeat the final input, then reset and replay the first input again.

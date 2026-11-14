@@ -6,6 +6,7 @@ import shutil
 import tempfile
 from uuid import uuid4
 
+from fxbex import native_fxb as consumer
 from fxbex.execution_fxb import ExecutionPlanError, validate_execution_plan
 from fxbex.graph_fxb import _bytes, _sha, _file_sha
 from .native_fxb import build_native
@@ -13,6 +14,8 @@ from .native_fxb import build_native
 
 def export_execution_plan(plan, output, *, verify_official=True):
     """Package a producer's qualified tensor plan; do not discover/compile kernels."""
+    if not hasattr(consumer, 'MAX_EXECUTION_PLAN_SIZE') and len(_bytes(plan)) > consumer.MAX_JSON_SIZE:
+        raise ExecutionPlanError('Execution plan exceeds 4 MiB; use fxbX with extended execution plan support')
     plan=validate_execution_plan(plan)
     staged_plan=json.loads(_bytes(plan));paths={}
     for index,(name,kernel) in enumerate(staged_plan['kernels'].items()):
@@ -28,7 +31,9 @@ def export_execution_plan(plan, output, *, verify_official=True):
         'parallel_config':{'tensor_parallel_size':8,'pipeline_parallel_size':1},'kernels':{}}
     for name,kernel in staged_plan['kernels'].items():
         manifest['kernels'][name]=[{'bucket':{'tokenwise':{'input_size':1}},'file':kernel['member']}]
-    with tempfile.TemporaryDirectory(prefix='fxbx-execution-') as directory:
+    output=Path(output).absolute()
+    output.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.fxbx-execution-',dir=output.parent) as directory:
         root=Path(directory);(root/'manifest.json').write_bytes(_bytes(manifest))
         for member,(source,expected) in paths.items():
             target=root/member;target.parent.mkdir(exist_ok=True,parents=True);shutil.copyfile(source,target)

@@ -45,11 +45,16 @@ def fold_static_frequency_tables(exported):
         if type(base) not in (int, float) or not 0 < base <= 1e9:
             continue
         chain = [power]
-        for operation in (aten.div.Tensor, aten.mul.Tensor, aten.div.Tensor_mode):
-            if (not isinstance(tail, Node) or tail.target != operation or len(tail.args) != 2
+        for operations in (
+            (aten.div.Tensor, aten.div.Scalar),
+            (aten.mul.Tensor, aten.mul.Scalar),
+            (aten.div.Tensor_mode, aten.div.Scalar_mode, aten.floor_divide.default, aten.floor_divide.Scalar),
+        ):
+            if (not isinstance(tail, Node) or tail.target not in operations or len(tail.args) != 2
                     or type(tail.args[1]) not in (int, float) or not 0 < tail.args[1] <= 1e9):
                 break
-            expected_options = {'rounding_mode': 'floor'} if operation == aten.div.Tensor_mode else {}
+            expected_options = ({'rounding_mode': 'floor'} if tail.target in
+                                (aten.div.Tensor_mode, aten.div.Scalar_mode) else {})
             if tail.kwargs != expected_options:
                 break
             chain.append(tail)

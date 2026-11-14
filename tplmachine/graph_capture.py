@@ -252,6 +252,11 @@ def _value_consumer_reason(node, value_ops):
                 and not source.is_contiguous() and result.is_contiguous()):
             return None
     if target not in value_ops:return 'stride_sensitive_or_unknown_consumer'
+    if target=='aten.native_layer_norm.default':
+        output=node.meta.get('val')
+        if (isinstance(output,tuple) and len(output)==3
+                and all(isinstance(item,torch.Tensor) and item.is_contiguous() for item in output)):
+            return None
     result=node.meta.get('val')
     if not isinstance(result,torch.Tensor):return 'non_tensor_consumer'
     if target == 'aten.upsample_bilinear2d.vec':
@@ -296,8 +301,41 @@ def materialize_value_inputs(exported):
     from .functional_updates import TARGETS as UPDATES
     from .concat_rules import TARGETS as CONCAT
     from .softmax_rules import TARGETS as SOFTMAX
+    from .nearest_resize import TARGETS as NEAREST
+    from .bounded_trig import TARGETS as TRIG
     from .graph_layout import _operation,layout_frontier_reason,collect_layout
     changed=False
+    # Full slices created by indexing syntax frequently sit between a
+    # predicate and the consumer that can lower it.
+    from .static_slices import normalize_slice
+    for node in list(exported.graph.nodes):
+        if (node.op != 'call_function' or node.target != torch.ops.aten.slice.Tensor or not node.args
+                or not isinstance(node.args[0], torch.fx.Node)
+                or any(user.op == 'output' for user in node.users)):
+            continue
+        source = node.args[0]
+        before, after = source.meta.get('val'), node.meta.get('val')
+        if (not isinstance(before, torch.Tensor) or not isinstance(after, torch.Tensor)
+                or before.layout != torch.strided or after.layout != torch.strided
+                or before.dtype != after.dtype or before.device != after.device
+                or any(type(n) is not int for n in (*before.shape, *after.shape, *before.stride(), *after.stride(),
+                                                  before.storage_offset(), after.storage_offset()))
+                or before.shape != after.shape or before.stride() != after.stride()
+                or before.storage_offset() != after.storage_offset()):
+            continue
+        try:
+            operation = _operation(node, torch)
+            axis = operation['dim']
+            if not -before.ndim <= axis < before.ndim:
+                continue
+            length = before.shape[axis]
+            geometry = normalize_slice(length, operation['start'], operation['end'], operation['step'])
+        except (ValueError, TypeError, KeyError):
+            continue
+        if geometry.start == 0 and geometry.step == 1 and geometry.count == length:
+            node.replace_all_uses_with(source)
+            exported.graph.erase_node(node)
+            changed=True
     # A default same-dtype conversion is the original tensor, including strides.
     for node in list(exported.graph.nodes):
         if (node.op != 'call_function' or node.target not in (torch.ops.aten.to.dtype, torch.ops.aten.type_as.default)
@@ -321,10 +359,11 @@ def materialize_value_inputs(exported):
             node.replace_all_uses_with(source)
             exported.graph.erase_node(node)
             changed = True
-    value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|set(UPDATES)|set(CONCAT)|set(SOFTMAX)|{
+    value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|set(UPDATES)|set(CONCAT)|set(SOFTMAX)|set(NEAREST)|set(TRIG)|{
         'aten.conv1d.default','aten.conv2d.default','aten.convolution.default','aten.pad.default','aten.constant_pad_nd.default',
         'aten.exp.default','aten.softplus.default','aten.upsample_bilinear2d.vec','aten.max_pool2d.default',
-        'aten.scaled_dot_product_attention.default','aten.conv_transpose2d.input','aten.repeat_interleave.self_int'}
+        'aten.scaled_dot_product_attention.default','aten.conv_transpose2d.input','aten.repeat_interleave.self_int',
+        'aten.layer_norm.default','aten.native_layer_norm.default','aten.baddbmm.default','aten.einsum.default'}
     propagator=None
     order={n:i for i,n in enumerate(exported.graph.nodes)}
     def metadata(value):
@@ -341,14 +380,16 @@ def materialize_value_inputs(exported):
             propagator.env={n:n.meta.get('val') for n in exported.graph.nodes}
         order[packed]=order[source]+.5
         propagator.env[packed]=packed.meta['val']
+        from itertools import count
+        sequence=count()
         queue=[];pending=set();previous={}
         def enqueue(node):
             if node not in pending:
-                heapq.heappush(queue,(order[node],node));pending.add(node)
+                heapq.heappush(queue,(order[node],next(sequence),node));pending.add(node)
         for user in packed.users:enqueue(user)
         with mode:
             while queue:
-                _,node=heapq.heappop(queue);pending.remove(node)
+                _,_,node=heapq.heappop(queue);pending.remove(node)
                 previous[node]=(dict(node.meta),propagator.env[node])
                 before=metadata(node.meta.get('val'))
                 try:
@@ -423,7 +464,7 @@ def materialize_value_inputs(exported):
         except (ValueError,KeyError):continue
         node.meta.pop('tclmachine_layout_skip_reason',None)
         if not all(consumer_reason(user) is None for user in users):
-            reason=layout_frontier_reason(node,consumer_reason) if len(users)>1 else consumer_reason(users[0])
+            reason=layout_frontier_reason(node,consumer_reason)
             if reason is not None:
                 node.meta['tclmachine_layout_skip_reason']=reason
                 continue

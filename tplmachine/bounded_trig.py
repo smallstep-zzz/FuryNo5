@@ -1,10 +1,11 @@
-"""FP32 trig for small statically proved phases; arbitrary runtime trig is excluded.
+"""FP32 trig for small phases proved bounded from the public graph.
 
 Proof values come from collect_static_values, extended only by bounded static
-expression evaluation. Frozen dependencies must become the existing runtime
-frozen_buffer_guards; carrying this metadata alone does not activate guards.
+expression evaluation or a composed sigmoid, scale and layout bound. Frozen
+dependencies must become the existing runtime frozen_buffer_guards.
 """
 from dataclasses import dataclass
+from functools import lru_cache
 from math import isfinite, prod
 
 from .io import digest
@@ -14,17 +15,19 @@ from .tcl_layout import _strides
 TARGETS = {'aten.sin.default': 'sin', 'aten.cos.default': 'cos'}
 BOUND = 10000.
 _METHOD = 'static-values-and-bounded-expressions.v1'
+_RUNTIME_METHOD = 'bounded-sigmoid-phase-expression.v1'
 _MAX_BYTES = 64 << 10
 _MAX_TOTAL = 1 << 20
 _MAX_VALUES = 256
 _LAYOUTS = frozenset('aten.' + op for op in (
     'slice.Tensor', 'select.int', 'unsqueeze.default', 'squeeze.default', 'squeeze.dim',
-    'squeeze.dims', 'expand.default', 'view.default', 'reshape.default', 'permute.default',
+    'squeeze.dims', 'expand.default', 'view.default', '_unsafe_view.default', 'reshape.default', 'permute.default',
     'transpose.int', 't.default', 'clone.default', 'contiguous.default', 'detach.default',
     'alias.default', 'repeat.default'))
 _CASTS = frozenset(('aten._to_copy.default', 'aten.to.dtype'))
 _MATMULS = frozenset(('aten.mm.default', 'aten.bmm.default', 'aten.matmul.default'))
 _ALLOWED = _LAYOUTS | _CASTS | _MATMULS | {'aten.mul.Tensor', 'aten.mul.Scalar', 'aten.cat.default'}
+_SCALE_OPS = {'aten.mul.Tensor', 'aten.mul.Scalar', 'aten.div.Tensor', 'aten.div.Scalar'}
 
 
 @dataclass(frozen=True)
@@ -52,11 +55,11 @@ def _guards(dependencies):
     return [guards[target] for target in sorted(guards)]
 
 
-def _metadata(value, torch):
+def _metadata(value, torch, *, max_bytes=_MAX_BYTES):
     return (isinstance(value, torch.Tensor) and value.layout == torch.strided
             and value.device.type == 'cpu' and not value.requires_grad and value.ndim <= 5
             and all(type(n) is int and n > 0 for n in value.shape)
-            and 0 < value.numel()*value.element_size() <= _MAX_BYTES)
+            and 0 < value.numel()*value.element_size() <= max_bytes)
 
 
 def _value_matches(value, expected, torch):
@@ -69,6 +72,78 @@ def _round_bound(value, dtype):
     precision = {'torch.float32': 2**-23, 'torch.bfloat16': 2**-7,
                  'torch.float16': 2**-10, 'torch.float64': 2**-52}.get(str(dtype), 0.)
     return value * (1 + precision)
+
+
+def _runtime_phase_bounds(torch, known, proofs):
+    """Use only graph structure and byte-guarded constants to bound runtime phases."""
+    f32 = torch.finfo(torch.float32)
+
+    @lru_cache(maxsize=256)
+    def visit(node, depth):
+        if not isinstance(node, torch.fx.Node):
+            if type(node) in (int, float) and abs(node) <= f32.max:
+                upper = _round_bound(abs(node), torch.float32)
+                lower = abs(node) * (1 - 2**-23)
+                return upper, lower, {**empty, 'runtime': False}
+            return None
+        if node.name in known and known[node.name].dtype == torch.float32:
+            magnitude = known[node.name].abs()
+            return float(magnitude.max()), float(magnitude.min()), {
+                **proofs[node.name], 'runtime': False}
+        value = node.meta.get('val')
+        if (depth == 0 or node.op != 'call_function' or not node.args
+                or not _metadata(value, torch, max_bytes=128 << 20) or value.dtype != torch.float32):
+            return None
+        operation = str(node.target)
+        if operation == 'aten.sigmoid.default' and len(node.args) == 1 and not node.kwargs:
+            return 1., 0., {**empty, 'runtime': True, 'expressions': {node.name}}
+        if operation == 'aten.cat.default':
+            parts = node.args[0]
+            if (not isinstance(parts, (list, tuple)) or not 1 <= len(parts) <= 8
+                    or not all(isinstance(part, torch.fx.Node) for part in parts)):
+                return None
+            bounds = [visit(part, depth - 1) for part in parts]
+            if any(item is None for item in bounds):
+                return None
+            dependencies = [item[2] for item in bounds]
+            return max(item[0] for item in bounds), min(item[1] for item in bounds), {
+                'runtime': any(p['runtime'] for p in dependencies),
+                'seeds': set().union(*(p['seeds'] for p in dependencies)),
+                'expressions': {node.name}.union(*(p['expressions'] for p in dependencies)),
+                'guards': _guards([guard for p in dependencies for guard in p['guards']]),
+            }
+        if operation not in _LAYOUTS | _SCALE_OPS or not isinstance(node.args[0], torch.fx.Node):
+            return None
+        left = visit(node.args[0], depth - 1)
+        if left is None:
+            return None
+        upper, lower, proof = left
+        if operation in _LAYOUTS:
+            return upper, lower, {**proof, 'expressions': proof['expressions'] | {node.name}}
+        if len(node.args) != 2 or node.kwargs or not isinstance(node.args[1], (torch.fx.Node, int, float)):
+            return None
+        right = visit(node.args[1], depth - 1)
+        if right is None:
+            return None
+        right_max, right_min, right_proof = right
+        if operation.startswith('aten.div.'):
+            if right_proof['runtime'] or right_min < f32.tiny:
+                return None
+            new_upper = upper / right_min
+        else:
+            new_upper = upper * right_max
+        new_upper = _round_bound(new_upper, torch.float32)
+        if new_upper > f32.max or not isfinite(new_upper):
+            return None
+        return new_upper, 0., {
+            'runtime': proof['runtime'] or right_proof['runtime'],
+            'seeds': proof['seeds'] | right_proof['seeds'],
+            'expressions': proof['expressions'] | right_proof['expressions'] | {node.name},
+            'guards': _guards(proof['guards'] + right_proof['guards']),
+        }
+
+    empty = {'guards': [], 'seeds': set(), 'expressions': set()}
+    return lambda phase: visit(phase, 64)
 
 
 def collect_bounded_trig(ep, binding, *, static_values=None, static_provenance=None):
@@ -183,16 +258,31 @@ def collect_bounded_trig(ep, binding, *, static_values=None, static_provenance=N
                 'expressions': {node.name}.union(*(proofs[name]['expressions'] for name in set(used)))}
             total += size
         except (KeyError, TypeError, ValueError, RuntimeError, IndexError, OverflowError):continue
+    runtime_bound = _runtime_phase_bounds(torch, known, proofs)
     records = {}
     for node in candidates:
-        phase = node.args[0]; value = known.get(phase.name); bound = bounds.get(phase.name)
-        if value is None or value.dtype != torch.float32 or not value.ndim or bound is None or bound > BOUND:continue
-        if not _metadata(node.meta.get('val'), torch) or node.meta['val'].dtype != torch.float32 or tuple(node.meta['val'].shape) != tuple(value.shape):continue
-        proof = {'method': _METHOD, 'input_node': phase.name, 'shape': list(value.shape), 'dtype': 'float32',
-                 'max_abs_bound': bound, 'value_sha256': static_tensor_sha256(value),
-                 'seed_nodes': sorted(proofs[phase.name]['seeds']),
-                 'expression_nodes': sorted(proofs[phase.name]['expressions']),
-                 'buffer_dependencies': proofs[phase.name]['guards']}
+        phase = node.args[0]
+        phase_meta, output = phase.meta.get('val'), node.meta.get('val')
+        if (not _metadata(phase_meta, torch) or not phase_meta.ndim or phase_meta.dtype != torch.float32
+                or not _metadata(output, torch) or output.dtype != torch.float32
+                or output.shape != phase_meta.shape):
+            continue
+        value, bound = known.get(phase.name), bounds.get(phase.name)
+        if value is not None and bound <= BOUND:
+            domain = {'method': _METHOD, 'value_sha256': static_tensor_sha256(value)}
+            provenance = proofs[phase.name]
+        else:
+            result = runtime_bound(phase)
+            if result is None:
+                continue
+            bound, _, provenance = result
+            if not provenance['runtime'] or bound > BOUND:
+                continue
+            domain = {'method': _RUNTIME_METHOD}
+        proof = {**domain, 'input_node': phase.name, 'shape': list(phase_meta.shape), 'dtype': 'float32',
+                 'max_abs_bound': bound, 'seed_nodes': sorted(provenance['seeds']),
+                 'expression_nodes': sorted(provenance['expressions']),
+                 'buffer_dependencies': provenance['guards']}
         records[node] = {'operands': [phase], 'attributes': {'operation': TARGETS[str(node.target)], 'proof': proof},
                          'frozen_buffer_guards': proof['buffer_dependencies']}
     return records
@@ -211,22 +301,42 @@ def build_bounded_trig(specs, attrs):
             or any(n != 1 and s != expected for n, s, expected in zip(shape, spec['stride'], _strides(shape)))
             or prod(shape)*4 > _MAX_BYTES):
         raise ValueError('bounded trig needs a positive dense rank1..5 FP32 phase within64KiB')
-    if (not isinstance(proof, dict) or proof.get('method') != _METHOD or proof.get('dtype') != 'float32'
+    if (not isinstance(proof, dict) or proof.get('method') not in (_METHOD, _RUNTIME_METHOD)
+            or proof.get('dtype') != 'float32'
             or proof.get('shape') != list(shape) or not isinstance(proof.get('input_node'), str)
             or not proof['input_node'] or type(proof.get('max_abs_bound')) not in (int, float)
-            or not isfinite(proof['max_abs_bound']) or not 0 <= proof['max_abs_bound'] <= BOUND
-            or not isinstance(proof.get('value_sha256'), str) or len(proof['value_sha256']) != 64
-            or any(c not in '0123456789abcdef' for c in proof['value_sha256'])):
-        raise ValueError('bounded trig requires complete static finite |phase|<=10000 proof')
+            or not isfinite(proof['max_abs_bound']) or not 0 <= proof['max_abs_bound'] <= BOUND):
+        raise ValueError('bounded trig requires a proof that finite phases satisfy |phase|<=10000')
+    runtime = proof['method'] == _RUNTIME_METHOD
+    if runtime:
+        expressions = proof.get('expression_nodes')
+        if (not isinstance(expressions, list) or proof['input_node'] not in expressions
+                or any(not isinstance(name, str) or not name for name in expressions)):
+            raise ValueError('runtime trig proof requires a graph-derived phase expression')
+    else:
+        value_hash = proof.get('value_sha256')
+        if (not isinstance(value_hash, str) or len(value_hash) != 64
+                or any(c not in '0123456789abcdef' for c in value_hash)):
+            raise ValueError('static trig proof requires a frozen phase hash')
     _guards(proof.get('buffer_dependencies'))
     axes = [f'A{i}' for i in range(len(shape))]
     typed = '['+', '.join(axes)+']/f32'
     source = 'def bounded_trig<'+', '.join(f'{a}={n}' for a,n in zip(axes,shape))+f', M={prod(shape)}>(\n'
     source += f'    p0: {typed},\n    M: Axis\n) -> {typed}:\n'
     source += ''.join(f'    assert {a} == {n}\n' for a,n in zip(axes,shape))+f'    assert M == {prod(shape)}\n'
-    source += '''    x: [M]/f32 = reshape(p0)
-    q: [M]/f32 = tk.Elementwise(
+    source += '    x: [M]/f32 = reshape(p0)\n'
+    phase = 'x'
+    if runtime:
+        # Keep NaNs out of the integer range reduction and restore them after trig.
+        source += '''    finite_phase: [M]/f32 = tk.Elementwise(
         %0 = read(x)
+        %1 = ve.exec(if %0 == %0 { %0 } else { f0.0 })
+        write.to([M]/f32)
+    )
+'''
+        phase = 'finite_phase'
+    source += f'''    q: [M]/f32 = tk.Elementwise(
+        %0 = read({phase})
         %1 = ve.exec(%0 * f0.15915494309189535)
         %2 = ve.exec(%1 to_i31)
         %3 = ve.exec(%2 to_f31)
@@ -234,7 +344,7 @@ def build_bounded_trig(specs, attrs):
     )
     high: [M]/f32 = tk.Interleaving(
         %0 = read(q)
-        %1 = read(x)
+        %1 = read({phase})
         %2 = ve.exec(%0 * f6.28125)
         %3 = ve.exec(%1 - %2)
         write.to([M]/f32)
@@ -246,7 +356,8 @@ def build_bounded_trig(specs, attrs):
         %3 = ve.exec(%1 - %2)
         write.to([M]/f32)
     )
-    upper: [M]/f32 = tk.Elementwise(
+'''
+    source += '''    upper: [M]/f32 = tk.Elementwise(
         %0 = read(low)
         %2 = ve.exec(if %0 > f3.141592653589793 { %0 - f6.283185307179586 } else { %0 })
         write.to([M]/f32)
@@ -260,7 +371,17 @@ def build_bounded_trig(specs, attrs):
         %0 = read(reduced)
 '''
     source += f"        %1 = ve.exec({attrs['operation']} %0)\n        write.to([M]/f32)\n    )\n"
-    source += f'    y: {typed} = reshape(_t0)\n    return y\n'
+    result = '_t0'
+    if runtime:
+        source += '''    restored: [M]/f32 = tk.Interleaving(
+        %0 = read(x)
+        %1 = read(_t0)
+        %2 = ve.exec(if %0 == %0 { %1 } else { %0 })
+        write.to([M]/f32)
+    )
+'''
+        result = 'restored'
+    source += f'    y: {typed} = reshape({result})\n    return y\n'
     return BoundedTrigProgram(source, tuple(shape))
 
 
@@ -272,7 +393,7 @@ def compile_bounded_trig(specs, attrs, *, artifact_root=None):
             'outputs': [{'name': 'y', 'shape': list(program.shape), 'dtype': program.dtype,
                          'stride': list(_strides(program.shape))}],
             'source_identity': {'kind': 'public-bounded-cody-waite-trig', 'operation': attrs['operation'],
-                                'input_domain': {'finite': True, 'max_abs': BOUND},
+                                'input_domain': {'finite': attrs['proof']['method'] == _METHOD, 'max_abs': BOUND},
                                 'proof': attrs['proof'], 'proof_sha256': digest(attrs['proof'])},
             'required_frozen_buffer_guards': guards,
             'numerical_contract': {'atol': 3e-6, 'rtol': 3e-6, 'inference_only': True},

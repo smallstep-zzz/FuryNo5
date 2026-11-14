@@ -8,6 +8,12 @@ from .edf_export import EDFExportError, _tensor
 from .tcl_layout import build_layout
 
 
+# Dense transport can carry a large source to a small tile without expanding it.
+_MAX_LAYOUT_VALUE_BYTES = 64 << 20
+_MAX_LAYOUT_TRANSPORT_BYTES = 128 << 20
+_TRANSPORT_OPS = {'slice', 'select', 'permute', 'transpose', 't', 'view', 'reshape', 'unsqueeze', 'clone', 'contiguous'}
+
+
 def _operation(node, torch):
     """Read only the qualified ATen overloads and their static attributes."""
     aten = torch.ops.aten
@@ -147,7 +153,9 @@ def layout_boundary_reason(node):
         program = build_layout(source.shape, str(source.dtype).removeprefix('torch.'), [operation])
         if tuple(result.shape) != program.output_shape:
             return 'layout_metadata'
-        if max(prod(source.shape), prod(result.shape)) * source.element_size() > 64 << 20:
+        limit = (_MAX_LAYOUT_TRANSPORT_BYTES if operation['op'] in _TRANSPORT_OPS
+                 else _MAX_LAYOUT_VALUE_BYTES)
+        if max(prod(source.shape), prod(result.shape)) * source.element_size() > limit:
             return 'layout_value_limit'
         replay_input = torch.empty_strided(source.shape, source.stride(), dtype=source.dtype, device='meta')
         replay = node.target(replay_input, *node.args[1:], **node.kwargs)
@@ -195,7 +203,7 @@ def layout_frontier_reason(node, value_consumer_reason):
     return None if reached_value else 'no_value_frontier'
 
 
-def collect_layout(node, *, max_ops=8, max_value_bytes=64 << 20):
+def collect_layout(node, *, max_ops=8, max_value_bytes=None):
     """Return the furthest qualified dense prefix, or ``None`` at an unsafe edge.
 
     Internal nodes must have exactly one user, as that user's first tensor input.
@@ -206,7 +214,7 @@ def collect_layout(node, *, max_ops=8, max_value_bytes=64 << 20):
     import torch
     if type(max_ops) is not int or max_ops <= 0:
         raise ValueError('max_ops must be a positive static integer')
-    if type(max_value_bytes) is not int or max_value_bytes <= 0:
+    if max_value_bytes is not None and (type(max_value_bytes) is not int or max_value_bytes <= 0):
         raise ValueError('max_value_bytes must be a positive static integer')
     if not isinstance(node, torch.fx.Node):
         return None
@@ -222,8 +230,9 @@ def collect_layout(node, *, max_ops=8, max_value_bytes=64 << 20):
         return None
     element_bytes = {'bfloat16':2,'float32':4,'int32':4,'int64':8}[input_spec['dtype']]
     expected_dtype = {'bfloat16': 'bf16', 'float32': 'f32', 'int32': 'i32', 'int64': 'i64'}[input_spec['dtype']]
-    if prod(input_spec['shape']) * element_bytes > max_value_bytes:
-        return None
+    transport_limit = _MAX_LAYOUT_TRANSPORT_BYTES if max_value_bytes is None else max_value_bytes
+    max_value_bytes = _MAX_LAYOUT_VALUE_BYTES if max_value_bytes is None else max_value_bytes
+    input_bytes = prod(input_spec['shape']) * element_bytes
     operations, consumed, best = [], [], None
     current, operation = node, first
     while len(consumed) < max_ops:
@@ -234,7 +243,10 @@ def collect_layout(node, *, max_ops=8, max_value_bytes=64 << 20):
                 raise
             break
         # An expanded intermediate can materialize before a later tiny slice.
-        if program.dtype != expected_dtype or prod(program.output_shape) * element_bytes > max_value_bytes:
+        limit = (transport_limit if operation['op'] in _TRANSPORT_OPS
+                 and all(item['op'] in _TRANSPORT_OPS for item in operations) else max_value_bytes)
+        if (program.dtype != expected_dtype
+                or max(input_bytes, prod(program.output_shape) * element_bytes) > limit):
             break
         value = current.meta.get('val')
         if (not isinstance(value, torch.Tensor) or value.layout != torch.strided
