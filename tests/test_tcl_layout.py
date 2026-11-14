@@ -43,6 +43,29 @@ class StaticLayout(unittest.TestCase):
         self.assertIn('gather(g1_base, g1_indices', program.dsl)
         self.assertIn('arange(start=0, 72, step=24)', program.dsl)
 
+    def test_window_gather_includes_sub_mib_rows_after_dropping_first_token(self):
+        operations = [
+            {'op': 'slice', 'dim': 1, 'start': 1, 'end': 577},
+            {'op': 'reshape', 'shape': (1, 24, 24, 384)},
+            {'op': 'reshape', 'shape': (1, 2, 12, 2, 12, 384)},
+            {'op': 'permute', 'dims': (0, 1, 3, 2, 4, 5)},
+            {'op': 'contiguous'},
+            {'op': 'reshape', 'shape': (4, 144, 384)},
+        ]
+        program = build_layout((1, 577, 384), 'float32', operations)
+        self.assertEqual(program.output_shape, (4, 144, 384))
+        self.assertEqual(program.output_stride, (55296, 384, 1))
+        self.assertIn('slice(value, A1, 1)', program.dsl)
+        self.assertIn('gather(g3_base, g3_indices', program.dsl)
+        for end, step in ((576, 288), (24, 12), (288, 24), (12, 1)):
+            self.assertIn(f'arange(start=0, {end}, step={step})', program.dsl)
+
+        for shape, dims in (((1, 2, 12, 2, 12, 192), (0, 1, 3, 2, 4, 5)),
+                            ((1, 2, 12, 2, 12, 384), (0, 1, 3, 2, 5, 4))):
+            with self.subTest(shape=shape, dims=dims):
+                other = build_layout(shape, 'float32', [{'op': 'permute', 'dims': dims}])
+                self.assertNotIn('gather(', other.dsl)
+
     def test_composed_unsqueeze_expand_slice_preserves_dtype(self):
         for dtype in ('bf16', 'f32', 'i32'):
             program = build_layout((4, 8), dtype, [

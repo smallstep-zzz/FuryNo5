@@ -105,9 +105,9 @@ def build_layout(input_shape, dtype, operations):
              f'        %0 = {read}\n'
              f'        write.to({typed(target)})\n    )')
 
-    def gatherable(shape):
+    def gatherable(shape, *, minimum_bytes=1 << 20):
         return (dtype == 'f32' and 3 <= len(shape) <= 6 and shape[-1] % 8 == 0
-                and 1 << 20 <= prod(shape) * 4 <= 64 << 20)
+                and minimum_bytes <= prod(shape) * 4 <= 64 << 20)
 
     def gather_rows(source, target, offset=0):
         """Materialize a permutation of complete, contiguous innermost rows."""
@@ -321,7 +321,8 @@ def build_layout(input_shape, dtype, operations):
             if sorted(dims) != list(range(len(axes))):
                 raise ValueError('permute requires each dimension once')
             output_axes = [axes[i] for i in dims]
-            # A permutation of two consecutive blocks needs only a 2D transpose.
+            # A two-block permutation can use a 2D transpose. Rank-six window
+            # permutations can need whole-row gather even below 1 MiB.
             target = [name for name in output_axes if sizes[name] != 1]
             positions = {name: i for i, name in enumerate(target)}
             runs = []
@@ -337,7 +338,8 @@ def build_layout(input_shape, dtype, operations):
                 emit(merged, f'reshape({value})')
                 fetch_write(list(reversed(merged)))
                 emit(output_axes, f'reshape({value})')
-            elif (len(runs) > 2 and dims[-1] == len(axes) - 1 and gatherable(shape)
+            elif (len(runs) > 2 and dims[-1] == len(axes) - 1
+                    and gatherable(shape, minimum_bytes=512 << 10 if len(shape) == 6 else 1 << 20)
                     and _dense(shape, logical_strides)):
                 gather_rows(axes, output_axes)
             else:

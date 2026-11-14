@@ -1,5 +1,6 @@
 """Bounded numeric constants prepared by public TCL, never runtime host casts."""
 from dataclasses import dataclass
+from itertools import groupby
 from math import copysign, isfinite, prod
 import struct
 
@@ -10,6 +11,7 @@ _DTYPES = {'bfloat16': ('bf16', 2), 'float32': ('f32', 4),
 METADATA_FULL_TARGETS = frozenset('aten.' + name + '.default' for name in (
     'zeros', 'ones', 'full', 'new_zeros', 'new_ones', 'new_full',
     'zeros_like', 'ones_like', 'full_like'))
+_MAX_LITERAL_RUNS = 256
 
 
 @dataclass(frozen=True)
@@ -180,8 +182,8 @@ def metadata_only_zero_slices(graph, prepared):
     return consumed
 
 
-def canonical_constant(value):
-    """Describe a frozen CPU tensor as an exact full or integer-valued unit arange.
+def canonical_constant(value, *, allow_literal=False):
+    """Describe an exact prepared value, optionally using a bounded FP32 table.
 
     No tensor is cast. Unsupported values raise ``ValueError`` so the caller
     keeps the original graph boundary. Mixed signed floating zeros are distinct.
@@ -229,7 +231,54 @@ def canonical_constant(value):
                 expected = torch.arange(int(start), int(start)+width, dtype=value.dtype).reshape(shape).expand(value.shape)
                 if torch.equal(raw.reshape(-1), expected.contiguous().reshape(-1).view(torch.uint8)):
                     return result
+    if allow_literal and dtype == 'float32' and value.ndim:
+        bits = value.view(torch.int32)
+        for axis in (*range(value.ndim), None):
+            if axis is None:
+                vector = bits.reshape(-1)
+            else:
+                if value.shape[axis] == 1:
+                    continue
+                index = tuple(slice(None) if i == axis else 0 for i in range(value.ndim))
+                vector = bits[index].contiguous()
+                shape = [value.shape[axis] if i == axis else 1 for i in range(value.ndim)]
+                if not torch.equal(bits, vector.reshape(shape).expand(value.shape)):
+                    continue
+            runs = _literal_runs(vector)
+            if runs is not None:
+                result = attrs | {'mode': 'literal', 'axis': axis, 'runs': runs}
+                build_prepared_constant([], result)
+                return result
+        if bits.ndim >= 2 and 2 <= bits.shape[-1] <= 8:
+            planes = []
+            for plane in bits.unbind(-1):
+                for axis, width in enumerate(plane.shape):
+                    index = tuple(slice(None) if i == axis else 0 for i in range(plane.ndim))
+                    vector = plane[index].contiguous()
+                    view = [width if i == axis else 1 for i in range(plane.ndim)]
+                    if torch.equal(plane, vector.reshape(view).expand(plane.shape)):
+                        runs = _literal_runs(vector)
+                        if runs is not None:
+                            planes.append({'axis': axis, 'runs': runs})
+                            break
+                else:
+                    break
+            if len(planes) == bits.shape[-1] and sum(len(p['runs']) for p in planes) <= _MAX_LITERAL_RUNS:
+                result = attrs | {'mode': 'coordinate_table', 'planes': planes}
+                build_prepared_constant([], result)
+                return result
     raise ValueError('prepared constants require bit-exact uniform, flat iota, or broadcast axis iota values')
+
+
+def _literal_runs(vector):
+    runs = []
+    for word, items in groupby(vector.tolist()):
+        length = sum(1 for _ in items)
+        number = struct.unpack('!f', struct.pack('!i', word))[0]
+        runs.append([length, number])
+        if len(runs) > _MAX_LITERAL_RUNS:
+            return None
+    return runs
 
 
 def _scalar(value, dtype):
@@ -257,6 +306,10 @@ def build_prepared_constant(specs, attrs):
         raise ValueError('prepared constant has no tensor inputs')
     if isinstance(attrs, dict) and attrs.get('mode') == 'causal_bias':
         return _causal_bias(attrs)
+    if isinstance(attrs, dict) and attrs.get('mode') == 'literal':
+        return _literal_table(attrs)
+    if isinstance(attrs, dict) and attrs.get('mode') == 'coordinate_table':
+        return _coordinate_table(attrs)
     if (not isinstance(attrs, dict) or not isinstance(attrs.get('dtype'), str)
             or attrs['dtype'] not in _DTYPES
             or attrs.get('mode') not in ('full', 'iota', 'axis_iota')):
@@ -331,6 +384,100 @@ def build_prepared_constant(specs, attrs):
     source += ''.join(f'    assert {axis} == {size}\n' for axis, size in sizes.items())
     source += '\n'.join(lines) + '\n    return y\n'
     return PreparedConstantProgram(source, shape, dtype)
+
+
+def _literal_table(attrs):
+    if set(attrs) != {'mode', 'shape', 'dtype', 'axis', 'runs'} or attrs['dtype'] != 'float32':
+        raise ValueError('literal table requires exact FP32 shape, axis and runs')
+    shape, axis, runs = attrs['shape'], attrs['axis'], attrs['runs']
+    if (not isinstance(shape, (list, tuple)) or not 1 <= len(shape) <= 5
+            or any(type(n) is not int or n <= 0 for n in shape) or prod(shape) * 4 > 64 << 10
+            or axis is not None and (type(axis) is not int or not 0 <= axis < len(shape))
+            or not isinstance(runs, (list, tuple)) or not 1 <= len(runs) <= _MAX_LITERAL_RUNS):
+        raise ValueError('literal table exceeds the static shape or run budget')
+    width = prod(shape) if axis is None else shape[axis]
+    axes = [f'A{i}' for i in range(len(shape))]
+    flat = (axes[0] if len(axes) == 1 else 'Flat') if axis is None else axes[axis]
+    sizes = dict(zip(axes, shape))
+    sizes[flat] = width
+    lines, expression = _emit_runs(runs, width, sizes, '')
+    lines.append(f'    table: [{flat}]/f32 = {expression}')
+    geometry = '[' + ', '.join(axes) + ']'
+    if axis is None:
+        lines.append(f'    y: {geometry}/f32 = reshape(table)')
+    else:
+        lines.extend((f'    y: {geometry}/f32 = tk.TensorOperation(',
+                      f'        %0 = read(table, broadcast_to={geometry})',
+                      f'        write.to({geometry}/f32)', '    )'))
+    return _table_program(shape, geometry, sizes, lines)
+
+
+def _emit_runs(runs, width, sizes, prefix):
+    parts, lines, total = [], [], 0
+    for i, run in enumerate(runs):
+        if (not isinstance(run, (list, tuple)) or len(run) != 2
+                or type(run[0]) is not int or not 1 <= run[0] <= width):
+            raise ValueError('literal table run requires a positive bounded length')
+        count, value = run
+        _scalar(value, 'float32')
+        run_axis, part = f'Len{prefix}{i}', f'part{prefix}{i}'
+        sizes[run_axis] = count
+        lines.append(f'    {part}: [{run_axis}]/f32 = full({float(value)!r})')
+        parts.append(part)
+        total += count
+    if total != width:
+        raise ValueError('literal table runs do not match the declared width')
+    expression = f'reshape({parts[0]})' if len(parts) == 1 else 'concat([' + ', '.join(parts) + '])'
+    return lines, expression
+
+
+def _coordinate_table(attrs):
+    if set(attrs) != {'mode', 'shape', 'dtype', 'planes'} or attrs['dtype'] != 'float32':
+        raise ValueError('coordinate table requires an explicit FP32 shape and planes')
+    shape, planes = attrs['shape'], attrs['planes']
+    if (not isinstance(shape, (list, tuple)) or not 2 <= len(shape) <= 5
+            or any(type(n) is not int or n <= 0 for n in shape) or prod(shape) * 4 > 64 << 10
+            or not 2 <= shape[-1] <= 8 or not isinstance(planes, (list, tuple)) or len(planes) != shape[-1]):
+        raise ValueError('coordinate table exceeds the static shape or plane budget')
+    axes = [f'A{i}' for i in range(len(shape))]
+    sizes = dict(zip(axes, shape))
+    sizes['Prefix'] = prod(shape[:-1])
+    geometry = '[' + ', '.join(axes) + ']'
+    plane_geometry = '[' + ', '.join(axes[:-1]) + ']'
+    lines, columns, count = [], [], 0
+    for i, plane in enumerate(planes):
+        if not isinstance(plane, dict) or set(plane) != {'axis', 'runs'}:
+            raise ValueError('coordinate table needs an explicit axis and runs per plane')
+        axis, runs = plane['axis'], plane['runs']
+        if (type(axis) is not int or not 0 <= axis < len(shape)-1
+                or not isinstance(runs, (list, tuple)) or not 1 <= len(runs) <= _MAX_LITERAL_RUNS-count):
+            raise ValueError('coordinate table exceeds the run budget or has an invalid axis')
+        count += len(runs)
+        definitions, expression = _emit_runs(runs, shape[axis], sizes, f'{i}_')
+        column = f'Column{i}'
+        sizes[column] = 1
+        lines.extend(definitions)
+        lines.extend((f'    vector{i}: [{axes[axis]}]/f32 = {expression}',
+                      f'    plane{i}: {plane_geometry}/f32 = tk.TensorOperation(',
+                      f'        %0 = read(vector{i}, broadcast_to={plane_geometry})',
+                      f'        write.to({plane_geometry}/f32)', '    )',
+                      f'    col{i}: [Prefix, {column}]/f32 = reshape(plane{i})'))
+        columns.append(f'col{i}')
+    packed = f'[Prefix, {axes[-1]}]/f32'
+    lines += [f'    joined: {packed} = concat([{", ".join(columns)}])',
+              f'    copied: {packed} = tk.TensorOperation(',
+              '        %0 = read(joined)', f'        write.to({packed})', '    )',
+              f'    y: {geometry}/f32 = reshape(copied)']
+    return _table_program(shape, geometry, sizes, lines)
+
+
+def _table_program(shape, geometry, sizes, lines):
+    template = ', '.join(f'{name}={size}' for name, size in sizes.items())
+    parameters = ', '.join(f'{name}: Axis' for name in sizes)
+    source = f'def prepared_constant<{template}>({parameters}) -> {geometry}/f32:\n'
+    source += ''.join(f'    assert {name} == {size}\n' for name, size in sizes.items())
+    source += '\n'.join(lines) + '\n    return y\n'
+    return PreparedConstantProgram(source, tuple(shape), 'float32')
 
 
 def compile_prepared_constant(specs, attrs, *, artifact_root=None):

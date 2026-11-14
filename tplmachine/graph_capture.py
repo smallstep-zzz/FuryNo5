@@ -125,6 +125,64 @@ def normalize_exported(exported, *, preserve_layer_norm=False):
     return materialize_value_inputs(_eval_dropout(normalized))
 
 
+def elide_empty_concat_inputs(exported):
+    """Drop proven empty slices from value-only concatenation."""
+    import torch
+    from torch.export.graph_signature import OutputKind
+
+    graph = exported.graph
+    if (any(spec.kind != OutputKind.USER_OUTPUT for spec in exported.graph_signature.output_specs)
+            or any(node.op == 'call_function' and getattr(getattr(node.target, '_schema', None),
+                                                         'is_mutable', False) for node in graph.nodes)):
+        return
+    preserved = _module_signature_names(exported)
+    aten = torch.ops.aten
+    remove = set()
+    changed = False
+    for node in list(graph.nodes):
+        if (node.op != 'call_function' or node.target != aten.cat.default
+                or len(node.args) not in (1, 2) or set(node.kwargs)-{'dim'}
+                or len(node.args) == 2 and 'dim' in node.kwargs
+                or not isinstance(node.args[0], (tuple, list))):
+            continue
+        dim = node.args[1] if len(node.args) == 2 else node.kwargs.get('dim', 0)
+        output = node.meta.get('val')
+        operands = node.args[0]
+        metadata = [value.meta.get('val') if isinstance(value, torch.fx.Node) else None
+                    for value in operands]
+        if (not isinstance(output, torch.Tensor) or output.layout != torch.strided
+                or type(dim) is not int or not -output.ndim <= dim < output.ndim
+                or any(not isinstance(value, torch.Tensor) or value.layout != torch.strided
+                       or value.ndim != output.ndim or value.dtype != output.dtype
+                       or value.device != output.device
+                       or any(type(size) is not int for size in value.shape)
+                       for value in metadata)):
+            continue
+        dim %= output.ndim
+        empty = {value for value, meta in zip(operands, metadata)
+                 if meta.shape[dim] == 0 and value.op == 'call_function'
+                 and value.target == aten.slice.Tensor}
+        keep = [value for value in operands if value not in empty]
+        if not empty or not keep or any(any(size == 0 for size in value.meta['val'].shape) for value in keep):
+            continue
+        # A removed channels-last empty input can change cat's output format.
+        try:
+            result = aten.cat.default([value.meta['val'] for value in keep], dim)
+        except (RuntimeError, ValueError):
+            continue
+        if result.shape != output.shape or result.stride() != output.stride():
+            continue
+        node.args, node.kwargs = (keep, dim), {}
+        remove.update(empty)
+        changed = True
+    for node in remove:
+        if not node.users and node.name not in preserved:
+            graph.erase_node(node)
+    if changed:
+        graph.lint()
+        exported.graph_module.recompile()
+
+
 def capture_for_export(model,inputs,*,preserve_layer_norm=False):
     """Capture inference only; do not mutate training flags, weights or source config."""
     import torch
@@ -236,6 +294,118 @@ def normalize_layer_norm(exported):
     return result
 
 
+def _module_signature_names(exported):
+    from torch.export.graph_signature import TensorArgument
+
+    return {argument.name for entry in exported.module_call_graph if entry.signature is not None
+            for argument in (*entry.signature.inputs, *entry.signature.outputs)
+            if isinstance(argument, TensorArgument)}
+
+
+def collapse_dense_view_chains(exported):
+    """Replay a short alias-only chain as a direct view of the same dense storage."""
+    import torch
+    from torch.export.graph_signature import OutputKind
+
+    aten = torch.ops.aten
+    view_ops = {aten.permute.default, aten.transpose.int, aten.view.default}
+    preserved = _module_signature_names(exported)
+    graph = exported.graph
+    if any(spec.kind != OutputKind.USER_OUTPUT for spec in exported.graph_signature.output_specs):
+        return 0
+    changes = 0
+    for finished in list(graph.nodes):
+        result = finished.meta.get('val')
+        if (finished.op != 'call_function' or finished.target not in view_ops
+                or not finished.args or not isinstance(finished.args[0], torch.fx.Node)
+                or not isinstance(result, torch.Tensor) or result.layout != torch.strided
+                or not result.is_contiguous() or any(type(n) is not int or n < 1 for n in result.shape)
+                or finished.name in preserved or any(user.op == 'output' for user in finished.users)):
+            continue
+        source = finished.args[0]
+        skipped = []
+        while source.target in view_ops and len(skipped) < 8:
+            value = source.meta.get('val')
+            if (not isinstance(value, torch.Tensor) or value.is_contiguous()
+                    or not source.args or not isinstance(source.args[0], torch.fx.Node)):
+                break
+            skipped.append(source)
+            source = source.args[0]
+        if not skipped:
+            continue
+        value = source.meta.get('val')
+        if (not isinstance(value, torch.Tensor) or not value.is_contiguous() or value.dtype != result.dtype
+                or value.device.type != 'cpu' or value.device != result.device or value.layout != torch.strided
+                or value.is_conj() != result.is_conj() or value.is_neg() != result.is_neg()
+                or any(type(n) is not int or n < 1 for n in value.shape)
+                or value.numel() != result.numel() or type(value.storage_offset()) is not int
+                or type(result.storage_offset()) is not int or value.storage_offset() != result.storage_offset()):
+            continue
+        # Contiguous aliases of the same complete interval have the same value
+        # order. Replay confirms the exact stride, including singleton axes.
+        try:
+            direct = aten.view.default(value, list(result.shape))
+        except (RuntimeError, ValueError):
+            continue
+        if direct.stride() != result.stride():
+            continue
+        finished.target, finished.args, finished.kwargs = aten.view.default, (source, list(result.shape)), {}
+        for node in skipped:
+            if not node.users and node.name not in preserved:
+                graph.erase_node(node)
+        changes += 1
+    if changes:
+        graph.lint()
+        exported.graph_module.recompile()
+        exported.validate()
+    return changes
+
+
+def eliminate_overwritten_empty(exported):
+    """Replace a private allocation and exact full copy with a distinct clone."""
+    import torch
+
+    aten = torch.ops.aten
+    preserved = _module_signature_names(exported)
+    graph = exported.graph
+    changes = 0
+    for node in list(graph.nodes):
+        if node.op != 'call_function' or node.target != aten.copy.default or len(node.args) not in (2, 3):
+            continue
+        flag = node.args[2] if len(node.args) == 3 else node.kwargs.get('non_blocking', False)
+        if flag is not False or set(node.kwargs) - {'non_blocking'} or len(node.args) == 3 and node.kwargs:
+            continue
+        destination, source = node.args[:2]
+        if (not isinstance(destination, torch.fx.Node) or not isinstance(source, torch.fx.Node)
+                or destination.op != 'call_function' or destination.target != aten.empty.memory_format
+                or set(destination.users) != {node}
+                or destination.name in preserved or destination.kwargs.get('pin_memory') not in (None, False)):
+            continue
+        original, incoming, result = (item.meta.get('val') for item in (destination, source, node))
+        tensors = (original, incoming, result)
+        if (any(not isinstance(t, torch.Tensor) or t.layout != torch.strided or t.device.type != 'cpu'
+                or not t.is_contiguous() or t.requires_grad or t.is_conj() or t.is_neg()
+                or any(type(n) is not int or n < 1 for n in t.shape) for t in tensors)
+                or any((t.shape, t.dtype, t.device, t.stride()) !=
+                       (result.shape, result.dtype, result.device, result.stride()) for t in tensors)):
+            continue
+        try:
+            cloned = aten.clone.default(incoming, memory_format=torch.contiguous_format)
+        except (RuntimeError, ValueError):
+            continue
+        if cloned.stride() != result.stride() or cloned.storage_offset() != result.storage_offset():
+            continue
+        node.target, node.args = aten.clone.default, (source,)
+        node.kwargs = {'memory_format': torch.contiguous_format}
+        graph.erase_node(destination)
+        changes += 1
+    if changes:
+        graph.lint()
+        exported.graph_module.recompile()
+        exported.validate()
+    return changes
+
+
 def _value_consumer_reason(node, value_ops):
     """Pure eligibility check; do not cross observable layout or mutation uses."""
     import torch
@@ -294,6 +464,9 @@ def materialize_value_inputs(exported):
     """
     # Later public decompositions can expose split/getitem after the first pass.
     normalize_static_splits(exported)
+    collapse_dense_view_chains(exported)
+    eliminate_overwritten_empty(exported)
+    elide_empty_concat_inputs(exported)
     import torch
     from .pointwise_rules import TARGETS
     from .reduction_rules import TARGETS as REDUCTIONS
@@ -303,6 +476,7 @@ def materialize_value_inputs(exported):
     from .softmax_rules import TARGETS as SOFTMAX
     from .nearest_resize import TARGETS as NEAREST
     from .bounded_trig import TARGETS as TRIG
+    from .spatial_sampling import TARGETS as SPATIAL
     from .graph_layout import _operation,layout_frontier_reason,collect_layout
     changed=False
     # Full slices created by indexing syntax frequently sit between a
@@ -359,7 +533,7 @@ def materialize_value_inputs(exported):
             node.replace_all_uses_with(source)
             exported.graph.erase_node(node)
             changed = True
-    value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|set(UPDATES)|set(CONCAT)|set(SOFTMAX)|set(NEAREST)|set(TRIG)|{
+    value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|set(UPDATES)|set(CONCAT)|set(SOFTMAX)|set(NEAREST)|set(TRIG)|set(SPATIAL)|{
         'aten.conv1d.default','aten.conv2d.default','aten.convolution.default','aten.pad.default','aten.constant_pad_nd.default',
         'aten.exp.default','aten.softplus.default','aten.upsample_bilinear2d.vec','aten.max_pool2d.default',
         'aten.scaled_dot_product_attention.default','aten.conv_transpose2d.input','aten.repeat_interleave.self_int',

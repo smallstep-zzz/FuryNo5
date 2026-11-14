@@ -14,6 +14,7 @@ from .tcl_layout import _strides
 
 TARGETS = {'aten.sin.default': 'sin', 'aten.cos.default': 'cos'}
 BOUND = 10000.
+_MAX_RUNTIME_BYTES = 128 << 10
 _METHOD = 'static-values-and-bounded-expressions.v1'
 _RUNTIME_METHOD = 'bounded-sigmoid-phase-expression.v1'
 _MAX_BYTES = 64 << 10
@@ -263,8 +264,8 @@ def collect_bounded_trig(ep, binding, *, static_values=None, static_provenance=N
     for node in candidates:
         phase = node.args[0]
         phase_meta, output = phase.meta.get('val'), node.meta.get('val')
-        if (not _metadata(phase_meta, torch) or not phase_meta.ndim or phase_meta.dtype != torch.float32
-                or not _metadata(output, torch) or output.dtype != torch.float32
+        if (not _metadata(phase_meta, torch, max_bytes=_MAX_RUNTIME_BYTES) or not phase_meta.ndim or phase_meta.dtype != torch.float32
+                or not _metadata(output, torch, max_bytes=_MAX_RUNTIME_BYTES) or output.dtype != torch.float32
                 or output.shape != phase_meta.shape):
             continue
         value, bound = known.get(phase.name), bounds.get(phase.name)
@@ -293,14 +294,15 @@ def build_bounded_trig(specs, attrs):
             or set(attrs) != {'operation', 'proof'} or attrs['operation'] not in ('sin', 'cos')):
         raise ValueError('bounded trig requires one proved FP32 phase and sin/cos operation')
     spec = specs[0]; proof = attrs['proof']
+    runtime = isinstance(proof, dict) and proof.get('method') == _RUNTIME_METHOD
     shape = spec.get('shape', ())
     if (not isinstance(shape, (list, tuple)) or not 1 <= len(shape) <= 5
             or any(type(n) is not int or n <= 0 for n in shape) or spec.get('dtype') != 'float32'
             or not isinstance(spec.get('stride'), (list, tuple)) or len(spec['stride']) != len(shape)
             or any(type(s) is not int or s < 0 for s in spec['stride'])
             or any(n != 1 and s != expected for n, s, expected in zip(shape, spec['stride'], _strides(shape)))
-            or prod(shape)*4 > _MAX_BYTES):
-        raise ValueError('bounded trig needs a positive dense rank1..5 FP32 phase within64KiB')
+            or prod(shape)*4 > (_MAX_RUNTIME_BYTES if runtime else _MAX_BYTES)):
+        raise ValueError('bounded trig needs a positive dense rank1..5 FP32 phase within its byte budget')
     if (not isinstance(proof, dict) or proof.get('method') not in (_METHOD, _RUNTIME_METHOD)
             or proof.get('dtype') != 'float32'
             or proof.get('shape') != list(shape) or not isinstance(proof.get('input_node'), str)
@@ -330,7 +332,7 @@ def build_bounded_trig(specs, attrs):
         # Keep NaNs out of the integer range reduction and restore them after trig.
         source += '''    finite_phase: [M]/f32 = tk.Elementwise(
         %0 = read(x)
-        %1 = ve.exec(if %0 == %0 { %0 } else { f0.0 })
+        %1 = ve.exec(if %0 > f-10001.0 { %0 } else { f0.0 })
         write.to([M]/f32)
     )
 '''
@@ -376,7 +378,7 @@ def build_bounded_trig(specs, attrs):
         source += '''    restored: [M]/f32 = tk.Interleaving(
         %0 = read(x)
         %1 = read(_t0)
-        %2 = ve.exec(if %0 == %0 { %1 } else { %0 })
+        %2 = ve.exec(if %0 > f-10001.0 { %1 } else { %0 })
         write.to([M]/f32)
     )
 '''

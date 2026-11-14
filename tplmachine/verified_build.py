@@ -107,7 +107,7 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
                          state_inputs=None, state_updates=None, user_output_indices=None,
                          source_metadata=None, artifact_root=None, output_layout='preserve',
                          preserve_layer_norm=False, ordered_layer_norm=False, confidence_features=False,
-                         fp32_tile_mib=128):
+                         fp32_tile_mib=128,stable_topk=False):
     """Return only after compiler-free fresh-process fxbX replay and NPU evidence.
 
     validation_inputs contains changed external-input tuples (state arguments
@@ -144,6 +144,8 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
         raise ValueError('ordered_layer_norm requires preserve_layer_norm=True')
     if type(confidence_features) is not bool:
         raise ValueError('confidence_features must be bool')
+    if type(stable_topk) is not bool:
+        raise ValueError('stable_topk must be bool')
     if (set(state_inputs.values()) != set(state_updates) or len(set(state_inputs.values())) != len(state_inputs)
             or any(type(i) is not int or not 0 <= i < len(examples) for i in state_inputs)):
         raise ValueError('Invalid state bindings')
@@ -217,7 +219,8 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
                                        artifact_root=artifact_root,output_layout=output_layout,
                                        preserve_layer_norm=preserve_layer_norm,
                                        ordered_layer_norm=ordered_layer_norm,
-                                       confidence_features=confidence_features,fp32_tile_mib=fp32_tile_mib)
+                                       confidence_features=confidence_features,fp32_tile_mib=fp32_tile_mib,
+                                       stable_topk=stable_topk)
         plan = read_execution_plan(candidate)
         report['stage'] = 'reference_and_weights'
         _write(report_path, report)

@@ -110,7 +110,7 @@ def aligned_short_axis(size):
 
 
 def lower_oversized_fp32_batches(exported):
-    """Split one independent outer batch axis while preserving every dot's K."""
+    """Split a batch or output axis while preserving every dot's K."""
     import torch
     from torch.fx.node import map_arg
 
@@ -145,31 +145,33 @@ def lower_oversized_fp32_batches(exported):
             pass
         else:
             continue
-        axis = next((i for i, size in enumerate(a[:-2]) if size > 1), None)
-        if axis is None:
-            continue
-        width = a[axis]
         tiles = None
-        for chunk in (16, 8, 4, 2, 1):
-            if chunk >= width or (width + chunk - 1) // chunk > 32:
-                continue
-            candidate = [min(chunk, width-start) for start in range(0, width, chunk)]
-            try:
-                for size in set(candidate):
-                    contraction([shape[:axis]+[size]+shape[axis+1:] for shape in (a,b)])
-            except ValueError:
-                continue
-            tiles = candidate
-            break
+        geometries = [(i, (0, 1), a[i]) for i in range(len(a)-2) if a[i] > 1]
+        geometries += [(len(a)-2, (0,), a[-2]), (len(b)-1, (1,), b[-1])]
+        for axis, sliced, width in geometries:
+            chunks = (16, 8, 4, 2, 1) if len(sliced) == 2 else (512, 256, 128, 64, 32, 16, 8, 4, 2, 1)
+            for chunk in chunks:
+                if chunk >= width or (width + chunk - 1) // chunk > 64:
+                    continue
+                candidate = [min(chunk, width-start) for start in range(0, width, chunk)]
+                try:
+                    for size in set(candidate):
+                        contraction([shape[:axis]+[size]+shape[axis+1:] if i in sliced else shape
+                                     for i, shape in enumerate((a, b))])
+                    specs = []
+                    for size in candidate:
+                        tile_shape = list(output.shape)
+                        tile_shape[axis] = size
+                        specs.append({'shape':tile_shape, 'stride':_strides(tile_shape), 'dtype':'float32'})
+                    build_concat(specs, {'dim':axis})
+                except ValueError:
+                    continue
+                tiles = candidate
+                break
+            if tiles is not None:
+                break
         if tiles is None:
             continue
-        try:
-            tile_shapes = [list(output.shape[:axis]) + [size] + list(output.shape[axis+1:]) for size in tiles]
-            build_concat([{'shape':s,'stride':_strides(s),'dtype':'float32'} for s in tile_shapes],
-                         {'dim':axis})
-        except ValueError:
-            continue
-
         def emit(op, *args, **kwargs):
             val = op(*map_arg(args, lambda v: v.meta['val']), **kwargs)
             inserted = graph.call_function(op, args, kwargs)
@@ -182,7 +184,8 @@ def lower_oversized_fp32_batches(exported):
             start = 0
             for size in tiles:
                 pair = [emit(aten.clone.default,emit(aten.slice.Tensor,operand,axis,start,start+size),
-                             memory_format=torch.contiguous_format) for operand in (left, right)]
+                             memory_format=torch.contiguous_format) if i in sliced else operand
+                        for i,operand in enumerate((left, right))]
                 parts.append(emit(node.target, *pair))
                 start += size
         node.target, node.args = aten.cat.default, (parts, axis)
@@ -225,6 +228,16 @@ def _linear_tiles(rows, features, channels, working_set_bytes):
         pass
     else:
         return (rows,), (channels,)
+
+    if rows >= 192 and features >= 256 and features % 8 == channels % 8 == 0:
+        row_tiles = partition(rows, 64)
+        if len(row_tiles) <= 64 and max(rows * features, rows * channels, features * channels) * 4 <= 64 << 20:
+            try:
+                tile_contraction(64, channels)
+                admit_join(row_tiles, 0, channels)
+                return row_tiles, (channels,), 64
+            except ValueError:
+                pass
 
     # Preserve the existing output-only recipe for shapes it already admits.
     padded_rows = aligned_short_axis(rows)
@@ -321,7 +334,8 @@ def lower_fp32_linears(exported, *, working_set_bytes=_MAX_WORKING_BYTES):
         plan = _linear_tiles(m, k, n, working_set_bytes)
         if plan is None:
             continue
-        row_tiles, channel_tiles = plan
+        row_tiles, channel_tiles = plan[:2]
+        fixed_row_tile = plan[2] if len(plan) == 3 else None
 
         inserted = []
 
@@ -349,7 +363,7 @@ def lower_fp32_linears(exported, *, working_set_bytes=_MAX_WORKING_BYTES):
             start = 0
             for size in row_tiles:
                 lhs = flat if size == m else emit(aten.slice.Tensor, flat, 0, start, start+size)
-                padded = aligned_short_axis(size) if len(row_tiles) > 1 or len(channel_tiles) > 1 else size
+                padded = fixed_row_tile or (aligned_short_axis(size) if len(row_tiles) > 1 or len(channel_tiles) > 1 else size)
                 if padded != size:
                     lhs = emit(aten.constant_pad_nd.default, lhs, [0, 0, 0, padded-size], 0.)
                 chunks = []
@@ -378,7 +392,7 @@ def lower_fp32_linears(exported, *, working_set_bytes=_MAX_WORKING_BYTES):
         change = {'node': node.name, 'input': list(x.shape), 'weight': list(w.shape)}
         if len(row_tiles) > 1:
             change.update(row_tiles=list(row_tiles),
-                          padded_row_tiles=[aligned_short_axis(size) for size in row_tiles])
+                          padded_row_tiles=[fixed_row_tile or aligned_short_axis(size) for size in row_tiles])
         if len(channel_tiles) > 1:
             change['tiles'] = list(channel_tiles)
             if len(row_tiles) == 1:

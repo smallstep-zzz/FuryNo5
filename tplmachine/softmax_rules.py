@@ -71,7 +71,8 @@ def build_softmax(specs, attrs):
             or type(dtype) is not str or dtype not in DTYPES
             or len(strides) != len(shape)
             or any(type(n) is not int for n in strides)
-            or strides != _strides(shape)):
+            or any(n != 1 and actual != expected
+                   for n, actual, expected in zip(shape, strides, _strides(shape)))):
         raise ValueError("softmax needs positive static dense rank 1..5 BF16/FP32 tensors")
     dim = attrs["dim"]
     if type(dim) is not int or not -len(shape) <= dim < len(shape):

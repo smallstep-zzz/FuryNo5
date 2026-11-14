@@ -202,13 +202,91 @@ class GraphLayout(unittest.TestCase):
         self.assertIs(resized.args[0], permute)
         self.assertEqual(permute.meta['tclmachine_layout_skip_reason'], 'unqualified_bilinear_layout')
 
+    def test_shared_channel_permute_packs_resize_after_dense_view_chain_collapses(self):
+        from tplmachine.graph_capture import materialize_value_inputs
+
+        def operation(x):
+            channels = (x + 1.0).permute(0, 3, 1, 2)
+            flattened = channels.view(1, 4, 15).transpose(1, 2)
+            resized = torch.ops.aten.upsample_bilinear2d.vec(channels, [6, 10], False, None)
+            return flattened + 2.0, resized.contiguous() + torch.ones(1, 4, 6, 10)
+
+        x = torch.arange(60, dtype=torch.float32).reshape(1, 3, 5, 4)
+        ep, _ = self.capture(operation, x)
+        materialize_value_inputs(ep)
+        resize = next(n for n in ep.graph.nodes if n.target == torch.ops.aten.upsample_bilinear2d.vec)
+        views = [n for n in ep.graph.nodes if n.target == torch.ops.aten.view.default]
+        self.assertEqual(len(views), 1)
+        self.assertEqual(views[0].args[1], [1, 15, 4])
+        self.assertEqual(views[0].args[0].target, torch.ops.aten.add.Tensor)
+        self.assertIn('tclmachine_layout_boundary', resize.args[0].meta)
+        self.assertTrue(resize.meta['val'].is_contiguous())
+        # The terminal view is internal; eager kernels can use different
+        # strides for its size-one axis than the exporter fake metadata.
+        for actual, expected in zip(ep.module()(x), operation(x)):
+            torch.testing.assert_close(actual, expected)
+            self.assertEqual(tuple(s for n, s in zip(actual.shape, actual.stride()) if n > 1),
+                             tuple(s for n, s in zip(expected.shape, expected.stride()) if n > 1))
+
+    def test_dense_view_collapse_preserves_existing_aliases(self):
+        from tplmachine.graph_capture import collapse_dense_view_chains
+
+        def operation(x):
+            channels = x.permute(0, 3, 1, 2)
+            return channels, channels.view(1, 4, 15).transpose(1, 2) + 2.0
+
+        x = torch.arange(60, dtype=torch.float32).reshape(1, 3, 5, 4)
+        ep, _ = self.capture(operation, x)
+        self.assertEqual(collapse_dense_view_chains(ep), 1)
+        self.assertEqual(collapse_dense_view_chains(ep), 0)
+        for index, (actual, expected) in enumerate(zip(ep.module()(x), operation(x))):
+            torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+            if index == 0:
+                self.assertEqual(actual.stride(), expected.stride())
+                self.assertEqual(actual.data_ptr(), x.data_ptr())
+
+        ep, _ = self.capture(lambda value: value.permute(0, 3, 1, 2).view(1, 4, 15).transpose(1, 2), x)
+        self.assertEqual(collapse_dense_view_chains(ep), 0)
+        self.assertEqual(ep.module()(x).stride(), (4, 4, 1))
+
+    def test_exact_private_empty_overwrite_becomes_clone(self):
+        from tplmachine.graph_capture import eliminate_overwritten_empty
+
+        def operation(x):
+            empty = torch.empty((3, 4), dtype=torch.float32)
+            return torch.ops.aten.copy.default(empty, x)
+
+        x = torch.arange(12, dtype=torch.float32).reshape(3, 4)
+        ep, (_, copied) = self.capture(operation, x)
+        self.assertEqual(eliminate_overwritten_empty(ep), 1)
+        self.assertEqual(copied.target, torch.ops.aten.clone.default)
+        actual = ep.module()(x)
+        torch.testing.assert_close(actual, operation(x), rtol=0, atol=0)
+        self.assertNotEqual(actual.data_ptr(), x.data_ptr())
+        self.assertFalse(any(n.target == torch.ops.aten.empty.memory_format for n in ep.graph.nodes))
+
+        def broadcasted(value):
+            return torch.ops.aten.copy.default(torch.empty((3, 4), dtype=torch.float32), value[:1])
+
+        ep, _ = self.capture(broadcasted, x)
+        self.assertEqual(eliminate_overwritten_empty(ep), 0)
+
+        def shared(value):
+            empty = torch.empty((3, 4), dtype=torch.float32)
+            return empty, torch.ops.aten.copy.default(empty, value)
+
+        ep, _ = self.capture(shared, x)
+        self.assertEqual(eliminate_overwritten_empty(ep), 0)
+
     def test_failed_stride_propagation_rolls_back_the_packing_transaction(self):
         from tplmachine.graph_capture import materialize_value_inputs
 
         def operation(x):
             source = x.permute(0, 3, 1, 2)
             resized = torch.ops.aten.upsample_bilinear2d.vec(source, [7, 9], False, None)
-            return resized.permute(0, 2, 3, 1).view(1, -1)
+            # The dtype-reinterpretation overload requires a unit last stride,
+            # which the candidate packing would invalidate.
+            return torch.ops.aten.view.dtype(resized.permute(0, 2, 3, 1), torch.int16)
 
         x = torch.randn(1, 4, 6, 8)
         exported, nodes = self.capture(operation, x)

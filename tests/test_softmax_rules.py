@@ -20,6 +20,14 @@ def spec(shape=(2, 3, 8), dtype="float32"):
 
 
 class SoftmaxGuards(unittest.TestCase):
+    def test_accepts_padding_stride_only_on_singleton_axes(self):
+        metadata = spec((1, 1, 5, 677))
+        attrs = {'dim': -1, 'safe': True}
+        program = build_softmax([metadata | {'stride': [5416, 5416, 677, 1]}], attrs)
+        self.assertEqual(program, build_softmax([metadata], attrs))
+        with self.assertRaises(ValueError):
+            build_softmax([metadata | {'stride': [5416, 5416, 678, 1]}], attrs)
+
     def test_overloads_retain_exact_dim_and_precision_attributes(self):
         operand = object()
         for target in TARGETS:

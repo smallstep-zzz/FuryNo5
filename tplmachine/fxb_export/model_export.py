@@ -31,7 +31,7 @@ def _official_build(model, output, *, concurrency, options):
 def build_model(model, output, *, example_inputs=None, contract_provider=None,
                 source_metadata=None, concurrency=4, work_dir=None,
                 state_inputs=None,state_updates=None,user_output_indices=None,verification=None,
-                fp32_tile_mib=128,**options):
+                fp32_tile_mib=128,stable_topk=False,**options):
     """Build a registered model, or package FuryNo5's static execution plan.
 
     A HF ID/local asset directory uses the official architecture-aware compiler.
@@ -42,6 +42,8 @@ def build_model(model, output, *, example_inputs=None, contract_provider=None,
     from .native_fxb import build_native
     output=Path(output).absolute()
     custom_plan = not isinstance(model, (str, os.PathLike)) and contract_provider is None
+    if type(stable_topk) is not bool or stable_topk and not custom_plan:
+        raise ValueError('stable_topk requires the FuryNo5 Torch graph route')
     if output.suffix != '.fxb' and not (custom_plan and output.suffix == '.fxbx'):
         raise ValueError('Official output uses .fxb; custom execution plans may use .fxbx')
     if output.exists() or output.is_symlink():raise FileExistsError(output)
@@ -94,6 +96,7 @@ def build_model(model, output, *, example_inputs=None, contract_provider=None,
         else:
             report['route']='custom_static_graph'
             tiling={} if fp32_tile_mib==128 else {'fp32_tile_mib':fp32_tile_mib}
+            selection = {'stable_topk': True} if stable_topk else {}
             if options:
                 raise ValueError('STATIC_GRAPH_OPTIONS_UNSUPPORTED: custom graph export cannot honor model context/bucket/compiler options: '+','.join(sorted(options)))
             if example_inputs is None:raise ValueError('torch models require example_inputs')
@@ -101,7 +104,7 @@ def build_model(model, output, *, example_inputs=None, contract_provider=None,
                 from tclmachine import build_verified_model
                 result=build_verified_model(model,tuple(example_inputs),output,source_metadata=source_metadata,
                     state_inputs=state_inputs,state_updates=state_updates,user_output_indices=user_output_indices,
-                    compile_workers=min(concurrency,8),**tiling,**verification)
+                    compile_workers=min(concurrency,8),**tiling,**selection,**verification)
                 report.update(route='tclmachine_verified_build',status=result['status'],result=result,
                               npu_execution='see_producer_replay_evidence')
                 return report
@@ -110,7 +113,7 @@ def build_model(model, output, *, example_inputs=None, contract_provider=None,
                 report['route']='tclmachine_execution_plan'
                 result=export_model(model,tuple(example_inputs),output,source_metadata=source_metadata,
                     state_inputs=state_inputs,state_updates=state_updates,user_output_indices=user_output_indices,
-                    compile_workers=min(concurrency,8),**tiling)
+                    compile_workers=min(concurrency,8),**tiling,**selection)
                 report.update(status='built_not_runtime_validated',result=result)
                 return report
             if state_inputs or state_updates or user_output_indices is not None:raise ValueError('legacy single-EDF contract has no state/output annotations')

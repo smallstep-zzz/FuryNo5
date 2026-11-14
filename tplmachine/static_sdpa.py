@@ -416,8 +416,16 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
             return join(batches, 0)
 
         with graph.inserting_before(node):
-            left = emit(aten.mul.Tensor, fp32(q), scale)
-            right = emit(aten.mul.Tensor, fp32(k), scale)
+            def scaled(arg):
+                arg = fp32(arg)
+                if not tiled:
+                    return emit(aten.mul.Tensor, arg, scale)
+                shape = tuple(arg.meta['val'].shape)
+                flat = emit(aten.view.default, dense(arg), [prod(shape)])
+                return emit(aten.view.default, emit(aten.mul.Tensor, flat, scale), list(shape))
+
+            left = scaled(q)
+            right = scaled(k)
             right = emit(aten.transpose.int, right, -2, -1)
             if tiled:
                 result = tiled_attention(dense(left), dense(right), dense(fp32(v)))

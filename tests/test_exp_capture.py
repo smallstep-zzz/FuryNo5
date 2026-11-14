@@ -67,17 +67,15 @@ class ExpCaptureTests(unittest.TestCase):
         self.assertEqual(result['status'],'admitted_not_compiled')
         self.assertEqual(result['regions'],1)
 
-    def test_unaligned_tiny_fp32_exp_stays_blocked(self):
+    def test_unaligned_tiny_fp32_exp_uses_padding(self):
         from tplmachine.execution_plan import export_model
-        from tplmachine.edf_export import EDFExportError
         with tempfile.TemporaryDirectory() as directory:
             output=Path(directory)/'exp.fxb'
             with patch('tplmachine.execution_plan._compile_groups',side_effect=AssertionError('must not compile')):
-                with self.assertRaises(EDFExportError):
-                    export_model(self.model(),(torch.ones(17),),output,preflight_only=True)
+                export_model(self.model(),(torch.ones(17),),output,preflight_only=True)
             summary=json.loads(Path(str(output)+'.plan/preflight.json').read_text())
-            self.assertEqual(summary['counts'],{'aten.exp.default':1})
-            self.assertIn('divisible by16',summary['first_failures'][0]['reason'])
+            self.assertEqual(summary['status'],'admitted_not_compiled')
+            self.assertEqual(summary['regions'],4)
 
     def test_exp_tensor_metadata_does_not_replace_source_architecture(self):
         from tplmachine.execution_plan import export_model
