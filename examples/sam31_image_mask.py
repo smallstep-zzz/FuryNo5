@@ -15,6 +15,7 @@ SOURCE_REVISION = 'f92a5efc4001ebfe9d050d43e61f6fb10e02d73c'
 CHECKPOINT_REVISION = 'daa63191845a41281374e725f4c9e51c7a824460'
 CHECKPOINT_SHA256 = '0567debeec80ba4ac6369540c6c248025283cb3ff2b92827509e57e2b3541cb6'
 OUTPUTS = ('pred_masks', 'pred_boxes_xyxy', 'pred_logits')
+IMAGE_SIZE = 1008
 
 
 class ImageMask(torch.nn.Module):
@@ -23,6 +24,8 @@ class ImageMask(torch.nn.Module):
         self.detector = detector
 
     def forward(self, image, token_ids):
+        if image.shape[-2:] != (IMAGE_SIZE, IMAGE_SIZE):
+            raise ValueError(f'The SAM 3.1 mask entry requires {IMAGE_SIZE}×{IMAGE_SIZE} input')
         from sam3.model.data_misc import FindStage
 
         backbone = self.detector.backbone
@@ -66,7 +69,7 @@ def load_model(source, checkpoint):
     if Path(sam.__file__).resolve() != source / 'sam3' / 'model_builder.py':
         raise ImportError('Start a fresh Python process using the pinned SAM source checkout')
     from sam3.model.sam3_multiplex_detector import Sam3MultiplexDetector
-    from sam3.model.vitdet import Mlp
+    from sam3.model.vitdet import Mlp, get_abs_pos
 
     class ImageDetector(Sam3MultiplexDetector):
         def _get_img_feats(self, backbone_out, img_ids):
@@ -199,6 +202,19 @@ def load_model(source, checkpoint):
               if name.endswith(('.freqs_cis_real', '.freqs_cis_imag'))}
     if unexpected or set(missing) != rotary or len(rotary) != 64:
         raise ValueError(f'Unexpected checkpoint bindings: missing={missing[:10]}, extra={unexpected[:10]}')
+
+    trunk = vision.trunk
+    original = trunk.pos_embed
+    if (original is None or tuple(original.shape) != (1, 577, 1024)
+            or original.dtype != torch.float32 or not trunk.pretrain_use_cls_token
+            or trunk.retain_cls_token or not trunk.tile_abs_pos):
+        raise ValueError('Unexpected SAM 3.1 absolute position embedding')
+    # Prepare the fixed patch grid once, outside the exported forward.
+    with torch.no_grad():
+        grid = get_abs_pos(original, True, (72, 72), tiling=True)
+        positions = torch.cat((original[:, :1], grid.reshape(1, 72 * 72, 1024)), dim=1)
+    trunk.pos_embed = torch.nn.Parameter(positions, requires_grad=False)
+
     for name in rotary:
         parent, leaf = name.rsplit('.', 1)
         layer = detector.get_submodule(parent)
@@ -222,7 +238,7 @@ def image_inputs(model, frame, prompt):
 
     if not prompt.strip():
         raise ValueError('A text prompt is required')
-    processor = Sam3Processor(model.detector, resolution=1008, device='cpu')
+    processor = Sam3Processor(model.detector, resolution=IMAGE_SIZE, device='cpu')
     with Image.open(frame) as source:
         image = processor.transform(v2.functional.to_image(source.convert('RGB'))).unsqueeze(0)
     text = model.detector.backbone.language_backbone
