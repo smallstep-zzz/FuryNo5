@@ -1023,6 +1023,14 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         plan['frozen_buffer_guards']=[buffer_guards[k] for k in sorted(buffer_guards)]
         plan['source_identity']=dict(plan['source_identity'],compile_time_buffer_specialization=True)
     (work/'execution-plan.json').write_text(_json(plan))
+    from .io import write_json
+    recipes = {
+        key: {'kind': group['kind'], 'specs': group['specs'], 'attrs': group[group['kind']],
+              'edf_sha256': kernels[key]['edf_sha256']}
+        for key, group in unique.items()
+        if group['kind'] in ('layout', 'pointwise', 'fp32_contraction')
+    }
+    write_json(work/'kernel-recipes.json', recipes)
     package_started=time.perf_counter()
     result=export_execution_plan(plan,output)
     report={'status':'built_not_runtime_validated','contract_owner':'TCLMachine','output':str(output),

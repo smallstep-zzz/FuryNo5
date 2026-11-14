@@ -6,7 +6,11 @@
 
 회귀 테스트는 105개 통과, 1개 건너뜀이었다. 건너뛴 테스트는 현재 PyTorch가 CPU BF16→FP32 변환을 `aten._to_copy.default` 이외의 연산으로 캡처하는 경우에 해당한다. 배치 변환·축약·0 마스크를 묶은 소형 FXBX는 NPU에서 4회 모두 CPU 기준과 `atol=3e-5`, `rtol=3e-5` 이내로 일치했다. 공식 trace에서 매회 NPU 단계 6개와 CPU 폴백 0건을 확인했다.
 
-이 기록을 작성할 때 전체 모델은 SDK 컴파일 중이었다. 전체 패키지 생성 및 NPU 실행 결과는 아직 확인되지 않았다. 서버 3의 `/root/.cache/sam31-verify75.b8fupj/`에 `mask.fxbx.plan/preflight.json`, `tests.log`, `layout-probe.fxbx.verified/replay.json`, `build.log`를 보관했다.
+전체 모델은 `get_abs_pos`의 FP32 `[1,577,1024]` 위치 임베딩을 변환하는 EDF에서 컴파일이 중단됐다. CLS 제거 → 24×24 reshape → NCHW 전치 → 96×96 반복 → 높이 72 자르기·복사 → 폭 72 자르기·복사를 한 커널로 생성한 경우다. `furiosa-tcc 2026.4.1`은 `prelower → postlower`에서 993초를 쓴 뒤 `ldfg → cdfg`에서 `Inconsistent tensor group offsets for T142 and T130`을 반환했다. 다음 `[1,72,72,1024]` 덧셈의 EDF는 캐시에서 컴파일 성공이 확인됐다. 고정 1008×1008 어댑터에서 공식 `get_abs_pos`로 체크포인트의 72×72 위치표를 한 번 미리 계산해 FP32 외부 가중치로 바인딩하면 해당 변환의 런타임 컴파일을 피할 수 있다. 전체 FXBX는 생성되지 않았다.
+
+3번 서버의 `/root/.cache/sam31-verify75.b8fupj/`에 `mask.fxbx.plan/preflight.json`, `tests.log`, `layout-probe.fxbx.verified/replay.json`, `build.log`를 보관했다. 정확한 실패 커널 캐시 키는 `7c36ee69a5eab6840da14f108e222a03b10de8639c25dc9d143a15dea69fa81f`다.
+
+`examples/sam31_image_mask.py`는 공식 체크포인트를 검증한 뒤 `get_abs_pos`로 72×72 위치표를 계산한다. 기존 CLS와 가중치 이름을 보존하고 1008×1008 입력 계약을 확인한다. 3번에서 동일한 CPU 조건으로 공식 위치표와 수정 전후의 마스크·박스·점수가 비트 단위로 일치했다. 전체 사전검사는 미해결 노드 0개, 실행 영역 196,793개, 고유 커널 2,209개로 통과했다. 사전검사 결과는 `/root/.cache/sam31-posfix.aJY63p/mask.fxbx.plan/`에 있다. 수정 후 전체 SDK 컴파일과 NPU 재생은 별도 검증이 필요하다.
 
 ## 수정 전 실패 분석
 
@@ -67,3 +71,42 @@
 3번 서버 `/root/.cache/sam31-verify-20261114.p6RtxO/mask.fxbx.plan/`의 `failure-groups.json`, `operator-inventory.json`, `preflight.json`을 사용했다. Python 3.11.18, Torch 2.10.0+cpu, `furiosa-tcc 2026.4.1`, `furiosa-torch 2026.4.0`이다. 전체 재현 입력과 공식 체크포인트 설정은 [이전 검증 기록](SAM31_MASK_RULE_GAPS.md)에 있다.
 
 수정 시에는 위 축소 그래프의 원본 Torch 값과 실행 계획 계약을 먼저 대조한다. 이후 동일 공식 입력으로 사전검사 → FXBX 컴파일 → 독립 fxbX 재생 순으로 확인한다. 마지막에는 마스크·박스·점수의 CPU 기준 비교, 공식 NPU trace, CPU 폴백 및 재컴파일 0건을 각각 기록한다. 이번에는 기존 기록을 읽고 문서만 추가했다.
+
+## 컴파일 이후 자동 튜닝
+
+FuryNo5의 `tplmachine.continuous_tuning.tune()`은 기존 빌드가 끝나기를 기다린다. 시간대가 있는 `until`을 넘기면 해당 시각 이후 새 라운드를 시작하지 않는다. 다른 프로세스에서 `request_stop(directory)`를 호출하면 현재 라운드를 마치고 종료하며 예약 시각을 취소한다. 두 라운드 연속으로 2%를 넘는 개선이 없으면 종료한다. `progress.json`에 상태, 후보 이력, 검증된 최선 패키지 경로를 기록한다.
+
+SAM 3.1의 `examples/sam31_continuous_tuning.py watch`에는 FXBX 경로, CPU 기준 출력, 커널 캐시 루트를 넘긴다. 진행 중인 빌드는 `--pid-file <빌드 PID 파일>`을 추가한다. 시간 제한은 `--until '2026-11-15T09:00:00+09:00'`처럼 지정한다. NPU 사용권을 기다리는 시간에는 개선 실패 횟수가 올라가지 않는다.
+
+1. 같은 입력을 재생해 CPU 기준과 마스크·박스·점수를 비교한다. 공식 NPU trace에서 커널별 누적 Task 시간을 집계한다. 전체 속도 비교에는 프로파일러를 끈 세 번의 완료 호출 중앙값을 쓴다.
+2. 시간이 많이 드는 후보 중 FP32 행렬곱의 실행 방식, 동일 shape FP32 점별 연산의 평탄화, 배치 변환의 중복 순열·복사를 검토한다. 후보 하나만 컴파일한다. 기존 EDF와 후보 EDF를 같은 재현 입력에서 교차 측정하고 CPU 출력·ABI·공식 NPU trace를 확인한다.
+3. 분리 실행에서 2%를 넘게 개선된 경우에만 나머지 EDF를 재사용해 전체 FXBX 후보를 패키징한다. 모델 전체를 재캡처하거나 다시 컴파일하지 않는다. 전체 패키지도 수치·trace와 지연시간 기준을 통과해야 이후 라운드의 기준으로 쓰인다.
+
+새 빌드는 `*.fxbx.plan/kernel-recipes.json`에 EDF 해시와 변환 규칙을 기록한다. 이미 빌드 중인 패키지는 캐시에서 EDF 해시, SDK, 컴파일러가 일치하는 레시피를 찾는다. 기존 레이아웃 캐시에는 변환 목록이 없어서 해당 레이아웃은 다음 빌드부터 후보로 사용할 수 있다.
+
+### 학습과 외부 호출
+
+`watch --training-data <디렉터리>`로 검증된 커널 쌍을 모은다. 기본 위치는 지정한 커널 캐시의 `kernel-training`이다. 같은 입력과 장치에서 원본과 후보를 각각 6번 교차 측정하고, 느리거나 비슷한 후보도 수치·ABI·trace를 통과하면 기록한다. SQLite와 trace 원본을 같은 디렉터리에 보관한다. 학습은 변동이 큰 측정 세트를 제외하고 교차 측정별 로그 속도비의 중앙값을 사용한다. 컴파일 실패, CPU 폴백, trace 누락, 수치 실패에는 속도 레이블을 만들지 않는다.
+
+FuryNo5 저장소 루트에서 `python -m pip install -e '.[fxb]'`로 준비한다. 기존 패키지와 공식 실행 trace가 있으면 전체 모델을 다시 실행하지 않고 학습 데이터만 추가할 수 있다.
+
+```bash
+python -m examples.sam31_continuous_tuning collect /path/to/run \
+  --baseline /path/to/model.fxbx --trace /path/to/forward.trace.json \
+  --artifact-root /path/to/artifacts --training-data /path/to/kernel-training --limit 32
+```
+
+```bash
+python -m examples.sam31_continuous_tuning train /path/to/kernel-training \
+  --baseline /path/to/model.fxbx --output /path/to/ranker
+```
+
+학습에는 FuryBoost Python 패키지가 필요하다. 새 튜닝에 `watch --ranker /path/to/ranker`를 넘기면 학습에 쓰지 않은 shape 계약에서 상수 기준보다 오차가 낮고 SDK·장치·클럭 설정이 일치하는 모델을 후보 순위에 반영한다. 학습에 나온 연산과 shape 범위에서 점수를 산출한다. 전환 대상은 미리 측정한 후보와 동일한 ABI여야 하고 실제 속도·수치 검증을 통과해야 한다. 외부 Python 호출자는 `tplmachine.kernel_tuning_data`의 수집·학습·로드 함수와 `tplmachine.continuous_tuning`의 실행·중지 함수를 이용할 수 있다.
+
+### 25번 서버 검증
+
+`furiosa-torch`와 `furiosa-tcc` 2026.4.0에서 FP32 행렬곱과 점별 연산의 실측을 모았다. 호출별 NPU 추적이 불완전한 기록 19건을 제외했다. 최종 데이터는 43건, 고유 커널 계약 42개다. 학습에 32개, 검증에 10개를 배정했다. 학습된 범위 안에 있는 검증 계약 8개에서 FuryBoost의 로그 속도비 평균절대오차는 0.0174, 학습 중앙값 기준은 0.0130이었다. 후보 순위에는 기존 NPU trace를 사용한다.
+
+FP32 `[8,8,272]` 덧셈은 원본과 평탄화 후보 모두 CPU 출력과 비트 일치했고 CPU 폴백은 0건이었다. 분리 커널은 63.99µs에서 59.50µs로 줄었다. EDF를 바꾼 단일 연산 FXBX의 완료 요청 중앙값은 537.61µs에서 533.09µs로 줄어 2% 채택 기준에 미달했다. 새 내보내기가 패키지와 같은 EDF 해시를 가진 `kernel-recipes.json`을 작성하는 것도 확인했다.
+
+25번 `/root/.cache/furyno5-pair25-mkwq6o/`에 `training-verified/`, `prior-final25/prior.json`, `add-8-8-272/linked-replay25.json`을 보관했다.
