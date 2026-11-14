@@ -24,7 +24,7 @@ class PointwiseRules(unittest.TestCase):
         self.assertGreater(count,100)
     def test_unsupported_precision_attributes_and_views_fail_closed(self):
         spec=_tensor(torch.empty(2,8),'x')
-        for op,attrs in [('add',{'alpha':2}),('mul',{'alpha':1}),('div',{})]:
+        for op,attrs in [('add',{'alpha':2}),('mul',{'alpha':1}),('div',{'rounding_mode':'floor'})]:
             with self.assertRaises(ValueError):build_pointwise(op,[spec,spec],attrs)
         for change in ({'dtype':'int64'},{'stride':[1,2]},{'shape':[0,8]}):
             with self.assertRaises(ValueError):build_pointwise('neg',[spec|change])

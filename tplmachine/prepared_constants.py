@@ -142,6 +142,44 @@ def metadata_full_request(node):
     return attrs
 
 
+def metadata_only_zero_slices(graph, prepared):
+    """Find slice values whose only uses become inputless zeros_like kernels."""
+    import torch
+    from .graph_layout import _operation
+    from .static_slices import normalize_slice
+
+    aten = torch.ops.aten
+    zero_factories = {node for node in prepared if node.target is aten.zeros_like.default}
+    if not zero_factories:
+        return set()
+    consumed = set()
+    for node in reversed(tuple(graph.nodes)):
+        if (node.op != 'call_function' or node.target is not aten.slice.Tensor
+                or not node.users or any(user not in zero_factories and user not in consumed for user in node.users)):
+            continue
+        try:
+            operation = _operation(node, torch)
+            source = node.args[0].meta.get('val')
+            result = node.meta.get('val')
+            axis = operation['dim']
+            if (not isinstance(source, torch.Tensor) or not isinstance(result, torch.Tensor)
+                    or source.layout != torch.strided or result.layout != torch.strided
+                    or source.device.type != 'cpu' or result.device != source.device
+                    or source.dtype != result.dtype or source.requires_grad or result.requires_grad
+                    or any(type(size) is not int or size <= 0 for size in (*source.shape, *result.shape))
+                    or not -source.ndim <= axis < source.ndim):
+                continue
+            axis %= source.ndim
+            span = normalize_slice(source.shape[axis], operation['start'], operation['end'], operation['step'])
+            shape = list(source.shape)
+            shape[axis] = span.count
+        except (ValueError, TypeError, KeyError):
+            continue
+        if tuple(result.shape) == tuple(shape):
+            consumed.add(node)
+    return consumed
+
+
 def canonical_constant(value):
     """Describe a frozen CPU tensor as an exact full or integer-valued unit arange.
 

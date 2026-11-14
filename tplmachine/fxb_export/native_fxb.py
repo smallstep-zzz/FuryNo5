@@ -5,9 +5,8 @@ from pathlib import Path, PurePosixPath
 import tempfile
 import zipfile
 
-from fxbex.native_fxb import (
-    MAX_JSON_SIZE, PRODUCER_MEMBER, NativeFXBError, _contract, _json, validate_native,
-)
+from fxbex import native_fxb as consumer
+from fxbex.native_fxb import MAX_JSON_SIZE, PRODUCER_MEMBER, NativeFXBError, _contract, _json, validate_native
 
 
 def build_native(source_dir, output, *, verify_official=True, producer_metadata=None):
@@ -43,10 +42,13 @@ def build_native(source_dir, output, *, verify_official=True, producer_metadata=
     metadata.update({'schema': 'fxbex.producer.v1', 'producer': 'fxbex',
                      'version': __version__, 'operation': 'archive_existing_native_artifact'})
     try:
-        metadata_bytes = json.dumps(metadata, ensure_ascii=False, allow_nan=False).encode()
+        metadata_bytes = json.dumps(metadata, ensure_ascii=False, allow_nan=False,
+                                    separators=(',', ':')).encode()
     except (ValueError, TypeError) as exc:
         raise NativeFXBError(f'Invalid producer metadata: {exc}') from exc
-    _json(metadata_bytes)
+    if len(metadata_bytes) > MAX_JSON_SIZE and not hasattr(consumer, 'MAX_PRODUCER_SIZE'):
+        raise NativeFXBError('Large producer metadata requires fxbX with extended execution plan support')
+    getattr(consumer, '_producer_json', _json)(metadata_bytes)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.native-fxb-', dir=output.parent) as temporary:
         staged = Path(temporary) / output.with_suffix('.fxb').name

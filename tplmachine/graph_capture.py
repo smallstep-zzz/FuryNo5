@@ -252,6 +252,11 @@ def _value_consumer_reason(node, value_ops):
                 and not source.is_contiguous() and result.is_contiguous()):
             return None
     if target not in value_ops:return 'stride_sensitive_or_unknown_consumer'
+    if target=='aten.native_layer_norm.default':
+        output=node.meta.get('val')
+        if (isinstance(output,tuple) and len(output)==3
+                and all(isinstance(item,torch.Tensor) and item.is_contiguous() for item in output)):
+            return None
     result=node.meta.get('val')
     if not isinstance(result,torch.Tensor):return 'non_tensor_consumer'
     if target == 'aten.upsample_bilinear2d.vec':
@@ -296,8 +301,41 @@ def materialize_value_inputs(exported):
     from .functional_updates import TARGETS as UPDATES
     from .concat_rules import TARGETS as CONCAT
     from .softmax_rules import TARGETS as SOFTMAX
+    from .nearest_resize import TARGETS as NEAREST
+    from .bounded_trig import TARGETS as TRIG
     from .graph_layout import _operation,layout_frontier_reason,collect_layout
     changed=False
+    # Full slices created by indexing syntax frequently sit between a
+    # predicate and the consumer that can lower it.
+    from .static_slices import normalize_slice
+    for node in list(exported.graph.nodes):
+        if (node.op != 'call_function' or node.target != torch.ops.aten.slice.Tensor or not node.args
+                or not isinstance(node.args[0], torch.fx.Node)
+                or any(user.op == 'output' for user in node.users)):
+            continue
+        source = node.args[0]
+        before, after = source.meta.get('val'), node.meta.get('val')
+        if (not isinstance(before, torch.Tensor) or not isinstance(after, torch.Tensor)
+                or before.layout != torch.strided or after.layout != torch.strided
+                or before.dtype != after.dtype or before.device != after.device
+                or any(type(n) is not int for n in (*before.shape, *after.shape, *before.stride(), *after.stride(),
+                                                  before.storage_offset(), after.storage_offset()))
+                or before.shape != after.shape or before.stride() != after.stride()
+                or before.storage_offset() != after.storage_offset()):
+            continue
+        try:
+            operation = _operation(node, torch)
+            axis = operation['dim']
+            if not -before.ndim <= axis < before.ndim:
+                continue
+            length = before.shape[axis]
+            geometry = normalize_slice(length, operation['start'], operation['end'], operation['step'])
+        except (ValueError, TypeError, KeyError):
+            continue
+        if geometry.start == 0 and geometry.step == 1 and geometry.count == length:
+            node.replace_all_uses_with(source)
+            exported.graph.erase_node(node)
+            changed=True
     # A default same-dtype conversion is the original tensor, including strides.
     for node in list(exported.graph.nodes):
         if (node.op != 'call_function' or node.target not in (torch.ops.aten.to.dtype, torch.ops.aten.type_as.default)
@@ -321,10 +359,11 @@ def materialize_value_inputs(exported):
             node.replace_all_uses_with(source)
             exported.graph.erase_node(node)
             changed = True
-    value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|set(UPDATES)|set(CONCAT)|set(SOFTMAX)|{
+    value_ops=set(TARGETS)|set(REDUCTIONS)|set(RULES)|set(UPDATES)|set(CONCAT)|set(SOFTMAX)|set(NEAREST)|set(TRIG)|{
         'aten.conv1d.default','aten.conv2d.default','aten.convolution.default','aten.pad.default','aten.constant_pad_nd.default',
         'aten.exp.default','aten.softplus.default','aten.upsample_bilinear2d.vec','aten.max_pool2d.default',
-        'aten.scaled_dot_product_attention.default','aten.conv_transpose2d.input','aten.repeat_interleave.self_int'}
+        'aten.scaled_dot_product_attention.default','aten.conv_transpose2d.input','aten.repeat_interleave.self_int',
+        'aten.layer_norm.default','aten.native_layer_norm.default','aten.baddbmm.default','aten.einsum.default'}
     propagator=None
     order={n:i for i,n in enumerate(exported.graph.nodes)}
     def metadata(value):
@@ -339,24 +378,27 @@ def materialize_value_inputs(exported):
         if propagator is None:
             propagator=FakeTensorProp(exported.graph_module,mode=mode)
             propagator.env={n:n.meta.get('val') for n in exported.graph.nodes}
-        order[packed]=order[source]+.5
+        order.setdefault(packed,order[source]+.5)
         propagator.env[packed]=packed.meta['val']
+        from itertools import count
+        sequence=count()
         queue=[];pending=set();previous={}
         def enqueue(node):
             if node not in pending:
-                heapq.heappush(queue,(order[node],node));pending.add(node)
+                heapq.heappush(queue,(order[node],next(sequence),node));pending.add(node)
         for user in packed.users:enqueue(user)
         with mode:
             while queue:
-                _,node=heapq.heappop(queue);pending.remove(node)
+                _,_,node=heapq.heappop(queue);pending.remove(node)
                 previous[node]=(dict(node.meta),propagator.env[node],node.target)
                 before=metadata(node.meta.get('val'))
                 try:
                     propagator.env[node]=propagator.run_node(node)
                 except (RuntimeError, ValueError):
                     # Capture already proved this view legal on the original layout.
-                    # Packing can change the strides and now require a value copy.
+                    # A view returned to the caller must retain its alias contract.
                     if (node.target != torch.ops.aten.view.default
+                            or any(user.op == 'output' for user in node.users)
                             or not isinstance(previous[node][1], torch.Tensor)
                             or not previous[node][1].is_contiguous()):
                         return previous, 'layout_propagation_failed'
@@ -377,9 +419,12 @@ def materialize_value_inputs(exported):
             escaping_layouts[node]=metadata(value)
     def pack(node,users):
         value=node.meta['val']
-        packed=next((user for user in users if user.target is torch.ops.aten.clone.default
-                     and user.args==(node,) and user.kwargs=={'memory_format':torch.contiguous_format}
-                     and user.meta.get('tclmachine_layout_boundary',{}).get('source')==node.name),None)
+        first_user=min(users,key=order.__getitem__)
+        packed=(first_user if first_user.target is torch.ops.aten.clone.default
+                and first_user.args==(node,)
+                and first_user.kwargs=={'memory_format':torch.contiguous_format}
+                and isinstance(first_user.meta.get('val'),torch.Tensor)
+                and first_user.meta['val'].is_contiguous() else None)
         created=packed is None
         if created:
             with exported.graph.inserting_after(node):
@@ -391,25 +436,38 @@ def materialize_value_inputs(exported):
         redirected=[user for user in users if user is not packed]
         for user in redirected:user.replace_input_with(node,packed)
         first=node
-        while first.args and isinstance(first.args[0],torch.fx.Node):
+        region=None
+        max_ops=8
+        for _ in range(max_ops-1):  # Leave one operation for the copy.
+            try:
+                candidate=collect_layout(first,max_ops=max_ops)
+            except (ValueError, KeyError):
+                candidate=None
+            if candidate is not None and packed in candidate['consumed']:
+                region=candidate
+                break
+            if not first.args or not isinstance(first.args[0],torch.fx.Node):
+                break
             previous=first.args[0]
             if len(previous.users)!=1:break
             try:operation=_operation(previous,torch)
             except (ValueError,KeyError):break
             if operation is None:break
             first=previous
-        try:region=collect_layout(first)
-        except ValueError:region=None
-        if region is None or region['last'] is not packed:
+        if region is None:
             for user in redirected:user.replace_input_with(packed,node)
             if created:exported.graph.erase_node(packed)
-            source=first.args[0].meta.get('val')
-            return 'unpacked_source' if isinstance(source,torch.Tensor) and not source.is_contiguous() else 'region_not_closed'
+            source=(first.args[0].meta.get('val') if first.args and isinstance(first.args[0],torch.fx.Node)
+                    else None)
+            reason='unpacked_source' if isinstance(source,torch.Tensor) and not source.is_contiguous() else 'region_not_closed'
+            return reason,False
+        if not redirected:
+            return None,False
         # Propagate the explicit dense boundary through value-only descendants.
         previous,reason=refresh(packed,node,value.fake_mode)
         if reason is None and any(metadata(output.meta.get('val'))!=contract for output,contract in escaping_layouts.items()):
             reason='escaping_output_layout'
-        if reason is None:return None
+        if reason is None:return None,True
         for user in redirected:user.replace_input_with(packed,node)
         for changed,(old_metadata,old_env,old_target) in previous.items():
             changed.target=old_target
@@ -417,7 +475,7 @@ def materialize_value_inputs(exported):
             propagator.env[changed]=old_env
         if created:
             exported.graph.erase_node(packed);propagator.env.pop(packed,None);order.pop(packed,None)
-        return reason
+        return reason,False
     def consumer_reason(node):return _value_consumer_reason(node,value_ops)
     for node in list(exported.graph.nodes):
         value=node.meta.get('val')
@@ -433,18 +491,18 @@ def materialize_value_inputs(exported):
         except (ValueError,KeyError):continue
         node.meta.pop('tclmachine_layout_skip_reason',None)
         if not all(consumer_reason(user) is None for user in users):
-            reason=layout_frontier_reason(node,consumer_reason) if len(users)>1 else consumer_reason(users[0])
+            reason=layout_frontier_reason(node,consumer_reason)
             if reason is not None:
                 node.meta['tclmachine_layout_skip_reason']=reason
                 continue
         # FakeTensor metadata only; no real activation allocation/evaluation.
         from torch._subclasses.fake_tensor import FakeTensor
         if not isinstance(value,FakeTensor):continue
-        reason=pack(node,users)
+        reason,rewritten=pack(node,users)
         if reason is not None:
             node.meta['tclmachine_layout_skip_reason']=reason
             continue
-        changed=True
+        changed|=rewritten
     if changed:
         exported.graph.lint();exported.graph_module.recompile();exported.validate()
     return exported

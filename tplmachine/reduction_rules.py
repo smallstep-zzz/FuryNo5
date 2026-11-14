@@ -19,9 +19,13 @@ def attributes(node):
 def build_reduction(operation,specs,attrs):
  if operation not in ('sum','mean') or len(specs)!=1 or set(attrs)-{'dims','keepdim','dtype'}:raise ValueError('unqualified reduction')
  spec=specs[0];shape=tuple(spec['shape']);dtype=attrs.get('dtype',spec['dtype']);keep=attrs.get('keepdim',False);dims=attrs.get('dims')
+ stride=tuple(spec['stride'])
+ # Size-one axes have no second element, so their strides do not change addresses.
  if (not 1<=len(shape)<=5 or any(type(n) is not int or n<1 for n in shape) or type(keep) is not bool
      or spec['dtype'] not in ('bfloat16','float32') or dtype not in ('bfloat16','float32')
-     or tuple(spec['stride'])!=_strides(shape)):raise ValueError('reduction needs positive static dense BF16/FP32 tensors')
+     or len(stride)!=len(shape) or any(type(s) is not int or s<0 for s in stride)
+     or any(n!=1 and s!=dense for n,s,dense in zip(shape,stride,_strides(shape)))):
+  raise ValueError('reduction needs positive static dense BF16/FP32 tensors')
  if not isinstance(dims,(tuple,list)) or not dims or any(type(d) is not int or not -len(shape)<=d<len(shape) for d in dims):raise ValueError('reduction needs nonempty static in-range axes')
  axes=tuple(d%len(shape) for d in dims)
  if len(set(axes))!=len(axes):raise ValueError('duplicate reduction axes')

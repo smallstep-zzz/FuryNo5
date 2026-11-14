@@ -223,6 +223,143 @@ def _masked_value(value):
     raise ValueError('mask bias needs a supported negative scalar')
 
 
+def _token_padding_records(graph, max_elements):
+    """Fuse token equality, mask layout and its floating consumers."""
+    import torch
+    from functools import lru_cache
+    from torch.fx import Node
+    from .pointwise_rules import pointwise_request
+    from .tcl_layout import _strides
+
+    layouts = {
+        'aten._unsafe_view.default', 'aten.clone.default', 'aten.contiguous.default',
+        'aten.expand.default', 'aten.permute.default',
+        'aten.reshape.default', 'aten.select.int', 'aten.slice.Tensor',
+        'aten.squeeze.dim', 'aten.transpose.int', 'aten.unsqueeze.default', 'aten.view.default',
+    }
+    inversions = {'aten.bitwise_not.default', 'aten.logical_not.default'}
+    cast_targets = {'aten._to_copy.default', 'aten.to.dtype'}
+
+    def bounded(value):
+        return (isinstance(value, torch.Tensor) and value.device.type == 'cpu'
+                and value.layout == torch.strided and not value.requires_grad
+                and all(type(n) is int and n >= 0 for n in value.shape)
+                and prod(value.shape) <= max_elements)
+
+    def metadata_only(_):
+        raise ValueError('boolean layout needs static arguments')
+
+    @lru_cache(maxsize=None)
+    def labels(node):
+        if not isinstance(node, Node) or node.op != 'call_function':
+            raise ValueError('mask is not a proved token predicate')
+        value = node.meta.get('val')
+        if not bounded(value) or value.dtype != torch.bool:
+            raise ValueError('mask needs bounded boolean tensor metadata')
+        target = str(node.target)
+        source, invert, deps = None, False, set()
+        if (target == 'aten.eq.Scalar' and len(node.args) == 2 and not node.kwargs
+                and isinstance(node.args[0], Node)
+                and type(node.args[1]) is int and node.args[1] == 0):
+            source = node.args[0]
+            meta = source.meta.get('val')
+            if (not bounded(meta) or meta.dtype != torch.int32 or meta.ndim != 2
+                    or not meta.is_contiguous() or min(meta.shape) < 1):
+                raise ValueError('token comparison needs dense int32[B,K]')
+            result = torch.arange(prod(meta.shape), dtype=torch.int32).reshape(meta.shape)
+        elif (target == 'aten.zeros.default' and len(node.args) == 1
+                and isinstance(node.args[0], (tuple, list))
+                and all(type(n) is int for n in node.args[0])
+                and tuple(node.args[0]) == tuple(value.shape)):
+            # -1 represents a literal position that is never padding.
+            result = torch.full(value.shape, -1, dtype=torch.int32)
+        elif target == 'aten.cat.default' and 1 <= len(node.args) <= 2 and not node.kwargs:
+            children = [labels(operand) for operand in node.args[0]]
+            sources = {s for s, _, _, _ in children if s is not None}
+            if len(sources) != 1 or any(neg for _, _, neg, _ in children):
+                raise ValueError('token concatenation must share one uninverted predicate')
+            source = sources.pop()
+            result = torch.cat([value for _, value, _, _ in children], *node.args[1:])
+            deps = set().union(*(used for _, _, _, used in children))
+        elif target in inversions and len(node.args) == 1 and not node.kwargs:
+            source, result, invert, deps = labels(node.args[0])
+            invert = not invert
+        elif target in layouts and node.args:
+            source, previous, invert, deps = labels(node.args[0])
+            args = torch.fx.map_arg(node.args[1:], metadata_only)
+            kwargs = torch.fx.map_arg(node.kwargs, metadata_only)
+            result = node.target(previous, *args, **kwargs)
+        else:
+            raise ValueError('unqualified token padding operator')
+        if result.shape != value.shape:
+            raise ValueError('token padding layout differs from capture')
+        return source, result, invert, deps | {node}
+
+    records = {}
+    for node in graph.nodes:
+        if node.op != 'call_function':
+            continue
+        target = str(node.target)
+        extra = set()
+        try:
+            if target in cast_targets:
+                (condition,), attrs = pointwise_request(node)
+                if set(attrs) != {'dtype'} or attrs['dtype'] not in ('bfloat16', 'float32'):
+                    continue
+                when_true, when_false = 1., 0.
+            elif target == 'aten.masked_fill.Scalar' and len(node.args) == 3 and not node.kwargs:
+                zero, condition, when_true = node.args
+                if not isinstance(zero, Node) or str(zero.target) != 'aten.zeros_like.default':
+                    continue
+                base = zero.meta.get('val')
+                output = node.meta.get('val')
+                if (not bounded(base) or not bounded(output) or base.dtype != output.dtype
+                        or base.shape != output.shape or base.device != output.device
+                        or zero.kwargs.get('pin_memory') not in (None, False)
+                        or set(zero.kwargs) - {'dtype', 'device', 'layout', 'pin_memory', 'memory_format'}):
+                    continue
+                when_true, when_false = _masked_value(when_true), 0.
+                extra.add(zero)
+            elif target == 'aten.where.Scalar' and len(node.args) == 3 and not node.kwargs:
+                condition, when_true, when_false = node.args
+                if type(when_true) not in (int, float) or when_true != 0 or copysign(1., when_true) < 0:
+                    continue
+                when_true, when_false = 0., _masked_value(when_false)
+            else:
+                continue
+            source, coordinates, invert, dynamic = labels(condition)
+            output = node.meta.get('val')
+            if (source is None or not bounded(output) or not output.is_contiguous()
+                    or output.shape != coordinates.shape or not 1 <= output.ndim <= 5 or output.numel() == 0):
+                continue
+            result = _tensor(output, node.name)
+            if result['dtype'] not in ('bfloat16', 'float32') or tuple(result['stride']) != _strides(output.shape):
+                continue
+            spec = _tensor(source.meta['val'], source.name)
+            batch, tokens = spec['shape']
+            for keys in (tokens, tokens + 1):
+                if output.numel() % (batch * keys):
+                    continue
+                copies = output.numel() // (batch * keys)
+                expected = torch.arange(batch * tokens, dtype=torch.int32).reshape(batch, tokens)
+                if keys > tokens:
+                    expected = torch.cat((expected, torch.full((batch, 1), -1, dtype=torch.int32)), dim=1)
+                expected = expected[:, None, :].expand(batch, copies, keys).reshape(output.shape)
+                if torch.equal(coordinates, expected):
+                    break
+            else:
+                continue
+            if invert:
+                when_true, when_false = when_false, when_true
+            attrs = {'token_shape': result['shape'], 'dtype': result['dtype'], 'keys': keys,
+                     'if_zero': when_true, 'if_nonzero': when_false}
+            records[node] = {'operands': [source], 'specs': [spec], 'dynamic': dynamic,
+                             'constants': extra, 'output_spec': result, 'attributes': attrs}
+        except (ValueError, KeyError, IndexError, TypeError, RuntimeError, EDFExportError):
+            continue
+    return records
+
+
 def collect_attention_masks(graph, *, max_elements=1048576):
     """Recognize closed boolean padding graphs with an additive float output."""
     from torch.fx import Node
@@ -242,7 +379,7 @@ def collect_attention_masks(graph, *, max_elements=1048576):
                 roots[node] = (condition, 0., masked, extra)
     proofs, constant = prove_padding_conditions(
         {condition for condition, _, _, _ in roots.values()}, max_elements=max_elements)
-    records = {}
+    records = _token_padding_records(graph, max_elements)
     for root, (condition, zero, masked, extra_dynamic) in roots.items():
         if condition not in proofs:
             continue
@@ -272,19 +409,19 @@ def collect_attention_masks(graph, *, max_elements=1048576):
             continue
     # A shared predicate can be removed only when all its consumers are covered.
     while records:
-        internal = set(records).union(*(r['dynamic'] for r in records.values()))
+        consumed = set().union(*(r['dynamic'] for r in records.values()))
+        candidates = set().union(*(r['constants'] for r in records.values()))
+        for node in reversed(list(graph.nodes)):
+            if node in candidates and set(node.users) <= consumed | set(records):
+                consumed.add(node)
+        internal = consumed | set(records)
         escaping = {root for root, record in records.items()
                     if any(set(n.users) - internal for n in record['dynamic'])}
         if not escaping:
-            break
+            return records, consumed
         for root in escaping:
             del records[root]
-    consumed = set().union(*(r['dynamic'] for r in records.values())) if records else set()
-    candidates = set().union(*(r['constants'] for r in records.values())) if records else set()
-    for node in reversed(list(graph.nodes)):
-        if node in candidates and set(node.users) <= consumed | set(records):
-            consumed.add(node)
-    return records, consumed
+    return {}, set()
 
 
 def is_causal_keep_mask(value, queries, keys):
@@ -342,9 +479,69 @@ def _window_template(queries, keys, radius, bindings):
     return lines + ['    local: [Q, K]/i32 = ' + op]
 
 
+def _build_token_padding(specs, attrs):
+    from .tcl_layout import _strides
+
+    if (len(specs) != 1 or specs[0]['dtype'] != 'int32' or len(specs[0]['shape']) != 2
+            or any(type(n) is not int or n < 1 for n in specs[0]['shape'])
+            or any(n != 1 and actual != expected for n, actual, expected in
+                   zip(specs[0]['shape'], specs[0]['stride'], _strides(specs[0]['shape'])))
+            or set(attrs) != {'token_shape', 'dtype', 'keys', 'if_zero', 'if_nonzero'}
+            or attrs['dtype'] not in ('float32', 'bfloat16')):
+        raise ValueError('token padding requires dense int32[B,K] and an explicit float result')
+    b, k = specs[0]['shape']
+    output, keys = attrs['token_shape'], attrs['keys']
+    if (not isinstance(output, (list, tuple)) or not 1 <= len(output) <= 5
+            or any(type(n) is not int or n < 1 for n in output)
+            or type(keys) is not int or keys not in (k, k + 1)
+            or prod(output) > 1048576 or prod(output) % (b * keys)):
+        raise ValueError('token padding geometry differs from the proved coordinate layout')
+    literals = []
+    for value in (attrs['if_zero'], attrs['if_nonzero']):
+        if type(value) not in (int, float) or value not in (0., 1.):
+            value = _masked_value(value) if value != '-inf' else value
+        literals.append('f-inf' if value == '-inf' else 'f' + repr(float(value)))
+    if_zero, if_nonzero = literals
+    if if_zero == 'f-inf' and if_nonzero == 'f-inf':
+        raise ValueError('token padding select needs a finite mainstream scalar')
+    if if_nonzero == 'f-inf':
+        comparison, mainstream, alternate = '==', if_zero, if_nonzero
+    else:
+        comparison, mainstream, alternate = '!=', if_nonzero, if_zero
+    dtype = {'float32': 'f32', 'bfloat16': 'bf16'}[attrs['dtype']]
+    copies = prod(output) // (b * keys)
+    bindings = {'B': b, 'K': k, 'R': copies}
+    output_axes = [f'O{i}' for i in range(len(output))]
+    bindings.update(zip(output_axes, output))
+    result_geometry = '[' + ', '.join(output_axes) + ']'
+    if keys != k:
+        bindings.update(Tail=1, E=keys)
+        key_axis, key_value = 'E', 'extended'
+        suffix = ('    suffix: [B, Tail]/i32 = full(1)\n'
+                  '    extended: [B, E]/i32 = concat([p0, suffix])\n')
+    else:
+        key_axis, key_value, suffix = 'K', 'p0', ''
+    geometry = f'[B, R, {key_axis}]'
+    inputs = ['p0: [B, K]/i32', *(f'{a}: Axis' for a in bindings if a not in ('B', 'K'))]
+    source = 'def token_padding<' + ', '.join(f'{a}={n}' for a, n in bindings.items()) + '>(\n'
+    source += '    ' + ', '.join(inputs) + f'\n) -> {result_geometry}/{dtype}:\n'
+    source += ''.join(f'    assert {a} == {n}\n' for a, n in bindings.items())
+    source += suffix
+    # The floating mainstream establishes the broadcast destination.
+    source += (f'    scalar: {geometry}/f32 = full({mainstream[1:]})\n'
+               f'    selected: {geometry}/{dtype} = tk.Elementwise(\n'
+               f'        %0 = read(scalar)\n        %1 = read({key_value})\n'
+               f'        %2 = ve.exec(if %1 {comparison} i0 {{ %0 }} else {{ {alternate} }})\n'
+               f'        write.to({geometry}/{dtype})\n    )\n'
+               f'    y: {result_geometry}/{dtype} = reshape(selected)\n    return y\n')
+    return source
+
+
 def build_attention_mask(specs, attrs):
     """One integer comparison and floating select; no boolean tensor ABI."""
     from .tcl_layout import _strides
+    if 'token_shape' in attrs:
+        return _build_token_padding(specs, attrs)
     if (len(specs) != 1 or specs[0]['dtype'] != 'int32'
             or len(specs[0]['shape']) != 2
             or tuple(specs[0]['stride']) != _strides(specs[0]['shape'])
@@ -409,10 +606,13 @@ def compile_attention_mask(specs, attrs, *, artifact_root=None):
     from .tcl_compiler import compile_source
     from .tcl_layout import _strides
     source = build_attention_mask(specs, attrs)
-    b, k = specs[0]['shape']; shape = [b, k] if attrs.get('rank2') else [b, 1, attrs['queries'], k]
+    b, k = specs[0]['shape']
+    shape = (attrs['token_shape'] if 'token_shape' in attrs
+             else [b, k] if attrs.get('rank2') else [b, 1, attrs['queries'], k])
     contract = {'inputs': [dict(specs[0], name='p0', kind='user_input', user_index=0)],
                 'outputs': [{'name': 'y', 'shape': shape, 'dtype': attrs['dtype'],
                              'stride': list(_strides(shape))}],
                 'source_identity': {'kind': 'public-padding-mask', 'operation': 'attention_mask'},
-                'tcl_rule': 'integer_padding_mask_v1'}
+                'tcl_rule': ('token_padding_compare_v1' if 'token_shape' in attrs
+                             else 'integer_padding_mask_v1')}
     return compile_source(source, contract, artifact_root=artifact_root).contract

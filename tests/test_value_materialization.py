@@ -37,7 +37,7 @@ class ValueMaterialization(unittest.TestCase):
      self.assertNotIn('tclmachine_layout_boundary',n.meta)
    torch.testing.assert_close(ep.module()(*args),fn(*args),rtol=0,atol=0)
  def test_inherited_pointwise_layout_is_recomputed(self):
-  fn=lambda x,b:(x.transpose(1,2)+b)+b
+  fn=lambda x,b:((x.transpose(1,2)+b)+b).contiguous()
   args=(torch.randn(2,8,4),torch.randn(8))
   ep=self.capture(fn,args)
   self.assertEqual(len(self.boundaries(ep)),1)
@@ -83,10 +83,10 @@ class ValueMaterialization(unittest.TestCase):
                 .transpose(1,2).float().contiguous() for i in range(3))
   x=torch.arange(6144*16).reshape(1,6144,16).to(torch.bfloat16)
   ep=self.capture(operation,(x,));boundaries=self.boundaries(ep)
-  self.assertEqual(len(boundaries),4)
   shared=[n for n in boundaries if len(n.users)==3]
   self.assertEqual(len(shared),1)
   self.assertTrue(all(user.args[0] is shared[0] for user in shared[0].users))
+  self.assertEqual(len(boundaries),7)  # One shared transpose, then slice and transpose packing per head group.
   for actual,expected in zip(ep.module()(x),operation(x)):torch.testing.assert_close(actual,expected,rtol=0,atol=0)
  def test_rotary_fanout_closes_layout_and_value_consumers(self):
   def operation(x,c,s):
@@ -99,7 +99,7 @@ class ValueMaterialization(unittest.TestCase):
   def operation(x):
    y=torch.nn.functional.layer_norm(x,(24,))
    a,b,c=y.transpose(1,2).chunk(3,dim=1)
-   return ((a*b+c).transpose(1,2)*1.5).contiguous()
+   return ((a*b+c).transpose(1,2)*1.5).clone(memory_format=torch.contiguous_format)
   x=torch.randn(1,16,24);ep=self.capture(operation,(x,))
   self.assertFalse(any('split' in str(n.target) or str(n.target)=='<built-in function getitem>' for n in ep.graph.nodes))
   self.assertEqual(sum(len(n.users)==3 for n in self.boundaries(ep)),1)
@@ -161,5 +161,8 @@ class ValueMaterialization(unittest.TestCase):
   self.assertEqual(len(self.boundaries(ep)),0)
   ep=self.capture(lambda x,w:(x.t()*2)@w,(torch.randn(8,4),torch.randn(8,6)))
   self.assertEqual(len(self.boundaries(ep)),1)
-  ep=self.capture(lambda x,w:x[:,::2]@w,(torch.randn(4,16),torch.randn(8,6)))
-  self.assertEqual(len(self.boundaries(ep)),0)
+  operation=lambda x,w:x[:,::2]@w
+  args=(torch.randn(4,16),torch.randn(8,6))
+  ep=self.capture(operation,args)
+  self.assertEqual(len(self.boundaries(ep)),1)
+  torch.testing.assert_close(ep.module()(*args),operation(*args),rtol=0,atol=0)

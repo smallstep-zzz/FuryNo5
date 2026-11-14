@@ -4,9 +4,14 @@ The existing BF16/DPE route remains separate. This generator keeps both operands
 products and reduction in FP32; hardware/accuracy acceptance is a separate gate.
 """
 from dataclasses import dataclass
+from functools import lru_cache
 from math import prod
 
 from .tcl_layout import _strides
+
+
+_MAX_WORKING_BYTES = 128 << 20
+_MAX_PRODUCTS = 1 << 26
 
 
 @dataclass(frozen=True)
@@ -45,7 +50,7 @@ def _materialized_body(typed, batch, target):
             f'        write.to({typed(target)})\n    )\n    return y\n')
 
 
-def build_fp32_contraction(specs, attrs=None):
+def build_fp32_contraction(specs, attrs=None, *, working_set_bytes=_MAX_WORKING_BYTES):
     attrs={} if attrs is None else attrs
     if not isinstance(attrs,dict) or set(attrs)-{'strategy'} or attrs.get('strategy','auto') not in ('auto','fused','materialized'):
         raise ValueError('FP32 vector contraction requires a qualified strategy')
@@ -71,9 +76,10 @@ def build_fp32_contraction(specs, attrs=None):
     if strategy=='auto':strategy='fused' if all(n%8==0 for n in (left[-2],left[-1],right[-1])) else 'materialized'
     working=4*(sum(map(prod,shapes))+prod(output))
     working+=4*products if strategy=='fused' else 4*prod(right)+12*products
-    if working > 128 << 20:
-        raise ValueError('FP32 vector contraction virtual working-set budget exceeds128MiB')
-    if products > 1 << 26:
+    if working > min(working_set_bytes, _MAX_WORKING_BYTES):
+        raise ValueError(f'FP32 vector contraction needs {working} virtual working-set bytes; '
+                         f'limit is {min(working_set_bytes, _MAX_WORKING_BYTES)}')
+    if products > _MAX_PRODUCTS:
         raise ValueError('FP32 vector contraction budget exceeds2**26 products')
     batch = [f'B{i}' for i in range(len(left) - 2)]
     sizes = dict(zip(batch, left[:-2])) | {'M': left[-2], 'K': left[-1], 'N': right[-1]}
@@ -187,45 +193,104 @@ def lower_oversized_fp32_batches(exported):
     return changes
 
 
-def _linear_tiles(rows, features, channels):
-    """Keep the proven single contraction, then try bounded output-channel tiles."""
-    from .concat_rules import build_concat
+@lru_cache(maxsize=256)
+def _linear_tiles(rows, features, channels, working_set_bytes):
+    """Choose bounded rows and channels while keeping each complete reduction."""
+    from .concat_rules import build_concat, join_tiles
 
     def spec(shape):
         return {'shape': shape, 'stride': _strides(shape), 'dtype': 'float32'}
 
     def contraction(m, n):
-        return build_fp32_contraction([spec((m, features)), spec((features, n))])
+        return build_fp32_contraction([spec((m, features)), spec((features, n))],
+                                      working_set_bytes=working_set_bytes)
+
+    def tile_contraction(m, n):
+        return contraction(m, _linear_channel_extent(n))
+
+    def admit_join(sizes, dim, fixed):
+        def combine(parts):
+            shapes = [(size, fixed) if dim == 0 else (fixed, size) for size in parts]
+            build_concat([spec(shape) for shape in shapes], {'dim': dim})
+            return sum(parts)
+        return join_tiles(sizes, combine)
+
+    def partition(size, width):
+        full, tail = divmod(size, width)
+        return (width,) * full + ((tail,) if tail else ())
 
     try:
-        contraction(rows, channels)
+        tile_contraction(rows, channels)
     except ValueError:
-        if features * channels * 4 > 64 << 20:
-            return None  # The layout rule must be able to address the unsliced weight.
-        padded_rows = aligned_short_axis(rows)
-        # Keep individual tactic searches small and preserve K's reduction order.
+        pass
+    else:
+        return (rows,), (channels,)
+
+    # Preserve the existing output-only recipe for shapes it already admits.
+    padded_rows = aligned_short_axis(rows)
+    if features * channels * 4 <= 64 << 20:
         for width in (128, 64, 32, 16, 8):
             if width >= channels or channels > width * 64:
                 continue
-            sizes = (width,) * (channels // width)
-            if channels % width:
-                sizes += (channels % width,)
+            sizes = partition(channels, width)
             try:
                 for size in set(sizes):
-                    contraction(padded_rows, size)
-                build_concat([spec((padded_rows, size)) for size in sizes], {'dim': 1})
+                    tile_contraction(padded_rows, size)
+                admit_join(sizes, 1, padded_rows)
             except ValueError:
                 continue
-            return padded_rows, sizes
+            return (rows,), sizes
+
+    def widths(size):
+        largest = 1 << (size.bit_length() - 1)
+        return (size, *(largest >> shift for shift in range(largest.bit_length())
+                         if 0 < largest >> shift < size))
+
+    # Bound the dense edges as well as the work inside each contraction.
+    if max(rows * features, channels * features, rows * channels) * 4 > 128 << 20:
         return None
-    return rows, (channels,)
+    best = None
+    for height in widths(rows):
+        row_count = (rows + height - 1) // height
+        if row_count > 128:
+            break
+        row_tiles = partition(rows, height)
+        for width in widths(channels):
+            channel_count = (channels + width - 1) // width
+            if channel_count > 128 or row_count * channel_count > 4096:
+                break
+            score = (row_count * channel_count, row_count, channel_count)
+            if best is not None and score >= best[0]:
+                continue
+            channel_tiles = partition(channels, width)
+            try:
+                for actual_rows in set(row_tiles):
+                    padded_rows = aligned_short_axis(actual_rows) if row_count > 1 or channel_count > 1 else actual_rows
+                    for columns in set(channel_tiles):
+                        tile_contraction(padded_rows, columns)
+                    if channel_count > 1:
+                        admit_join(channel_tiles, 1, padded_rows)
+                if row_count > 1:
+                    admit_join(row_tiles, 0, channels)
+            except ValueError:
+                continue
+            best = score, row_tiles, channel_tiles
+    return best[1:] if best is not None else None
 
 
-def lower_fp32_linears(exported):
+def _linear_channel_extent(channels):
+    # RNGD's fused adder tree can reject eight-aligned partial channel panels.
+    # Short irregular tails keep their existing materialized path.
+    return 1 << (channels - 1).bit_length() if channels >= 8 and channels % 8 == 0 else channels
+
+
+def lower_fp32_linears(exported, *, working_set_bytes=_MAX_WORKING_BYTES):
     """Express bounded dense FP32 affine inference with the existing plan rules."""
     import torch
     from torch.fx import Node
     from torch.fx.node import map_arg
+
+    from .concat_rules import join_tiles
 
     aten = torch.ops.aten
     graph = exported.graph
@@ -253,10 +318,10 @@ def lower_fp32_linears(exported):
                 or tuple(output.shape) != (*x.shape[:-1], w.shape[0])):
             continue
         m, k, n = prod(x.shape[:-1]), x.shape[-1], w.shape[0]
-        plan = _linear_tiles(m, k, n)
+        plan = _linear_tiles(m, k, n, working_set_bytes)
         if plan is None:
             continue
-        padded_rows, tiles = plan
+        row_tiles, channel_tiles = plan
 
         inserted = []
 
@@ -270,21 +335,38 @@ def lower_fp32_linears(exported):
 
         with graph.inserting_before(node):
             flat = left if x.ndim == 2 else emit(aten.view.default, left, [m, k])
-            if padded_rows != m:
-                flat = emit(aten.constant_pad_nd.default, flat, [0, 0, 0, padded_rows-m], 0.)
-            chunks = []
+            transposed = []
             start = 0
-            for size in tiles:
+            for size in channel_tiles:
                 tile = weight if size == n else emit(aten.slice.Tensor, weight, 0, start, start+size)
+                extent = _linear_channel_extent(size)
+                if extent != size:
+                    tile = emit(aten.constant_pad_nd.default, tile, [0, 0, 0, extent-size], 0.)
                 rhs = emit(aten.transpose.int, tile, 0, 1)
-                rhs = emit(aten.clone.default, rhs, memory_format=torch.contiguous_format)
-                chunks.append(emit(aten.mm.default, flat, rhs))
+                transposed.append(emit(aten.clone.default, rhs, memory_format=torch.contiguous_format))
                 start += size
-            result = chunks[0] if len(chunks) == 1 else emit(aten.cat.default, chunks, 1)
-            if padded_rows != m:
-                result = emit(aten.slice.Tensor, result, 0, 0, m)
-            if bias is not None:
-                result = emit(aten.add.Tensor, result, bias)
+            slabs = []
+            start = 0
+            for size in row_tiles:
+                lhs = flat if size == m else emit(aten.slice.Tensor, flat, 0, start, start+size)
+                padded = aligned_short_axis(size) if len(row_tiles) > 1 or len(channel_tiles) > 1 else size
+                if padded != size:
+                    lhs = emit(aten.constant_pad_nd.default, lhs, [0, 0, 0, padded-size], 0.)
+                chunks = []
+                for columns, rhs in zip(channel_tiles, transposed):
+                    chunk = emit(aten.mm.default, lhs, rhs)
+                    if chunk.meta['val'].shape[-1] != columns:
+                        chunk = emit(aten.slice.Tensor, chunk, 1, 0, columns)
+                        chunk = emit(aten.clone.default, chunk, memory_format=torch.contiguous_format)
+                    chunks.append(chunk)
+                slab = join_tiles(chunks, lambda parts: emit(aten.cat.default, parts, 1))
+                if padded != size:
+                    slab = emit(aten.slice.Tensor, slab, 0, 0, size)
+                if bias is not None:
+                    slab = emit(aten.add.Tensor, slab, bias)
+                slabs.append(slab)
+                start += size
+            result = join_tiles(slabs, lambda parts: emit(aten.cat.default, parts, 0))
             if x.ndim != 2:
                 result = emit(aten.view.default, result, list(output.shape))
         if result.meta['val'].stride() != output.stride():
@@ -294,8 +376,13 @@ def lower_fp32_linears(exported):
         node.target, node.args, node.kwargs = result.target, result.args, result.kwargs
         graph.erase_node(result)
         change = {'node': node.name, 'input': list(x.shape), 'weight': list(w.shape)}
-        if len(tiles) > 1:
-            change.update(tiles=list(tiles), padded_rows=padded_rows)
+        if len(row_tiles) > 1:
+            change.update(row_tiles=list(row_tiles),
+                          padded_row_tiles=[aligned_short_axis(size) for size in row_tiles])
+        if len(channel_tiles) > 1:
+            change['tiles'] = list(channel_tiles)
+            if len(row_tiles) == 1:
+                change['padded_rows'] = aligned_short_axis(m)
         changes.append(change)
     if changes:
         graph.lint()

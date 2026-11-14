@@ -62,9 +62,16 @@ def _merge_buffer_guards(destination,dependencies):
 
 
 def _bind_value_alias(node,names,tensors):
-    """Reuse an ATen alias or a static view that leaves its entire ABI intact."""
+    """Reuse ATen aliases or static views with the same physical indexing."""
     import torch
     explicit=node.target in (torch.ops.aten.alias.default,torch.ops.aten.detach.default)
+    internal_alias = node.target == torch.ops.aten.alias.default and all(user.op != 'output' for user in node.users)
+
+    def same_stride(shape, left, right):
+        return (len(shape) == len(left) == len(right)
+                and all(a == b or (internal_alias and size == 1 and a >= 0 and b >= 0)
+                        for size, a, b in zip(shape, left, right)))
+
     if explicit:
         if len(node.args)!=1 or node.kwargs or not isinstance(node.args[0],torch.fx.Node):
             raise ValueError('alias requires one tensor input without attributes')
@@ -80,12 +87,12 @@ def _bind_value_alias(node,names,tensors):
             or any(type(s) is not int for s in (*before.shape,*after.shape,*before.stride(),*after.stride(),
                                                 before.storage_offset(),after.storage_offset()))
             or before.dtype!=after.dtype or tuple(before.shape)!=tuple(after.shape)
-            or tuple(before.stride())!=tuple(after.stride())
+            or not same_stride(after.shape,before.stride(),after.stride())
             or before.storage_offset()!=after.storage_offset()):
         if explicit:raise ValueError('alias requires identical shape/dtype/stride/offset metadata')
         return False
     target=names[source.name];spec=tensors[target]
-    if (list(after.shape)!=spec['shape'] or list(after.stride())!=spec['stride']
+    if (list(after.shape)!=spec['shape'] or not same_stride(after.shape,after.stride(),spec['stride'])
             or str(after.dtype).removeprefix('torch.')!=spec['dtype']):
         raise ValueError('alias differs from its bound tensor contract')
     names[node.name]=target
@@ -227,12 +234,17 @@ def _closed_region(groups,outputs):
 
 def _compile_group(request):
     kind,specs,root,*_=request
-    if kind!='ordered_norm':return _compile_kernel(request)
-    from .research.ordered_layer_norm_plan import build_ordered_layer_norm_plan,compile_ordered_layer_norm_plan
-    program=build_ordered_layer_norm_plan(specs[0]['shape'])
-    fragment=compile_ordered_layer_norm_plan(program,artifact_root=Path(root))
-    return {'fragment':fragment,'compatibility':fragment['compatibility'],
-            'compiler_identity':fragment['compiler_identity'],'compile_reused':False}
+    from .edf_export import EDFExportError
+    try:
+        if kind!='ordered_norm':return _compile_kernel(request)
+        from .research.ordered_layer_norm_plan import build_ordered_layer_norm_plan,compile_ordered_layer_norm_plan
+        program=build_ordered_layer_norm_plan(specs[0]['shape'])
+        fragment=compile_ordered_layer_norm_plan(program,artifact_root=Path(root))
+        return {'fragment':fragment,'compatibility':fragment['compatibility'],
+                'compiler_identity':fragment['compiler_identity'],'compile_reused':False}
+    except EDFExportError as error:
+        inputs=[(spec['shape'],spec['dtype']) for spec in specs]
+        raise EDFExportError(error.code,f'{kind} {inputs}: {error}') from error
 
 
 def _compile_groups(groups,artifact_root,compile_workers):
@@ -251,7 +263,7 @@ def _compile_groups(groups,artifact_root,compile_workers):
 def export_model(model,example_inputs,output,*,source_metadata=None,artifact_root=None,
                  state_inputs=None,state_updates=None,user_output_indices=None,compile_workers=4,preflight_only=False,
                  output_layout='preserve',preserve_layer_norm=False,ordered_layer_norm=False,
-                 confidence_features=False):
+                 confidence_features=False,fp32_tile_mib=128,lower_fp32_group_norm=False):
     """Generate one declarative plan from frozen Torch graphs, compile and package.
 
     state_inputs maps positional input indices to stable state IDs; state_updates
@@ -265,11 +277,17 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     a qualified device rule for every preserved operator.
     ordered_layer_norm opts into the fixture-qualified finite FP32 staged recipe.
     confidence_features opts into the finite FP32 confidence feature recipe.
+    fp32_tile_mib tightens the planning budget for FP32 Linear, attention
+    and spatial mask projection.
+    lower_fp32_group_norm opts into the static two-pass FP32 GroupNorm recipe.
     """
     import torch
     from fxbx import ExecutionFXB  # Resolve the matching consumer before expensive work.
     from tplmachine.fxb_export.execution_fxb import export_execution_plan
     from .graph_capture import capture_for_export,canonicalize_channels_last_outputs,materialize_value_inputs
+    from .graph_layout import collect_layout
+    from .nearest_resize import (TARGETS as NEAREST, lower_channels_last_nearest_resize,
+                                 lower_large_nearest_resize, nearest_resize_request)
     from .vision_normalization import normalize_vision_inference
     from .edf_export import bind_exported,_tensor,EDFExportError
     from .aten import lower_aten_node
@@ -277,7 +295,10 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     if type(ordered_layer_norm) is not bool or ordered_layer_norm and not preserve_layer_norm:
         raise ValueError('ordered_layer_norm requires preserve_layer_norm=True')
     if type(confidence_features) is not bool:raise ValueError('confidence_features must be bool')
+    if type(lower_fp32_group_norm) is not bool:raise ValueError('lower_fp32_group_norm must be bool')
     if type(compile_workers)!=int or not 1<=compile_workers<=8:raise ValueError('compile_workers must be 1..8')
+    if type(fp32_tile_mib) is not int or not 1<=fp32_tile_mib<=128:
+        raise ValueError('fp32_tile_mib must be an integer in 1..128')
     if type(output_layout) is not str or output_layout not in ('preserve','contiguous'):
         raise ValueError('output_layout must be preserve or contiguous')
     if output_layout=='contiguous' and (state_inputs or state_updates):
@@ -292,9 +313,27 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     normalized=normalize_vision_inference(ep)
     if normalized is not ep:
         ep=materialize_value_inputs(normalized)
+    from .graph_affine_activation import lower_affine_activation
+    from .bounded_pointwise import lower_large_pointwise
     from .fp32_contraction import lower_fp32_linears,lower_oversized_fp32_batches
-    fp32_linears=lower_fp32_linears(ep)
+    from .graph_output_contractions import lower_mask_projections,lower_short_ordered_norms
+    from .group_norm import lower_group_norm
+    from .spatial_convolution import lower_bounded_spatial_convolutions
+    affine_activations=lower_affine_activation(ep)
+    spatial_convolutions=lower_bounded_spatial_convolutions(ep)
+    if spatial_convolutions:
+        ep=materialize_value_inputs(ep)
+    nearest_resizes=lower_channels_last_nearest_resize(ep)+lower_large_nearest_resize(ep)
+    group_norms=lower_group_norm(ep) if lower_fp32_group_norm else []
+    mask_projections=lower_mask_projections(ep,working_set_bytes=fp32_tile_mib<<20)
+    if any((affine_activations,nearest_resizes,group_norms,mask_projections)):
+        ep=materialize_value_inputs(ep)
+    short_ordered_norms=lower_short_ordered_norms(ep) if ordered_layer_norm else []
+    fp32_linears=lower_fp32_linears(ep,working_set_bytes=fp32_tile_mib<<20)
+    pointwise_slabs=lower_large_pointwise(ep)
     fp32_batches=lower_oversized_fp32_batches(ep)
+    if any((short_ordered_norms,fp32_linears,pointwise_slabs,fp32_batches)):
+        ep=materialize_value_inputs(ep)
     if output_layout=='contiguous':ep,layout_changes=canonicalize_channels_last_outputs(ep)
     capture_s=time.perf_counter()-started
     from .operator_catalog import inventory
@@ -303,8 +342,23 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     preflight={'nodes':len(list(ep.graph.nodes)),
                'op_counts':dict(Counter(str(n.target) for n in ep.graph.nodes if n.op=='call_function')),
                'capture_s':capture_s,'npu_execution':'not_run','preserve_layer_norm':preserve_layer_norm,
+               'fp32_tile_mib':fp32_tile_mib,
                'consumer_capabilities':{name:bool(getattr(ExecutionFXB,name,False)) for name in
                    ('supports_zero_input_kernels','supports_frozen_buffer_guards')}}
+    if affine_activations:
+        preflight['affine_activations']=affine_activations
+    if spatial_convolutions:
+        preflight['spatial_convolutions']=spatial_convolutions
+    if nearest_resizes:
+        preflight['nearest_resizes']=nearest_resizes
+    if mask_projections:
+        preflight['mask_projections']=mask_projections
+    if short_ordered_norms:
+        preflight['short_ordered_norms']=short_ordered_norms
+    if group_norms:
+        preflight['group_norms']=group_norms
+    if pointwise_slabs:
+        preflight['pointwise_slabs']=pointwise_slabs
     if fp32_linears:
         preflight['fp32_linears']=fp32_linears
     if fp32_batches:
@@ -318,17 +372,18 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     if output_layout=='contiguous':
         binding.contract['source_identity']['output_layout']=preflight['output_layout']
     if any(x.requires_grad for x in binding.runtime_args):raise EDFExportError('AUTOGRAD_UNSUPPORTED','freeze model and inputs first')
+    from .static_sdpa import lower_decoder_attention,lower_static_sdpa
+    preflight['decoder_attention']=lower_decoder_attention(ep,working_set_bytes=fp32_tile_mib<<20)
     if 'aten.scaled_dot_product_attention.default' in preflight['op_counts']:
-        from .static_sdpa import lower_static_sdpa
-        preflight['static_sdpa']=lower_static_sdpa(ep,binding)
-        if preflight['static_sdpa']:
-            ep=materialize_value_inputs(ep)
-            binding=bind_exported(ep,tuple(example_inputs))
-            if output_layout=='contiguous':
-                binding.contract['source_identity']['output_layout']=preflight['output_layout']
-            operator_inventory=inventory(ep)
-            preflight['lowered_op_counts']=dict(Counter(
-                str(n.target) for n in ep.graph.nodes if n.op=='call_function'))
+        preflight['static_sdpa']=lower_static_sdpa(ep,binding,working_set_bytes=fp32_tile_mib<<20)
+    if preflight['decoder_attention'] or preflight.get('static_sdpa'):
+        ep=materialize_value_inputs(ep)
+        binding=bind_exported(ep,tuple(example_inputs))
+        if output_layout=='contiguous':
+            binding.contract['source_identity']['output_layout']=preflight['output_layout']
+        operator_inventory=inventory(ep)
+        preflight['lowered_op_counts']=dict(Counter(
+            str(n.target) for n in ep.graph.nodes if n.op=='call_function'))
     metadata=dict(source_metadata or {})
     if not metadata.get('architecture'):
         if isinstance(model,torch.export.ExportedProgram):raise ValueError('exported program requires actual architecture metadata')
@@ -346,6 +401,19 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     for i,state in state_inputs.items():
         if not isinstance(state,str) or not state or state in {n.name for n in ep.graph.nodes}:raise ValueError('state ID collides with graph tensor')
         old=user[i]['name'];spec=tensors.pop(old);spec.update(kind='state',initial='zeros');tensors[state]=spec;names[old]=state;names[state]=state;states[state]=spec
+
+    def bound_layout_spec(operand, captured=None):
+        """Use the producer's physical stride after proving the same indexing."""
+        if captured is None:
+            captured=_tensor(operand.meta['val'],operand.name)
+        bound=tensors[names[operand.name]]
+        shape,left,right=captured['shape'],captured['stride'],bound['stride']
+        if (shape != bound['shape'] or captured['dtype'] != bound['dtype']
+                or len(left) != len(right)
+                or any(n != 1 and a != b for n,a,b in zip(shape,left,right))):
+            raise ValueError('captured layout differs from its bound tensor contract')
+        return {k:bound[k] for k in ('shape','dtype','stride')}
+
     from .graph_rope import collect_partial_rope
     rope_records,consumed=collect_partial_rope(ep.graph)
     from .attention_mask import collect_attention_masks
@@ -389,7 +457,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                     and set(cast.users)<=consumed):
                 consumed.add(cast)
     from .static_values import collect_static_values
-    from .prepared_constants import causal_bias_request,canonical_constant,metadata_full_request,METADATA_FULL_TARGETS
+    from .prepared_constants import (causal_bias_request,canonical_constant,metadata_full_request,
+                                     metadata_only_zero_slices,METADATA_FULL_TARGETS)
     from .bounded_trig import TARGETS as TRIG,collect_bounded_trig,build_bounded_trig
     has_trig=any(n.op=='call_function' and str(n.target) in TRIG for n in ep.graph.nodes)
     static_values,static_provenance=collect_static_values(
@@ -442,6 +511,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         prepared[node]={'value':None,'attributes':attrs}
         if attrs['mode']=='causal_bias':causal_biases+=1
         else:metadata_constructors+=1
+    consumed.update(metadata_only_zero_slices(ep.graph, prepared))
     # Drop only constant ancestors whose every use is already represented.
     for node in reversed(list(ep.graph.nodes)):
         if node in static_nodes and node not in prepared and set(node.users)<=consumed|set(prepared)|set(mask_records):
@@ -450,7 +520,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         'metadata_only_constructors':metadata_constructors,'causal_biases':causal_biases,
         'consumer_capability_deferrals':dict(consumer_deferrals),
         'scope':'compile-time constants; not NPU compute coverage'}
-    preflight['bounded_trig']={'proved_nodes':len(trig_records),'scope':'finite static/frozen-buffer FP32 phases only; ancestors still require executable rules'}
+    preflight['bounded_trig']={'proved_nodes':len(trig_records),'scope':'static or graph-bounded FP32 phases; ancestors still require executable rules'}
     groups=[];gaps=[];value_aliases=[]
     ordered_regions=0
     for node in ep.graph.nodes:
@@ -463,8 +533,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                     raise ValueError('ordered LayerNorm needs zero-input EDF support')
                 from .research.ordered_layer_norm_plan import ordered_layer_norm_request
                 operands,program,aliases=ordered_layer_norm_request(node)
-                specs=[{k:s[k] for k in ('shape','stride','dtype')} for s in
-                       (_tensor(v.meta['val'],v.name) for v in operands)]
+                specs=[bound_layout_spec(operand) for operand in operands]
                 outputs=[f'ln{ordered_regions:x}:{i}' for i in range(len(program.outputs))]
                 for alias,index in aliases.items():
                     names[alias.name]=outputs[index]
@@ -686,10 +755,12 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 continue
             from .concat_rules import TARGETS as CONCAT,concat_request,build_concat
             if target in CONCAT:
+                from .tcl_layout import _strides
                 operands,attrs=concat_request(node)
-                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                specs=[bound_layout_spec(operand) for operand in operands]
                 program=build_concat(specs,attrs);result=_tensor(node.meta['val'],node.name)
                 if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('concat output contract differs')
+                result['stride']=list(_strides(program.shape))
                 signature={'kind':'concat','specs':specs,'attributes':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'concat','concat':attrs,
                     'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
@@ -719,10 +790,15 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                     'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
-            from .graph_layout import collect_layout
-            layout=collect_layout(node)
+            if target in NEAREST:
+                source, operations=nearest_resize_request(node)
+                layout={'last':node,'input':source,'operations':operations,'consumed':(node,),
+                        'input_spec':_tensor(source.meta['val'],source.name),
+                        'output_spec':_tensor(node.meta['val'],node.name)}
+            else:
+                layout=collect_layout(node)
             if layout is not None:
-                last=layout['last'];spec={k:layout['input_spec'][k] for k in ('shape','dtype','stride')};result=layout['output_spec']
+                last=layout['last'];spec=bound_layout_spec(layout['input'],layout['input_spec']);result=layout['output_spec']
                 signature={'kind':'layout','specs':[spec],'operations':layout['operations']}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
                     'kind':'layout','operands':[layout['input'].name],'specs':[spec],
@@ -731,10 +807,13 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 continue
             from .reduction_rules import TARGETS as REDUCTIONS,attributes as reduction_attributes,build_reduction
             if target in REDUCTIONS:
-                operands=[node.args[0]];specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                from .tcl_layout import _strides
+                operand=node.args[0];operands=[operand]
+                specs=[bound_layout_spec(operand)]
                 attrs={'operation':REDUCTIONS[target],'attributes':reduction_attributes(node)}
                 program=build_reduction(attrs['operation'],specs,attrs['attributes']);result=_tensor(node.meta['val'],node.name)
                 if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('reduction output contract differs')
+                result['stride']=list(_strides(program.shape))
                 signature={'kind':'reduction','specs':specs,'attributes':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'reduction','reduction':attrs,
                     'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
@@ -782,11 +861,13 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 continue
             from .pointwise_rules import TARGETS,build_pointwise,legacy_pointwise,pointwise_attributes,pointwise_request
             if target in TARGETS and not legacy_pointwise(target,node.args):
+                from .tcl_layout import _strides
                 operands,attributes=pointwise_request(node)
                 if any(not isinstance(v,torch.fx.Node) for v in operands):raise ValueError('pointwise family requires tensor operands; scalar overloads are separate')
-                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                specs=[bound_layout_spec(operand) for operand in operands]
                 program=build_pointwise(TARGETS[target],specs,attributes);result=_tensor(node.meta['val'],node.name)
                 if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('pointwise PyTorch output contract differs')
+                result['stride']=list(_strides(program.shape))
                 attrs={'operation':TARGETS[target],'attributes':attributes}
                 signature={'kind':'pointwise','specs':specs,'attributes':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'pointwise',
@@ -934,10 +1015,22 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         plan['source_identity']=dict(plan['source_identity'],ordered_layer_norm='finite_fp32_opt_in')
     if confidence_records:
         plan['source_identity']=dict(plan['source_identity'],confidence_features='finite_fp32_opt_in')
+    if group_norms:
+        plan['source_identity']=dict(plan['source_identity'],group_norm='fp32_two_pass_opt_in')
+    if fp32_tile_mib!=128:
+        plan['source_identity']=dict(plan['source_identity'],fp32_tile_mib=fp32_tile_mib)
     if buffer_guards:
         plan['frozen_buffer_guards']=[buffer_guards[k] for k in sorted(buffer_guards)]
         plan['source_identity']=dict(plan['source_identity'],compile_time_buffer_specialization=True)
     (work/'execution-plan.json').write_text(_json(plan))
+    from .io import write_json
+    recipes = {
+        key: {'kind': group['kind'], 'specs': group['specs'], 'attrs': group[group['kind']],
+              'edf_sha256': kernels[key]['edf_sha256']}
+        for key, group in unique.items()
+        if group['kind'] in ('layout', 'pointwise', 'fp32_contraction')
+    }
+    write_json(work/'kernel-recipes.json', recipes)
     package_started=time.perf_counter()
     result=export_execution_plan(plan,output)
     report={'status':'built_not_runtime_validated','contract_owner':'TCLMachine','output':str(output),

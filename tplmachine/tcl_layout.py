@@ -63,7 +63,7 @@ def build_layout(input_shape, dtype, operations):
     ``operations`` is a sequence of dictionaries with ``op`` and the matching
     static attributes: unsqueeze(dim), expand(shape), slice(dim,start,end,step),
     select(dim,index), permute(dims), tile(repeats), repeat_interleave(dim,repeats),
-    view/reshape(shape), clone/contiguous().
+    view/reshape(shape), alias(), clone/contiguous().
     Positive nonunit slices require another non-singleton axis for gather rows.
     Empty/scalar outputs and noncontiguous *inputs* need
     a separate contract. Output storage is dense even for logical view/expand.
@@ -167,13 +167,15 @@ def build_layout(input_shape, dtype, operations):
     allowed = {'unsqueeze': {'dim'}, 'expand': {'shape'}, 'tile': {'repeats'}, 'slice': {'dim', 'start', 'end', 'step'},
                'select': {'dim', 'index'}, 'permute': {'dims'}, 'reshape': {'shape'},
                'repeat_interleave': {'dim', 'repeats'},
-               'view': {'shape'}, 'clone': set(), 'contiguous': set()}
+               'view': {'shape'}, 'clone': set(), 'contiguous': set(), 'alias': set()}
     for spec in operations:
         if not isinstance(spec, dict) or spec.get('op') not in allowed:
             raise ValueError('unsupported static layout operation')
         op = spec['op']
         if set(spec) - {'op'} - allowed[op]:
             raise ValueError(f'unqualified {op} attributes')
+        if op == 'alias':
+            continue
         shape = tuple(sizes[a] for a in axes)
         if op == 'unsqueeze':
             dim = _dim(spec['dim'], len(axes), insertion=True)

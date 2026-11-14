@@ -12,7 +12,7 @@ class CatalogTests(unittest.TestCase):
     @unittest.skipIf(torch is None,'optional PyTorch')
     def test_missing_rule_is_not_hardware_failure(self):
         class M(torch.nn.Module):
-            def forward(self,x,y):return (x+y)/y
+            def forward(self,x,y):return torch.atan(x+y)
         ep=torch.export.export(M(),(torch.ones(2,8),torch.ones(8)),strict=False)
         r=inventory(ep);self.assertEqual(r['counts']['generatable_requires_exact_validation'],1)
         self.assertEqual(r['counts']['implementation_candidate'],1)

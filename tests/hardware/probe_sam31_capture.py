@@ -1,4 +1,4 @@
-"""Check the SAM 3.1 tracking image encoder's CPU capture and FXB admission."""
+"""Build or probe the SAM 3.1 tracking image encoder."""
 import argparse
 from collections import Counter
 import json
@@ -11,9 +11,12 @@ def fixture(snapshot, frame):
     import numpy as np
     from PIL import Image, ImageOps
     from sam3.model.vitdet import Mlp
-    from sam3.model_builder import _create_multiplex_tri_backbone
+    from sam3.model_builder import Sam3TriViTDetNeck, _create_position_encoding, _create_vit_backbone
 
-    backbone = _create_multiplex_tri_backbone(compile_mode=None, use_fa3=False, use_rope_real=True)
+    backbone = Sam3TriViTDetNeck(
+        trunk=_create_vit_backbone(compile_mode=None, use_fa3=False, use_rope_real=True),
+        position_encoding=_create_position_encoding(), d_model=256, scale_factors=[4.0, 2.0, 1.0],
+    )
     checkpoint = torch.load(snapshot / 'sam3.1_multiplex.pt', map_location='cpu', weights_only=True, mmap=True)
     prefix = 'detector.backbone.vision_backbone.'
     weights = {k.removeprefix(prefix): v for k, v in checkpoint.get('model', checkpoint).items()
@@ -69,9 +72,46 @@ def main():
     parser.add_argument('snapshot', type=Path)
     parser.add_argument('frame', type=Path)
     parser.add_argument('output', type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--build', action='store_true', help='Compile candidate FXBX and save external weights')
+    mode.add_argument('--verify', action='store_true', help='Build and run the independent numerical and NPU gates')
+    parser.add_argument('--compile-workers', type=int, choices=range(1, 9), default=2)
+    parser.add_argument('--fp32-tile-mib', type=int, default=128)
+    parser.add_argument('--artifact-root', type=Path)
     args = parser.parse_args()
+    if args.build or args.verify:
+        from fxbex import native_fxb
+
+        if not hasattr(native_fxb, 'MAX_EXECUTION_PLAN_SIZE'):
+            parser.error('install fxbX with extended execution plan support')
     args.output.mkdir(parents=True, exist_ok=False)
     model, image = fixture(args.snapshot, args.frame)
+    if args.build or args.verify:
+        target = args.output / 'sam31-propagation-encoder.fxbx'
+        options = dict(output_layout='contiguous', preserve_layer_norm=True, ordered_layer_norm=True,
+                       compile_workers=args.compile_workers, artifact_root=args.artifact_root,
+                       fp32_tile_mib=args.fp32_tile_mib,
+                       source_metadata={'architecture': 'SAM 3.1 propagation image encoder',
+                                        'source_model': 'facebook/sam3.1',
+                                        'checkpoint_revision': args.snapshot.name})
+        if args.verify:
+            from tplmachine.verified_build import build_verified_model
+            result = build_verified_model(model, (image,), target,
+                                          validation_inputs=[(image.flip(-1).contiguous(),)],
+                                          atol=.02, rtol=.02, **options)
+        else:
+            from fxbex.execution_fxb import read_execution_plan
+            from safetensors.torch import save_file
+            from tplmachine.verified_build import write_plan_weights
+
+            result = export_model(model, (image,), target, **options)
+            weights = args.output / 'weights'
+            write_plan_weights(read_execution_plan(target), model, weights)
+            save_file({'image': image}, str(args.output / 'sample.safetensors'))
+            result.update(weights=str(weights), sample=str(args.output / 'sample.safetensors'))
+        (args.output / 'summary.json').write_text(json.dumps(result, indent=2) + '\n')
+        print(json.dumps({'status': result['status'], 'output': str(target)}))
+        return
     ep = capture_for_export(model, (image,), preserve_layer_norm=True)
     packed, layout = canonicalize_channels_last_outputs(ep)
     bind_exported(packed, (image,))

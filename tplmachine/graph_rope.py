@@ -12,24 +12,41 @@ def collect_partial_rope(graph):
     def sliced(n,source,start,end):
         if not op(n,'aten.slice.Tensor') or len(n.args) not in (4,5):raise ValueError()
         if n.args[0] is not source or n.args[1]!=3 or n.args[2]!=start or n.args[3]!=end or (len(n.args)==5 and n.args[4]!=1):raise ValueError()
+    def unpack(node, copies):
+        if (isinstance(node,torch.fx.Node) and node.op=='call_function'
+                and node.target==torch.ops.aten.clone.default and len(node.args)==1
+                and node.kwargs=={'memory_format':torch.contiguous_format}
+                and node.meta.get('tclmachine_layout_boundary')):
+            copies.add(node)
+            return node.args[0]
+        return node
     for root in graph.nodes:
         try:
+            copies=set()
             mixed,tail=cat(root)
+            tail=unpack(tail,copies)
             if not op(mixed,'aten.add.Tensor') or len(mixed.args)!=2:continue
             a,b=mixed.args
             if not all(op(n,'aten.mul.Tensor') and len(n.args)==2 for n in (a,b)):continue
-            rotated,cos=a.args;swapped,sin=b.args;neg,left=cat(swapped)
+            rotation_input,cos=a.args;swapped,sin=b.args;neg,left=cat(swapped)
+            rotated=unpack(rotation_input,copies)
+            left=unpack(left,copies)
             if not op(neg,'aten.neg.default') or len(neg.args)!=1:continue
-            right=neg.args[0]
+            right=unpack(neg.args[0],copies)
             if not op(rotated,'aten.slice.Tensor'):continue
             x=rotated.args[0];r=rotated.meta['val'].shape[-1]
             if type(r) is not int or r%2 or not 0<r<x.meta['val'].shape[-1]:continue
-            sliced(rotated,x,0,r);sliced(left,rotated,0,r//2);sliced(right,rotated,r//2,9223372036854775807);sliced(tail,x,r,9223372036854775807)
+            sliced(rotated,x,0,r)
+            for part,start,end in ((left,0,r//2),(right,r//2,9223372036854775807)):
+                source=part.args[0]
+                if source is not rotated and source is not rotation_input:raise ValueError()
+                sliced(part,source,start,end)
+            sliced(tail,x,r,9223372036854775807)
             if not all(op(n,'aten.unsqueeze.default') and len(n.args)==2 and n.args[1]==1 for n in (cos,sin)):continue
             operands=[x,cos.args[0],sin.args[0]];specs=[_tensor(n.meta['val'],n.name) for n in operands];result=_tensor(root.meta['val'],root.name)
             shape,c,s=(v['shape'] for v in specs)
             if len(shape)!=4 or c!=s or c!=[shape[0],shape[2],r] or any(v['dtype']!='bfloat16' for v in [*specs,result]):continue
-            core={root,mixed,a,b,rotated,tail,swapped,neg,left,right}
+            core={root,mixed,a,b,rotated,tail,swapped,neg,left,right}|copies
             if any(set(n.users)-core for n in core-{root}):continue
             records[root]={'operands':operands,'specs':specs,'output_spec':result,'core':core,'extras':{cos,sin}}
             extra.update((cos,sin))

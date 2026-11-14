@@ -1,4 +1,212 @@
-"""Public Torch spatial packing for unsupported static, ungrouped Conv2d paths."""
+"""Public Torch spatial packing for unsupported static, ungrouped convolution paths."""
+
+
+def _static_pair(value):
+    if type(value) is int:
+        return value, value
+    if isinstance(value, (tuple, list)) and len(value) == 2 and all(type(n) is int for n in value):
+        return tuple(value)
+    raise ValueError('Convolution arguments must be static integer pairs')
+
+
+def _transpose_request(node):
+    if str(node.target) == 'aten.convolution.default' and len(node.args) == 9 and not node.kwargs:
+        x, weight, bias, stride, padding, dilation, transposed, out_padding, groups = node.args
+        if transposed is not True:
+            raise ValueError('Expected transposed convolution')
+    elif str(node.target) == 'aten.conv_transpose2d.input' and 2 <= len(node.args) <= 8:
+        x, weight = node.args[:2]
+        defaults = dict(bias=None, stride=(1, 1), padding=(0, 0), output_padding=(0, 0),
+                        groups=1, dilation=(1, 1))
+        positional = dict(zip(defaults, node.args[2:]))
+        if set(node.kwargs) - set(defaults) or set(node.kwargs) & set(positional):
+            raise ValueError('Unknown or duplicate transposed convolution attribute')
+        options = defaults | positional | dict(node.kwargs)
+        bias = options['bias']
+        stride, padding, dilation = (options[key] for key in ('stride', 'padding', 'dilation'))
+        out_padding, groups = options['output_padding'], options['groups']
+    else:
+        raise ValueError('Unsupported transposed convolution schema')
+    if _static_pair(out_padding) != (0, 0):
+        raise ValueError('Output padding needs a transposed-convolution overlap rule')
+    operands = (x, weight) if bias is None else (x, weight, bias)
+    return operands, dict(stride=stride, padding=padding, dilation=dilation, groups=groups)
+
+
+def lower_bounded_spatial_convolutions(exported):
+    """Lower finite dense FP32 convolutions into bounded spatial affine strips.
+
+    Ordinary convolution preserves [channel, kernel height, kernel width] in
+    the contraction axis. Nonoverlapping transposed convolution projects one
+    pixel into a packed output patch and places it with a static permutation.
+    Both routes reuse the FP32 linear planner for each strip.
+    """
+    import torch
+    from torch.fx.node import map_arg
+
+    from .concat_rules import join_tiles
+    from .tcl_conv2d import conv2d_geometry, conv2d_request, fp32_patch_tiles
+
+    def dense(node, *, allow_channels_last=False):
+        value = node.meta.get('val') if isinstance(node, torch.fx.Node) else None
+        if (isinstance(value, torch.Tensor) and value.layout == torch.strided
+                and value.device.type == 'cpu' and value.dtype == torch.float32
+                and not value.requires_grad and (value.is_contiguous()
+                    or allow_channels_last and value.is_contiguous(memory_format=torch.channels_last))
+                and all(type(n) is int and n > 0 for n in value.shape)):
+            return value
+        raise ValueError('Spatial lowering needs dense, static, frozen CPU FP32 metadata')
+
+    aten = torch.ops.aten
+    graph = exported.graph
+    changes = []
+    for node in list(graph.nodes):
+        if node.op != 'call_function' or node.target not in (
+                aten.conv2d.default, aten.conv_transpose2d.input, aten.convolution.default):
+            continue
+        transposed = node.target == aten.conv_transpose2d.input or (
+            node.target == aten.convolution.default and len(node.args) == 9 and node.args[6] is True)
+        try:
+            operands, attrs = _transpose_request(node) if transposed else conv2d_request(node)
+            values = [dense(operands[0], allow_channels_last=True), *(dense(arg) for arg in operands[1:])]
+            result = dense(node, allow_channels_last=True)
+            x, weight = operands[:2]
+            bias = operands[2] if len(operands) == 3 else None
+            b, channels, height, width = values[0].shape
+            wt0, wt1, kh, kw = values[1].shape
+            sh, sw = _static_pair(attrs['stride'])
+            ph, pw = _static_pair(attrs['padding'])
+            if (type(attrs['groups']) is not int or attrs['groups'] != 1
+                    or _static_pair(attrs['dilation']) != (1, 1) or min(sh, sw) <= 0
+                    or min(ph, pw) < 0 or b != 1 or kh * kw > 49):
+                continue
+            if transposed:
+                if (wt0 != channels or (sh, sw) != (kh, kw) or ph or pw):
+                    continue
+                outputs, oh, ow = wt1, height * kh, width * kw
+            else:
+                if wt1 != channels:
+                    continue
+                outputs = wt0
+                oh, ow = (height + 2 * ph - kh) // sh + 1, (width + 2 * pw - kw) // sw + 1
+                specs = [{'shape': list(v.shape), 'dtype': 'float32', 'stride': list(v.stride())}
+                         for v in values]
+                if result.is_contiguous():
+                    try:
+                        dims, _ = conv2d_geometry(specs, attrs)
+                        fp32_patch_tiles(dims, bias=bias is not None)
+                    except ValueError:
+                        pass
+                    else:
+                        continue
+            if (min(oh, ow) <= 0 or tuple(result.shape) != (b, outputs, oh, ow)
+                    or (bias is not None and tuple(values[2].shape) != (outputs,))):
+                continue
+        except (TypeError, ValueError):
+            continue
+
+        # Keep each patch/pixel pack small, even though the complete image may
+        # exceed a single kernel's intermediate budget. Keep total I/O bounded.
+        largest_value = max(value.numel() * value.element_size() for value in (*values, result))
+        bytes_per_row = 4 * (width * (channels + outputs * kh * kw) if transposed else
+                             (ow * (channels * kh * kw + outputs) + sh * (width + 2 * pw) * channels))
+        if largest_value > 128 << 20 or bytes_per_row > 8 << 20:
+            continue
+        row_count = height if transposed else oh
+        strip_rows = min(row_count, (8 << 20) // bytes_per_row)
+        if (row_count + strip_rows - 1) // strip_rows > 256:
+            continue
+
+        inserted = []
+
+        def emit(op, *args, **kwargs):
+            metadata = op(*map_arg(args, lambda arg: arg.meta['val']), **kwargs)
+            new = graph.call_function(op, args, kwargs)
+            new.meta = {key: value for key, value in node.meta.items() if key not in ('val', 'tensor_meta')}
+            new.meta['val'] = metadata
+            inserted.append(new)
+            return new
+
+        def pack(value):
+            if value.meta['val'].is_contiguous():
+                return value
+            return emit(aten.clone.default, value, memory_format=torch.contiguous_format)
+
+        def crop(value, dim, begin, end, step=1):
+            if begin == 0 and end == value.meta['val'].shape[dim] and step == 1:
+                return value
+            return emit(aten.slice.Tensor, value, dim, begin, end, step)
+
+        def permute(value, order):
+            return emit(aten.permute.default, value, order)
+
+        try:
+            with graph.inserting_before(node):
+                features = channels * kh * kw
+                image = pack(permute(x, [0, 2, 3, 1])) if transposed else pack(x)
+                if transposed:
+                    filters = emit(aten.view.default, pack(permute(weight, [2, 3, 1, 0])),
+                                   [outputs * kh * kw, channels])
+                else:
+                    filters = emit(aten.view.default, weight, [outputs, features])
+                strips = []
+                for top in range(0, row_count, strip_rows):
+                    rows = min(strip_rows, row_count - top)
+                    if transposed:
+                        pixels = pack(crop(image, 1, top, top + rows))
+                        pixels = emit(aten.view.default, pixels, [rows * width, channels])
+                        y = emit(aten.linear.default, pixels, filters)
+                        y = emit(aten.view.default, y, [rows, width, kh, kw * outputs])
+                        y = pack(permute(y, [0, 2, 1, 3]))
+                        y = emit(aten.view.default, y, [rows * kh * ow, outputs])
+                        if bias is not None:
+                            y = emit(aten.add.Tensor, y, bias)
+                    else:
+                        start = top * sh - ph
+                        end = start + (rows - 1) * sh + kh
+                        clipped_start, clipped_end = max(0, start), min(height, end)
+                        if clipped_start >= clipped_end:
+                            raise ValueError('A strip must touch at least one input row')
+                        strip = pack(crop(image, 2, clipped_start, clipped_end))
+                        pad = [pw, pw, clipped_start - start, end - clipped_end]
+                        if any(pad):
+                            strip = emit(aten.constant_pad_nd.default, strip, pad, 0.)
+                        taps = []
+                        for i in range(kh):
+                            for j in range(kw):
+                                tap = crop(strip, 2, i, i + (rows - 1) * sh + 1, sh)
+                                tap = crop(tap, 3, j, j + (ow - 1) * sw + 1, sw)
+                                tap = pack(permute(tap, [0, 2, 3, 1]))
+                                taps.append(emit(aten.view.default, tap, [rows * ow, channels]))
+                        if len(taps) == 1:
+                            patches = taps[0]
+                        else:
+                            # Fuse the singleton expansion into stack's EDF ABI.
+                            patches = emit(aten.stack.default, taps, 2)
+                            patches = emit(aten.view.default, patches, [rows * ow, features])
+                        y = emit(aten.linear.default, patches, filters, bias)
+                    strips.append(y)
+                pixels = join_tiles(strips, lambda parts: emit(aten.cat.default, parts, 0))
+                pixels = emit(aten.view.default, pixels, [1, oh, ow, outputs])
+                replacement = permute(pixels, [0, 3, 1, 2])
+                if result.is_contiguous():
+                    replacement = pack(replacement)
+            value = replacement.meta['val']
+            if (value.shape != result.shape or value.dtype != result.dtype
+                    or any(size != 1 and a != b for size, a, b in zip(result.shape, value.stride(), result.stride()))):
+                raise ValueError('Convolution lowering changes the output tensor contract')
+        except (RuntimeError, TypeError, ValueError):
+            for intermediate in reversed(inserted):
+                graph.erase_node(intermediate)
+            continue
+        node.target, node.args, node.kwargs = replacement.target, replacement.args, replacement.kwargs
+        graph.erase_node(replacement)
+        changes.append({'node': node.name, 'transposed': transposed, 'strip_rows': strip_rows,
+                        'strips': len(strips), 'output': list(result.shape)})
+    if changes:
+        graph.lint()
+        exported.graph_module.recompile()
+    return changes
 
 def convolution_as_matmul(x,weight,bias,stride,padding,dilation,transposed,output_padding,groups):
     import torch

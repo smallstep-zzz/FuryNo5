@@ -6,12 +6,19 @@ from dataclasses import dataclass
 from math import prod,isfinite
 
 TARGETS = {"aten.add.Tensor": "add", "aten.sub.Tensor": "sub",
-           "aten.mul.Tensor": "mul", "aten.div.Tensor": "div",
-           "aten.div.Scalar": "div", "aten.neg.default": "neg",
+           "aten.mul.Tensor": "mul", "aten.neg.default": "neg",
+           "aten.div.Tensor": "div", "aten.div.Scalar": "div",
+           "aten.div.Tensor_mode": "div", "aten.div.Scalar_mode": "div",
+           "aten.rsub.Scalar": "rsub", "aten.abs.default": "abs", "aten.sign.default": "sign",
+           "aten.clamp.default": "clamp", "aten.clamp_min.default": "clamp",
+           "aten.clamp_max.default": "clamp", "aten.log.default": "log", "aten.log2.default": "log2",
            "aten.relu.default": "relu", "aten.silu.default":"silu", "aten.sigmoid.default":"sigmoid", "aten.rsqrt.default":"rsqrt",
            "aten.gelu.default":"gelu", "aten.pow.Tensor_Scalar":"square",
            "aten.add.Scalar":"add", "aten.sub.Scalar":"sub", "aten.mul.Scalar":"mul", "aten._to_copy.default": "cast", "aten.to.dtype": "cast", "aten.type_as.default":"cast"}
 DTYPES = {"bfloat16": "bf16", "float32": "f32"}
+_FP32_MAX = 3.4028234663852886e38
+_FP32_TINY = 2**-126
+_FP32_EPSILON = 2**-23
 # Public to_f31 consumes i32; i64 needs a separate verified conversion.
 INTEGER_DTYPES = {"int32": "i32"}
 # SDK2026.4 exp flushes subnormal outputs in the strict NPU probe. Keep its
@@ -19,6 +26,19 @@ INTEGER_DTYPES = {"int32": "i32"}
 # Standalone sin/cos also failed finite-input NPU accuracy; range/port behavior
 # needs a validated common rule before either primitive becomes a default.
 RESEARCH_TARGETS = {"aten.exp.default":"exp", "aten.sin.default":"sin", "aten.cos.default":"cos"}
+
+_UNARY = frozenset(("neg", "relu", "cast", "rsqrt", "gelu", "square", "silu",
+                    "sigmoid", "exp", "sin", "cos", "abs", "sign", "clamp", "log", "log2"))
+
+
+def _finite_fp32_literal(value):
+    return type(value) in (int, float) and abs(value) <= _FP32_MAX and isfinite(value)
+
+
+def _floating_literal(value):
+    if not _finite_fp32_literal(value):
+        raise ValueError("scalar requires a finite FP32-representable Python number")
+    return 'f' + repr(float(value))
 
 @dataclass(frozen=True)
 class PointwiseProgram:
@@ -38,19 +58,29 @@ def build_pointwise(operation, specs, attrs=None):
     attrs = attrs or {}
     scalar=attrs.get("scalar") if "scalar" in attrs else None
     has_scalar="scalar" in attrs
-    arity = 1 if operation in ("neg", "relu", "cast", "rsqrt", "gelu", "square", "silu", "sigmoid", "exp", "sin", "cos") or has_scalar else 2
+    arity = 1 if operation in _UNARY or has_scalar else 2
     if operation not in set(TARGETS.values())|set(RESEARCH_TARGETS.values()) or len(specs) != arity:
         raise ValueError("unsupported pointwise operation/arity")
     if operation=="cast":
         if set(attrs)!={"dtype"} or attrs["dtype"] not in DTYPES:
             raise ValueError("cast requires explicit BF16/FP32 dtype only")
+    elif operation == "clamp":
+        if not attrs or set(attrs) - {"min", "max"}:
+            raise ValueError("clamp needs static scalar bounds")
+        for value in attrs.values():
+            _floating_literal(value)
+    elif operation in ('log', 'log2'):
+        if set(attrs) != {'proved_positive'} or attrs['proved_positive'] is not True:
+            raise ValueError('log needs a graph-proved positive normal FP32 input')
     else:
-        allowed={"alpha"} if operation in ("add","sub") else set()
-        if operation in ("add","sub","mul","div"):allowed.add("scalar")
+        allowed={"alpha"} if operation in ("add","sub","rsub") else set()
+        if operation in ("add","sub","rsub","mul","div"):allowed.add("scalar")
         if set(attrs)-allowed or attrs.get("alpha",1)!=1:
             raise ValueError("unqualified pointwise attributes")
-        if has_scalar and (type(scalar) not in (int,float) or abs(scalar)>3.4028234663852886e38 or not isfinite(scalar)):
-            raise ValueError("scalar requires a finite FP32-representable Python number")
+        if has_scalar:
+            _floating_literal(scalar)
+        if operation == "rsub" and not has_scalar:
+            raise ValueError("reverse subtraction requires a finite scalar")
     shapes = [tuple(s["shape"]) for s in specs]
     if any(not 1 <= len(s) <= 5 or any(type(n) is not int or n <= 0 for n in s) for s in shapes):
         raise ValueError("pointwise requires positive static rank 1..5")
@@ -61,10 +91,8 @@ def build_pointwise(operation, specs, attrs=None):
     if (any(s["dtype"] not in DTYPES | INTEGER_DTYPES for s in specs)
             or integers and not (operation == "cast" or integer_promotion)):
         raise ValueError("pointwise requires BF16/FP32; int32 needs an explicit cast or nonscalar mixed add/sub/mul")
-    if operation in ('sin','cos') and any(s['dtype']!='float32' for s in specs):
-        raise ValueError('trigonometric candidates currently require explicit FP32 input/output')
-    if operation == "div" and any(s["dtype"] != "float32" for s in specs):
-        raise ValueError("true division requires FP32 operands")
+    if operation in ('sin','cos','div','rsub','clamp','log','log2','abs','sign') and any(s['dtype']!='float32' for s in specs):
+        raise ValueError('operation currently requires explicit FP32 input/output')
     for s, shape in zip(specs, shapes):
         expected = 1
         for size, stride in zip(reversed(shape), reversed(s["stride"])):
@@ -117,10 +145,12 @@ def build_pointwise(operation, specs, attrs=None):
     read_order = values[::-1] if right_full else values
     lhs, rhs = ("%1", "%0") if right_full else ("%0", "%1")
     body = [f"        %{i} = read({v})" for i,v in enumerate(read_order)]
-    expr = {"add":f"{lhs} + {rhs}", "sub":f"{lhs} - {rhs}", "mul":f"{lhs} * {rhs}", "div":f"{lhs} / {rhs}",
+    expr = {"add":f"{lhs} + {rhs}", "sub":f"{lhs} - {rhs}", "rsub":"%1 - %0",
+            "mul":f"{lhs} * {rhs}", "div":f"{lhs} / {rhs}",
             "square":"%0 * %0", "rsqrt":"%0",
-            "gelu":"%0", "silu":"%0", "sigmoid":"%0", "cast":"%0", "exp":"exp %0", "sin":"sin %0", "cos":"cos %0", "neg":"neg_f %0", "relu":"if %0 < f0.0 { f0.0 } else { %0 }"}[operation]
-    if has_scalar:expr=expr.replace('%1','f'+repr(float(scalar)))
+            "gelu":"%0", "silu":"%0", "sigmoid":"%0", "cast":"%0", "exp":"exp %0", "sin":"sin %0", "cos":"cos %0", "neg":"neg_f %0", "relu":"if %0 < f0.0 { f0.0 } else { %0 }",
+            }.get(operation)
+    if has_scalar:expr=expr.replace('%1',_floating_literal(scalar))
     if operation in ('gelu','silu'):
         body.append(f'        %1 = read({values[0]})')
         # The VE's erf branch uses mainstream1; retain two VE reads
@@ -139,8 +169,28 @@ def build_pointwise(operation, specs, attrs=None):
                  '        %3 = ve.exec(%2 + f1.0)','        %4 = ve.exec(f1.0 / %3)']
     elif operation=='rsqrt':
         body += ['        %1 = ve.exec(sqrt %0)','        %2 = ve.exec(f1.0 / %1)']
+    elif operation == 'abs':
+        body += ['        %1 = ve.exec(neg_f %0)',
+                 '        %2 = ve.exec(if %0 < f0.0 { %1 } else { %0 })',
+                 '        %3 = ve.exec(if %0 == f0.0 { f0.0 } else { %2 })']
+    elif operation == 'sign':
+        body += ['        %1 = ve.exec(if %0 > f0.0 { f1.0 } else { f0.0 })',
+                 '        %2 = ve.exec(if %0 < f0.0 { f-1.0 } else { %1 })']
+    elif operation in ('log', 'log2'):
+        body += ['        %1 = ve.exec(if %0 < finf { %0 } else { f1.0 })',
+                 '        %2 = ve.exec(log %1)',
+                 '        %3 = ve.exec(if %0 < finf { %2 } else { %0 })']
+        if operation == 'log2':
+            body.append('        %4 = ve.exec(%3 * f1.4426950408889634)')
+    elif operation == 'clamp':
+        last = 0
+        for name, comparison in (('min', '<'), ('max', '>')):
+            if name in attrs:
+                bound = _floating_literal(attrs[name])
+                body.append(f'        %{last+1} = ve.exec(if %{last} {comparison} {bound} {{ {bound} }} else {{ %{last} }})')
+                last += 1
     elif operation=="cast" and integers:body.append("        %1 = ve.exec(%0 to_f31)")
-    elif operation!="cast":body.append(f"        %{len(values)} = ve.exec({expr})")
+    elif expr is not None and operation!="cast":body.append(f"        %{len(values)} = ve.exec({expr})")
     body.append(f"        write.to({typed(target,dtype)})")
     # Pure floating copies preserve NaN payloads/subnormals without VE arithmetic.
     # Cross-dtype conversions retain their existing route and precision limits.
@@ -203,6 +253,74 @@ def _same_device_cast_attributes(node, attributes):
     return attrs
 
 
+def _clamp_attributes(node):
+    names = {'aten.clamp.default': ('min', 'max'),
+             'aten.clamp_min.default': ('min',),
+             'aten.clamp_max.default': ('max',)}[str(node.target)]
+    positional = dict(zip(names, node.args[1:]))
+    if (not 1 <= len(node.args) <= 1 + len(names)
+            or set(node.kwargs) - set(names) or positional.keys() & node.kwargs.keys()):
+        raise ValueError('clamp requires static scalar min/max')
+    return {key: value for key, value in (positional | dict(node.kwargs)).items() if value is not None}
+
+
+def _fp32_node(value, targets):
+    return (getattr(value, 'op', None) == 'call_function' and str(value.target) in targets
+            and str(getattr(value.meta.get('val'), 'dtype', '')) == 'torch.float32')
+
+
+def _before_pack(value):
+    while _fp32_node(value, ('aten.clone.default',)) and value.meta.get('tclmachine_layout_boundary'):
+        value = value.args[0]
+    return value
+
+
+def _box_bounds(value, depth=4):
+    """Give conservative finite bounds for the inverse-sigmoid box arithmetic."""
+    value = _before_pack(value)
+    if not depth or not _fp32_node(value, TARGETS):
+        return float('-inf'), float('inf')
+    target = str(value.target)
+    if TARGETS[target] == 'clamp':
+        attrs = _clamp_attributes(value)
+        if not all(_finite_fp32_literal(bound) for bound in attrs.values()):
+            return float('-inf'), float('inf')
+        low, high = _box_bounds(value.args[0], depth - 1)
+        if 'min' in attrs:
+            bound = attrs['min']
+            error = abs(bound) * _FP32_EPSILON
+            low, high = max(low, bound - error), max(high, bound + error)
+        if 'max' in attrs:
+            bound = attrs['max']
+            error = abs(bound) * _FP32_EPSILON
+            low, high = min(low, bound - error), min(high, bound + error)
+        return low, high
+    if target == 'aten.rsub.Scalar' and len(value.args) == 2 and not value.kwargs and value.args[1] == 1:
+        low, high = _box_bounds(value.args[0], depth - 1)
+        a, b = 1 - high, 1 - low
+        if not isfinite(a) or not isfinite(b):
+            return float('-inf'), float('inf')
+        return a - abs(a) * _FP32_EPSILON, b + abs(b) * _FP32_EPSILON
+    return float('-inf'), float('inf')
+
+
+def _proved_positive_log_input(operation, source):
+    source = _before_pack(source)
+    if operation == 'log2':
+        if not _fp32_node(source, ('aten.add.Scalar', 'aten.add.Tensor')):
+            return False
+        return (len(source.args) == 2 and not source.kwargs
+                and _fp32_node(_before_pack(source.args[0]), ('aten.abs.default',))
+                and _finite_fp32_literal(source.args[1]) and source.args[1] >= 2 * _FP32_TINY)
+    if (not _fp32_node(source, ('aten.div.Tensor', 'aten.div.Tensor_mode'))
+            or len(source.args) != 2 or set(source.kwargs) - {'rounding_mode'}
+            or source.kwargs.get('rounding_mode') is not None):
+        return False
+    a, b = _box_bounds(source.args[0]), _box_bounds(source.args[1])
+    return (all(isfinite(bound) and bound >= _FP32_TINY for bound in (*a, *b))
+            and a[0] / b[1] >= 2 * _FP32_TINY and a[1] / b[0] <= _FP32_MAX / 2)
+
+
 def pointwise_request(node):
     """Canonicalize equivalent Torch overloads before generating one TCL family."""
     operation=(TARGETS|RESEARCH_TARGETS)[str(node.target)]
@@ -216,11 +334,23 @@ def pointwise_request(node):
         if len(node.args)>2 or set(attrs)-{'approximate'} or attrs.get('approximate','none')!='none':
             raise ValueError('GELU requires exact-mode contract')
         return [node.args[0]],{}
+    if operation == 'clamp':
+        return [node.args[0]], _clamp_attributes(node)
+    if operation in ('log', 'log2'):
+        if len(node.args) != 1 or node.kwargs or not _proved_positive_log_input(operation, node.args[0]):
+            raise ValueError('log needs a graph-proved positive normal FP32 input')
+        return [node.args[0]], {'proved_positive': True}
     if operation!='cast':
         attrs=dict(node.kwargs)
-        if operation in ('add','sub','mul','div') and len(node.args)==2 and type(node.args[1]) in (int,float):
-            attrs['scalar']=node.args[1];return [node.args[0]],attrs
-        return list(node.args),attrs
+        operands = list(node.args)
+        if operation == 'div' and str(node.target).endswith('_mode'):
+            if len(operands) == 3 and 'rounding_mode' not in attrs:
+                attrs['rounding_mode'] = operands.pop()
+            if attrs.pop('rounding_mode', None) is not None:
+                raise ValueError('dynamic division with rounding mode requires a separate rule')
+        if operation in ('add','sub','rsub','mul','div') and len(operands)==2 and type(operands[1]) in (int,float):
+            attrs['scalar']=operands.pop()
+        return operands,attrs
     attrs=dict(node.kwargs)
     if str(node.target)=='aten.type_as.default':
         import torch
