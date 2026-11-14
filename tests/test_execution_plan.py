@@ -49,9 +49,10 @@ class Producer(unittest.TestCase):
  def test_unsupported_semantics_are_grouped_before_any_compile(self):
   from tplmachine.execution_plan import export_model
   class Divide(torch.nn.Module):
-   def forward(self,x):return (x/x)/x
+   def forward(self,x,y):return x/y,y/x
   with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel') as compile:
-   with self.assertRaisesRegex(ValueError,'unresolved nodes'):export_model(Divide(),(torch.ones(4,8,dtype=torch.bfloat16),),Path(d)/'m.fxb',compile_workers=1)
+   inputs=(torch.ones(4,8,dtype=torch.bfloat16),torch.full((4,8),2,dtype=torch.bfloat16))
+   with self.assertRaisesRegex(ValueError,'unresolved nodes'):export_model(Divide(),inputs,Path(d)/'m.fxb',compile_workers=1)
    compile.assert_not_called();r=json.loads((Path(d)/'m.fxb.plan/preflight.json').read_text());self.assertEqual(r['counts']['aten.div.Tensor'],2)
    self.assertEqual(r['distinct_failure_groups'],1);self.assertEqual(r['failure_groups'][0]['occurrences'],2)
  def test_invalid_output_annotation_never_compiles(self):

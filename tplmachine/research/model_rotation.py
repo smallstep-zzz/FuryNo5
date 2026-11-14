@@ -1,5 +1,6 @@
 """Collection-only HF model loaders and balanced CPU fixture extraction. No weight training."""
 import json,hashlib,random,math,time
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from ..io import write_json,read_json,digest,file_digest,InputError
 from .corpus import family,module_fixture,tensor_spec
@@ -64,7 +65,11 @@ def extract(item,root,cache,limit=None,*,model_override=None,input_builder=None)
  torch.set_num_threads(min(cpu_budget()['cpu_total'],item.get('cpu_threads',cpu_budget()['cpu_total'])));model=load_model(item,cache) if model_override is None else model_override;torch.manual_seed(1937)
  modules=list(model.named_modules());positions={name:i for i,(name,m) in enumerate(modules)}
  architecture={k:v for k,v in dict(model.config.to_dict() if hasattr(model.config,'to_dict') else model.config).items() if k not in ('_name_or_path','name_or_path','transformers_version','_commit_hash')}
- provenance={**item,'architecture_signature':digest({'class':type(model).__name__,'config':architecture}),'parameters':sum(p.numel() for p in model.parameters()),'weights_finetuned':False,'library_versions':{name:__import__('importlib.metadata',fromlist=['version']).version(name) for name in ('torch','transformers','diffusers','huggingface_hub')}}
+ library_versions={}
+ for name in ('torch','transformers','diffusers','huggingface_hub'):
+  try:library_versions[name]=version(name)
+  except PackageNotFoundError:continue
+ provenance={**item,'architecture_signature':digest({'class':type(model).__name__,'config':architecture}),'parameters':sum(p.numel() for p in model.parameters()),'weights_finetuned':False,'library_versions':library_versions}
  write_json(out/'provenance.json',provenance)
  write_json(out/'module_hierarchy.json',{'nodes':[{'module':n,'class':type(m).__name__,'position':i,'parent':n.rpartition('.')[0] if '.' in n else ''} for i,(n,m) in enumerate(modules)],'edge_scope':'module containment, not full tensor dataflow'})
  selected={};seen_counts={};observed=[];stack=[];phase='encoder';ordinal=0;pending=[];deferred=[];subgraph_count=0;saving=False;rng=random.Random(1937)
