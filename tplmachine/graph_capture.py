@@ -349,13 +349,22 @@ def materialize_value_inputs(exported):
         with mode:
             while queue:
                 _,node=heapq.heappop(queue);pending.remove(node)
-                previous[node]=(dict(node.meta),propagator.env[node])
+                previous[node]=(dict(node.meta),propagator.env[node],node.target)
                 before=metadata(node.meta.get('val'))
                 try:
                     propagator.env[node]=propagator.run_node(node)
-                except (RuntimeError,ValueError):
-                    # A downstream view may require the original producer format.
-                    return previous,'layout_propagation_failed'
+                except (RuntimeError, ValueError):
+                    # Capture already proved this view legal on the original layout.
+                    # Packing can change the strides and now require a value copy.
+                    if (node.target != torch.ops.aten.view.default
+                            or not isinstance(previous[node][1], torch.Tensor)
+                            or not previous[node][1].is_contiguous()):
+                        return previous, 'layout_propagation_failed'
+                    node.target = torch.ops.aten.reshape.default
+                    try:
+                        propagator.env[node] = propagator.run_node(node)
+                    except (RuntimeError, ValueError):
+                        return previous, 'layout_propagation_failed'
                 if metadata(node.meta.get('val'))!=before:
                     for user in node.users:enqueue(user)
         return previous,None
@@ -402,7 +411,8 @@ def materialize_value_inputs(exported):
             reason='escaping_output_layout'
         if reason is None:return None
         for user in redirected:user.replace_input_with(packed,node)
-        for changed,(old_metadata,old_env) in previous.items():
+        for changed,(old_metadata,old_env,old_target) in previous.items():
+            changed.target=old_target
             changed.meta.clear();changed.meta.update(old_metadata)
             propagator.env[changed]=old_env
         if created:
