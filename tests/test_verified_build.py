@@ -43,6 +43,35 @@ class TraceTests(unittest.TestCase):
 
 @unittest.skipIf(torch is None, 'optional torch is unavailable')
 class BuildTests(unittest.TestCase):
+    def test_integer_outputs_cannot_pass_float_tolerance(self):
+        from tplmachine.verified_worker import assert_output_close
+        for dtype in (torch.int64, torch.int32):
+            with self.assertRaises(AssertionError):
+                assert_output_close(torch.tensor([10001], dtype=dtype),
+                                    torch.tensor([10000], dtype=dtype), atol=100, rtol=1)
+        with self.assertRaises(AssertionError):
+            assert_output_close(torch.tensor([False]), torch.tensor([True]), atol=100, rtol=1)
+
+    def test_late_graph_rewrite_is_rejected_before_compiler(self):
+        from tplmachine.verified_build import build_verified_model, VerifiedBuildError
+        class Source(torch.nn.Module):
+            def forward(self, x): return torch.relu(x)
+        class Wrong(torch.nn.Module):
+            def forward(self, x): return torch.relu(x) + 1
+        args = (torch.ones(1, 8),)
+        wrong = torch.export.export(Wrong().eval(), args, strict=False)
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'model.fxb'
+            with patch('tplmachine.vision_normalization.normalize_vision_inference', return_value=wrong), \
+                 patch('tplmachine.execution_plan._compile_groups') as compiler:
+                with self.assertRaises(VerifiedBuildError):
+                    build_verified_model(Source().eval(), args, output,
+                                         validation_inputs=[(torch.zeros(1,8),)], atol=0, rtol=0)
+                compiler.assert_not_called()
+            result = json.loads(Path(str(output)+'.verified/result.json').read_text())
+            self.assertEqual(result['stage'], 'prepared_validation')
+            self.assertFalse(output.exists())
+
     def test_native_norm_and_packed_layout_reach_planning_with_same_policy(self):
         from tplmachine.verified_build import build_verified_model, VerifiedBuildError
 

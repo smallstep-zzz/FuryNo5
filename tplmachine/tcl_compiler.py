@@ -14,6 +14,8 @@ import re
 import subprocess
 import tempfile
 
+from .compile_job import compile_job
+
 from .io import canonical, digest, write_json
 
 
@@ -208,20 +210,13 @@ def compile_source(source, base_contract, *, artifact_root=None, edf_loader=None
                 write_json(receipt, {'schema':'tclmachine.tcl-source-cache.v1',
                     'artifact_id':contract['artifact_id'], 'edf_sha256':contract['edf_sha256']})
                 return result
-        with tempfile.TemporaryDirectory(prefix='tclmachine-edf-') as directory:
-            path = Path(directory)
-            (path / 'source.tc').write_text(source)
-            command = ['furiosa-tcc', *_FLAGS, '--output', str(path / 'model.edf'), str(path / 'source.tc')]
-            with (path / 'compile.log').open('wb') as log:
-                completed = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT,
-                    env=dict(os.environ, RAYON_NUM_THREADS=os.environ.get('RAYON_NUM_THREADS', '5')))
-            if completed.returncode:
-                with (path / 'compile.log').open('rb') as log:
-                    log.seek(max(0, log.seek(0, 2) - 1800))
-                    message = log.read().decode(errors='replace')
-                raise EDFExportError('TCL_COMPILE_FAILED', message)
-            raw = (path / 'model.edf').read_bytes()
-        abi = _verify_abi(raw, ordered, outputs, edf_loader, abi_reader)
+        raw, attempt = compile_job(source, base_contract, context, root, _FLAGS)
+        try:
+            abi = _verify_abi(raw, ordered, outputs, edf_loader, abi_reader)
+        except Exception as error:
+            write_json(attempt / 'abi.json', {'status': 'failed', 'error': str(error)})
+            raise
+        write_json(attempt / 'abi.json', {'status': 'verified', 'abi': abi})
         contract = base_contract | context | {
             'edf_sha256':sha256(raw).hexdigest(), 'edf_bytes':len(raw), 'abi':abi,
             'graph_metadata':source, 'input_constraints':base_contract.get('input_constraints', []),
@@ -234,4 +229,5 @@ def compile_source(source, base_contract, *, artifact_root=None, edf_loader=None
         if cached:
             write_json(receipt, {'schema':'tclmachine.tcl-source-cache.v1',
                 'artifact_id':result.contract['artifact_id'], 'edf_sha256':contract['edf_sha256']})
+        (attempt / 'model.edf').unlink()
         return result

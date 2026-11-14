@@ -14,9 +14,9 @@ class TclEDF(unittest.TestCase):
   m=torch.nn.Linear(8,6).bfloat16().eval().requires_grad_(False);args=(torch.ones(4,8,dtype=torch.bfloat16),)
   ep=torch.export.export(m,args,strict=False)
   def compile(command,**kwargs):
-   Path(command[command.index('--output')+1]).write_bytes(b'test-only-edf');return SimpleNamespace(returncode=0)
+   Path(command[command.index('--output')+1]).write_bytes(b'test-only-edf');return 0
   loader=lambda raw:SimpleNamespace(input_dram_shapes=['x','weight','bias'],output_dram_shapes=['y'],expected_num_fusion=8)
-  with tempfile.TemporaryDirectory() as d,patch('subprocess.check_output',return_value='tcc v2026.4.0 (runtime), furiosa-compiler 2026.4.0 (compiler)'),patch('subprocess.run',side_effect=compile) as compiler:
+  with tempfile.TemporaryDirectory() as d,patch('subprocess.check_output',return_value='tcc v2026.4.0 (runtime), furiosa-compiler 2026.4.0 (compiler)'),patch('tplmachine.compile_job.run_compiler',side_effect=compile) as compiler:
    r=export_single_aten(ep,args,artifact_root=d,edf_loader=loader)
    self.assertEqual([s['kind'] for s in r.contract['inputs']],['user_input','parameter','parameter'])
    self.assertEqual([s.get('target') for s in r.contract['inputs']],[None,'weight','bias'])
@@ -27,7 +27,7 @@ class TclEDF(unittest.TestCase):
   from tplmachine.tcl_edf import export_single_aten
   model=torch.nn.Sequential(torch.nn.Linear(8,6),torch.nn.Sigmoid()).bfloat16().eval().requires_grad_(False)
   args=(torch.ones(4,8,dtype=torch.bfloat16),);ep=torch.export.export(model,args,strict=False)
-  with patch('subprocess.run') as compiler:
+  with patch('tplmachine.compile_job.run_compiler') as compiler:
    with self.assertRaisesRegex(ValueError,'one supported region'):export_single_aten(ep,args)
    with self.assertRaisesRegex(ValueError,'default config'):export_single_aten(ep,args,config={})
    compiler.assert_not_called()

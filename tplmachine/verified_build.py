@@ -212,6 +212,35 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
         metadata.setdefault('architecture',type(model).__module__+'.'+type(model).__qualname__)
         report['stage']='export'
         _write(report_path,report)
+        def validate_prepared(program):
+            report['stage'] = 'prepared_validation'
+            report['prepared_validation'] = {'status': 'checking', 'fixtures': 0}
+            _write(report_path, report)
+            prepared = program.module()
+            with torch.no_grad(), torch.random.fork_rng(devices=[]):
+                for external_inputs in [external] + variants:
+                    remaining = iter(external_inputs)
+                    inputs = tuple(examples[i].clone() if i in state_inputs else next(remaining).clone()
+                                   for i in range(len(examples)))
+                    rng = torch.get_rng_state()
+                    expected = model(*inputs)
+                    torch.set_rng_state(rng)
+                    actual = prepared(*inputs)
+                    expected = (expected,) if isinstance(expected, torch.Tensor) else tuple(expected)
+                    actual = (actual,) if isinstance(actual, torch.Tensor) else tuple(actual)
+                    if len(actual) != len(expected):
+                        raise ValueError('Prepared graph changed output arity')
+                    for a, b in zip(actual, expected):
+                        torch.testing.assert_close(a, b, atol=atol if b.is_floating_point() else 0,
+                                                   rtol=rtol if b.is_floating_point() else 0, equal_nan=False)
+                    report['prepared_validation']['fixtures'] += 1
+            if any(t._version != versions[n] for n, t in values.items()):
+                raise ValueError('Producer state changed during prepared graph validation')
+            report['prepared_validation']['status'] = 'passed'
+            report['stage'] = 'export'
+            _write(report_path, report)
+            return dict(report['prepared_validation'])
+
         candidate = root / 'candidate.fxb'
         report['build'] = export_model(normalized, examples, candidate, compile_workers=compile_workers,
                                        state_inputs=state_inputs, state_updates=state_updates,
@@ -220,7 +249,7 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
                                        preserve_layer_norm=preserve_layer_norm,
                                        ordered_layer_norm=ordered_layer_norm,
                                        confidence_features=confidence_features,fp32_tile_mib=fp32_tile_mib,
-                                       stable_topk=stable_topk)
+                                       stable_topk=stable_topk,prepared_validator=validate_prepared)
         plan = read_execution_plan(candidate)
         report['stage'] = 'reference_and_weights'
         _write(report_path, report)
@@ -285,6 +314,8 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
         os.link(candidate, output)
         return report
     except Exception as exc:
+        if report.get('stage') == 'prepared_validation':
+            report['prepared_validation']['status'] = 'failed'
         report.update(status='failed', error_type=type(exc).__name__, error=str(exc),
                       error_code=getattr(exc, 'code', None), seconds=time.monotonic() - started)
         _write(report_path, report)

@@ -38,6 +38,13 @@ class ProducerBlocker(importlib.abc.MetaPathFinder):
             raise ImportError('Producer imports are forbidden during independent replay: ' + fullname)
 
 
+def assert_output_close(output, reference, *, atol, rtol):
+    import torch
+    torch.testing.assert_close(output, reference,
+                               atol=atol if reference.is_floating_point() else 0,
+                               rtol=rtol if reference.is_floating_point() else 0, equal_nan=False)
+
+
 def replay(spec_path):
     root = spec_path.parent
     spec = json.loads(spec_path.read_text())
@@ -86,7 +93,7 @@ def replay(spec_path):
                         reference = tensor(name)
                         if output.shape != reference.shape or output.dtype != reference.dtype:
                             raise ValueError('Output shape/dtype differs from CPU reference')
-                        torch.testing.assert_close(output, reference, atol=spec['atol'], rtol=spec['rtol'], equal_nan=False)
+                        assert_output_close(output, reference, atol=spec['atol'], rtol=spec['rtol'])
                     events = json.loads(trace.read_text())['traceEvents']
                     evidence = trace_evidence(events, 'forward', plan['entries']['forward'])
                     evidence['trace_sha256'] = file_sha(trace)

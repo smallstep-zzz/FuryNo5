@@ -31,7 +31,7 @@ def _compiler_source_identity(kind,root=None):
     """Fingerprint compiler dependencies, not unrelated capture/rule edits."""
     import inspect
     root=Path(root or Path(__file__).parent)
-    files={'edf_export.py','tcl_compiler.py'}
+    files={'edf_export.py','tcl_compiler.py','compile_job.py'}
     entrypoint=_SEMANTIC_COMPILERS.get(kind)
     if entrypoint:
         files.update((entrypoint[0]+'.py','tcl_layout.py'))
@@ -139,14 +139,15 @@ def _compile_kernel(request):
         def compile_candidate(call):
             from .edf_export import EDFExportError
             rejected=receipt.with_suffix('.rejected.json')
-            if rejected.exists():
+            if rejected.exists() and os.environ.get('FURYNO5_RETRY_REJECTED') != '1':
                 prior=json.loads(rejected.read_text())
-                raise EDFExportError(prior['code'],f'cached exact-contract rejection for {kind} {specs}: '+prior['error'])
+                if prior.get('deterministic'):
+                    raise EDFExportError(prior['code'],f'cached exact-contract rejection for {kind} {specs}: '+prior['error'])
             try:return call()
             except EDFExportError as error:
-                if error.code in ('TCL_COMPILE_FAILED','ABI_ARITY_MISMATCH','ABI_METADATA_MISMATCH'):
+                if getattr(error, 'deterministic', False) or error.code in ('ABI_ARITY_MISMATCH','ABI_METADATA_MISMATCH'):
                     staged=rejected.with_suffix('.'+str(os.getpid())+'.tmp')
-                    staged.write_text(_json({'code':error.code,'error':str(error)[:1800],
+                    staged.write_text(_json({'deterministic':True,'code':error.code,'error':str(error)[-3000:],
                                             'kind':kind,'specs':specs,'attributes':scope.get('attributes')}))
                     os.replace(staged,rejected)
                 raise
@@ -171,19 +172,13 @@ def _compile_kernel(request):
         if region is not None:
             from .tcl_compiler import compile_source
             from .edf_export import EDFExportError
-            rejected=receipt.with_suffix('.rejected.json')
-            if rejected.exists():raise EDFExportError('REGION_COMPILE_REJECTED',rejected.read_text()[:1500])
             def binding(k,i=None):
                 return extra[0]['tensors'][k]|{'name':k}|({'user_index':i,'kind':'user_input'} if i is not None else {})
             base={'inputs':[binding(k,i) for i,k in enumerate(region.input_ids)],
                   'outputs':[binding(k) for k in region.output_ids],
                   'source_identity':{'kind':'typed-ssa-region','semantic_sha256':region.semantic_digest},
                   'tcl_rule':'bf16_ssa_region_v1'}
-            try:record=compile_source(region.dsl,base,artifact_root=root).contract
-            except EDFExportError as error:
-                if error.code in ('TCL_COMPILE_FAILED','ABI_ARITY_MISMATCH','ABI_METADATA_MISMATCH'):
-                    rejected.write_text(_json({'code':error.code,'error':str(error)[:1200]}))
-                raise
+            record=compile_candidate(lambda:compile_source(region.dsl,base,artifact_root=root).contract)
             return retain_record(record)
         class Region(torch.nn.Module):
             def forward(self,*v):
@@ -263,22 +258,52 @@ def _compile_group(request):
 
 
 def _compile_groups(groups,artifact_root,compile_workers):
+    from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+    import multiprocessing
+    from math import prod
+    from .fp32_contraction import build_fp32_contraction
+
     unique={g['key']:g for g in groups}
+    def priority(group):
+        if group['kind'] == 'fp32_contraction':
+            program = build_fp32_contraction(group['specs'], group['fp32_contraction'])
+            products = prod(program.shape) * group['specs'][0]['shape'][-1]
+            return (0 if program.strategy == 'materialized' else 1, -products)
+        return (2, 0)
+    ordered = sorted(unique.values(), key=priority)
     requests=[(g['kind'],g['specs'],str(artifact_root),g[g['kind']]) if g['kind'] in _VALUE_KINDS|{'region','layout','proposal_indices','rowwise_pointwise','rowwise_sum'}
-              else (g['kind'],g['specs'],str(artifact_root)) for g in unique.values()]
+              else (g['kind'],g['specs'],str(artifact_root)) for g in ordered]
+    results = {}
     if len(requests)>1 and compile_workers>1:
-        import multiprocessing
-        from concurrent.futures import ProcessPoolExecutor
+        # Submit only the active window. A failed kernel must not leave the
+        # remainder of a whole model queued for hours in pool.map().
         with ProcessPoolExecutor(max_workers=min(compile_workers,len(requests)),mp_context=multiprocessing.get_context('spawn')) as pool:
-            records=list(pool.map(_compile_group,requests))
-    else:records=[_compile_group(r) for r in requests]
-    return unique,records
+            remaining = iter(zip(ordered, requests))
+            active = {}
+            def submit_next():
+                item = next(remaining, None)
+                if item is not None:
+                    group, request = item
+                    active[pool.submit(_compile_group, request)] = group['key']
+            for _ in range(min(compile_workers, len(requests))):
+                submit_next()
+            while active:
+                done, _ = wait(active, return_when=FIRST_COMPLETED)
+                # Check the entire completed batch before admitting new work.
+                for future in done:
+                    results[active.pop(future)] = future.result()
+                for _ in done:
+                    submit_next()
+    else:
+        for group, request in zip(ordered, requests):
+            results[group['key']] = _compile_group(request)
+    return unique,[results[key] for key in unique]
 
 
 def export_model(model,example_inputs,output,*,source_metadata=None,artifact_root=None,
                  state_inputs=None,state_updates=None,user_output_indices=None,compile_workers=4,preflight_only=False,
                  output_layout='preserve',preserve_layer_norm=False,ordered_layer_norm=False,
-                 confidence_features=False,fp32_tile_mib=128,lower_fp32_group_norm=False,stable_topk=False):
+                 confidence_features=False,fp32_tile_mib=128,lower_fp32_group_norm=False,stable_topk=False,prepared_validator=None):
     """Generate one declarative plan from frozen Torch graphs, compile and package.
 
     state_inputs maps positional input indices to stable state IDs; state_updates
@@ -1082,7 +1107,21 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     # Keep this phase receipt on both success and later compiler failure. Tools
     # must not guess a missing file means failed admission or successful execution.
     (work/'preflight.json').write_text(_json(admission))
+    # Retain exact recipe requests even when the first compiler job fails.
+    from .io import write_json
+    unique_groups = {group['key']: group for group in groups}
+    requests = {key: {'kind': group['kind'], 'specs': group['specs'],
+                     'attrs': group.get(group['kind']), 'artifact_root': str(artifact_root.absolute())}
+                for key, group in unique_groups.items()}
+    write_json(work/'compile-requests.json', requests)
     if preflight_only:return admission
+    if prepared_validator is not None:
+        before = str(ep.graph) + str(ep.graph_signature)
+        admission['prepared_validation'] = prepared_validator(ep)
+        if before != str(ep.graph) + str(ep.graph_signature):
+            raise ValueError('Prepared validator mutated the planned graph')
+        admission['prepared_graph_sha256'] = sha256(before.encode()).hexdigest()
+        write_json(work/'preflight.json', admission)
     output_node=next(n for n in ep.graph.nodes if n.op=='output')
     raw_outputs=[n.name for n in output_node.args[0]]
     old_groups=groups

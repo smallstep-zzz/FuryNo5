@@ -38,8 +38,8 @@ class TclSourceCache(unittest.TestCase):
             return_value='tcc 2026.4 (wrapper), furiosa-compiler 2026.4.0 (compiler-revision)'))
         def compile(command, **kwargs):
             Path(command[command.index('--output')+1]).write_bytes(self.raw)
-            return SimpleNamespace(returncode=0)
-        self.compiler = self.stack.enter_context(patch('tplmachine.tcl_compiler.subprocess.run', side_effect=compile))
+            return 0
+        self.compiler = self.stack.enter_context(patch('tplmachine.compile_job.run_compiler', side_effect=compile))
 
     def build(self, source=None, base=None, **kwargs):
         return compile_source(self.source if source is None else source,
@@ -129,7 +129,7 @@ class TclSourceCache(unittest.TestCase):
         self.assertFalse((self.root/'tcl-source-index').exists())
 
     def test_compilation_failure_is_not_published(self):
-        self.compiler.side_effect = lambda *args,**kwargs:SimpleNamespace(returncode=1)
+        self.compiler.side_effect = lambda *args,**kwargs:1
         for _ in range(2):
             with self.assertRaises(EDFExportError) as error:self.build()
             self.assertEqual(error.exception.code, 'TCL_COMPILE_FAILED')

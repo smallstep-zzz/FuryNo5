@@ -20,7 +20,7 @@ class EmbeddingEDF(unittest.TestCase):
 
         def compile(command, **kwargs):
             Path(command[command.index('--output') + 1]).write_bytes(b'test-only-edf')
-            return SimpleNamespace(returncode=0)
+            return 0
 
         loader = lambda raw: SimpleNamespace(
             input_dram_shapes=['weight', 'indices'], output_dram_shapes=['output'],
@@ -28,7 +28,7 @@ class EmbeddingEDF(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch(
                 'subprocess.check_output', return_value=
                 'tcc v2026.4.0 (runtime), furiosa-compiler 2026.4.0 (compiler)'), patch(
-                'subprocess.run', side_effect=compile):
+                'tplmachine.compile_job.run_compiler', side_effect=compile):
             return export_single_aten(program, (ids,), artifact_root=directory,
                                       edf_loader=loader).contract
 
@@ -62,7 +62,7 @@ class EmbeddingEDF(unittest.TestCase):
             model = torch.nn.Embedding(16, 8).to(weight_dtype).eval().requires_grad_(False)
             ids = torch.tensor([0, 15], dtype=index_dtype)
             program = torch.export.export(model, (ids,), strict=False)
-            with patch('subprocess.run') as compiler:
+            with patch('tplmachine.compile_job.run_compiler') as compiler:
                 with self.assertRaisesRegex(ValueError, 'no implicit cast'):
                     export_single_aten(program, (ids,))
                 compiler.assert_not_called()

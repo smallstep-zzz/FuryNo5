@@ -122,6 +122,8 @@ python -m tplmachine capture \
 
 ## 모델 패키지 생성
 
+컴파일 실패 자료 보존, 작업별 제한시간, 독립 recipe 재현과 최종 그래프 수치 검증은 [컴파일 품질 관리](docs/COMPILE_QUALITY.md)를 참고하세요.
+
 FuryNo5의 생산 기능을 사용할 때는 호환 Furiosa SDK 환경에서 `python -m pip install -e '.[fxb]'`를 실행합니다. 컴파일된 파일과 실행 계획, 매니페스트가 준비된 폴더를 다음과 같이 묶습니다.
 
 ```bash

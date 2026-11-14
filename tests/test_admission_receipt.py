@@ -28,6 +28,9 @@ class AdmissionReceiptTests(unittest.TestCase):
             self.assertEqual(receipt['compilation'],'not_run')
             self.assertEqual(receipt['npu_execution'],'not_run')
             self.assertGreaterEqual(receipt['regions'],1)
+            requests=json.loads(Path(str(output)+'.plan/compile-requests.json').read_text())
+            self.assertTrue(requests)
+            self.assertTrue(all(set(row)=={'kind','specs','attrs','artifact_root'} for row in requests.values()))
 
     def test_admission_is_retained_before_compilation_starts(self):
         self.run_until_compile(RuntimeError('test boundary, compiler was not run'))

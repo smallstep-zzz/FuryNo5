@@ -1,0 +1,41 @@
+from concurrent.futures import ThreadPoolExecutor
+from unittest import TestCase
+from unittest.mock import patch
+
+from tplmachine.execution_plan import _compile_groups
+from tplmachine.edf_export import EDFExportError
+
+
+def group(key):
+    return {'key': key, 'kind': 'relu', 'specs': [key]}
+
+
+class CompileDispatchTests(TestCase):
+    def test_completion_order_does_not_change_recipe_bindings(self):
+        with patch('concurrent.futures.ProcessPoolExecutor', side_effect=lambda **kw: ThreadPoolExecutor(kw['max_workers'])), \
+             patch('tplmachine.execution_plan._compile_group', side_effect=lambda r: r[1][0]):
+            keys, records = _compile_groups([group('b'), group('a'), group('b')], '/tmp/a', 2)
+        self.assertEqual(list(keys), ['b', 'a'])
+        self.assertEqual(records, ['b', 'a'])
+
+    def test_first_failure_does_not_submit_whole_model(self):
+        calls = []
+        def compile(request):
+            calls.append(request[1][0])
+            raise EDFExportError('TCL_COMPILE_FAILED', 'rejected')
+        with patch('concurrent.futures.ProcessPoolExecutor', side_effect=lambda **kw: ThreadPoolExecutor(kw['max_workers'])), \
+             patch('tplmachine.execution_plan._compile_group', side_effect=compile):
+            with self.assertRaises(EDFExportError):
+                _compile_groups([group(str(i)) for i in range(100)], '/tmp/a', 2)
+        self.assertLessEqual(len(calls), 2)
+
+    def test_materialized_contraction_is_checked_before_other_work(self):
+        def spec(shape):
+            return {'shape': shape, 'dtype': 'float32', 'stride': [shape[1], 1]}
+        risky = {'key': 'risk', 'kind': 'fp32_contraction',
+                 'specs': [spec([677,384]), spec([384,32])], 'fp32_contraction': {}}
+        calls = []
+        with patch('tplmachine.execution_plan._compile_group', side_effect=lambda r: calls.append(r[0])):
+            keys, _ = _compile_groups([group('normal'), risky], '/tmp/a', 1)
+        self.assertEqual(calls, ['fp32_contraction', 'relu'])
+        self.assertEqual(list(keys), ['normal', 'risk'])
