@@ -144,8 +144,12 @@ def lower_materialized_fp32_contractions(exported):
                 or tuple(output.shape) != original.shape):
             continue
         m, k, n, batches = a.shape[-2], a.shape[-1], b.shape[-1], prod(a.shape[:-2])
+        # Existing irregular-channel recipes remain useful. Only rewrite when
+        # row/K alignment reaches the qualified fused vector geometry.
+        if n < 8 or n & (n-1):
+            continue
         width = 32
-        padded_k = (k+7)//8*8 if n % 8 == 0 else k
+        padded_k = (k+7)//8*8
         rows = [min(width, m-start) for start in range(0, m, width)]
         if batches * len(rows) > 128 or max(prod(v.shape)*4 for v in values) > 64 << 20:
             continue

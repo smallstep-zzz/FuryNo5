@@ -55,6 +55,8 @@ class FP32ContractionTests(unittest.TestCase):
 
         pairs = [(torch.randn(7,9),torch.randn(9,5)),
                  (torch.randn(128,384),torch.randn(384,32)),
+                 (torch.randn(168,64),torch.randn(64,677)),
+                 (torch.randn(677,384),torch.randn(384,24)),
                  (torch.randn(384,677).t(),torch.randn(384,32)),
                  (torch.randn(677,384).bfloat16(),torch.randn(384,32).bfloat16()),
                  (torch.randn(3,145,145),torch.randn(1,145,64))]

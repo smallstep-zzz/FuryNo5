@@ -43,7 +43,7 @@ FP32 fallback의 자동 승격에는 실제 shape에서 컴파일·ABI·수치·
 
 `export_model()`의 일반 경로에서 다음 정책을 적용한다. 별도의 RF-DETR 옵션은 없다.
 
-1. **큰 비정렬 FP32 수축을 제한된 크기로 계획한다.** dense rank 2..5, 동일 batch prefix, 정적 양의 shape 조건을 검사한다. materialized 전략의 곱 중간 원소가 2²⁰개를 넘는 경우 독립 batch와 출력 행을 나누고, 출력 채널이 8의 배수이면 K 끝에 0을 추가해 8로 정렬한다. 원래 곱 항과 FP32 정밀도는 유지하고 결과를 원래 shape로 복원한다. 32행 타일, 최대 128개 수축, 입력/출력당 64 MiB, 기존 TCL working-set admission으로 코드 팽창을 제한한다. 작은 연산과 이미 fused인 경로는 유지한다. 지원되지 않은 dtype·broadcast·stride를 억지로 변환하지 않는다.
+1. **큰 비정렬 FP32 수축을 제한된 크기로 계획한다.** dense rank 2..5, 동일 batch prefix, 정적 양의 shape 조건을 검사한다. materialized 전략의 곱 중간 원소가 2²⁰개를 넘는 경우 독립 batch와 출력 행을 나누고, 출력 채널이 8 이상인 2의 거듭제곱일 때 K 끝에 0을 추가해 8로 정렬한다. 그 외 출력 채널의 기존 materialized 경로는 유지해 불필요한 분할을 피한다. 원래 곱 항과 FP32 정밀도는 유지하고 결과를 원래 shape로 복원한다. 32행 타일, 최대 128개 수축, 입력/출력당 64 MiB, 기존 TCL working-set admission으로 코드 팽창을 제한한다. 작은 연산과 이미 fused인 경로는 유지한다. 지원되지 않은 dtype·broadcast·stride를 억지로 변환하지 않는다.
 2. **마지막 그래프에 적용한다.** SDPA/decoder attention이 만든 수축까지 포함한다. preflight에 원래 shape, tile, 원래/패딩 K를 기록하고 패키지 source identity에 정책 버전을 기록한다. 정렬은 누산 순서를 바꿀 수 있으므로 최종 그래프 CPU 비교와 실제 NPU 수치 검사는 계속 필요하다.
 3. **선택적 결합은 실패해도 기본 실행 계획을 보존한다.** speculative fusion의 compiler/ABI 거절뿐 아니라 설정된 대기시간 초과도 기존 개별 NPU 연산으로 후퇴한다. 이미 개별 연산인 작업의 timeout, 메모리 부족, SDK 오류를 성공으로 바꾸거나 CPU로 폴백하지 않는다.
 4. **성공한 작업을 잃지 않는다.** `.plan/compile-status.json`에 고유 커널의 queued/running/compiled/failed/not_started와 재사용 여부를 저장한다. 실패하면 새로운 커널은 제출하지 않고 이미 실행 중인 형제 작업은 완료 결과를 기록한다. 성공 EDF는 캐시에 남는다. speculative fusion은 별도 `fusion-compile-requests.json`과 `fusion-compile-status.json`을 남겨 실제 실패한 요청도 단독 재현할 수 있다.
