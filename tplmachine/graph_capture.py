@@ -378,7 +378,7 @@ def materialize_value_inputs(exported):
         if propagator is None:
             propagator=FakeTensorProp(exported.graph_module,mode=mode)
             propagator.env={n:n.meta.get('val') for n in exported.graph.nodes}
-        order[packed]=order[source]+.5
+        order.setdefault(packed,order[source]+.5)
         propagator.env[packed]=packed.meta['val']
         from itertools import count
         sequence=count()
@@ -409,9 +409,12 @@ def materialize_value_inputs(exported):
             escaping_layouts[node]=metadata(value)
     def pack(node,users):
         value=node.meta['val']
-        packed=next((user for user in users if user.target is torch.ops.aten.clone.default
-                     and user.args==(node,) and user.kwargs=={'memory_format':torch.contiguous_format}
-                     and user.meta.get('tclmachine_layout_boundary',{}).get('source')==node.name),None)
+        first_user=min(users,key=order.__getitem__)
+        packed=(first_user if first_user.target is torch.ops.aten.clone.default
+                and first_user.args==(node,)
+                and first_user.kwargs=={'memory_format':torch.contiguous_format}
+                and isinstance(first_user.meta.get('val'),torch.Tensor)
+                and first_user.meta['val'].is_contiguous() else None)
         created=packed is None
         if created:
             with exported.graph.inserting_after(node):
@@ -423,32 +426,45 @@ def materialize_value_inputs(exported):
         redirected=[user for user in users if user is not packed]
         for user in redirected:user.replace_input_with(node,packed)
         first=node
-        while first.args and isinstance(first.args[0],torch.fx.Node):
+        region=None
+        max_ops=8
+        for _ in range(max_ops-1):  # Leave one operation for the copy.
+            try:
+                candidate=collect_layout(first,max_ops=max_ops)
+            except (ValueError, KeyError):
+                candidate=None
+            if candidate is not None and packed in candidate['consumed']:
+                region=candidate
+                break
+            if not first.args or not isinstance(first.args[0],torch.fx.Node):
+                break
             previous=first.args[0]
             if len(previous.users)!=1:break
             try:operation=_operation(previous,torch)
             except (ValueError,KeyError):break
             if operation is None:break
             first=previous
-        try:region=collect_layout(first)
-        except ValueError:region=None
-        if region is None or region['last'] is not packed:
+        if region is None:
             for user in redirected:user.replace_input_with(packed,node)
             if created:exported.graph.erase_node(packed)
-            source=first.args[0].meta.get('val')
-            return 'unpacked_source' if isinstance(source,torch.Tensor) and not source.is_contiguous() else 'region_not_closed'
+            source=(first.args[0].meta.get('val') if first.args and isinstance(first.args[0],torch.fx.Node)
+                    else None)
+            reason='unpacked_source' if isinstance(source,torch.Tensor) and not source.is_contiguous() else 'region_not_closed'
+            return reason,False
+        if not redirected:
+            return None,False
         # Propagate the explicit dense boundary through value-only descendants.
         previous,reason=refresh(packed,node,value.fake_mode)
         if reason is None and any(metadata(output.meta.get('val'))!=contract for output,contract in escaping_layouts.items()):
             reason='escaping_output_layout'
-        if reason is None:return None
+        if reason is None:return None,True
         for user in redirected:user.replace_input_with(packed,node)
         for changed,(old_metadata,old_env) in previous.items():
             changed.meta.clear();changed.meta.update(old_metadata)
             propagator.env[changed]=old_env
         if created:
             exported.graph.erase_node(packed);propagator.env.pop(packed,None);order.pop(packed,None)
-        return reason
+        return reason,False
     def consumer_reason(node):return _value_consumer_reason(node,value_ops)
     for node in list(exported.graph.nodes):
         value=node.meta.get('val')
@@ -471,11 +487,11 @@ def materialize_value_inputs(exported):
         # FakeTensor metadata only; no real activation allocation/evaluation.
         from torch._subclasses.fake_tensor import FakeTensor
         if not isinstance(value,FakeTensor):continue
-        reason=pack(node,users)
+        reason,rewritten=pack(node,users)
         if reason is not None:
             node.meta['tclmachine_layout_skip_reason']=reason
             continue
-        changed=True
+        changed|=rewritten
     if changed:
         exported.graph.lint();exported.graph_module.recompile();exported.validate()
     return exported

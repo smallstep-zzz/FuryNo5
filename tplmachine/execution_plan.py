@@ -62,9 +62,16 @@ def _merge_buffer_guards(destination,dependencies):
 
 
 def _bind_value_alias(node,names,tensors):
-    """Reuse an ATen alias or a static view that leaves its entire ABI intact."""
+    """Reuse ATen aliases or static views with the same physical indexing."""
     import torch
     explicit=node.target in (torch.ops.aten.alias.default,torch.ops.aten.detach.default)
+    internal_alias = node.target == torch.ops.aten.alias.default and all(user.op != 'output' for user in node.users)
+
+    def same_stride(shape, left, right):
+        return (len(shape) == len(left) == len(right)
+                and all(a == b or (internal_alias and size == 1 and a >= 0 and b >= 0)
+                        for size, a, b in zip(shape, left, right)))
+
     if explicit:
         if len(node.args)!=1 or node.kwargs or not isinstance(node.args[0],torch.fx.Node):
             raise ValueError('alias requires one tensor input without attributes')
@@ -80,12 +87,12 @@ def _bind_value_alias(node,names,tensors):
             or any(type(s) is not int for s in (*before.shape,*after.shape,*before.stride(),*after.stride(),
                                                 before.storage_offset(),after.storage_offset()))
             or before.dtype!=after.dtype or tuple(before.shape)!=tuple(after.shape)
-            or tuple(before.stride())!=tuple(after.stride())
+            or not same_stride(after.shape,before.stride(),after.stride())
             or before.storage_offset()!=after.storage_offset()):
         if explicit:raise ValueError('alias requires identical shape/dtype/stride/offset metadata')
         return False
     target=names[source.name];spec=tensors[target]
-    if (list(after.shape)!=spec['shape'] or list(after.stride())!=spec['stride']
+    if (list(after.shape)!=spec['shape'] or not same_stride(after.shape,after.stride(),spec['stride'])
             or str(after.dtype).removeprefix('torch.')!=spec['dtype']):
         raise ValueError('alias differs from its bound tensor contract')
     names[node.name]=target
@@ -394,6 +401,19 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     for i,state in state_inputs.items():
         if not isinstance(state,str) or not state or state in {n.name for n in ep.graph.nodes}:raise ValueError('state ID collides with graph tensor')
         old=user[i]['name'];spec=tensors.pop(old);spec.update(kind='state',initial='zeros');tensors[state]=spec;names[old]=state;names[state]=state;states[state]=spec
+
+    def bound_layout_spec(operand, captured=None):
+        """Use the producer's physical stride after proving the same indexing."""
+        if captured is None:
+            captured=_tensor(operand.meta['val'],operand.name)
+        bound=tensors[names[operand.name]]
+        shape,left,right=captured['shape'],captured['stride'],bound['stride']
+        if (shape != bound['shape'] or captured['dtype'] != bound['dtype']
+                or len(left) != len(right)
+                or any(n != 1 and a != b for n,a,b in zip(shape,left,right))):
+            raise ValueError('captured layout differs from its bound tensor contract')
+        return {k:bound[k] for k in ('shape','dtype','stride')}
+
     from .graph_rope import collect_partial_rope
     rope_records,consumed=collect_partial_rope(ep.graph)
     from .attention_mask import collect_attention_masks
@@ -437,7 +457,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                     and set(cast.users)<=consumed):
                 consumed.add(cast)
     from .static_values import collect_static_values
-    from .prepared_constants import causal_bias_request,canonical_constant,metadata_full_request,METADATA_FULL_TARGETS
+    from .prepared_constants import (causal_bias_request,canonical_constant,metadata_full_request,
+                                     metadata_only_zero_slices,METADATA_FULL_TARGETS)
     from .bounded_trig import TARGETS as TRIG,collect_bounded_trig,build_bounded_trig
     has_trig=any(n.op=='call_function' and str(n.target) in TRIG for n in ep.graph.nodes)
     static_values,static_provenance=collect_static_values(
@@ -490,6 +511,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         prepared[node]={'value':None,'attributes':attrs}
         if attrs['mode']=='causal_bias':causal_biases+=1
         else:metadata_constructors+=1
+    consumed.update(metadata_only_zero_slices(ep.graph, prepared))
     # Drop only constant ancestors whose every use is already represented.
     for node in reversed(list(ep.graph.nodes)):
         if node in static_nodes and node not in prepared and set(node.users)<=consumed|set(prepared)|set(mask_records):
@@ -511,8 +533,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                     raise ValueError('ordered LayerNorm needs zero-input EDF support')
                 from .research.ordered_layer_norm_plan import ordered_layer_norm_request
                 operands,program,aliases=ordered_layer_norm_request(node)
-                specs=[{k:s[k] for k in ('shape','stride','dtype')} for s in
-                       (_tensor(v.meta['val'],v.name) for v in operands)]
+                specs=[bound_layout_spec(operand) for operand in operands]
                 outputs=[f'ln{ordered_regions:x}:{i}' for i in range(len(program.outputs))]
                 for alias,index in aliases.items():
                     names[alias.name]=outputs[index]
@@ -734,10 +755,12 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 continue
             if target in ('aten.cat.default','aten.stack.default'):
                 from .concat_rules import concat_request,build_concat
+                from .tcl_layout import _strides
                 operands,attrs=concat_request(node)
-                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                specs=[bound_layout_spec(operand) for operand in operands]
                 program=build_concat(specs,attrs);result=_tensor(node.meta['val'],node.name)
                 if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('concat output contract differs')
+                result['stride']=list(_strides(program.shape))
                 signature={'kind':'concat','specs':specs,'attributes':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'concat','concat':attrs,
                     'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
@@ -775,7 +798,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
             else:
                 layout=collect_layout(node)
             if layout is not None:
-                last=layout['last'];spec={k:layout['input_spec'][k] for k in ('shape','dtype','stride')};result=layout['output_spec']
+                last=layout['last'];spec=bound_layout_spec(layout['input'],layout['input_spec']);result=layout['output_spec']
                 signature={'kind':'layout','specs':[spec],'operations':layout['operations']}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
                     'kind':'layout','operands':[layout['input'].name],'specs':[spec],
@@ -784,10 +807,13 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 continue
             from .reduction_rules import TARGETS as REDUCTIONS,attributes as reduction_attributes,build_reduction
             if target in REDUCTIONS:
-                operands=[node.args[0]];specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                from .tcl_layout import _strides
+                operand=node.args[0];operands=[operand]
+                specs=[bound_layout_spec(operand)]
                 attrs={'operation':REDUCTIONS[target],'attributes':reduction_attributes(node)}
                 program=build_reduction(attrs['operation'],specs,attrs['attributes']);result=_tensor(node.meta['val'],node.name)
                 if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('reduction output contract differs')
+                result['stride']=list(_strides(program.shape))
                 signature={'kind':'reduction','specs':specs,'attributes':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'reduction','reduction':attrs,
                     'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
@@ -835,11 +861,13 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 continue
             from .pointwise_rules import TARGETS,build_pointwise,legacy_pointwise,pointwise_attributes,pointwise_request
             if target in TARGETS and not legacy_pointwise(target,node.args):
+                from .tcl_layout import _strides
                 operands,attributes=pointwise_request(node)
                 if any(not isinstance(v,torch.fx.Node) for v in operands):raise ValueError('pointwise family requires tensor operands; scalar overloads are separate')
-                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                specs=[bound_layout_spec(operand) for operand in operands]
                 program=build_pointwise(TARGETS[target],specs,attributes);result=_tensor(node.meta['val'],node.name)
                 if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('pointwise PyTorch output contract differs')
+                result['stride']=list(_strides(program.shape))
                 attrs={'operation':TARGETS[target],'attributes':attributes}
                 signature={'kind':'pointwise','specs':specs,'attributes':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'pointwise',

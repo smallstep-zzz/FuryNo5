@@ -11,7 +11,7 @@ from .tcl_layout import build_layout
 # Dense transport can carry a large source to a small tile without expanding it.
 _MAX_LAYOUT_VALUE_BYTES = 64 << 20
 _MAX_LAYOUT_TRANSPORT_BYTES = 128 << 20
-_TRANSPORT_OPS = {'slice', 'select', 'permute', 'transpose', 't', 'view', 'reshape', 'unsqueeze', 'clone', 'contiguous'}
+_TRANSPORT_OPS = {'slice', 'select', 'permute', 'transpose', 't', 'view', 'reshape', 'unsqueeze', 'clone', 'contiguous', 'alias'}
 
 
 def _operation(node, torch):
@@ -34,6 +34,7 @@ def _operation(node, torch):
         aten.view.default: ('view', ('size',), {}),
         aten._unsafe_view.default: ('view', ('size',), {}),
         aten.reshape.default: ('reshape', ('shape',), {}),
+        aten.alias.default: ('alias', (), {}),
         aten.clone.default: ('clone', (), {'memory_format': None}),
         aten.contiguous.default: ('contiguous', (), {'memory_format': torch.contiguous_format}),
     }

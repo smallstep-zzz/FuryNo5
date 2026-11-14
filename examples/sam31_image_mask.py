@@ -75,6 +75,14 @@ def load_model(source, checkpoint):
             return (backbone_out, [visual.flatten(2).permute(2, 0, 1).contiguous()],
                     [position.flatten(2).permute(2, 0, 1).contiguous()], [position.shape[-2:]])
 
+        def _run_encoder(self, backbone_out, find_input, prompt, prompt_mask, encoder_extra_kwargs=None):
+            backbone_out, encoded, features = super()._run_encoder(
+                backbone_out, find_input, prompt, prompt_mask, encoder_extra_kwargs)
+            # The decoder and mask head share these sequence-first values.
+            for name in ('encoder_hidden_states', 'pos_embed'):
+                encoded[name] = encoded[name].clone(memory_format=torch.contiguous_format)
+            return backbone_out, encoded, features
+
         def _encode_prompt(self, backbone_out, find_input, geometric_prompt,
                            visual_prompt_embed=None, visual_prompt_mask=None,
                            encode_text=True, prev_mask_pred=None):
@@ -161,9 +169,10 @@ def load_model(source, checkpoint):
         def prepare_single_scale(self, srcs, masks, pos_embeds):
             if len(srcs) != 1 or srcs[0].shape[0] != 1 or tuple(srcs[0].shape[-2:]) != (72, 72):
                 raise ValueError('The SAM 3.1 mask entry expects one 72×72 feature map at batch size one')
-            src = srcs[0].flatten(2).transpose(1, 2).contiguous()
+            # Keep an explicit pack even when the round-trip spatial view is dense at capture.
+            src = srcs[0].flatten(2).transpose(1, 2).clone(memory_format=torch.contiguous_format)
             mask = masks[0].flatten(1) if masks is not None and masks[0] is not None else None
-            positions = pos_embeds[0].flatten(2).transpose(1, 2).contiguous()
+            positions = pos_embeds[0].flatten(2).transpose(1, 2).clone(memory_format=torch.contiguous_format)
             if self.level_embed is not None:
                 positions = positions + self.level_embed[0].view(1, 1, -1)
             if mask is not None:

@@ -112,7 +112,26 @@ def lower_channels_last_nearest_resize(exported):
                 image = emit(aten.repeat_interleave.self_int, image, operation['repeats'], operation['dim'] - 1)
         # Preserve the original FX node name and channel stride for its users.
         node.target, node.args, node.kwargs = aten.permute.default, (image, [0, 3, 1, 2]), {}
-        changes.append({'node': node.name, 'layout': 'channels_last'})
+        change = {'node': node.name, 'layout': 'channels_last'}
+        users = list(node.users)
+        # The FPN adds the resized feature to a dense NCHW feature. Fold the
+        # final pack into the resize layout region before that value boundary.
+        if users and all(user.target == aten.add.Tensor and len(user.args) == 2
+                         and user.args[1] is node and not user.kwargs
+                         and isinstance(user.args[0], torch.fx.Node)
+                         and all(isinstance(value, torch.Tensor) and value.is_contiguous()
+                                 and value.shape == expected.shape and value.dtype == expected.dtype
+                                 for value in (user.args[0].meta.get('val'), user.meta.get('val')))
+                         for user in users):
+            with graph.inserting_after(node):
+                packed = graph.call_function(aten.clone.default, (node,),
+                                             {'memory_format': torch.contiguous_format})
+                packed.meta = {key: val for key, val in node.meta.items() if key != 'tensor_meta'}
+                packed.meta['val'] = expected.clone(memory_format=torch.contiguous_format)
+            for user in users:
+                user.replace_input_with(node, packed)
+            change['packed_output'] = packed.name
+        changes.append(change)
     if changes:
         graph.lint()
         exported.graph_module.recompile()
