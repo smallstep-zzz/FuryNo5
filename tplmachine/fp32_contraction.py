@@ -109,6 +109,100 @@ def aligned_short_axis(size):
     return 1 << (size - 1).bit_length() if size < 64 else size
 
 
+def lower_materialized_fp32_contractions(exported):
+    """Bound large irregular contractions before the SDK's offset planner.
+
+    Partition independent batches/output rows; keep every original FP32 product.
+    Zero-align K for aligned output channels to avoid materialized broadcasts.
+    Reduction ordering may change, so prepared-graph/NPU numerical gates remain
+    required. Small/fused programs retain their route; model identity is unused.
+    """
+    import torch
+    from torch.fx.node import map_arg
+    from .concat_rules import build_concat, join_tiles
+
+    aten, graph, changes = torch.ops.aten, exported.graph, []
+    for node in list(graph.nodes):
+        if (node.op != 'call_function' or node.target not in
+                (aten.mm.default, aten.matmul.default, aten.bmm.default)
+                or len(node.args) != 2 or node.kwargs):
+            continue
+        values = [getattr(n, 'meta', {}).get('val') for n in (*node.args, node)]
+        if not all(isinstance(v, torch.Tensor) and v.device.type == 'cpu'
+                   and v.dtype == torch.float32 and not v.requires_grad
+                   and v.is_contiguous() and 2 <= v.ndim <= 5
+                   and all(type(n) is int and n > 0 for n in v.shape) for v in values):
+            continue
+        a, b, output = values
+        specs = [{'shape': list(v.shape), 'stride': list(v.stride()), 'dtype': 'float32'}
+                 for v in (a, b)]
+        try:
+            original = build_fp32_contraction(specs)
+        except ValueError:
+            continue  # Existing oversized/broadcast rules own these cases.
+        if (original.strategy != 'materialized' or prod(output.shape)*a.shape[-1] <= 1 << 20
+                or tuple(output.shape) != original.shape):
+            continue
+        m, k, n, batches = a.shape[-2], a.shape[-1], b.shape[-1], prod(a.shape[:-2])
+        width = 32
+        padded_k = (k+7)//8*8 if n % 8 == 0 else k
+        rows = [min(width, m-start) for start in range(0, m, width)]
+        if batches * len(rows) > 128 or max(prod(v.shape)*4 for v in values) > 64 << 20:
+            continue
+
+        def spec(shape):
+            return {'shape': shape, 'stride': _strides(shape), 'dtype': 'float32'}
+
+        try:
+            build_fp32_contraction([spec((width,padded_k)), spec((padded_k,n))])
+            def admit(parts):
+                return build_concat([spec(s) for s in parts], {'dim': 0}).shape
+            join_tiles([(size,n) for size in rows], admit)
+            join_tiles([(m,n)]*batches, admit)
+        except ValueError:
+            continue
+
+        def emit(op, *args, **kwargs):
+            val = op(*map_arg(args, lambda arg: arg.meta['val']), **kwargs)
+            inserted = graph.call_function(op, args, kwargs)
+            inserted.meta = {key: val for key, val in node.meta.items() if key not in ('val','tensor_meta')}
+            inserted.meta['val'] = val
+            return inserted
+
+        with graph.inserting_before(node):
+            left = emit(aten.view.default, node.args[0], [batches,m,k])
+            right = emit(aten.view.default, node.args[1], [batches,k,n])
+            outputs = []
+            for index in range(batches):
+                lhs = emit(aten.select.int, left, 0, index)
+                rhs = emit(aten.select.int, right, 0, index)
+                if padded_k != k:
+                    rhs = emit(aten.constant_pad_nd.default, rhs, [0,0,0,padded_k-k], 0.)
+                slabs, start = [], 0
+                for size in rows:
+                    tile = emit(aten.slice.Tensor, lhs, 0, start, start+size)
+                    if size < width or padded_k != k:
+                        tile = emit(aten.constant_pad_nd.default, tile, [0,padded_k-k,0,width-size], 0.)
+                    tile = emit(aten.mm.default, tile, rhs)
+                    if size < width:
+                        tile = emit(aten.slice.Tensor, tile, 0, 0, size)
+                    slabs.append(tile)
+                    start += size
+                outputs.append(join_tiles(slabs, lambda parts: emit(aten.cat.default, parts, 0)))
+            result = join_tiles(outputs, lambda parts: emit(aten.cat.default, parts, 0))
+            result = emit(aten.view.default, result, list(output.shape))
+        node.target, node.args, node.kwargs = result.target, result.args, result.kwargs
+        graph.erase_node(result)
+        changes.append({'node': node.name, 'input_shapes': [list(a.shape),list(b.shape)],
+                        'batch_count': batches, 'row_tiles': rows, 'padded_rows': width,
+                        'reduction_size': k, 'padded_reduction_size': padded_k,
+                        'reason': 'bounded_materialized_fp32'})
+    if changes:
+        graph.lint()
+        exported.graph_module.recompile()
+    return changes
+
+
 def lower_oversized_fp32_batches(exported):
     """Split a batch or output axis while preserving every dot's K."""
     import torch

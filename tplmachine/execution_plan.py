@@ -129,9 +129,23 @@ def _compile_kernel(request):
     with (index/(key+'.lock')).open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         if receipt.exists():
-            record=json.loads(receipt.read_text());p=Path(record['edf_path'])
-            if sha256(p.read_bytes()).hexdigest()!=record['edf_sha256']:raise ValueError('retained EDF checksum changed')
-            return record|{'compile_reused':True}
+            from .tcl_compiler import _read_metadata
+            record, _ = _read_metadata(receipt)
+            fields = ('edf_path','edf_sha256','inputs','abi','expected_num_fusion',
+                      'compatibility','compiler_identity')
+            if (record and all(name in record for name in fields)
+                    and isinstance(record['edf_path'],str)
+                    and _json(record.get('compile_cache_scope')) == _json(scope)):
+                try:
+                    raw = Path(record['edf_path']).read_bytes()
+                except FileNotFoundError:
+                    pass  # Rebuild a removed cache artifact from its trusted recipe.
+                else:
+                    if sha256(raw).hexdigest()!=record['edf_sha256']:raise ValueError('retained EDF checksum changed')
+                    return record|{'compile_reused':True}
+            # Preserve incomplete index evidence; source-cache ABI validation still
+            # decides whether the actual EDF can be reused without recompilation.
+            receipt.rename(receipt.with_suffix(f'.incomplete-{time.time_ns()}.json'))
         def retain_record(record):
             record=record|{'compile_cache_key':key,'compile_cache_scope':scope}
             staged=index/(key+'.'+str(os.getpid())+'.tmp');staged.write_text(_json(record));os.replace(staged,receipt)
@@ -257,7 +271,7 @@ def _compile_group(request):
         raise EDFExportError(error.code,f'{kind} {inputs}: {error}') from error
 
 
-def _compile_groups(groups,artifact_root,compile_workers):
+def _compile_groups(groups,artifact_root,compile_workers,*,progress_path=None):
     from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
     import multiprocessing
     from math import prod
@@ -274,6 +288,19 @@ def _compile_groups(groups,artifact_root,compile_workers):
     requests=[(g['kind'],g['specs'],str(artifact_root),g[g['kind']]) if g['kind'] in _VALUE_KINDS|{'region','layout','proposal_indices','rowwise_pointwise','rowwise_sum'}
               else (g['kind'],g['specs'],str(artifact_root)) for g in ordered]
     results = {}
+    from .io import write_json
+    progress = {'schema':'furyno5.compile-progress.v1', 'status':'compiling',
+                'kernels':{g['key']:{'kind':g['kind'],'status':'queued'} for g in ordered}}
+    def save():
+        if progress_path is not None:write_json(progress_path,progress)
+    def update(key,status,record=None,error=None):
+        row=progress['kernels'][key];row.update(status=status,updated_unix=time.time())
+        if record is not None:row['reused']=bool(record.get('compile_reused'))
+        if error is not None:
+            row.update(code=getattr(error,'code',type(error).__name__),error=str(error)[-1800:])
+        save()
+    failure=None
+    save()
     if len(requests)>1 and compile_workers>1:
         # Submit only the active window. A failed kernel must not leave the
         # remainder of a whole model queued for hours in pool.map().
@@ -284,6 +311,7 @@ def _compile_groups(groups,artifact_root,compile_workers):
                 item = next(remaining, None)
                 if item is not None:
                     group, request = item
+                    update(group['key'],'running')
                     active[pool.submit(_compile_group, request)] = group['key']
             for _ in range(min(compile_workers, len(requests))):
                 submit_next()
@@ -291,12 +319,28 @@ def _compile_groups(groups,artifact_root,compile_workers):
                 done, _ = wait(active, return_when=FIRST_COMPLETED)
                 # Check the entire completed batch before admitting new work.
                 for future in done:
-                    results[active.pop(future)] = future.result()
-                for _ in done:
-                    submit_next()
+                    key=active.pop(future)
+                    try:
+                        results[key]=future.result()
+                        update(key,'compiled',record=results[key])
+                    except Exception as error:
+                        update(key,'failed',error=error)
+                        if failure is None:failure=error
+                if failure is None:
+                    for _ in done:submit_next()
     else:
         for group, request in zip(ordered, requests):
-            results[group['key']] = _compile_group(request)
+            key=group['key'];update(key,'running')
+            try:
+                results[key]=_compile_group(request)
+                update(key,'compiled',record=results[key])
+            except Exception as error:
+                update(key,'failed',error=error);failure=error;break
+    progress['status']='failed' if failure else 'compiled'
+    for row in progress['kernels'].values():
+        if row['status']=='queued':row['status']='not_started'
+    save()
+    if failure is not None:raise failure
     return unique,[results[key] for key in unique]
 
 
@@ -358,7 +402,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         ep=materialize_value_inputs(normalized)
     from .graph_affine_activation import lower_affine_activation
     from .bounded_pointwise import lower_large_pointwise
-    from .fp32_contraction import lower_fp32_linears,lower_oversized_fp32_batches
+    from .fp32_contraction import (lower_fp32_linears,lower_oversized_fp32_batches,
+                                   lower_materialized_fp32_contractions)
     from .graph_output_contractions import lower_mask_projections,lower_short_ordered_norms
     from .group_norm import lower_group_norm
     from .spatial_convolution import lower_bounded_spatial_convolutions
@@ -419,7 +464,9 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     preflight['decoder_attention']=lower_decoder_attention(ep,working_set_bytes=fp32_tile_mib<<20)
     if 'aten.scaled_dot_product_attention.default' in preflight['op_counts']:
         preflight['static_sdpa']=lower_static_sdpa(ep,binding,working_set_bytes=fp32_tile_mib<<20)
-    if preflight['decoder_attention'] or preflight.get('static_sdpa'):
+    preflight['materialized_fp32_contractions']=lower_materialized_fp32_contractions(ep)
+    if (preflight['decoder_attention'] or preflight.get('static_sdpa')
+            or preflight['materialized_fp32_contractions']):
         ep=materialize_value_inputs(ep)
         binding=bind_exported(ep,tuple(example_inputs))
         if output_layout=='contiguous':
@@ -1129,14 +1176,19 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         [g|{'operands':[names[name] for name in g['operands']]} for g in groups],
         [names[name] for name in raw_outputs],
     )
-    if fused is not None:groups=[fused]
+    if fused is not None:
+        groups=[fused]
+        write_json(work/'fusion-compile-requests.json', {
+            fused['key']:{'kind':'region','specs':fused['specs'],'attrs':fused['region'],
+                          'artifact_root':str(artifact_root.absolute())}})
     preflight_s=time.perf_counter()-started-capture_s;compile_started=time.perf_counter()
     fusion_rejection=None
-    try:unique,records=_compile_groups(groups,artifact_root,compile_workers)
+    try:unique,records=_compile_groups(groups,artifact_root,compile_workers,
+        progress_path=work/('fusion-compile-status.json' if fused else 'compile-status.json'))
     except EDFExportError as error:
-        if fused is None or error.code not in ('TCL_COMPILE_FAILED','ABI_ARITY_MISMATCH','ABI_METADATA_MISMATCH','REGION_COMPILE_REJECTED'):raise
+        if fused is None or error.code not in ('TCL_COMPILE_FAILED','TCL_COMPILE_TIMEOUT','ABI_ARITY_MISMATCH','ABI_METADATA_MISMATCH','REGION_COMPILE_REJECTED'):raise
         fusion_rejection={'code':error.code,'error':str(error)[:1500]};groups=old_groups
-        unique,records=_compile_groups(groups,artifact_root,compile_workers)
+        unique,records=_compile_groups(groups,artifact_root,compile_workers,progress_path=work/'compile-status.json')
     compile_s=time.perf_counter()-compile_started;kernels={};by_key=dict(zip(unique,records))
     for key,record in by_key.items():
         if 'fragment' in record:continue
@@ -1175,6 +1227,10 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         plan['source_identity']=dict(plan['source_identity'],group_norm='fp32_two_pass_opt_in')
     if fp32_tile_mib!=128:
         plan['source_identity']=dict(plan['source_identity'],fp32_tile_mib=fp32_tile_mib)
+    if preflight['materialized_fp32_contractions']:
+        plan['source_identity']=dict(plan['source_identity'],
+            compile_safety={'policy':'bounded_fp32_output_tiles_v1',
+                            'rewritten_contractions':len(preflight['materialized_fp32_contractions'])})
     if proposal_indices:
         plan['source_identity']=dict(plan['source_identity'],topk_ties='smaller_row_index_first')
     if buffer_guards:

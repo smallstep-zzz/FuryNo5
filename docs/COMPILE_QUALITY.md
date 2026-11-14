@@ -18,7 +18,7 @@
 먼저 metadata-only `export_model(..., preflight_only=True)` 또는 실패한 빌드가 남긴 `compile-requests.json`에서 key를 선택한다. 다음 명령은 하나의 recipe를 컴파일하고 ABI를 확인한다.
 
 ```bash
-FURYNO5_COMPILE_TIMEOUT_S=120 python -m tplmachine.compile_recipe \
+FURYNO5_COMPILE_TIMEOUT_S=7200 python -m tplmachine.compile_recipe \
   model.fxbx.plan/compile-requests.json \
   --key KERNEL_KEY --output recipe-result.json
 ```
@@ -37,4 +37,36 @@ FURYNO5_COMPILE_TIMEOUT_S=120 python -m tplmachine.compile_recipe \
 
 조사서의 전면적인 PreparedProgram/RuleSpec 개편, 실제 activation capsule, 모델 맥락별 후보 평가, 비용 예측기의 재학습과 delta overlay는 후속 과제로 남긴다. 현재 변경은 최종 그래프 비교를 같은 export 호출 안에 연결한다. 모든 pass의 alias/state 계약을 새 IR 체계로 통합한 단계까지는 진행하지 않았다.
 
-FP32 fallback의 자동 승격에는 실제 shape에서 컴파일·ABI·수치·경계 검증을 먼저 확보해야 한다. 이번 변경으로 RF-DETR 두 모델의 기준 빌드 실패 자체가 해결된 것은 아니다. 실패 자료와 독립 재현 경로를 사용해 해당 recipe를 검증한 후 기존 반복 최적화를 재개한다.
+FP32 fallback의 자동 승격에는 실제 shape에서 컴파일·ABI·수치·경계 검증을 먼저 확보해야 한다. 다음 공통 정책은 두 RF-DETR shape를 회귀 사례로 사용하지만 모델 이름을 선택 조건으로 사용하지 않는다.
+
+## 컴파일하기 쉬운 계획과 국소 복구
+
+`export_model()`의 일반 경로에서 다음 정책을 적용한다. 별도의 RF-DETR 옵션은 없다.
+
+1. **큰 비정렬 FP32 수축을 제한된 크기로 계획한다.** dense rank 2..5, 동일 batch prefix, 정적 양의 shape 조건을 검사한다. materialized 전략의 곱 중간 원소가 2²⁰개를 넘는 경우 독립 batch와 출력 행을 나누고, 출력 채널이 8의 배수이면 K 끝에 0을 추가해 8로 정렬한다. 원래 곱 항과 FP32 정밀도는 유지하고 결과를 원래 shape로 복원한다. 32행 타일, 최대 128개 수축, 입력/출력당 64 MiB, 기존 TCL working-set admission으로 코드 팽창을 제한한다. 작은 연산과 이미 fused인 경로는 유지한다. 지원되지 않은 dtype·broadcast·stride를 억지로 변환하지 않는다.
+2. **마지막 그래프에 적용한다.** SDPA/decoder attention이 만든 수축까지 포함한다. preflight에 원래 shape, tile, 원래/패딩 K를 기록하고 패키지 source identity에 정책 버전을 기록한다. 정렬은 누산 순서를 바꿀 수 있으므로 최종 그래프 CPU 비교와 실제 NPU 수치 검사는 계속 필요하다.
+3. **선택적 결합은 실패해도 기본 실행 계획을 보존한다.** speculative fusion의 compiler/ABI 거절뿐 아니라 설정된 대기시간 초과도 기존 개별 NPU 연산으로 후퇴한다. 이미 개별 연산인 작업의 timeout, 메모리 부족, SDK 오류를 성공으로 바꾸거나 CPU로 폴백하지 않는다.
+4. **성공한 작업을 잃지 않는다.** `.plan/compile-status.json`에 고유 커널의 queued/running/compiled/failed/not_started와 재사용 여부를 저장한다. 실패하면 새로운 커널은 제출하지 않고 이미 실행 중인 형제 작업은 완료 결과를 기록한다. 성공 EDF는 캐시에 남는다. speculative fusion은 별도 `fusion-compile-requests.json`과 `fusion-compile-status.json`을 남겨 실제 실패한 요청도 단독 재현할 수 있다.
+5. **불완전한 캐시 색인은 복구한다.** 깨진 JSON·불완전한 레코드·삭제된 EDF는 색인 증거를 `.incomplete-*`로 보존하고 원래 recipe로 재진입한다. 정확한 TCL source cache가 남아 있으면 EDF를 재사용한다. 내용이 바뀐 EDF의 checksum/ABI 오류는 계속 거절한다.
+
+오래 걸리는 유효한 컴파일을 짧은 제한시간 때문에 계속 다른 코드로 바꾸지 않는다. RF 후속 빌드에는 개별 TCL 호출당 `FURYNO5_COMPILE_TIMEOUT_S=7200`을 설정한다. timeout은 미지원 판정이 아니며, 범위를 늘린 단독 재현이 가능하다. 전체 빌드 시간 제한과 NPU 예약 대기는 별개다.
+
+### 작은 실제 NPU 검증
+
+25번 서버 SDK 2026.4.0에서 `tests/hardware/probe_fp32_output_tiles.py`로 최종 실행 계획을 검사했다. 각 shape에 seed 91 입력을 0.125/1/8배로 바꿔 세 번 실행하고 FP32 및 FP64 CPU 기준과 비교했다. 허용오차는 단위 입력 기준 `atol=1e-4, rtol=1e-4`; 두 입력을 s배 하면 결과가 s²배가 되므로 스트레스 입력은 s²로 정규화해 비교했다. 전체 모델의 기존 수치 기준은 변경하지 않았다.
+
+| 입력 shape | 단위 입력 CPU 대비 최대 절대 오차 | NPU trace Task | CPU 폴백 |
+|---|---:|---:|---:|
+| `[1,6,145,145] × [1,6,145,64]` | 0.00003052 | 744 | 0 |
+| `[677,384] × [384,32]` | 0.00003815 | 306 | 0 |
+
+8배 입력에서 비정규화 최대 차이는 각각 0.001953/0.002441이었다. 이때 FP64 대비 NPU 최대 오차는 0.000827/0.001379로, CPU FP32의 0.002012/0.002262보다 작았다. 작은 고정 절대 오차만으로 대규모 값의 FP32 누산 차이를 실패로 분류하지 않되 FP64 검증을 함께 유지한다.
+
+작은 수축 커널의 첫 컴파일은 `[32,145]×[145,64]` materialized가 402.21초, K를 152로 정렬한 fused가 5.17초였다. 이는 해당 커널의 컴파일 관찰값이며 전체 모델 컴파일/추론 속도 개선율이 아니다. 통합 계획 재생성 6.64/6.98초는 캐시를 재사용한 값이다. RF-DETR 두 모델 전체의 출력 정확도와 반복 최적화 결과는 후속 빌드가 완료된 뒤 별도로 판단한다.
+
+```bash
+FURYNO5_COMPILE_TIMEOUT_S=7200 python tests/hardware/probe_fp32_output_tiles.py \
+  attention /path/to/fresh-result --artifact-root /path/to/artifacts
+```
+
+이 구조는 컴파일 안정성 정책이며 모든 ATen 연산이나 임의 shape의 성공을 보장하지 않는다. 새 연산 계열은 기존처럼 의미·ABI·수치 검증을 거쳐 공통 규칙으로 추가한다.

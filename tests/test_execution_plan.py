@@ -226,13 +226,18 @@ class Producer(unittest.TestCase):
    self.assertEqual({c.args[0][0] for c in compile.call_args_list},{'add'})
   class Small(torch.nn.Module):
    def forward(self,x):return torch.relu(x+x)+x
-  def rejected(request):
-   if request[0]=='region':raise EDFExportError('TCL_COMPILE_FAILED','fixture rejection')
-   return self.compile(request)
-  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=rejected),patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
-   report=export_model(Small(),(torch.ones(4,8,dtype=torch.bfloat16),),Path(d)/'small.fxb',compile_workers=1)
-   self.assertFalse(report['fusion']['applied']);self.assertEqual(report['regions'],3)
-   self.assertEqual(report['fusion']['rejection']['code'],'TCL_COMPILE_FAILED')
+  for code in ('TCL_COMPILE_FAILED','TCL_COMPILE_TIMEOUT'):
+   def rejected(request):
+    if request[0]=='region':raise EDFExportError(code,'fixture rejection')
+    return self.compile(request)
+   with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=rejected),patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
+    report=export_model(Small(),(torch.ones(4,8,dtype=torch.bfloat16),),Path(d)/'small.fxb',compile_workers=1)
+    self.assertFalse(report['fusion']['applied']);self.assertEqual(report['regions'],3)
+    self.assertEqual(report['fusion']['rejection']['code'],code)
+    work=Path(d)/'small.fxb.plan'
+    self.assertEqual(json.loads((work/'fusion-compile-status.json').read_text())['status'],'failed')
+    self.assertEqual(json.loads((work/'compile-status.json').read_text())['status'],'compiled')
+    self.assertTrue((work/'fusion-compile-requests.json').is_file())
  def test_closed_layout_chain_is_one_typed_region(self):
   from tplmachine.execution_plan import export_model
   class Layout(torch.nn.Module):

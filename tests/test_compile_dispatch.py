@@ -1,6 +1,10 @@
 from concurrent.futures import ThreadPoolExecutor
 from unittest import TestCase
 from unittest.mock import patch
+import json
+from pathlib import Path
+import tempfile
+import threading
 
 from tplmachine.execution_plan import _compile_groups
 from tplmachine.edf_export import EDFExportError
@@ -13,10 +17,31 @@ def group(key):
 class CompileDispatchTests(TestCase):
     def test_completion_order_does_not_change_recipe_bindings(self):
         with patch('concurrent.futures.ProcessPoolExecutor', side_effect=lambda **kw: ThreadPoolExecutor(kw['max_workers'])), \
-             patch('tplmachine.execution_plan._compile_group', side_effect=lambda r: r[1][0]):
+             patch('tplmachine.execution_plan._compile_group', side_effect=lambda r: {'tag':r[1][0]}):
             keys, records = _compile_groups([group('b'), group('a'), group('b')], '/tmp/a', 2)
         self.assertEqual(list(keys), ['b', 'a'])
-        self.assertEqual(records, ['b', 'a'])
+        self.assertEqual(records, [{'tag':'b'}, {'tag':'a'}])
+
+    def test_failure_journal_keeps_completed_sibling_and_unstarted_work(self):
+        entered=threading.Event()
+        def compile(request):
+            key=request[1][0]
+            if key=='bad':
+                entered.set()
+                raise EDFExportError('TCL_COMPILE_FAILED','isolated rejection')
+            self.assertTrue(entered.wait(5))
+            return {'compile_reused':True}
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'compile-status.json'
+            with patch('concurrent.futures.ProcessPoolExecutor', side_effect=lambda **kw: ThreadPoolExecutor(kw['max_workers'])), \
+                 patch('tplmachine.execution_plan._compile_group', side_effect=compile):
+                with self.assertRaises(EDFExportError):
+                    _compile_groups([group('bad'),group('good'),group('pending')],d,2,progress_path=path)
+            status=json.loads(path.read_text())
+            self.assertEqual(status['status'],'failed')
+            self.assertEqual({k:r['status'] for k,r in status['kernels'].items()},
+                             {'bad':'failed','good':'compiled','pending':'not_started'})
+            self.assertTrue(status['kernels']['good']['reused'])
 
     def test_first_failure_does_not_submit_whole_model(self):
         calls = []

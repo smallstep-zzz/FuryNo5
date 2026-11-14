@@ -147,7 +147,7 @@ class Conv2dGeometry(unittest.TestCase):
             def forward(self, image, weight):
                 return torch.nn.functional.conv2d(image, weight, stride=(2, 3))
 
-        def compiled(groups, *_):
+        def compiled(groups, *_, **kwargs):
             unique = {group['key']: group for group in groups}
             records = [dict(edf_path='mock', edf_sha256='mock', abi={}, expected_num_fusion=8,
                             compile_reused=False, compatibility={}, compiler_identity={},

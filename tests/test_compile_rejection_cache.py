@@ -1,5 +1,7 @@
 """Exact-contract compile failures are reusable; environment failures are not."""
 import tempfile,unittest
+from pathlib import Path
+from hashlib import sha256
 try:
  import torch  # Load SDK entry points before mocking package-version queries.
 except ImportError:
@@ -14,6 +16,29 @@ def rejection():
 
 @unittest.skipIf(torch is None,'optional PyTorch')
 class CompileRejectionCache(unittest.TestCase):
+ def test_incomplete_index_and_removed_artifact_can_be_rebuilt(self):
+  with tempfile.TemporaryDirectory() as d,patch('importlib.metadata.version',return_value='test'),patch('subprocess.check_output',return_value='test compiler'):
+   edf=Path(d)/'model.edf'
+   def build(*args,**kwargs):
+    edf.write_bytes(b'fixture')
+    return dict(edf_path=str(edf),edf_sha256=sha256(b'fixture').hexdigest(),inputs=[],abi={},
+                expected_num_fusion=8,compatibility={},compiler_identity={})
+   with patch('tplmachine.pointwise_rules.compile_pointwise',side_effect=build) as compiler:
+    request=('pointwise',[{'shape':[8],'stride':[1],'dtype':'float32'}],d,{'operation':'neg'})
+    _compile_kernel(request)
+    self.assertTrue(_compile_kernel(request)['compile_reused'])
+    self.assertEqual(compiler.call_count,1)
+    receipt=next((Path(d)/'kernel-index').glob('*.json'))
+    receipt.write_text('{incomplete')
+    _compile_kernel(request)
+    edf.unlink()
+    _compile_kernel(request)
+    self.assertEqual(compiler.call_count,3)
+    self.assertEqual(len(list(receipt.parent.glob('*.incomplete-*.json'))),2)
+    edf.write_bytes(b'changed')
+    with self.assertRaisesRegex(ValueError,'checksum'):_compile_kernel(request)
+    self.assertEqual(compiler.call_count,3)
+
  def test_legacy_linear_rejection_is_cached_too(self):
   with tempfile.TemporaryDirectory() as d,patch('importlib.metadata.version',return_value='test'),patch('subprocess.check_output',return_value='test compiler'),patch('torch.export.export',return_value=object()),patch('tplmachine.edf_export.export_edf',side_effect=rejection()) as compiler:
    x={'shape':[2,8],'stride':[8,1],'dtype':'bfloat16'};w={'shape':[12,8],'stride':[8,1],'dtype':'bfloat16'}

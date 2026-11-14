@@ -13,6 +13,58 @@ def spec(shape, dtype='float32'):
 
 class FP32ContractionTests(unittest.TestCase):
     @unittest.skipUnless(find_spec('torch'), 'requires PyTorch')
+    def test_materialized_tiles_keep_full_k_output_abi_and_are_idempotent(self):
+        import torch
+        from tplmachine.fp32_contraction import lower_materialized_fp32_contractions
+        from tplmachine.graph_capture import capture_for_export
+        from tplmachine.edf_export import bind_exported
+
+        class Contract(torch.nn.Module):
+            def forward(self, a, b):
+                return a @ b
+
+        for shapes in (((1,6,145,145),(1,6,145,64)), ((677,384),(384,32)),
+                       ((3,65,129),(3,129,64))):
+            with self.subTest(shapes=shapes):
+                inputs = tuple(torch.randn(s, generator=torch.Generator().manual_seed(91)) for s in shapes)
+                ep = capture_for_export(Contract().eval(), inputs)
+                change, = lower_materialized_fp32_contractions(ep)
+                self.assertEqual(change['reduction_size'], shapes[0][-1])
+                self.assertFalse(lower_materialized_fp32_contractions(ep))
+                bind_exported(ep, inputs)
+                mm = [node for node in ep.graph.nodes if node.target == torch.ops.aten.mm.default]
+                self.assertTrue(mm)
+                self.assertEqual({tuple(node.args[0].meta['val'].shape) for node in mm},
+                                 {(32,change['padded_reduction_size'])})
+                self.assertGreaterEqual(change['padded_reduction_size'], shapes[0][-1])
+                for scale in (.125, 1., 8.):
+                    pair = tuple(x*scale for x in inputs)
+                    actual, expected = ep.module()(*pair), Contract()(*pair)
+                    self.assertEqual(actual.stride(), expected.stride())
+                    torch.testing.assert_close(actual/scale**2, expected/scale**2, atol=1e-4, rtol=1e-4)
+
+    @unittest.skipUnless(find_spec('torch'), 'requires PyTorch')
+    def test_materialized_policy_preserves_small_fused_and_non_dense_routes(self):
+        import torch
+        from tplmachine.fp32_contraction import lower_materialized_fp32_contractions
+        from tplmachine.graph_capture import capture_for_export
+
+        class Contract(torch.nn.Module):
+            def forward(self, a, b):
+                return a @ b
+
+        pairs = [(torch.randn(7,9),torch.randn(9,5)),
+                 (torch.randn(128,384),torch.randn(384,32)),
+                 (torch.randn(384,677).t(),torch.randn(384,32)),
+                 (torch.randn(677,384).bfloat16(),torch.randn(384,32).bfloat16()),
+                 (torch.randn(3,145,145),torch.randn(1,145,64))]
+        for pair in pairs:
+            ep = capture_for_export(Contract().eval(), pair)
+            before = str(ep.graph)
+            self.assertEqual(lower_materialized_fp32_contractions(ep), [])
+            self.assertEqual(str(ep.graph), before)
+
+    @unittest.skipUnless(find_spec('torch'), 'requires PyTorch')
     def test_irregular_large_rows_keep_full_reduction_and_use_aligned_tail(self):
         import torch
         from tplmachine.graph_capture import capture_for_export
