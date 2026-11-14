@@ -1,7 +1,7 @@
-"""Bind opt-in ordered LayerNorm fragments into an ordinary resident EDF plan."""
+"""Bind resident EDF fragments into the parent execution plan."""
 
 
-def append_ordered_norm(fragment, inputs, outputs, tensors, steps, kernels, prefix):
+def append_resident_fragment(fragment, inputs, outputs, tensors, steps, kernels, prefix):
     """Connect a resident fragment and share identical input-independent tensors."""
     entry = fragment['entries']['forward']
     names = dict(zip(entry['inputs'], inputs, strict=True))
@@ -10,7 +10,7 @@ def append_ordered_norm(fragment, inputs, outputs, tensors, steps, kernels, pref
         key = step['kernel']
         kernel = fragment['kernels'][key]
         if key in kernels and kernels[key] != kernel:
-            raise ValueError('ordered LayerNorm kernel identity conflict')
+            raise ValueError('resident fragment kernel identity conflict')
         kernels[key] = kernel
         local, = step['outputs']
         target = names.get(local)
@@ -23,3 +23,6 @@ def append_ordered_norm(fragment, inputs, outputs, tensors, steps, kernels, pref
         if target not in tensors:
             tensors[target] = fragment['tensors'][local]
         steps.append({'kernel':key, 'inputs':[names[x] for x in step['inputs']], 'outputs':[target]})
+
+
+append_ordered_norm = append_resident_fragment

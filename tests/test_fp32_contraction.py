@@ -13,6 +13,20 @@ def spec(shape, dtype='float32'):
 
 class FP32ContractionTests(unittest.TestCase):
     @unittest.skipUnless(find_spec('torch'), 'requires PyTorch')
+    def test_irregular_large_rows_keep_full_reduction_and_use_aligned_tail(self):
+        import torch
+        from tplmachine.graph_capture import capture_for_export
+
+        layer = torch.nn.Linear(384, 384).eval().requires_grad_(False)
+        value = torch.randn(1, 197, 384)
+        graph = capture_for_export(layer, (value,))
+        change, = lower_fp32_linears(graph)
+        self.assertEqual(change['row_tiles'], [64, 64, 64, 5])
+        mm = [n for n in graph.graph.nodes if n.target == torch.ops.aten.mm.default]
+        self.assertEqual({tuple(n.args[0].meta['val'].shape) for n in mm}, {(64, 384)})
+        torch.testing.assert_close(graph.module()(value), layer(value), atol=2e-6, rtol=3e-5)
+
+    @unittest.skipUnless(find_spec('torch'), 'requires PyTorch')
     def test_large_batch_tiles_preserve_complete_reduction(self):
         import torch
         from tplmachine.fp32_contraction import lower_oversized_fp32_batches

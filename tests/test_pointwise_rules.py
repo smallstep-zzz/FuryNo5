@@ -24,10 +24,22 @@ class PointwiseRules(unittest.TestCase):
         self.assertGreater(count,100)
     def test_unsupported_precision_attributes_and_views_fail_closed(self):
         spec=_tensor(torch.empty(2,8),'x')
-        for op,attrs in [('add',{'alpha':2}),('mul',{'alpha':1}),('div',{})]:
+        for op,attrs in [('add',{'alpha':2}),('mul',{'alpha':1}),('div',{'rounding_mode':'floor'})]:
             with self.assertRaises(ValueError):build_pointwise(op,[spec,spec],attrs)
+        with self.assertRaisesRegex(ValueError, 'FP32'):
+            build_pointwise('div',[spec,spec|{'dtype':'bfloat16'}])
         for change in ({'dtype':'int64'},{'stride':[1,2]},{'shape':[0,8]}):
             with self.assertRaises(ValueError):build_pointwise('neg',[spec|change])
+
+    def test_static_rank6_pointwise_preserves_broadcast_shape_and_rejects_unpacked_rank(self):
+        a=torch.empty(1,5,4,1,2,2)
+        b=torch.empty(1,5,1,1,1,2)
+        result=build_pointwise('div',[_tensor(a,'a'),_tensor(b,'b')])
+        self.assertEqual(result.shape,tuple((a/b).shape))
+        self.assertIn('reshape(packed)',result.dsl)
+        wide=_tensor(torch.empty(2,2,2,2,2,2),'wide')
+        with self.assertRaisesRegex(ValueError,'singleton'):
+            build_pointwise('div',[wide,wide])
     def test_digest_source_not_dependent_on_fx_names(self):
         a=_tensor(torch.empty(2,8),'left');b=_tensor(torch.empty(8),'right')
         self.assertEqual(build_pointwise('add',[a,b]),build_pointwise('add',[a|{'name':'other'},b]))

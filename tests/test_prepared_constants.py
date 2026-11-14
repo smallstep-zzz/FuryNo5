@@ -13,6 +13,40 @@ from tplmachine.prepared_constants import canonical_constant, build_prepared_con
 
 @unittest.skipIf(torch is None, 'optional PyTorch')
 class PreparedConstants(unittest.TestCase):
+    def test_coordinate_tables_retain_exact_axes_beyond_flat_run_limit(self):
+        y, x = torch.meshgrid(torch.linspace(0, 23, 24), torch.linspace(0, 23, 24), indexing='ij')
+        value = ((torch.stack((x, y), dim=-1) + 0.5) / 24).unsqueeze(0)
+        attrs = canonical_constant(value, allow_literal=True)
+        self.assertEqual(attrs['mode'], 'coordinate_table')
+        self.assertEqual([p['axis'] for p in attrs['planes']], [2, 1])
+        for i, plane in enumerate(attrs['planes']):
+            vector = torch.tensor([v for count, v in plane['runs'] for _ in range(count)])
+            view = [1] * (value.ndim - 1)
+            view[plane['axis']] = vector.numel()
+            torch.testing.assert_close(vector.reshape(view).expand(value.shape[:-1]), value[..., i],
+                                       atol=0, rtol=0)
+        program = build_prepared_constant([], attrs)
+        self.assertEqual(program.shape, tuple(value.shape))
+        self.assertIn('concat([col0, col1])', program.dsl)
+        with self.assertRaises(ValueError):
+            build_prepared_constant([], attrs | {'planes': attrs['planes'][:1]})
+        value[0, 0, 0, 0] = -1.
+        with self.assertRaises(ValueError):
+            canonical_constant(value, allow_literal=True)
+
+    def test_exact_fp32_frequency_table_and_axis_table(self):
+        vector = torch.tensor([1.0, 1.0, 0.5, 0.5, -0.0], dtype=torch.float32)
+        value = vector[None, :, None].expand(3, -1, 2).contiguous()
+        attrs = canonical_constant(value, allow_literal=True)
+        self.assertEqual((attrs['mode'], attrs['axis']), ('literal', 1))
+        self.assertEqual([run[0] for run in attrs['runs']], [2, 2, 1])
+        self.assertEqual(math.copysign(1, attrs['runs'][-1][-1]), -1)
+        program = build_prepared_constant([], attrs)
+        self.assertEqual(program.shape, tuple(value.shape))
+        self.assertIn('broadcast_to=[A0, A1, A2]', program.dsl)
+        with self.assertRaises(ValueError):
+            build_prepared_constant([], attrs | {'runs': attrs['runs'][:-1]})
+
     def test_uniform_values_and_scalars_preserve_source_dtype_and_bits(self):
         for dtype, value in ((torch.bfloat16, -0.0), (torch.float32, 1.25),
                              (torch.int32, -(1 << 31)), (torch.int64, (1 << 31)-1)):

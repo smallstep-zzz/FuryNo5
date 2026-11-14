@@ -104,7 +104,7 @@ def aligned_short_axis(size):
 
 
 def lower_oversized_fp32_batches(exported):
-    """Split one independent outer batch axis while preserving every dot's K."""
+    """Split a batch or output axis while preserving every dot's K."""
     import torch
     from torch.fx.node import map_arg
 
@@ -139,31 +139,33 @@ def lower_oversized_fp32_batches(exported):
             pass
         else:
             continue
-        axis = next((i for i, size in enumerate(a[:-2]) if size > 1), None)
-        if axis is None:
-            continue
-        width = a[axis]
         tiles = None
-        for chunk in (16, 8, 4, 2, 1):
-            if chunk >= width or (width + chunk - 1) // chunk > 32:
-                continue
-            candidate = [min(chunk, width-start) for start in range(0, width, chunk)]
-            try:
-                for size in set(candidate):
-                    contraction([shape[:axis]+[size]+shape[axis+1:] for shape in (a,b)])
-            except ValueError:
-                continue
-            tiles = candidate
-            break
+        geometries = [(i, (0, 1), a[i]) for i in range(len(a)-2) if a[i] > 1]
+        geometries += [(len(a)-2, (0,), a[-2]), (len(b)-1, (1,), b[-1])]
+        for axis, sliced, width in geometries:
+            chunks = (16, 8, 4, 2, 1) if len(sliced) == 2 else (512, 256, 128, 64, 32, 16, 8, 4, 2, 1)
+            for chunk in chunks:
+                if chunk >= width or (width + chunk - 1) // chunk > 64:
+                    continue
+                candidate = [min(chunk, width-start) for start in range(0, width, chunk)]
+                try:
+                    for size in set(candidate):
+                        contraction([shape[:axis]+[size]+shape[axis+1:] if i in sliced else shape
+                                     for i, shape in enumerate((a, b))])
+                    specs = []
+                    for size in candidate:
+                        tile_shape = list(output.shape)
+                        tile_shape[axis] = size
+                        specs.append({'shape':tile_shape, 'stride':_strides(tile_shape), 'dtype':'float32'})
+                    build_concat(specs, {'dim':axis})
+                except ValueError:
+                    continue
+                tiles = candidate
+                break
+            if tiles is not None:
+                break
         if tiles is None:
             continue
-        try:
-            tile_shapes = [list(output.shape[:axis]) + [size] + list(output.shape[axis+1:]) for size in tiles]
-            build_concat([{'shape':s,'stride':_strides(s),'dtype':'float32'} for s in tile_shapes],
-                         {'dim':axis})
-        except ValueError:
-            continue
-
         def emit(op, *args, **kwargs):
             val = op(*map_arg(args, lambda v: v.meta['val']), **kwargs)
             inserted = graph.call_function(op, args, kwargs)
@@ -176,7 +178,8 @@ def lower_oversized_fp32_batches(exported):
             start = 0
             for size in tiles:
                 pair = [emit(aten.clone.default,emit(aten.slice.Tensor,operand,axis,start,start+size),
-                             memory_format=torch.contiguous_format) for operand in (left, right)]
+                             memory_format=torch.contiguous_format) if i in sliced else operand
+                        for i,operand in enumerate((left, right))]
                 parts.append(emit(node.target, *pair))
                 start += size
         node.target, node.args = aten.cat.default, (parts, axis)
@@ -197,11 +200,26 @@ def _linear_tiles(rows, features, channels):
     def contraction(m, n):
         return build_fp32_contraction([spec((m, features)), spec((features, n))])
 
+    def row_sizes(width):
+        count, rest = divmod(rows, width)
+        return (width,) * count + ((rest,) if rest else ())
+
     try:
         contraction(rows, channels)
     except ValueError:
         if features * channels * 4 > 64 << 20:
             return None  # The layout rule must be able to address the unsliced weight.
+        # Large irregular M forces the SDK's expensive materialized algorithm.
+        # If possible, tile and align M while keeping the full reduction K.
+        if rows >= 192 and features >= 256 and features % 8 == channels % 8 == 0:
+            sizes = row_sizes(64)
+            try:
+                if len(sizes) <= 64:
+                    contraction(64, channels)
+                    build_concat([spec((size, channels)) for size in sizes], {'dim': 0})
+                    return rows, (channels,), sizes, 64
+            except ValueError:
+                pass
         padded_rows = aligned_short_axis(rows)
         # Keep individual tactic searches small and preserve K's reduction order.
         for width in (128, 64, 32, 16, 8):
@@ -217,6 +235,17 @@ def _linear_tiles(rows, features, channels):
             except ValueError:
                 continue
             return padded_rows, sizes
+        for width in (512, 256, 128, 64, 32, 16, 8):
+            if not 1 < rows <= width * 64 or width >= rows:
+                continue
+            sizes = row_sizes(width)
+            try:
+                for size in set(sizes):
+                    contraction(aligned_short_axis(size), channels)
+                build_concat([spec((size, channels)) for size in sizes], {'dim': 0})
+            except ValueError:
+                continue
+            return rows, (channels,), sizes
         return None
     return rows, (channels,)
 
@@ -256,7 +285,9 @@ def lower_fp32_linears(exported):
         plan = _linear_tiles(m, k, n)
         if plan is None:
             continue
-        padded_rows, tiles = plan
+        padded_rows, tiles = plan[:2]
+        row_tiles = plan[2] if len(plan) >= 3 else (m,)
+        fixed_row_tile = plan[3] if len(plan) == 4 else None
 
         inserted = []
 
@@ -270,7 +301,7 @@ def lower_fp32_linears(exported):
 
         with graph.inserting_before(node):
             flat = left if x.ndim == 2 else emit(aten.view.default, left, [m, k])
-            if padded_rows != m:
+            if padded_rows != m and len(row_tiles) == 1:
                 flat = emit(aten.constant_pad_nd.default, flat, [0, 0, 0, padded_rows-m], 0.)
             chunks = []
             start = 0
@@ -278,7 +309,22 @@ def lower_fp32_linears(exported):
                 tile = weight if size == n else emit(aten.slice.Tensor, weight, 0, start, start+size)
                 rhs = emit(aten.transpose.int, tile, 0, 1)
                 rhs = emit(aten.clone.default, rhs, memory_format=torch.contiguous_format)
-                chunks.append(emit(aten.mm.default, flat, rhs))
+                if len(row_tiles) == 1:
+                    chunks.append(emit(aten.mm.default, flat, rhs))
+                else:
+                    rows = []
+                    row_start = 0
+                    for count in row_tiles:
+                        block = emit(aten.slice.Tensor, flat, 0, row_start, row_start + count)
+                        aligned = fixed_row_tile or aligned_short_axis(count)
+                        if aligned != count:
+                            block = emit(aten.constant_pad_nd.default, block, [0, 0, 0, aligned-count], 0.)
+                        result = emit(aten.mm.default, block, rhs)
+                        if aligned != count:
+                            result = emit(aten.slice.Tensor, result, 0, 0, count)
+                        rows.append(result)
+                        row_start += count
+                    chunks.append(emit(aten.cat.default, rows, 0))
                 start += size
             result = chunks[0] if len(chunks) == 1 else emit(aten.cat.default, chunks, 1)
             if padded_rows != m:
@@ -296,6 +342,8 @@ def lower_fp32_linears(exported):
         change = {'node': node.name, 'input': list(x.shape), 'weight': list(w.shape)}
         if len(tiles) > 1:
             change.update(tiles=list(tiles), padded_rows=padded_rows)
+        if len(row_tiles) > 1:
+            change['row_tiles'] = list(row_tiles)
         changes.append(change)
     if changes:
         graph.lint()

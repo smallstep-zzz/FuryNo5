@@ -1,4 +1,5 @@
 import copy
+import math
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -101,6 +102,20 @@ class BoundedTrigTests(unittest.TestCase):
             guard, = record['frozen_buffer_guards']
             self.assertEqual(guard['target'], 'frequency')
             self.assertEqual(guard['sha256'], static_tensor_sha256(model.frequency))
+
+    def test_dynamic_sigmoid_phase_keeps_finite_bound_and_rejects_unsafe_divisor(self):
+        class Bounded(torch.nn.Module):
+            def forward(self, x):
+                phase = x.sigmoid() * (2 * math.pi)
+                return (phase / 0.5).sin(), (phase / 0.).cos()
+        ep, binding = capture(Bounded(), (torch.zeros(1, 300, 64),))
+        record, = collect_bounded_trig(ep, binding).values()
+        proof = record['attributes']['proof']
+        self.assertGreaterEqual(proof['max_abs_bound'], 4 * math.pi)
+        self.assertLess(proof['max_abs_bound'], 12.567)
+        spec = {'shape': [1, 300, 64], 'stride': [19200, 64, 1], 'dtype': 'float32'}
+        source = build_bounded_trig([spec], record['attributes']).dsl
+        self.assertLess(source.index('read(original)'), source.index('to_i31'))
     def test_static_only_values_need_no_buffer_guard_but_keep_proof(self):
         class Model(torch.nn.Module):
             def forward(self, x):

@@ -16,6 +16,67 @@ def capture(model, args):
 
 @unittest.skipIf(torch is None, 'optional PyTorch')
 class StaticValues(unittest.TestCase):
+    def test_large_literal_uniform_mask_reduces_without_reading_user_mask(self):
+        class Model(torch.nn.Module):
+            def forward(self, incoming):
+                uniform = torch.ones((1, 1, 384, 384), dtype=torch.int64)
+
+                def count(mask):
+                    resized = torch.nn.functional.interpolate(mask.float(), (24, 24))
+                    return (~resized.to(torch.bool)[:, 0]).sum((1, 2))
+
+                return count(uniform), count(incoming)
+
+        model = Model()
+        args = (torch.zeros((1, 1, 384, 384), dtype=torch.int64),)
+        ep, binding = capture(model, args)
+        values, provenance = collect_static_values(ep, binding, with_provenance=True)
+        static, dynamic = (spec.arg.name for spec in ep.graph_signature.output_specs)
+        torch.testing.assert_close(values[static], model(*args)[0], rtol=0, atol=0)
+        self.assertNotIn(dynamic, provenance)
+        large = next(n for n in ep.graph.nodes if n.target is torch.ops.aten.ones.default)
+        self.assertNotIn(large.name, values)
+        self.assertEqual(provenance[large.name]['buffer_dependencies'], [])
+
+    def test_coordinate_grid_and_frequency_table_do_not_read_runtime_values(self):
+        class Model(torch.nn.Module):
+            def forward(self, pixels, denominator):
+                axis = torch.linspace(0, 5, 6, dtype=torch.float32)
+                yy, xx = torch.meshgrid(axis, axis, indexing='ij')
+                coordinates = torch.stack((xx, yy), dim=-1)
+                ticks = torch.arange(8, dtype=torch.float32)
+                phase = 10000.0 ** (2 * torch.floor(ticks / 2) / 8)
+                return coordinates, phase, pixels / denominator
+
+        model = Model()
+        args = (torch.ones(2), torch.ones(2))
+        ep, binding = capture(model, args)
+        values, provenance = collect_static_values(ep, binding, with_provenance=True)
+        coord, phase, dynamic = (spec.arg.name for spec in ep.graph_signature.output_specs)
+        torch.testing.assert_close(values[coord], model(*args)[0], rtol=0, atol=0)
+        torch.testing.assert_close(values[phase], model(*args)[1], rtol=0, atol=0)
+        self.assertNotIn(dynamic, values)
+        self.assertEqual(provenance[phase]['buffer_dependencies'], [])
+        self.assertTrue(any(record['operator'] == 'aten.meshgrid.indexing' for record in provenance.values()))
+
+    def test_literal_mask_counts_normalize_coordinate_grid_with_exact_fp32(self):
+        class Model(torch.nn.Module):
+            def forward(self, pixels):
+                y, x = torch.meshgrid(torch.linspace(0, 23, 24), torch.linspace(0, 23, 24), indexing='ij')
+                valid = torch.ones((1, 384, 384), dtype=torch.int64)
+                valid = torch.nn.functional.interpolate(valid[:, None].float(), (24, 24)).to(torch.bool)
+                sizes = torch.stack((valid[:, 0, 0].sum(1), valid[:, 0, :, 0].sum(1)), dim=-1)
+                coords = torch.cat((x.unsqueeze(-1), y.unsqueeze(-1)), -1)
+                return (coords[None] + 0.5) / sizes.reshape(1, 1, 1, 2), pixels
+
+        model = Model()
+        args = (torch.ones(1),)
+        ep, binding = capture(model, args)
+        values, provenance = collect_static_values(ep, binding, with_provenance=True)
+        grid = ep.graph_signature.output_specs[0].arg.name
+        self.assertFalse(provenance[grid]['buffer_dependencies'])
+        torch.testing.assert_close(values[grid], model(*args)[0], atol=0, rtol=0)
+
     def test_buffer_indices_generators_and_boolean_values_keep_exact_dtypes(self):
         class Model(torch.nn.Module):
             def __init__(self):

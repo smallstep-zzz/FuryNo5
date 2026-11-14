@@ -10,13 +10,16 @@ _SEMANTIC_COMPILERS={
     'softmax':('softmax_rules','compile_softmax'),
     'batched_matmul':('batched_matmul','compile_batched_matmul'),
     'attention_mask':('attention_mask','compile_attention_mask'),
+    'mask_predicate':('mask_predicate','compile_mask_predicate'),
     'prepared_constant':('prepared_constants','compile_prepared_constant'),
     'functional_update':('functional_updates','compile_functional_update'),
     'concat':('concat_rules','compile_concat'),
+    'spatial_sampling':('spatial_sampling','compile_spatial_sampling'),
     'constant_padding':('constant_padding','compile_padding'),
     'structured_matrix':('structured_matrix','compile_structured'),
     'fp32_contraction':('fp32_contraction','compile_fp32_contraction'),
     'bounded_trig':('bounded_trig','compile_bounded_trig'),
+    'fp32_trig':('fp32_trig','compile_fp32_trig'),
     'exp_family':('exp_family','compile_exp_family'),
     'max_pool2d':('pooling_rules','compile_max_pool2d'),
     'row_gather':('row_gather','compile_row_gather'),
@@ -45,6 +48,7 @@ def _compiler_source_identity(kind,root=None):
     if kind in ('layout','functional_update'):files.add('static_slices.py')
     if kind=='exp_family':files.add('fp32_compensation.py')
     if kind=='prepared_constant':files.add('attention_mask.py')
+    if kind=='mask_predicate':files.add('structured_matrix.py')
     return {'schema':'compiler-source-dependencies.v2','entrypoint':entrypoint,
             'recipe_sha256':sha256(inspect.getsource(_compile_kernel).encode()).hexdigest(),
             'files':{p:sha256((root/p).read_bytes()).hexdigest() for p in sorted(files)}}
@@ -226,7 +230,18 @@ def _closed_region(groups,outputs):
 
 
 def _compile_group(request):
-    kind,specs,root,*_=request
+    kind,specs,root,*details=request
+    if kind=='proposal_indices':
+        from .proposal_selection import compile_proposal_index_plan
+        fragment=compile_proposal_index_plan(specs,details[0],artifact_root=Path(root))
+        return {'fragment':fragment,'compatibility':fragment['compatibility'],
+                'compiler_identity':fragment['compiler_identity'],'compile_reused':False}
+    if kind in ('rowwise_pointwise','rowwise_sum'):
+        from .rowwise_pointwise import compile_rowwise_pointwise
+        fragment=compile_rowwise_pointwise(specs,details[0],artifact_root=Path(root),
+                                          reduction=kind=='rowwise_sum')
+        return {'fragment':fragment,'compatibility':fragment['compatibility'],
+                'compiler_identity':fragment['compiler_identity'],'compile_reused':False}
     if kind!='ordered_norm':return _compile_kernel(request)
     from .research.ordered_layer_norm_plan import build_ordered_layer_norm_plan,compile_ordered_layer_norm_plan
     program=build_ordered_layer_norm_plan(specs[0]['shape'])
@@ -237,7 +252,7 @@ def _compile_group(request):
 
 def _compile_groups(groups,artifact_root,compile_workers):
     unique={g['key']:g for g in groups}
-    requests=[(g['kind'],g['specs'],str(artifact_root),g[g['kind']]) if g['kind'] in _VALUE_KINDS|{'region','layout'}
+    requests=[(g['kind'],g['specs'],str(artifact_root),g[g['kind']]) if g['kind'] in _VALUE_KINDS|{'region','layout','proposal_indices','rowwise_pointwise','rowwise_sum'}
               else (g['kind'],g['specs'],str(artifact_root)) for g in unique.values()]
     if len(requests)>1 and compile_workers>1:
         import multiprocessing
@@ -251,7 +266,7 @@ def _compile_groups(groups,artifact_root,compile_workers):
 def export_model(model,example_inputs,output,*,source_metadata=None,artifact_root=None,
                  state_inputs=None,state_updates=None,user_output_indices=None,compile_workers=4,preflight_only=False,
                  output_layout='preserve',preserve_layer_norm=False,ordered_layer_norm=False,
-                 confidence_features=False):
+                 confidence_features=False,stable_topk=False):
     """Generate one declarative plan from frozen Torch graphs, compile and package.
 
     state_inputs maps positional input indices to stable state IDs; state_updates
@@ -265,11 +280,13 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     a qualified device rule for every preserved operator.
     ordered_layer_norm opts into the fixture-qualified finite FP32 staged recipe.
     confidence_features opts into the finite FP32 confidence feature recipe.
+    stable_topk opts into smaller row indices first when proposal scores tie.
     """
     import torch
     from fxbx import ExecutionFXB  # Resolve the matching consumer before expensive work.
     from tplmachine.fxb_export.execution_fxb import export_execution_plan
     from .graph_capture import capture_for_export,canonicalize_channels_last_outputs,materialize_value_inputs
+    from .tcl_layout import _strides
     from .vision_normalization import normalize_vision_inference
     from .edf_export import bind_exported,_tensor,EDFExportError
     from .aten import lower_aten_node
@@ -277,6 +294,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     if type(ordered_layer_norm) is not bool or ordered_layer_norm and not preserve_layer_norm:
         raise ValueError('ordered_layer_norm requires preserve_layer_norm=True')
     if type(confidence_features) is not bool:raise ValueError('confidence_features must be bool')
+    if type(stable_topk) is not bool:raise ValueError('stable_topk must be bool')
     if type(compile_workers)!=int or not 1<=compile_workers<=8:raise ValueError('compile_workers must be 1..8')
     if type(output_layout) is not str or output_layout not in ('preserve','contiguous'):
         raise ValueError('output_layout must be preserve or contiguous')
@@ -294,6 +312,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         ep=materialize_value_inputs(normalized)
     from .fp32_contraction import lower_fp32_linears,lower_oversized_fp32_batches
     fp32_linears=lower_fp32_linears(ep)
+    if fp32_linears:
+        ep=materialize_value_inputs(ep)
     fp32_batches=lower_oversized_fp32_batches(ep)
     if output_layout=='contiguous':ep,layout_changes=canonicalize_channels_last_outputs(ep)
     capture_s=time.perf_counter()-started
@@ -359,7 +379,15 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         confidence_records,confidence_consumed=collect_confidence_features(ep.graph)
     structured_records={}
     row_gathers={}
+    proposal_indices={}
+    internal_gathers={}
+    if stable_topk and getattr(ExecutionFXB,'supports_zero_input_kernels',False):
+        from .proposal_selection import collect_proposal_indices
+        proposal_indices,internal_gathers,internal_nodes=collect_proposal_indices(ep.graph)
+        row_gathers.update(internal_gathers)
+        consumed.update(internal_nodes)
     for node in ep.graph.nodes:
+        if node in row_gathers:continue
         if node.op=='call_function' and str(node.target)=='aten.gather.default':
             try:
                 operands,attrs,index_nodes=row_gather_request(node)
@@ -394,7 +422,12 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     has_trig=any(n.op=='call_function' and str(n.target) in TRIG for n in ep.graph.nodes)
     static_values,static_provenance=collect_static_values(
         ep,binding,with_provenance=True,include_buffer_leaves=has_trig)
-    static_nodes={n for n in ep.graph.nodes if n.op=='call_function' and n.name in static_values}
+    from .mask_predicate import collect_mask_predicates, build_mask_predicate
+    predicate_records,predicate_consumed=collect_mask_predicates(
+        ep.graph,set(structured_records)|set(mask_records)|consumed,
+        static_provenance=static_provenance)
+    consumed.update(predicate_consumed)
+    static_nodes={n for n in ep.graph.nodes if n.op=='call_function' and n.name in static_provenance}
     prepared={};buffer_guards={};consumer_deferrals=Counter()
     trig_records=collect_bounded_trig(ep,binding,static_values=static_values,static_provenance=static_provenance) if has_trig else {}
     for node,record in list(trig_records.items()):
@@ -404,21 +437,27 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
             del trig_records[node]
             continue
         _merge_buffer_guards(buffer_guards,guards)
-    for node in ep.graph.nodes:
+    for node in reversed(list(ep.graph.nodes)):
         if node not in static_nodes or node in consumed or node in mask_records:continue
+        if node.name not in static_values:
+            if set(node.users)<=consumed|set(prepared)|set(mask_records):
+                consumed.add(node)
+            continue
         if not getattr(ExecutionFXB,'supports_zero_input_kernels',False):
             consumer_deferrals['supports_zero_input_kernels']+=1;continue
         if str(node.target)=='aten.arange.default' and any(u.op=='output' for u in node.users):
             continue  # Keep the already qualified standalone iota route.
-        users=set(node.users)-static_nodes-consumed-set(mask_records)
-        if not users:continue
+        users=set(node.users)-consumed-set(prepared)-set(mask_records)
+        if not users:
+            consumed.add(node)
+            continue
         value=static_values[node.name]
         # Exact small static index narrowing is a compilation specialization,
         # never a runtime int64->int32 cast or a floating-point conversion.
         index_only=all(str(u.target) in ('aten.embedding.default','aten.index_select.default','aten.index.Tensor') for u in users)
         if index_only and value.dtype==torch.int64 and value.numel() and value.min().item()>=-(2**31) and value.max().item()<2**31:
             value=value.to(torch.int32)
-        try:attrs=canonical_constant(value)
+        try:attrs=canonical_constant(value,allow_literal=True)
         except ValueError:continue
         dependencies=static_provenance[node.name]['buffer_dependencies']
         if dependencies and not getattr(ExecutionFXB,'supports_frozen_buffer_guards',False):
@@ -450,9 +489,10 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         'metadata_only_constructors':metadata_constructors,'causal_biases':causal_biases,
         'consumer_capability_deferrals':dict(consumer_deferrals),
         'scope':'compile-time constants; not NPU compute coverage'}
-    preflight['bounded_trig']={'proved_nodes':len(trig_records),'scope':'finite static/frozen-buffer FP32 phases only; ancestors still require executable rules'}
+    preflight['bounded_trig']={'proved_nodes':len(trig_records),'scope':'range-proved FP32 phases; ancestors still require executable rules'}
     groups=[];gaps=[];value_aliases=[]
     ordered_regions=0
+    from .rowwise_pointwise import rowwise_geometry
     for node in ep.graph.nodes:
         if node.op!='call_function' or node in consumed:continue
         last=node;kind=None
@@ -494,8 +534,9 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 continue
             if node in row_gathers:
                 operands,attrs=row_gathers[node]
-                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in
-                       (_tensor(v.meta['val'],v.name) for v in operands)]
+                bound=([tensors[names[v.name]] for v in operands] if node in internal_gathers
+                       else [_tensor(v.meta['val'],v.name) for v in operands])
+                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in bound]
                 result=_tensor(node.meta['val'],node.name)
                 signature={'kind':'row_gather','specs':specs,'attrs':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
@@ -505,7 +546,6 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 names[node.name]=node.name
                 continue
             if node in prepared:
-                from .tcl_layout import _strides
                 attrs=prepared[node]['attributes']
                 result={'name':node.name,'shape':list(attrs['shape']),'stride':list(_strides(attrs['shape'])),
                         'dtype':attrs['dtype']}
@@ -514,28 +554,56 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                     'prepared_constant':attrs,'operands':[],'specs':[],'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
-            if node in structured_records:
-                operands,attrs=structured_records[node]
+            if node in proposal_indices:
+                operands,attrs=proposal_indices[node]
+                specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in
+                       (_tensor(v.meta['val'],v.name) for v in operands)]
+                shape=[1,attrs['k']]
+                result={'name':node.name,'shape':shape,'dtype':'int32','stride':list(_strides(shape))}
+                signature={'kind':'proposal_indices','specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':'proposal_indices','proposal_indices':attrs,'operands':[v.name for v in operands],
+                    'specs':specs,'output':node.name,'outputs':[node.name],'output_spec':result,'scope':node.name})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
+            if node in structured_records or node in predicate_records:
+                if node in predicate_records:
+                    operands,attrs=predicate_records[node]
+                    kind,builder='mask_predicate',build_mask_predicate
+                else:
+                    operands,attrs=structured_records[node]
+                    kind,builder='structured_matrix',build_structured
                 if not operands and not getattr(ExecutionFXB,'supports_zero_input_kernels',False):
                     raise ValueError('matching fxbX consumer needs zero-input EDF support')
                 specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
-                program=build_structured(specs,attrs);result=_tensor(node.meta['val'],node.name)
-                if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('structured output contract differs')
-                signature={'kind':'structured_matrix','specs':specs,'attrs':attrs}
+                program=builder(specs,attrs);result=_tensor(node.meta['val'],node.name)
+                if (tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype
+                        or kind=='mask_predicate' and tuple(result['stride'])!=_strides(program.shape)):
+                    raise ValueError('structured output contract differs')
+                signature={'kind':kind,'specs':specs,'attrs':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
-                    'kind':'structured_matrix','structured_matrix':attrs,'operands':[v.name for v in operands],
+                    'kind':kind,kind:attrs,'operands':[v.name for v in operands],
                     'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
-            if node in trig_records:
-                record=trig_records[node];operands=record['operands'];attrs=record['attributes']
+            if target in TRIG and len(node.args)==1 and not node.kwargs:
+                record=trig_records.get(node)
+                operands=[node.args[0]]
                 specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
-                program=build_bounded_trig(specs,attrs);result=_tensor(node.meta['val'],node.name)
-                if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:
-                    raise ValueError('bounded trig output contract differs')
-                signature={'kind':'bounded_trig','specs':specs,'attrs':attrs}
+                if record is None:
+                    from .fp32_trig import trig_geometry
+                    kind='fp32_trig';attrs={'operation':TRIG[target]}
+                    shape=trig_geometry(specs,attrs)
+                else:
+                    kind='bounded_trig';attrs=record['attributes']
+                    shape=build_bounded_trig(specs,attrs).shape
+                result=_tensor(node.meta['val'],node.name)
+                if (tuple(result['shape'])!=shape or result['dtype']!='float32'
+                        or tuple(result['stride'])!=_strides(shape)):
+                    raise ValueError('trig output contract differs')
+                signature={'kind':kind,'specs':specs,'attrs':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
-                    'kind':'bounded_trig','bounded_trig':attrs,'operands':[v.name for v in operands],
+                    'kind':kind,kind:attrs,'operands':[v.name for v in operands],
                     'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
@@ -568,7 +636,6 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                     or target=='aten.convolution.default' and node.args
                     and getattr(getattr(node.args[0],'meta',{}).get('val'),'ndim',None)==4):
                 from .tcl_conv2d import conv2d_request,conv2d_geometry,fp32_patch_steps
-                from .tcl_layout import _strides
                 operands,attrs=conv2d_request(node)
                 specs=[{k:s[k] for k in ('shape','dtype','stride')}
                        for s in (_tensor(v.meta['val'],v.name) for v in operands)]
@@ -578,7 +645,7 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 if (result['shape']!=expected or result['dtype']!=dtype
                         or tuple(result['stride'])!=_strides(expected)):
                     raise ValueError('Conv2d output contract differs')
-                if dtype=='float32' and 'Groups' not in dims:
+                if dtype=='float32':
                     steps=fp32_patch_steps(dims,operands[0].name,operands[1].name,node.name,
                                            bias=operands[2].name if len(operands)==3 else None)
                     if steps:
@@ -659,7 +726,6 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 continue
             if target=='aten.max_pool2d.default':
                 from .pooling_rules import max_pool2d_request,validate_max_pool2d
-                from .tcl_layout import _strides
                 operands,attrs=max_pool2d_request(node)
                 specs=[{k:s[k] for k in ('shape','dtype','stride')}
                        for s in (_tensor(v.meta['val'],v.name) for v in operands)]
@@ -694,6 +760,24 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'concat','concat':attrs,
                     'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
+            from .spatial_sampling import TARGETS as SPATIAL, spatial_sampling_request, build_spatial_sampling
+            if target in SPATIAL:
+                operands, attrs = spatial_sampling_request(node)
+                specs = [{k:s[k] for k in ('shape','dtype','stride')}
+                         for s in (_tensor(v.meta['val'],v.name) for v in operands)]
+                result = _tensor(node.meta['val'],node.name)
+                program = build_spatial_sampling(specs,attrs)
+                if (tuple(result['shape']) != program.shape or result['dtype'] != program.dtype
+                        or tuple(result['stride']) != _strides(program.shape)):
+                    raise ValueError('spatial sampling output contract differs')
+                signature = {'kind':'spatial_sampling','specs':specs,'attributes':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                               'kind':'spatial_sampling','spatial_sampling':attrs,
+                               'operands':[v.name for v in operands],'specs':specs,
+                               'output':node.name,'output_spec':result})
+                tensors[node.name] = {k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                names[node.name] = node.name
                 continue
             from .functional_updates import TARGETS as UPDATES,build_functional_update,functional_update_request
             if target in UPDATES:
@@ -735,21 +819,33 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 attrs={'operation':REDUCTIONS[target],'attributes':reduction_attributes(node)}
                 program=build_reduction(attrs['operation'],specs,attrs['attributes']);result=_tensor(node.meta['val'],node.name)
                 if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('reduction output contract differs')
-                signature={'kind':'reduction','specs':specs,'attributes':attrs}
-                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'reduction','reduction':attrs,
+                kind='rowwise_sum' if rowwise_geometry(specs,attrs,reduction=True) else 'reduction'
+                signature={'kind':kind,'specs':specs,'attributes':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':kind,kind:attrs,
                     'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
+                if kind=='rowwise_sum':groups[-1].update(outputs=[node.name],scope=node.name)
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
             if target in ('aten.exp.default','aten.softplus.default'):
                 from .exp_family import exp_family_request,plan_exp_tiles,validate_exp_family
-                from .tcl_layout import _strides
                 operands,attrs=exp_family_request(node)
                 specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
                 result=_tensor(node.meta['val'],node.name)
                 try:exp_metadata=validate_exp_family(specs,attrs)
                 except ValueError as original:
-                    try:axis,tiles=plan_exp_tiles(specs[0],attrs)
-                    except ValueError:raise original from None
+                    padded = None
+                    src = specs[0]
+                    from math import prod
+                    elements = prod(src['shape'])
+                    if (attrs == {'operation': 'exp'} and src['dtype'] == 'float32'
+                            and 16 <= elements < 1024 and elements % 16
+                            and tuple(src['stride']) == _strides(src['shape'])):
+                        width = (elements + 15) // 16 * 16
+                        padded = {'shape': [width], 'stride': [1], 'dtype': 'float32'}
+                        validate_exp_family([padded], attrs)
+                    else:
+                        try:axis,tiles=plan_exp_tiles(src,attrs)
+                        except ValueError:raise original from None
                     if any(result[k]!=specs[0][k] for k in ('shape','dtype')) or tuple(result['stride'])!=_strides(result['shape']):
                         raise ValueError('tiled exp output contract differs')
                     bindings={operands[0].name:specs[0]};parts=[]
@@ -762,6 +858,20 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                         bindings[name]=output_spec
                         tensors[name]=output_spec|{'kind':'intermediate'}
                         names[name]=name
+                    if padded is not None:
+                        flat = {'shape': [elements], 'stride': [1], 'dtype': 'float32'}
+                        flat_name, padded_name, computed = (f'{node.name}:{part}' for part in ('flat', 'pad', 'wide-exp'))
+                        emit('layout', {'operations': [{'op': 'reshape', 'shape': [elements]}]},
+                             [operands[0].name], flat_name, flat)
+                        from .constant_padding import build_padding
+                        pad = {'padding': [0, width-elements], 'value': 0.0}
+                        build_padding([flat], pad)
+                        emit('constant_padding', pad, [flat_name], padded_name, padded)
+                        emit('exp_family', attrs, [padded_name], computed, padded)
+                        emit('layout', {'operations': [{'op': 'slice', 'dim': 0, 'start': 0, 'end': elements},
+                                                        {'op': 'reshape', 'shape': result['shape']}]},
+                             [computed], node.name, {k: result[k] for k in ('shape', 'dtype', 'stride')})
+                        continue
                     for start,stop,spec in tiles:
                         sliced=f'{node.name}:slice:{start}'
                         emit('layout',{'operations':[{'op':'slice','dim':axis,'start':start,'end':stop}]},
@@ -788,9 +898,11 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                 program=build_pointwise(TARGETS[target],specs,attributes);result=_tensor(node.meta['val'],node.name)
                 if tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype:raise ValueError('pointwise PyTorch output contract differs')
                 attrs={'operation':TARGETS[target],'attributes':attributes}
-                signature={'kind':'pointwise','specs':specs,'attributes':attrs}
-                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'pointwise',
-                    'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result,'pointwise':attrs})
+                kind='rowwise_pointwise' if rowwise_geometry(specs,attrs) else 'pointwise'
+                signature={'kind':kind,'specs':specs,'attributes':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':kind,
+                    'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result,kind:attrs})
+                if kind=='rowwise_pointwise':groups[-1].update(outputs=[node.name],scope=node.name)
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
             if target in ('aten.linear.default','aten.mm.default','aten.bmm.default','aten.matmul.default'):
@@ -912,9 +1024,9 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     for g in groups:
         record=by_key[g['key']]
         if 'fragment' in record:
-            from .ordered_norm_binding import append_ordered_norm
-            append_ordered_norm(record['fragment'],[names[n] for n in g['operands']],g['outputs'],
-                                tensors,steps,kernels,g['scope'])
+            from .ordered_norm_binding import append_resident_fragment
+            append_resident_fragment(record['fragment'],[names[n] for n in g['operands']],g['outputs'],
+                                     tensors,steps,kernels,g['scope'])
             continue
         arguments=[names[g['operands'][s['user_index']]] for s in record['inputs']]
         steps.append({'kernel':g['key'],'inputs':arguments,'outputs':[g['output']]})
@@ -934,6 +1046,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         plan['source_identity']=dict(plan['source_identity'],ordered_layer_norm='finite_fp32_opt_in')
     if confidence_records:
         plan['source_identity']=dict(plan['source_identity'],confidence_features='finite_fp32_opt_in')
+    if proposal_indices:
+        plan['source_identity']=dict(plan['source_identity'],topk_ties='smaller_row_index_first')
     if buffer_guards:
         plan['frozen_buffer_guards']=[buffer_guards[k] for k in sorted(buffer_guards)]
         plan['source_identity']=dict(plan['source_identity'],compile_time_buffer_specialization=True)

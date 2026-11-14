@@ -8,6 +8,26 @@ except ImportError:
 
 @unittest.skipIf(torch is None, 'optional Torch')
 class StaticAttention(unittest.TestCase):
+    def test_query_tiles_preserve_fp32_attention_and_short_tail(self):
+        from unittest.mock import patch
+        from tplmachine.edf_export import bind_exported
+        from tplmachine.graph_capture import capture_for_export
+        from tplmachine.static_sdpa import lower_static_sdpa
+
+        class Attention(torch.nn.Module):
+            def forward(self, q, k, v):
+                return torch.nn.functional.scaled_dot_product_attention(q, k, v).clone()
+
+        generator=torch.Generator().manual_seed(29)
+        args=tuple(torch.randn(1,2,n,16,generator=generator) for n in (65,48,48))
+        model=Attention()
+        captured=capture_for_export(model,args)
+        with patch('tplmachine.static_sdpa._ATTENTION_WORKING_BYTES',512 << 10):
+            changes=lower_static_sdpa(captured,bind_exported(captured,args))
+        self.assertEqual(len(changes),1)
+        self.assertEqual(changes[0]['query_tiles'],[16,16,16,16,1])
+        torch.testing.assert_close(captured.module()(*args),model(*args),atol=2e-6,rtol=3e-5)
+
     def test_all_true_static_mask_preserves_values_and_strides(self):
         from tplmachine.edf_export import bind_exported
         from tplmachine.graph_capture import capture_for_export

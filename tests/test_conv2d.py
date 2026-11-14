@@ -19,9 +19,8 @@ class Conv2dGeometry(unittest.TestCase):
         self.assertIn('tk.EinsumByVe(', source)
         self.assertIn('ve.exec(+ t[F]', source)
         self.assertNotIn('/bf16', source)
-        for change in ({'stride': [13, 14]}, {'padding': [1, 0]}, {'dilation': [2, 1]}):
-            with self.subTest(change=change), self.assertRaises(ValueError):
-                conv2d_geometry(specs, attrs | change)
+        with self.assertRaises(ValueError):
+            conv2d_geometry(specs, attrs | {'dilation': [2, 1]})
 
     def test_fp32_patch_tiles_preserve_order_and_uneven_edges(self):
         try:
@@ -77,8 +76,52 @@ class Conv2dGeometry(unittest.TestCase):
         self.assertIn('gather(pixels, indices, S)', source)
         self.assertIn('tk.ReduceByVe(', source)
         self.assertNotIn('/bf16', source)
-        with self.assertRaises(ValueError):
-            conv2d_geometry([spec([1, 120, 2, 40], 'float32'), specs[1]], attrs)
+        with self.assertRaisesRegex(ValueError, 'batch one'):
+            conv2d_geometry([spec([2, 120, 1, 40], 'float32'), specs[1]], attrs)
+
+    def test_tiled_fp32_conv_preserves_padding_halos_and_depthwise_groups(self):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest('optional PyTorch')
+        from torch.nn import functional as F
+
+        generator = torch.Generator().manual_seed(5)
+        for groups in (1, 4):
+            with self.subTest(groups=groups):
+                attrs = {'stride': [2, 1], 'padding': [1, 0], 'dilation': [1, 1], 'groups': groups}
+                image = torch.randn(1, 4, 19, 35, generator=generator)
+                weight = torch.randn(4, 4 // groups, 3, 3, generator=generator)
+                bias = torch.randn(4, generator=generator)
+                values = {'x': image, 'w': weight, 'b': bias}
+                specs = [spec(tensor.shape, 'float32') for tensor in values.values()]
+                dims, output = conv2d_geometry(specs, attrs)
+                steps = fp32_patch_steps(dims, 'x', 'w', 'y', bias='b')
+                self.assertEqual(steps[0][0:2], ('constant_padding', {'padding': [0, 0, 1, 1], 'value': 0.}))
+                for kind, options, inputs, name, shape in steps:
+                    operands = [values[value] for value in inputs]
+                    if kind == 'constant_padding':
+                        value = F.pad(*operands, options['padding'], mode='constant', value=options['value'])
+                    elif kind == 'layout':
+                        section = options['operations'][0]
+                        value = operands[0].narrow(section['dim'], section['start'],
+                                                   section['end'] - section['start']).contiguous()
+                    elif kind == 'conv2d':
+                        kernel_dims, expected = conv2d_geometry(
+                            [spec(tensor.shape, 'float32') for tensor in operands], options)
+                        source = build_conv2d(kernel_dims, bias=True, dtype='float32')
+                        self.assertEqual(expected, shape)
+                        self.assertIn('gather(pixels, indices, S)', source)
+                        value = F.conv2d(*operands, **options)
+                    else:
+                        self.assertEqual(kind, 'concat')
+                        value = torch.cat(operands, dim=options['dim'])
+                    self.assertEqual(list(value.shape), shape)
+                    self.assertNotIn(name, values)
+                    values[name] = value
+                self.assertEqual(list(values['y'].shape), output)
+                torch.testing.assert_close(values['y'], F.conv2d(image, weight, bias, **attrs),
+                                           rtol=1e-5, atol=1e-5)
 
     def test_single_fp32_patch_reduces_without_spatial_axis(self):
         attrs = {'stride': [1, 1], 'padding': [0, 0], 'dilation': [1, 1], 'groups': 1}

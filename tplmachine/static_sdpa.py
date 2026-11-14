@@ -3,6 +3,48 @@
 from math import isfinite, prod, sqrt
 
 
+_ATTENTION_WORKING_BYTES = 120 << 20
+
+
+def _query_tiles(batch, heads, queries, keys, dim, features):
+    """Choose a bounded query partition that the existing FP32 rules can lower."""
+    from .concat_rules import build_concat
+    from .fp32_contraction import build_fp32_contraction
+    from .softmax_rules import build_softmax
+    from .tcl_layout import _strides
+
+    prefix = (batch, heads)
+    row_bytes = 12 * prod((*prefix, keys, max(dim, features)))
+    transposed_key = (*prefix, dim, keys)
+    value = (*prefix, keys, features)
+    if any(4 * prod(shape) > 64 << 20 for shape in ((*prefix, queries, dim), transposed_key, value)):
+        return ()
+
+    def spec(shape):
+        return {'shape': shape, 'stride': _strides(shape), 'dtype': 'float32'}
+
+    # Keep the graph bounded and apply the same admission to the final partial tile.
+    for width in (32, 16, 8, 4, 2, 1):
+        if width >= queries or width * row_bytes > _ATTENTION_WORKING_BYTES:
+            continue
+        count, remainder = divmod(queries, width)
+        if count + bool(remainder) > 32:
+            break
+        sizes = (width,) * count + ((remainder,) if remainder else ())
+        try:
+            for size in dict.fromkeys(sizes):
+                query = (*prefix, size, dim)
+                scores = (*prefix, size, keys)
+                build_fp32_contraction((spec(query), spec(transposed_key)))
+                build_softmax((spec(scores),), {'dim': -1, 'safe': True})
+                build_fp32_contraction((spec(scores), spec(value)))
+            build_concat([spec((*prefix, size, features)) for size in sizes], {'dim': -2})
+        except ValueError:
+            continue
+        return sizes
+    return ()
+
+
 def lower_static_sdpa(exported, binding):
     """Lower static attention with a proved predicate or explicit FP32 additive bias."""
     import torch
@@ -69,9 +111,15 @@ def lower_static_sdpa(exported, binding):
         keys, features = mk.shape[2], mv.shape[3]
         if (mq.dtype != mk.dtype or mq.dtype != mv.dtype or mq.dtype != expected.dtype
                 or mk.shape != (batch, heads, keys, dim) or mv.shape[:3] != (batch, heads, keys)
-                or expected.shape != (batch, heads, queries, features)
-                or 12 * prod((batch, heads, queries, keys, max(dim, features))) > 120 << 20):
+                or expected.shape != (batch, heads, queries, features)):
             continue
+        tiles = ()
+        if 12 * prod((batch, heads, queries, keys, max(dim, features))) > _ATTENTION_WORKING_BYTES:
+            if mask is not None or mq.dtype != torch.float32:
+                continue
+            tiles = _query_tiles(batch, heads, queries, keys, dim, features)
+            if not tiles:
+                continue
         causal = False
         if additive:
             if mq.dtype != torch.float32 or any(
@@ -120,6 +168,19 @@ def lower_static_sdpa(exported, binding):
                 return arg
             return emit(aten._to_copy.default, arg, dtype=torch.float32)
 
+        def dense(arg):
+            if arg.meta['val'].is_contiguous():
+                return arg
+            return emit(aten.clone.default, arg, memory_format=torch.contiguous_format)
+
+        def scaled(arg):
+            if not tiles:
+                return emit(aten.mul.Tensor, fp32(arg), scale)
+            shape = tuple(arg.meta['val'].shape)
+            flat = emit(aten.view.default, dense(arg), [prod(shape)])
+            flat = emit(aten.mul.Tensor, flat, scale)
+            return emit(aten.view.default, flat, list(shape))
+
         def matmul(left, right):
             if not (dynamic or additive):
                 return emit(aten.matmul.default, left, right)
@@ -140,20 +201,35 @@ def lower_static_sdpa(exported, binding):
                 result = emit(aten.slice.Tensor, result, -1, 0, n)
             return result
 
-        with graph.inserting_before(node):
-            left = emit(aten.mul.Tensor, fp32(q), scale)
-            right = emit(aten.mul.Tensor, fp32(k), scale)
-            right = emit(aten.transpose.int, right, -2, -1)
+        def attention(left, right, value):
             scores = matmul(left, right)
             if additive:
                 scores = emit(aten.add.Tensor, scores, mask)
             elif causal or dynamic:
+                scores = emit(aten.add.Tensor, scores, bias)
+            weights = emit(aten._safe_softmax.default, scores, -1)
+            return matmul(weights, value)
+
+        with graph.inserting_before(node):
+            left = scaled(q)
+            right = scaled(k)
+            right = emit(aten.transpose.int, right, -2, -1)
+            if causal or dynamic:
                 bias = biases.get(mask)
                 if bias is None:
                     bias = emit(aten.where.Scalar, mask, 0.0, float('-inf'))
-                scores = emit(aten.add.Tensor, scores, bias)
-            weights = emit(aten._safe_softmax.default, scores, -1)
-            result = matmul(weights, fp32(v))
+            if tiles:
+                # Only queries are independent. Every softmax still sees all K/V rows.
+                right, value = dense(right), dense(v)
+                parts = []
+                start = 0
+                for size in tiles:
+                    query = dense(emit(aten.slice.Tensor, left, -2, start, start + size))
+                    parts.append(attention(query, right, value))
+                    start += size
+                result = emit(aten.cat.default, parts, -2)
+            else:
+                result = attention(left, right, fp32(v))
             if expected.dtype != torch.float32:
                 result = emit(aten._to_copy.default, result, dtype=expected.dtype)
             if not is_dense:
@@ -168,6 +244,8 @@ def lower_static_sdpa(exported, binding):
             continue
         lowered.append({'node': node.name, 'shape': list(expected.shape), 'mask': mask is not None,
                         'causal': causal})
+        if tiles:
+            lowered[-1]['query_tiles'] = list(tiles)
         if dynamic:
             lowered[-1]['dynamic_padding'] = True
             if 'window_radius' in padding[mask]['attributes']:

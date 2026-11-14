@@ -15,6 +15,18 @@ _FP32_TILE_BYTES = 160 << 20
 _FP32_MAX_TILES = 128
 
 
+def _horizontal_depthwise(dims, *, bias):
+    return ('Groups' in dims and dims['B'] == dims['H'] == dims['KH'] == 1
+            and not bias and dims['SH'] == dims['SW'] == 1 and dims['PH'] == 0
+            and dims['KW'] >= 3 and dims['KW'] % 2 == 1 and dims['PW'] == dims['KW'] // 2)
+
+
+def _complete_patches(dims):
+    return (dims['PH'] == dims['PW'] == 0
+            and dims['SH'] == dims['KH'] and dims['SW'] == dims['KW']
+            and dims['H'] == dims['U'] * dims['KH'] and dims['W'] == dims['V'] * dims['KW'])
+
+
 def _pair(value):
     if type(value) is int:
         return [value, value]
@@ -50,7 +62,7 @@ def conv2d_request(node):
 
 
 def conv2d_geometry(specs, attrs):
-    """Validate BF16 convolution or dense, complete FP32 patch projection."""
+    """Validate BF16 convolution or bounded batch-one FP32 convolution."""
     if len(specs) not in (2, 3) or specs[0]['dtype'] not in ('bfloat16', 'float32') or any(
             s['dtype'] != specs[0]['dtype'] for s in specs):
         raise ValueError('Conv2d requires one BF16 or FP32 dtype for all operands')
@@ -83,16 +95,21 @@ def conv2d_geometry(specs, attrs):
     gathered = patch_count * tap_count
     output = [b, k, u, v]
     fp32 = specs[0]['dtype'] == 'float32'
-    horizontal = fp32 and depthwise and b == h == kh == 1 and ph == 0
-    if horizontal and (len(specs) != 2 or (sh, sw) != (1, 1) or kw < 3 or kw % 2 == 0
-                       or pw != kw // 2):
-        raise ValueError('FP32 horizontal depthwise Conv2d requires unit stride, odd width, symmetric padding and no bias')
+    dims = {'B': b, 'C': c, 'H': h, 'W': width, 'K': k, 'KH': kh, 'KW': kw,
+            'U': u, 'V': v, 'P': patch_count, 'R': tap_count, 'F': c * tap_count,
+            'HP': hp, 'WP': wp, 'S': hp * wp, 'G': gathered,
+            'SH': sh, 'SW': sw, 'PH': ph, 'PW': pw}
+    if depthwise:
+        dims.update(Groups=groups)
+    horizontal = fp32 and _horizontal_depthwise(dims, bias=len(specs) == 3)
     if fp32 and not horizontal:
-        if (b != 1 or groups != 1 or ph or pw or (sh, sw) != (kh, kw)
-                or (h, width) != (u * kh, v * kw)):
-            raise ValueError('FP32 Conv2d requires batch-one complete nonoverlapping patches')
-        if 4 * (sum(map(prod, shapes)) + 3 * prod(output)) > 128 << 20:
+        if b != 1:
+            raise ValueError('FP32 Conv2d requires batch one')
+        if 4 * (sum(map(prod, shapes)) + 2 * b * c * hp * wp + 3 * prod(output)) > 128 << 20:
             raise ValueError('FP32 Conv2d layout and output exceed 128 MiB')
+        if depthwise or not _complete_patches(dims):
+            if min(c, hp * wp, gathered) < 2:
+                raise ValueError('FP32 Conv2d patch gathering needs non-singleton spatial and channel rows')
     else:
         working_bytes = (4 if fp32 else 2) * (sum(map(prod, shapes)) + 2 * b * c * hp * wp
                              + 2 * b * c * gathered + 2 * prod(output)) + 8 * gathered
@@ -102,30 +119,37 @@ def conv2d_geometry(specs, attrs):
         # shortcut: singleton gather rows/axes are not qualified by the current SDK.
         if min(c, hp * wp, gathered) < 2:
             raise ValueError('Conv2d patch gathering requires non-singleton spatial and channel rows')
-    dims = {'B': b, 'C': c, 'H': h, 'W': width, 'K': k, 'KH': kh, 'KW': kw,
-            'U': u, 'V': v, 'P': patch_count, 'R': tap_count, 'F': c * tap_count,
-            'HP': hp, 'WP': wp, 'S': hp * wp, 'G': gathered,
-            'SH': sh, 'SW': sw, 'PH': ph, 'PW': pw}
-    if depthwise:
-        dims.update(Groups=groups)
     return dims, output
 
 
 def _fp32_tile_fits(dims, rows, columns, *, bias=False):
     patches, features, channels = rows * columns, dims['F'], dims['K']
+    pixels = ((rows - 1) * dims['SH'] + dims['KH']) * ((columns - 1) * dims['SW'] + dims['KW'])
+    if (rows, columns) == (dims['U'], dims['V']):
+        pixels = dims['S']
+    taps = patches * dims['R']
+    if 'Groups' in dims:
+        # Depthwise reduces spatial filter taps independently for each channel.
+        working = 4 * (3 * channels * pixels + 3 * channels * taps
+                       + channels * dims['R'] + (3 if bias else 2) * channels * patches)
+        return max(rows, columns) <= 16 and working + 8 * taps <= 128 << 20
     bias_values = (patches * channels + channels) if bias else 0
+    packing_bytes = 0
+    if not _complete_patches(dims):
+        packing_bytes = 4 * (3 * dims['C'] * pixels + dims['C'] * taps) + 8 * taps
     return (max(rows, columns) <= _FP32_TILE_SIDE
             and 4 * (2 * patches * features + channels * features + patches * channels
-                     + patches * channels * features + bias_values) <= _FP32_TILE_BYTES)
+                     + patches * channels * features + bias_values) + packing_bytes <= _FP32_TILE_BYTES)
 
 
 def fp32_patch_tiles(dims, *, bias=False):
     """Choose the fewest bounded spatial tiles, preserving the full reduction axis."""
     u, v = dims['U'], dims['V']
+    side = 16 if 'Groups' in dims else _FP32_TILE_SIDE
     candidates = [
         (rows, columns)
-        for rows in range(1, min(u, _FP32_TILE_SIDE) + 1)
-        for columns in range(1, min(v, _FP32_TILE_SIDE) + 1)
+        for rows in range(1, min(u, side) + 1)
+        for columns in range(1, min(v, side) + 1)
         if _fp32_tile_fits(dims, rows, columns, bias=bias)
     ]
 
@@ -140,14 +164,24 @@ def fp32_patch_tiles(dims, *, bias=False):
 
 
 def fp32_patch_steps(dims, image, weight, output, *, bias=None):
-    """Express large patches as ordinary device slices, reused Conv2d and concat."""
+    """Build device tiles with complete filter halos and one shared padded input."""
+    if _horizontal_depthwise(dims, bias=bias is not None):
+        return []  # Existing horizontal depthwise convolution has its own budget.
     rows, columns = fp32_patch_tiles(dims, bias=bias is not None)
     u, v = dims['U'], dims['V']
     if (rows, columns) == (u, v):
         return []
     b, c, k = dims['B'], dims['C'], dims['K']
     kh, kw = dims['KH'], dims['KW']
+    sh, sw, ph, pw = (dims[key] for key in ('SH', 'SW', 'PH', 'PW'))
+    hp, wp = dims['HP'], dims['WP']
+    groups = dims.get('Groups', 1)
     steps = []
+    if ph or pw:
+        padded = f'{output}:padded'
+        steps.append(('constant_padding', {'padding': [pw, pw, ph, ph], 'value': 0.},
+                      [image], padded, [b, c, hp, wp]))
+        image = padded
 
     def slice_axis(source, name, dim, start, end, shape):
         steps.append(('layout', {'operations': [{'op': 'slice', 'dim': dim,
@@ -156,23 +190,25 @@ def fp32_patch_steps(dims, image, weight, output, *, bias=None):
     strips = []
     for top in range(0, u, rows):
         height = min(rows, u - top)
+        input_height = (height - 1) * sh + kh
         strip = image
-        if height != u:
+        if top or input_height != hp:
             strip = f'{output}:input:{top}'
-            slice_axis(image, strip, 2, top * kh, (top + height) * kh,
-                       [b, c, height * kh, dims['W']])
+            slice_axis(image, strip, 2, top * sh, top * sh + input_height,
+                       [b, c, input_height, wp])
         tiles = []
         for left in range(0, v, columns):
             width = min(columns, v - left)
+            input_width = (width - 1) * sw + kw
             tile = strip
-            if width != v:
+            if left or input_width != wp:
                 tile = f'{output}:input:{top}:{left}'
-                slice_axis(strip, tile, 3, left * kw, (left + width) * kw,
-                           [b, c, height * kh, width * kw])
+                slice_axis(strip, tile, 3, left * sw, left * sw + input_width,
+                           [b, c, input_height, input_width])
             projected = f'{output}:patch:{top}:{left}'
             operands = [tile, weight] if bias is None else [tile, weight, bias]
-            steps.append(('conv2d', {'stride': [kh, kw], 'padding': [0, 0],
-                                    'dilation': [1, 1], 'groups': 1},
+            steps.append(('conv2d', {'stride': [sh, sw], 'padding': [0, 0],
+                                    'dilation': [1, 1], 'groups': groups},
                           operands, projected, [b, k, height, width]))
             tiles.append(projected)
         joined = tiles[0]
@@ -189,6 +225,12 @@ def _fp32_patch_source(dims, *, bias):
     if not _fp32_tile_fits(dims, dims['U'], dims['V'], bias=bias):
         raise ValueError('FP32 Conv2d needs bounded spatial tiles')
     sizes = {name: dims[name] for name in ('B', 'C', 'H', 'W', 'K', 'KH', 'KW', 'U', 'V', 'P', 'F')}
+    complete = _complete_patches(dims)
+    pack = ''
+    if not complete:
+        sizes.update({name: dims[name] for name in ('R', 'S', 'G')})
+        pack = '\n'.join(_indexed_patches(dims, sizes, 'f32')) + '\n'
+    extras = ', '.join(f'{name}: Axis' for name in sizes if name not in ('B', 'C', 'H', 'W', 'K', 'KH', 'KW'))
     axes = ', '.join(f'{name}={size}' for name, size in sizes.items())
     asserts = ''.join(f'    assert {name} == {size}\n' for name, size in sizes.items())
     bias_arg = '    bias: [K]/f32,\n' if bias else ''
@@ -201,13 +243,14 @@ def _fp32_patch_source(dims, *, bias):
     )
 ''' if bias else ''
     result = 'shifted' if bias else 'projected'
-    if dims['P'] == 1 and bias:
+    if dims['P'] == 1 and (bias or not complete):
+        values = 'x' if complete else 'packed'
         return f'''def conv2d<{axes}>(
     x: [B, C, H, W]/f32,
     w: [K, C, KH, KW]/f32,
-{bias_arg}    U: Axis, V: Axis, P: Axis, F: Axis
+{bias_arg}    {extras}
 ) -> [B, K, U, V]/f32:
-{asserts}    values: [F]/f32 = reshape(x)
+{asserts}{pack}    values: [F]/f32 = reshape({values})
     weights: [K, F]/f32 = reshape(w)
     products: [K, F]/f32 = tk.Elementwise(
         %0 = read(weights)
@@ -223,17 +266,19 @@ def _fp32_patch_source(dims, *, bias):
 {bias_add}    result: [B, K, U, V]/f32 = reshape({result})
     return result
 '''
-    return f'''def conv2d<{axes}>(
-    x: [B, C, H, W]/f32,
-    w: [K, C, KH, KW]/f32,
-{bias_arg}    U: Axis, V: Axis, P: Axis, F: Axis
-) -> [B, K, U, V]/f32:
-{asserts}    split: [C, U, KH, V, KW]/f32 = reshape(x)
+    if complete:
+        pack = '''    split: [C, U, KH, V, KW]/f32 = reshape(x)
     packed: [U, V, C, KH, KW]/f32 = tk.TensorOperation(
         %0 = read(split)
         write.to([U, V, C, KH, KW]/f32)
     )
-    values: [P, F]/f32 = reshape(packed)
+'''
+    return f'''def conv2d<{axes}>(
+    x: [B, C, H, W]/f32,
+    w: [K, C, KH, KW]/f32,
+{bias_arg}    {extras}
+) -> [B, K, U, V]/f32:
+{asserts}{pack}    values: [P, F]/f32 = reshape(packed)
     weights: [K, F]/f32 = reshape(w)
     projected: [K, P]/f32 = tk.EinsumByVe(
         %0 = read(values)
@@ -306,11 +351,15 @@ def _indexed_patches(dims, sizes, dtype='bf16'):
     return [line.replace('/bf16', '/'+dtype) for line in lines] if dtype != 'bf16' else lines
 
 
-def _fp32_depthwise_source(dims):
+def _fp32_depthwise_source(dims, *, bias):
+    if not _horizontal_depthwise(dims, bias=bias) and not _fp32_tile_fits(dims, dims['U'], dims['V'], bias=bias):
+        raise ValueError('FP32 depthwise Conv2d needs bounded spatial tiles')
     sizes = {name: dims[name] for name in ('B', 'C', 'H', 'W', 'KH', 'KW', 'U', 'V', 'P', 'R', 'S', 'G')}
     sizes['One'] = 1
     lines = _indexed_patches(dims, sizes, 'f32')
     parameters = ['x: [B, C, H, W]/f32', 'w: [C, One, KH, KW]/f32']
+    if bias:
+        parameters.append('bias: [C]/f32')
     parameters += [f'{name}: Axis' for name in sizes if name not in ('B', 'C', 'H', 'W', 'KH', 'KW', 'One')]
     axes = ', '.join(f'{name}={size}' for name, size in sizes.items())
     checks = ''.join(f'    assert {name} == {size}\n' for name, size in sizes.items())
@@ -321,7 +370,13 @@ def _fp32_depthwise_source(dims):
               '    projected: [C, B, P]/f32 = tk.ReduceByVe(',
               '        %0 = read(products)', '        %1 = ve.exec(+ t[R] %0)',
               '        write.to([C, B, P]/f32)', '    )']
-    lines += ['    spatial: [C, B, U, V]/f32 = reshape(projected)',
+    result = 'projected'
+    if bias:
+        lines += ['    shifted: [C, B, P]/f32 = tk.Elementwise(',
+                  '        %0 = read(projected)', '        %1 = read(bias)',
+                  '        %2 = ve.exec(%0 + %1)', '        write.to([C, B, P]/f32)', '    )']
+        result = 'shifted'
+    lines += [f'    spatial: [C, B, U, V]/f32 = reshape({result})',
               '    y: [B, C, U, V]/f32 = tk.TensorOperation(',
               '        %0 = read(spatial)', '        write.to([B, C, U, V]/f32)', '    )',
               '    return y']
@@ -332,9 +387,7 @@ def _fp32_depthwise_source(dims):
 def build_conv2d(dims, *, bias, dtype='bfloat16'):
     if dtype == 'float32':
         if 'Groups' in dims:
-            if bias:
-                raise ValueError('FP32 horizontal depthwise bias is outside the qualified route')
-            return _fp32_depthwise_source(dims)
+            return _fp32_depthwise_source(dims, bias=bias)
         return _fp32_patch_source(dims, bias=bias)
     depthwise = 'Groups' in dims
     sizes = {name: dims[name] for name in ('B', 'C', 'H', 'W', 'K', 'KH', 'KW', 'U', 'V', 'P', 'F')}

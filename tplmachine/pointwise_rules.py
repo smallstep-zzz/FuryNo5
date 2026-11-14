@@ -52,8 +52,8 @@ def build_pointwise(operation, specs, attrs=None):
         if has_scalar and (type(scalar) not in (int,float) or abs(scalar)>3.4028234663852886e38 or not isfinite(scalar)):
             raise ValueError("scalar requires a finite FP32-representable Python number")
     shapes = [tuple(s["shape"]) for s in specs]
-    if any(not 1 <= len(s) <= 5 or any(type(n) is not int or n <= 0 for n in s) for s in shapes):
-        raise ValueError("pointwise requires positive static rank 1..5")
+    if any(not 1 <= len(s) <= 8 or any(type(n) is not int or n <= 0 for n in s) for s in shapes):
+        raise ValueError("pointwise requires positive static rank 1..8")
     integers = [i for i, s in enumerate(specs) if s["dtype"] in INTEGER_DTYPES]
     integer_promotion = (operation in ("add", "sub", "mul") and not has_scalar and len(integers) == 1
                          and all(s["dtype"] in DTYPES | INTEGER_DTYPES for s in specs)
@@ -77,6 +77,10 @@ def build_pointwise(operation, specs, attrs=None):
     output = tuple(max(ns) for ns in zip(*padded))
     if any(n not in (1, o) for s in padded for n, o in zip(s, output)):
         raise ValueError("incompatible PyTorch broadcasting dimensions")
+    # Strip only axes that cannot affect addressing or broadcasting.
+    drop = {i for i, n in enumerate(output) if n == 1} if rank > 5 else set()
+    if not 1 <= rank - len(drop) <= 5:
+        raise ValueError("pointwise requires one to five axes after removing shared singleton axes")
     dtype = "float32" if any(s["dtype"] == "float32" for s in specs) else "bfloat16"
     if operation=="cast":dtype=attrs["dtype"]
     working = sum(prod(shape) * 4 for shape in shapes) + prod(output) * 4
@@ -84,13 +88,17 @@ def build_pointwise(operation, specs, attrs=None):
     if working > 128 << 20:
         raise ValueError("pointwise working-set budget exceeds 128 MiB")
     sizes = {f"A{i}": n for i, n in enumerate(output)}
-    target = list(sizes); parameters = []; lines = []; values = []; in_axes = set(); operand_axes = []
+    output_axes = list(sizes)
+    target = [axis for i, axis in enumerate(output_axes) if i not in drop]
+    parameters = []; lines = []; values = []; in_axes = set(); operand_axes = []
     def typed(axes, dt): return "[" + ", ".join(axes) + "]/" + (DTYPES | INTEGER_DTYPES)[dt]
     for i, (spec, shape) in enumerate(zip(specs, shapes)):
         offset = rank-len(shape); axes = []; kept = []
         for j, n in enumerate(shape):
-            a = target[offset+j]
-            if n == output[offset+j]: kept.append(a)
+            a = output_axes[offset+j]
+            if n == output[offset+j]:
+                if offset+j not in drop:
+                    kept.append(a)
             else:
                 a = f"S{i}_{j}"; sizes[a] = 1
             axes.append(a)
@@ -150,8 +158,11 @@ def build_pointwise(operation, specs, attrs=None):
         tactic="EinsumByVe"
     else:
         tactic="Interleaving" if operation in ("gelu","silu") else "Elementwise"
-    lines.append(f"    y: {typed(target,dtype)} = tk.{tactic}(\n" + "\n".join(body) + "\n    )")
-    source = "def pointwise<" + ", ".join(f"{a}={n}" for a,n in sizes.items()) + ">(\n" + ",\n".join(parameters) + f"\n) -> {typed(target,dtype)}:\n"
+    value = "packed" if drop else "y"
+    lines.append(f"    {value}: {typed(target,dtype)} = tk.{tactic}(\n" + "\n".join(body) + "\n    )")
+    if drop:
+        lines.append(f"    y: {typed(output_axes,dtype)} = reshape(packed)")
+    source = "def pointwise<" + ", ".join(f"{a}={n}" for a,n in sizes.items()) + ">(\n" + ",\n".join(parameters) + f"\n) -> {typed(output_axes,dtype)}:\n"
     source += "".join(f"    assert {a} == {n}\n" for a,n in sizes.items()) + "\n".join(lines) + "\n    return y\n"
     return PointwiseProgram(source, output, dtype)
 
