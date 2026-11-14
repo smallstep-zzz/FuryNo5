@@ -396,8 +396,9 @@ def materialize_value_inputs(exported):
                     propagator.env[node]=propagator.run_node(node)
                 except (RuntimeError, ValueError):
                     # Capture already proved this view legal on the original layout.
-                    # Packing can change the strides and now require a value copy.
+                    # A view returned to the caller must retain its alias contract.
                     if (node.target != torch.ops.aten.view.default
+                            or any(user.op == 'output' for user in node.users)
                             or not isinstance(previous[node][1], torch.Tensor)
                             or not previous[node][1].is_contiguous()):
                         return previous, 'layout_propagation_failed'
