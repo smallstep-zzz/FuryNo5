@@ -4,54 +4,17 @@ from hashlib import sha256
 import json,os,time
 from pathlib import Path
 
-_SEMANTIC_COMPILERS={
-    'pointwise':('pointwise_rules','compile_pointwise'),
-    'reduction':('reduction_rules','compile_reduction'),
-    'softmax':('softmax_rules','compile_softmax'),
-    'batched_matmul':('batched_matmul','compile_batched_matmul'),
-    'attention_mask':('attention_mask','compile_attention_mask'),
-    'mask_predicate':('mask_predicate','compile_mask_predicate'),
-    'prepared_constant':('prepared_constants','compile_prepared_constant'),
-    'functional_update':('functional_updates','compile_functional_update'),
-    'concat':('concat_rules','compile_concat'),
-    'spatial_sampling':('spatial_sampling','compile_spatial_sampling'),
-    'constant_padding':('constant_padding','compile_padding'),
-    'structured_matrix':('structured_matrix','compile_structured'),
-    'fp32_contraction':('fp32_contraction','compile_fp32_contraction'),
-    'bounded_trig':('bounded_trig','compile_bounded_trig'),
-    'fp32_trig':('fp32_trig','compile_fp32_trig'),
-    'exp_family':('exp_family','compile_exp_family'),
-    'max_pool2d':('pooling_rules','compile_max_pool2d'),
-    'row_gather':('row_gather','compile_row_gather'),
-    'confidence_features':('confidence_features','compile_confidence_features'),
-}
-_VALUE_KINDS=frozenset(_SEMANTIC_COMPILERS)|{'partial_rope','iota','conv1d','conv2d'}
+from .compiler_registry import (SEMANTIC_COMPILERS as _SEMANTIC_COMPILERS,
+                                VALUE_KINDS as _VALUE_KINDS, compiler_sources)
+
 
 def _compiler_source_identity(kind,root=None):
     """Fingerprint compiler dependencies, not unrelated capture/rule edits."""
     import inspect
     root=Path(root or Path(__file__).parent)
-    files={'edf_export.py','tcl_compiler.py','compile_job.py'}
-    entrypoint=_SEMANTIC_COMPILERS.get(kind)
-    if entrypoint:
-        files.update((entrypoint[0]+'.py','tcl_layout.py'))
-    elif kind=='layout':files.add('tcl_layout.py')
-    elif kind=='region':files.add('tcl_region.py')
-    elif kind in _VALUE_KINDS:
-        files.update(('value_kernels.py','tcl_primitives.py'))
-        if kind=='conv1d':files.add('tcl_conv1d.py')
-        if kind=='conv2d':files.add('tcl_conv2d.py')
-    else:
-        files.update(('graph_capture.py','tcl_edf.py','aten.py','aten_kernels.py','research/tcl_linear.py'))
-        if kind=='embedding':files.add('tcl_embedding.py')
-        if kind in ('add','relu') or kind.endswith('_relu'):files.update(('pointwise_rules.py','tcl_pointwise.py'))
-    if kind in ('layout','functional_update'):files.add('static_slices.py')
-    if kind=='exp_family':files.add('fp32_compensation.py')
-    if kind=='prepared_constant':files.add('attention_mask.py')
-    if kind=='mask_predicate':files.add('structured_matrix.py')
-    return {'schema':'compiler-source-dependencies.v2','entrypoint':entrypoint,
+    return {'schema':'compiler-source-dependencies.v2','entrypoint':_SEMANTIC_COMPILERS.get(kind),
             'recipe_sha256':sha256(inspect.getsource(_compile_kernel).encode()).hexdigest(),
-            'files':{p:sha256((root/p).read_bytes()).hexdigest() for p in sorted(files)}}
+            'files':{p:sha256((root/p).read_bytes()).hexdigest() for p in sorted(compiler_sources(kind))}}
 
 
 def _json(value):return json.dumps(value,sort_keys=True,separators=(',',':'),allow_nan=False)

@@ -21,6 +21,10 @@ NPU 명령을 실제로 실행하는 가상머신이 아닙니다. 명시적인 
 
 기존 설치와 자동화를 위해 Python 배포 패키지명 `tplmachine`, import 경로 `tplmachine`·`tclmachine`, 기존 CLI 두 개를 함께 제공합니다. FXB 실행 계획의 스키마와 캐시 경로도 호환됩니다.
 
+수정 작업은 [실패 단계별 가이드](docs/REPAIR_GUIDE.md)와
+`python -m tplmachine.repair route compile --kind fp32_contraction`에서 시작합니다.
+작은 수정·필수 검증·3회 제한·상위 모델 요청을 같은 계약으로 기록합니다.
+
 ## 핵심 원칙
 
 개선용 데이터 수집·보조 학습은 명시적인 `python -m tclmachine improve`로,
