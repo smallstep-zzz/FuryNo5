@@ -44,3 +44,22 @@ def test_label_uses_paired_timings_and_rejects_unstable_samples():
     assert _target([1, 1, 1, 1, 1, 7], [2, 2, 2, 2, 2, 1]) == pytest.approx(-.69314718056)
     with pytest.raises(ValueError, match='unstable'):
         _target([1, 1, 1, 10, 10, 10], [1] * 6)
+
+
+def test_indexed_trace_correlates_each_call_across_clock_domains():
+    from tplmachine.kernel_tuning_data import pair_trace_digest
+
+    events = []
+    for side in ('baseline', 'candidate'):
+        for index in range(2):
+            marker = f'kernel_tuning::{side}::{index}'
+            events.append(dict(name=marker, ph='X', ts=2000, dur=10))
+            events.append(dict(name=f'npu0::Task::{marker}', ph='X', ts=100, dur=2))
+
+    def raw():
+        return json.dumps({'traceEvents': events}).encode()
+
+    assert pair_trace_digest(raw())
+    events.pop()
+    with pytest.raises(ValueError, match='missing an isolated validation call'):
+        pair_trace_digest(raw())

@@ -1,6 +1,5 @@
 """Screen one kernel at a time before linking it into the full model."""
 from hashlib import sha256
-import json
 from pathlib import Path
 from statistics import median
 from time import perf_counter
@@ -96,11 +95,13 @@ def screen(package, plan, kernel_id, recipe, proposal, *, artifact_root, trace_p
             stream = sdk.current_stream(device)
             cases = [tuple(x.to(device) for x in inputs) for inputs in fixtures]
             stream.synchronize()
-            markers = ('kernel_tuning::baseline', 'kernel_tuning::candidate')
+            # Initialize both programs before collecting evidence.
+            for program in programs:
+                run(program, cases[0], stream)
             with Profiler(str(trace_path)):
-                for label, program in zip(markers, programs):
-                    for inputs, truth in zip(cases, expected):
-                        with RecordFunction(label, propagate=True):
+                for label, program in zip(('baseline', 'candidate'), programs):
+                    for index, (inputs, truth) in enumerate(zip(cases, expected)):
+                        with RecordFunction(f'kernel_tuning::{label}::{index}', propagate=True):
                             actual = run(program, inputs, stream)
                         if (actual.device.type != 'furiosa' or list(actual.shape) != output['shape']
                                 or list(actual.stride()) != output['stride']
@@ -115,11 +116,8 @@ def screen(package, plan, kernel_id, recipe, proposal, *, artifact_root, trace_p
                     timings[index].append(perf_counter() - start)
         finally:
             set_cpu_fallback(previous)
-    events = json.loads(Path(trace_path).read_text())['traceEvents']
-    names = [event.get('name', '') for event in events]
-    tasks = {name.split('::Task::', 1)[1] for name in names if '::Task::' in name}
-    if not set(markers) <= tasks or any('run_by_cpu' in name for name in names):
-        raise ValueError('Isolated kernel NPU trace is incomplete')
+    from .kernel_tuning_data import pair_trace_digest
+    pair_trace_digest(Path(trace_path).read_bytes())
     before, after = map(median, timings)
     return replacement, {'baseline_seconds': before, 'candidate_seconds': after,
                          'baseline_samples_s': timings[0], 'candidate_samples_s': timings[1],

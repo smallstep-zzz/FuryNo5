@@ -86,6 +86,7 @@ def pair_trace_digest(raw):
     if not isinstance(events, list):
         raise ValueError('official NPU trace has no events')
     markers = {'kernel_tuning::baseline', 'kernel_tuning::candidate'}
+    indexed = {f'{marker}::{index}' for marker in markers for index in range(2)}
     spans, tasks = defaultdict(list), defaultdict(list)
     for event in events:
         name = event.get('name', '')
@@ -99,15 +100,22 @@ def pair_trace_digest(raw):
         if (type(ts) not in (int, float) or not isfinite(ts)
                 or type(duration) not in (int, float) or not 0 < duration < 2**53):
             continue
-        if name in markers:
+        if name in markers | indexed:
             spans[name].append((ts, ts + duration))
         _, separator, marker = name.partition('::Task::')
-        if separator and marker in markers:
+        if separator and marker in markers | indexed:
             tasks[marker].append(ts)
-    for marker in markers:
-        if len(spans[marker]) != 2 or any(not any(start <= ts <= end for ts in tasks[marker])
-                                          for start, end in spans[marker]):
-            raise ValueError('official NPU trace is missing an isolated validation call')
+    if indexed & (spans.keys() | tasks.keys()):
+        # Unique propagated labels correlate calls without comparing host and
+        # device clocks. Each call still needs its own completed SDK Task.
+        valid = all(len(spans[marker]) == 1 and tasks[marker] for marker in indexed)
+    else:
+        # Keep existing receipts readable under their original evidence rules.
+        valid = all(len(spans[marker]) == 2 and all(
+            any(start <= ts <= end for ts in tasks[marker]) for start, end in spans[marker]
+        ) for marker in markers)
+    if not valid:
+        raise ValueError('official NPU trace is missing an isolated validation call')
     return hashlib.sha256(raw).hexdigest()
 
 
