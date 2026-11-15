@@ -144,25 +144,36 @@ def lower_materialized_fp32_contractions(exported):
                 or tuple(output.shape) != original.shape):
             continue
         m, k, n, batches = a.shape[-2], a.shape[-1], b.shape[-1], prod(a.shape[:-2])
-        # Existing irregular-channel recipes remain useful. Only rewrite when
-        # row/K alignment reaches the qualified fused vector geometry.
-        if n < 8 or n & (n-1):
-            continue
         width = 32
         padded_k = (k+7)//8*8
         rows = [min(width, m-start) for start in range(0, m, width)]
-        if batches * len(rows) > 128 or max(prod(v.shape)*4 for v in values) > 64 << 20:
+        # Limit the extra copies to large materialized products. Split irregular
+        # output channels into bounded panels instead of padding the full output.
+        if n < 8 or n & (n-1):
+            if n <= 128 or prod(output.shape)*k <= 1 << 22:
+                continue
+            columns = [min(128, n-start) for start in range(0, n, 128)]
+        else:
+            columns = [n]
+        extents = [max(8, 1 << (size-1).bit_length()) for size in columns]
+        if (batches * len(rows) * len(columns) > 256
+                or max(prod(v.shape)*4 for v in values) > 64 << 20):
             continue
 
         def spec(shape):
             return {'shape': shape, 'stride': _strides(shape), 'dtype': 'float32'}
 
         try:
-            build_fp32_contraction([spec((width,padded_k)), spec((padded_k,n))])
-            def admit(parts):
-                return build_concat([spec(s) for s in parts], {'dim': 0}).shape
-            join_tiles([(size,n) for size in rows], admit)
-            join_tiles([(m,n)]*batches, admit)
+            for extent in set(extents):
+                build_fp32_contraction([spec((width,padded_k)), spec((padded_k,extent))])
+
+            def admit(parts, axis):
+                return build_concat([spec(s) for s in parts], {'dim': axis}).shape
+
+            for size in set(rows):
+                join_tiles([(size,cols) for cols in columns], lambda parts: admit(parts, 1))
+            join_tiles([(size,n) for size in rows], lambda parts: admit(parts, 0))
+            join_tiles([(m,n)]*batches, lambda parts: admit(parts, 0))
         except ValueError:
             continue
 
@@ -180,17 +191,33 @@ def lower_materialized_fp32_contractions(exported):
             for index in range(batches):
                 lhs = emit(aten.select.int, left, 0, index)
                 rhs = emit(aten.select.int, right, 0, index)
-                if padded_k != k:
-                    rhs = emit(aten.constant_pad_nd.default, rhs, [0,0,0,padded_k-k], 0.)
+                panels = []
+                col_start = 0
+                for cols, extent in zip(columns, extents):
+                    panel = rhs
+                    if cols != n:
+                        panel = emit(aten.slice.Tensor, rhs, 1, col_start, col_start+cols)
+                    if padded_k != k or cols != extent:
+                        panel = emit(aten.constant_pad_nd.default, panel, [0,extent-cols,0,padded_k-k], 0.)
+                    elif cols != n:
+                        panel = emit(aten.clone.default, panel, memory_format=torch.contiguous_format)
+                    panels.append(panel)
+                    col_start += cols
                 slabs, start = [], 0
                 for size in rows:
                     tile = emit(aten.slice.Tensor, lhs, 0, start, start+size)
                     if size < width or padded_k != k:
                         tile = emit(aten.constant_pad_nd.default, tile, [0,padded_k-k,0,width-size], 0.)
-                    tile = emit(aten.mm.default, tile, rhs)
-                    if size < width:
-                        tile = emit(aten.slice.Tensor, tile, 0, 0, size)
-                    slabs.append(tile)
+                    chunks = []
+                    for cols, extent, panel in zip(columns, extents, panels):
+                        out = emit(aten.mm.default, tile, panel)
+                        if size < width:
+                            out = emit(aten.slice.Tensor, out, 0, 0, size)
+                        if cols != extent:
+                            out = emit(aten.slice.Tensor, out, 1, 0, cols)
+                            out = emit(aten.clone.default, out, memory_format=torch.contiguous_format)
+                        chunks.append(out)
+                    slabs.append(join_tiles(chunks, lambda parts: emit(aten.cat.default, parts, 1)))
                     start += size
                 outputs.append(join_tiles(slabs, lambda parts: emit(aten.cat.default, parts, 0)))
             result = join_tiles(outputs, lambda parts: emit(aten.cat.default, parts, 0))
@@ -200,6 +227,7 @@ def lower_materialized_fp32_contractions(exported):
         changes.append({'node': node.name, 'input_shapes': [list(a.shape),list(b.shape)],
                         'batch_count': batches, 'row_tiles': rows, 'padded_rows': width,
                         'reduction_size': k, 'padded_reduction_size': padded_k,
+                        'column_tiles': columns, 'padded_column_tiles': extents,
                         'reason': 'bounded_materialized_fp32'})
     if changes:
         graph.lint()

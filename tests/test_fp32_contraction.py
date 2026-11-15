@@ -24,7 +24,7 @@ class FP32ContractionTests(unittest.TestCase):
                 return a @ b
 
         for shapes in (((1,6,145,145),(1,6,145,64)), ((677,384),(384,32)),
-                       ((3,65,129),(3,129,64))):
+                       ((3,65,129),(3,129,64)), ((1,1,288,64),(1,1,64,580))):
             with self.subTest(shapes=shapes):
                 inputs = tuple(torch.randn(s, generator=torch.Generator().manual_seed(91)) for s in shapes)
                 ep = capture_for_export(Contract().eval(), inputs)
@@ -55,7 +55,7 @@ class FP32ContractionTests(unittest.TestCase):
 
         pairs = [(torch.randn(7,9),torch.randn(9,5)),
                  (torch.randn(128,384),torch.randn(384,32)),
-                 (torch.randn(168,64),torch.randn(64,677)),
+                 (torch.randn(64,64),torch.randn(64,677)),
                  (torch.randn(677,384),torch.randn(384,24)),
                  (torch.randn(384,677).t(),torch.randn(384,32)),
                  (torch.randn(677,384).bfloat16(),torch.randn(384,32).bfloat16()),

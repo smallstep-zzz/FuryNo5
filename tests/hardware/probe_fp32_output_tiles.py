@@ -11,7 +11,7 @@ from time import perf_counter
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('case', choices=('attention', 'projection'))
+    parser.add_argument('case', choices=('attention', 'projection', 'irregular_channels'))
     parser.add_argument('output', type=Path)
     parser.add_argument('--artifact-root', type=Path, required=True)
     args = parser.parse_args()
@@ -23,7 +23,8 @@ def main():
     from tplmachine.execution_plan import export_model
 
     shapes = {'attention': ((1,6,145,145),(1,6,145,64)),
-              'projection': ((677,384),(384,32))}
+              'projection': ((677,384),(384,32)),
+              'irregular_channels': ((1,1,288,64),(1,1,64,580))}
 
     class Contract(torch.nn.Module):
         def forward(self, a, b):
