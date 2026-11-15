@@ -130,3 +130,18 @@ the comparison to baseline + one unknown candidate, seals selection, then perfor
 fresh two-block BF16 numerical checks, official per-program traces and 30 paired
 repeat blocks. This validates small complete-model composition, not full Qwen or
 universal ATen support. See [the retained result](validation/semantic-tuning-20261108/RESULTS.md).
+
+For dense rank-2 FP32 layout recipes, the tuner can propose
+`block_prefix_gather` for an aligned rectangular prefix crop. It gathers
+whole 128-element blocks instead of materializing a strided slice.
+Only unit strides, zero offsets, and a single bounded slice per axis
+are eligible. Existing isolated numerical, ABI and trace checks and the
+whole-artifact benchmark still determine promotion.
+
+In the RF-DETR Seg Nano validation, the two isolated block crops went
+from roughly 1.6–1.7 ms to 25 µs each. Replacing both EDFs improved warm
+batch-one box, logit and mask tensor throughput from 0.424 to 0.690 FPS
+on the same RNGD in an A/B/B/A run (eight frames per package after warmup).
+All 42,199 execution steps retained official NPU task evidence and no
+model CPU routes were observed. This is a candidate improvement; it
+does not meet the 120-FPS acceptance floor.

@@ -1,6 +1,7 @@
 import unittest
 
-from tplmachine.kernel_alternatives import alternatives, reference
+from tplmachine.kernel_alternatives import alternatives, compile_alternative, reference
+from unittest.mock import patch
 from tplmachine.tcl_layout import _strides
 
 try:
@@ -47,6 +48,30 @@ class KernelAlternativesTests(unittest.TestCase):
             {'op': 'view', 'shape': [4, 64]},
         ]}}
         self.assertEqual(alternatives(recipe), ())
+
+    def test_block_crop_candidate_preserves_dense_contract(self):
+        columns = {'op': 'slice', 'dim': 1, 'start': 0, 'end': 384, 'step': 1}
+        leading = {'op': 'slice', 'dim': 0, 'start': 0, 'end': 37, 'step': 1}
+        def recipe(ops, tensor=None):
+            return {'kind': 'layout', 'specs': [tensor or spec((64, 512))],
+                    'attrs': {'operations': ops}}
+        for operations, rows in (([columns, {'op': 'contiguous'}], 64),
+                                 ([columns, {'op': 'contiguous'}, leading], 37)):
+            original = recipe(operations)
+            candidate, = alternatives(original)
+            self.assertEqual(candidate['label'], 'block_prefix_gather')
+            with patch('tplmachine.tcl_compiler.compile_source') as compiler:
+                compile_alternative(original, candidate, artifact_root='unused')
+                source, contract = compiler.call_args.args
+                self.assertIn(f'arange(start=0, {rows * 4}, step=4)', source)
+                self.assertIn('gather(base, flat, M)', source)
+                self.assertEqual(contract['outputs'][0]['shape'], [rows, 384])
+                self.assertEqual(contract['outputs'][0]['stride'], [384, 1])
+        for miss in (recipe([dict(columns, start=128)]),
+                     recipe([dict(columns, end=300)]),
+                     recipe([dict(columns, step=2)]),
+                     recipe([columns], spec((64, 512), 'bfloat16'))):
+            self.assertEqual(alternatives(miss), ())
 
     def test_flat_pointwise_only_accepts_matching_dense_storage(self):
         attrs = {'operation': 'sub', 'attributes': {'alpha': 1}}
