@@ -29,6 +29,7 @@ python -m tplmachine.merging.sidecar MODEL.fxbx OUT
 | all-MiniLM-L6-v2 | 300 → 14 | 9.18 → 1.35 ms | CPU 기준 통과 |
 | Qwen3-Embedding-0.6B | 2,396 → 114 | 61.3 → 7.0 ms | CPU 기준 통과 |
 | Julia-1 | 2,047 → 1 | 1,030 → 95 ms | 병합 전과 최대 차이 2.9e-6 |
+| Laya Typed-Decisions (`--cap 64`) | 4,612 → 73 | 79.9 → 29.8 ms | CPU 기준 통과 |
 
 ## 합칠 수 없는 조합 (TCC 2026.4.0과 2026.4.1에서 같음)
 
@@ -47,5 +48,5 @@ RF-DETR Seg에서 4단계까지 쪼개도 실패한 다섯 구간은 모두 같�
 
 ## 주의
 
-- Laya를 TCC 2026.4.1로 컴파일한 256단계 그룹들은 하나씩 넣으면 실행된다. 그러나 두 그룹이 연달아 실행되면 HAL `PXI-122 (IPC: Duplicate submission)`가 났다. 병합 묶음은 배포 전에 실제 NPU에서 병합 전 결과와 비교해야 한다(`fxbX tests/hardware/compare_merged_sidecar.py`).
+- 256단계 그룹 두 개가 연달아 실행되면 HAL `PXI-122 (IPC: Duplicate submission)`가 났다(Laya; TCC 2026.4.0과 2026.4.1 모두). 그룹은 하나씩 넣으면 모두 실행된다. `--cap 64`로 다시 만든 73그룹은 정상이었다. 그룹이 하나뿐인 경우(Julia 2,047단계)도 정상이었다. 기본 상한은 64로 두고, 병합 묶음은 배포 전에 실제 NPU에서 병합 전 결과와 비교한다(`fxbX tests/hardware/compare_merged_sidecar.py`).
 - 컴파일 시간은 커널 수에 따라 늘어난다. 256단계 그룹은 붐비는 16코어에서 3.5~8분이 걸렸다. 88,504단계 계획은 수 시간이 걸린다.
