@@ -100,7 +100,7 @@ def main(argv=None):
     ap.add_argument('--rules', type=Path, required=True); ap.add_argument('--model', required=True)
     ap.add_argument('--cap', type=int, default=64)  # 256-step neighbours hit HAL PXI-122 on RNGD
     ap.add_argument('--workers', type=int, default=6)
-    ap.add_argument('--timeout', type=int, default=18000); ap.add_argument('--coalesce-rounds', type=int, default=3)
+    ap.add_argument('--timeout', type=int, default=0)  # seconds; 0 = no limit; ap.add_argument('--coalesce-rounds', type=int, default=3)
     ap.add_argument('--reserve-gib', type=int, default=24)
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
@@ -134,7 +134,7 @@ def main(argv=None):
                 time.sleep(5)
             try:
                 p = subprocess.run([sys.executable, '-m', 'tplmachine.merging.compile_worker', a.root, str(s), str(e), str(a.out)],
-                                   capture_output=True, text=True, timeout=a.timeout)
+                                   capture_output=True, text=True, timeout=a.timeout or None)
                 ok = p.returncode == 0
                 detail = (p.stdout.strip().splitlines() or [p.stderr.strip()[-300:]])[-1]
                 transient = p.returncode < 0 or p.returncode in (137, 143) or (not ok and p.returncode not in (2, 3))
