@@ -39,7 +39,7 @@ def run_compiler(command, *, log, env, timeout):
 def compile_job(source, base, context, root, flags):
     from .edf_export import EDFExportError
 
-    timeout = float(os.environ.get('FURYNO5_COMPILE_TIMEOUT_S', '1800'))
+    timeout = float(os.environ.get('FURYNO5_COMPILE_TIMEOUT_S', '18000')  # 5 h: large vision kernels need over 30 min)
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError('FURYNO5_COMPILE_TIMEOUT_S must be finite and positive')
     identity = {'source': source, 'base_contract': base, 'context': context}
