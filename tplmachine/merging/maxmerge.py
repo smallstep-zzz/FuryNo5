@@ -100,7 +100,7 @@ def main(argv=None):
     ap.add_argument('--rules', type=Path, required=True); ap.add_argument('--model', required=True)
     ap.add_argument('--cap', type=int, default=64)  # 256-step neighbours hit HAL PXI-122 on RNGD
     ap.add_argument('--workers', type=int, default=6)
-    ap.add_argument('--timeout', type=int, default=3600); ap.add_argument('--coalesce-rounds', type=int, default=3)
+    ap.add_argument('--timeout', type=int, default=18000); ap.add_argument('--coalesce-rounds', type=int, default=3)
     ap.add_argument('--reserve-gib', type=int, default=24)
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
