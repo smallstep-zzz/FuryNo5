@@ -81,3 +81,17 @@ class CompileJobTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     compile_job('src', {}, {}, directory, ())
                 run.assert_not_called()
+
+
+class CompileDeadlineDefaults(unittest.TestCase):
+    def test_no_limit_by_default_and_for_zero_or_none(self):
+        for value in (None, '0', 'none', ''):
+            env = {} if value is None else {'FURYNO5_COMPILE_TIMEOUT_S': value}
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as directory, \
+                    patch.dict(os.environ, env, clear=False):
+                if value is None:
+                    os.environ.pop('FURYNO5_COMPILE_TIMEOUT_S', None)
+                with patch('tplmachine.compile_job.run_compiler', side_effect=RuntimeError('stop')) as run:
+                    with self.assertRaises(RuntimeError):
+                        compile_job('src', {}, {}, directory, ())
+                    self.assertIsNone(run.call_args.kwargs['timeout'])

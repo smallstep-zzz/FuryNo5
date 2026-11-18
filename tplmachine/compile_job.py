@@ -39,10 +39,12 @@ def run_compiler(command, *, log, env, timeout):
 def compile_job(source, base, context, root, flags):
     from .edf_export import EDFExportError
 
-    # 5 h: large vision kernels (e.g. DINOv2 patch embedding) need over 30 min.
-    timeout = float(os.environ.get('FURYNO5_COMPILE_TIMEOUT_S', '18000'))
-    if not math.isfinite(timeout) or timeout <= 0:
-        raise ValueError('FURYNO5_COMPILE_TIMEOUT_S must be finite and positive')
+    # No limit by default: compile time is cheap next to serving performance, and large
+    # vision kernels (e.g. DINOv2 patch embedding) take over 30 min. Set a positive value to bound it.
+    raw_timeout = os.environ.get('FURYNO5_COMPILE_TIMEOUT_S', '').strip().lower()
+    timeout = None if raw_timeout in ('', '0', 'none') else float(raw_timeout)
+    if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
+        raise ValueError('FURYNO5_COMPILE_TIMEOUT_S must be finite and positive, or 0/none for no limit')
     identity = {'source': source, 'base_contract': base, 'context': context}
     key = digest(identity)
     parent = Path(root) / 'compile-attempts' / key
@@ -80,7 +82,7 @@ def compile_job(source, base, context, root, flags):
     except subprocess.TimeoutExpired as error:
         report['status'] = 'timeout'
         raise EDFExportError('TCL_COMPILE_TIMEOUT',
-                            f'Compiler exceeded {timeout:g}s; evidence={receipt}') from error
+                            f'Compiler exceeded {timeout:g}s; evidence={receipt}' if timeout else f'Compiler timed out; evidence={receipt}') from error
     except BaseException as error:
         if report['status'] in ('running', 'compiled'):
             report['status'] = 'interrupted' if isinstance(error, (KeyboardInterrupt, SystemExit)) else 'environment_error'
