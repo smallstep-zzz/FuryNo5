@@ -43,3 +43,13 @@ class SpatialConvolution(unittest.TestCase):
   repaired,count=lower_spatial_convolutions(ep,inputs,table);self.assertEqual(count,1)
   torch.testing.assert_close(repaired.module()(*inputs),model(*inputs),atol=3e-5,rtol=1e-5)
   self.assertFalse(any(n.target==torch.ops.aten.convolution.default for n in repaired.graph.nodes))
+ def test_row_strips_keep_model_output_signature(self):
+  # SegFormer-b2..b5: the classifier 1x1 conv is the model output and exceeds the packing budget.
+  from tplmachine.spatial_convolution import lower_large_pointwise_convolutions
+  conv=torch.nn.Conv2d(768,150,1).to(torch.bfloat16).eval()
+  x=torch.randn(1,768,128,128,dtype=torch.bfloat16)
+  ep=torch.export.export(conv,(x,))
+  self.assertTrue(lower_large_pointwise_convolutions(ep))
+  output=[n for n in ep.graph.nodes if n.op=='output'][0]
+  self.assertEqual([s.arg.name for s in ep.graph_signature.output_specs],[n.name for n in output.args[0]])
+  torch.testing.assert_close(ep.module()(x),conv(x),atol=2e-2,rtol=2e-2)  # CPU BF16 kernels round per shape

@@ -1,6 +1,18 @@
 """Public Torch spatial packing for unsupported static, ungrouped convolution paths."""
 
 
+def _replace_node(exported, node, out):
+    """Replace node everywhere, including the exported output signature when node is a model output."""
+    from dataclasses import replace
+    from torch.export.graph_signature import TensorArgument
+    specs = exported.graph_signature.output_specs
+    for index, spec in enumerate(specs):
+        if isinstance(spec.arg, TensorArgument) and spec.arg.name == node.name:
+            specs[index] = replace(spec, arg=TensorArgument(out.name))
+    node.replace_all_uses_with(out)
+    node.graph.erase_node(node)
+
+
 def _static_pair(value):
     if type(value) is int:
         return value, value
@@ -315,8 +327,7 @@ def lower_large_pointwise_convolutions(exported):
                 parts.append(emit(aten.conv2d.default, strip, *operands[1:]))
                 start += size
             out = emit(aten.cat.default, parts, 2)
-        node.replace_all_uses_with(out)
-        graph.erase_node(node)
+        _replace_node(exported, node, out)
         changes.append({'node': node.name, 'rows': sizes})
     if changes:
         graph.lint()
@@ -370,8 +381,7 @@ def widen_unrouted_bf16_convolutions(exported):
             conv = emit(node.target, args, dict(node.kwargs),
                         node.target(*map_arg(args, lambda a: a.meta['val']), **node.kwargs))
             out = emit(aten._to_copy.default, (conv,), {'dtype': torch.bfloat16}, result)
-        node.replace_all_uses_with(out)
-        graph.erase_node(node)
+        _replace_node(exported, node, out)
         changes.append({'node': node.name, 'widened': str(node.target)})
     if changes:
         graph.lint()
