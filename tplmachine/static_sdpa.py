@@ -291,7 +291,8 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
                 or mk.shape != (batch, heads, keys, dim) or mv.shape[:3] != (batch, heads, keys)
                 or expected.shape != (batch, heads, queries, features)):
             continue
-        can_tile = mask is None or additive
+        # Tiles split batch/heads/queries only, so a proved padding/causal bias slices like an additive one.
+        can_tile = mask is None or additive or dynamic
         attention_budget = min(working_set_bytes, 120 << 20) if can_tile else 120 << 20
         oversized = 12 * prod((batch, heads, queries, keys, max(dim, features))) > attention_budget
         if oversized and not can_tile:
@@ -390,12 +391,13 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
         def join(parts, axis):
             return join_tiles(parts, lambda chunk: emit(aten.cat.default, chunk, axis))
 
-        def mask_tile(batch_span, head_span, query_span):
-            tile = mask
-            offset = 4 - mask_value.ndim
+        def mask_tile(batch_span, head_span, query_span, source=None):
+            tile = mask if source is None else source
+            shape = tile.meta['val'].shape
+            offset = 4 - len(shape)
             for axis, span in enumerate((batch_span, head_span, query_span)):
                 dim = axis - offset
-                if dim >= 0 and mask_value.shape[dim] != 1:
+                if dim >= 0 and shape[dim] != 1:
                     tile = slice_dense(tile, dim, span)
             return dense(tile)
 
@@ -414,6 +416,9 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
                         if additive:
                             scores = emit(aten.add.Tensor, scores,
                                           mask_tile(batch_span, head_span, query_span))
+                        elif dynamic:
+                            scores = emit(aten.add.Tensor, scores,
+                                          mask_tile(batch_span, head_span, query_span, bias))
                         weights = emit(aten._safe_softmax.default, scores, -1)
                         query_result.append(matmul(weights, val))
                     heads_result.append(join(query_result, 2))
@@ -433,6 +438,10 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
             right = scaled(k)
             right = emit(aten.transpose.int, right, -2, -1)
             if tiled:
+                if dynamic:
+                    bias = biases.get(mask)
+                    if bias is None:
+                        bias = emit(aten.where.Scalar, mask, 0.0, float('-inf'))
                 result = tiled_attention(dense(left), dense(right), dense(fp32(v)))
             else:
                 scores = matmul(left, right)

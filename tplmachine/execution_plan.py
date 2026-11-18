@@ -17,6 +17,13 @@ def _compiler_source_identity(kind,root=None):
             'files':{p:sha256((root/p).read_bytes()).hexdigest() for p in sorted(compiler_sources(kind))}}
 
 
+def _node_scope(node):
+    """Deepest module path of an FX node ('' for model-level ops): stage/fusion boundaries."""
+    stack=node.meta.get('nn_module_stack') or {}
+    paths=[v[0] for v in stack.values() if isinstance(v,(tuple,list)) and v and isinstance(v[0],str)]
+    return paths[-1] if paths else ''
+
+
 def _json(value):return json.dumps(value,sort_keys=True,separators=(',',':'),allow_nan=False)
 
 
@@ -1172,6 +1179,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     # Keep this phase receipt on both success and later compiler failure. Tools
     # must not guess a missing file means failed admission or successful execution.
     (work/'preflight.json').write_text(_json(admission))
+    # Module scope per produced tensor: fusion selection and multi-NPU stages cut at these boundaries.
+    (work/'step-scopes.json').write_text(_json({n.name:_node_scope(n) for n in ep.graph.nodes if n.op=='call_function'}))
     # Retain exact recipe requests even when the first compiler job fails.
     from .io import write_json
     unique_groups = {group['key']: group for group in groups}
@@ -1202,6 +1211,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     preflight_s=time.perf_counter()-started-capture_s;compile_started=time.perf_counter()
     fusion_rejection=None
     by_name={n.name:n for n in ep.graph.nodes}
+    scope_of={name:_node_scope(node) for name,node in by_name.items() if node.op=='call_function'}
     def failed_nodes(error):
         from .split_retry import origin
         keys=set(getattr(error,'failed_keys',()))
@@ -1232,6 +1242,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
             continue
         arguments=[names[g['operands'][s['user_index']]] for s in record['inputs']]
         steps.append({'kernel':g['key'],'inputs':arguments,'outputs':[g['output']]})
+        source=g['output'].split(':')[0]  # region rules name their pieces '<node>:<part>'
+        if source in scope_of:steps[-1]['scope']=scope_of[source]
     outputs=[names[n] for n in raw_outputs]
     if fused is not None and fusion_rejection is None:
         live={g['output'] for g in groups}
