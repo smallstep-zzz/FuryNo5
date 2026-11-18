@@ -231,7 +231,10 @@ def _compile_group(request):
                 'compiler_identity':fragment['compiler_identity'],'compile_reused':False}
     except EDFExportError as error:
         inputs=[(spec['shape'],spec['dtype']) for spec in specs]
-        raise EDFExportError(error.code,f'{kind} {inputs}: {error}') from error
+        wrapped=EDFExportError(error.code,f'{kind} {inputs}: {error}')
+        # Split retry needs this flag; cached rejections are deterministic by construction.
+        wrapped.deterministic=getattr(error,'deterministic',False) or str(error).startswith('cached exact-contract rejection')
+        raise wrapped from error
 
 
 def _compile_groups(groups,artifact_root,compile_workers,*,progress_path=None):
@@ -248,6 +251,11 @@ def _compile_groups(groups,artifact_root,compile_workers,*,progress_path=None):
             return (0 if program.strategy == 'materialized' else 1, -products)
         return (2, 0)
     ordered = sorted(unique.values(), key=priority)
+    # A second host compiling the same plan in reverse fills the shared kernel cache from the other end.
+    order=os.environ.get('FURYNO5_COMPILE_ORDER','')
+    if order=='reverse':ordered.reverse()
+    elif order.startswith('shuffle:'):
+        import random;random.Random(order).shuffle(ordered)
     requests=[(g['kind'],g['specs'],str(artifact_root),g[g['kind']]) if g['kind'] in _VALUE_KINDS|{'region','layout','proposal_indices','rowwise_pointwise','rowwise_sum'}
               else (g['kind'],g['specs'],str(artifact_root)) for g in ordered]
     results = {}
@@ -263,6 +271,7 @@ def _compile_groups(groups,artifact_root,compile_workers,*,progress_path=None):
             row.update(code=getattr(error,'code',type(error).__name__),error=str(error)[-1800:])
         save()
     failure=None
+    rejected={}  # deterministic compiler rejections: keep compiling the rest, then split these
     save()
     if len(requests)>1 and compile_workers>1:
         # Submit only the active window. A failed kernel must not leave the
@@ -288,7 +297,8 @@ def _compile_groups(groups,artifact_root,compile_workers,*,progress_path=None):
                         update(key,'compiled',record=results[key])
                     except Exception as error:
                         update(key,'failed',error=error)
-                        if failure is None:failure=error
+                        if getattr(error,'deterministic',False):rejected.setdefault(key,error)
+                        elif failure is None:failure=error
                 if failure is None:
                     for _ in done:submit_next()
     else:
@@ -298,19 +308,48 @@ def _compile_groups(groups,artifact_root,compile_workers,*,progress_path=None):
                 results[key]=_compile_group(request)
                 update(key,'compiled',record=results[key])
             except Exception as error:
-                update(key,'failed',error=error);failure=error;break
-    progress['status']='failed' if failure else 'compiled'
+                update(key,'failed',error=error)
+                if getattr(error,'deterministic',False):rejected.setdefault(key,error);continue
+                failure=error;break
+    progress['status']='failed' if failure or rejected else 'compiled'
     for row in progress['kernels'].values():
         if row['status']=='queued':row['status']='not_started'
     save()
     if failure is not None:raise failure
+    if rejected:
+        error=next(iter(rejected.values()));error.failed_keys=list(rejected);raise error
     return unique,[results[key] for key in unique]
 
 
-def export_model(model,example_inputs,output,*,source_metadata=None,artifact_root=None,
+def export_model(model,example_inputs,output,**options):
+    """Export; when the compiler deterministically rejects kernels, re-plan only
+    those nodes in halves, then quarters, then eighths (see split_retry)."""
+    import shutil
+    from .edf_export import EDFExportError
+    from .split_retry import MAX_LEVEL
+    if 'split_levels' in options:return _export_model_once(model,example_inputs,output,**options)
+    levels={};work=Path(output).absolute();work=work.parent/(work.name+'.plan')
+    while True:
+        try:
+            result=_export_model_once(model,example_inputs,output,split_levels=dict(levels),**options)
+        except EDFExportError as error:
+            failed=getattr(error,'failed_nodes',None)
+            if not failed:raise
+            for name in failed:
+                levels[name]=levels.get(name,0)+1
+                if levels[name]>MAX_LEVEL:raise
+            print(json.dumps({'furyno5_split_retry':levels}),flush=True)
+            shutil.rmtree(work)
+            continue
+        if levels and isinstance(result,dict):result['split_levels']=levels
+        return result
+
+
+def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifact_root=None,
                  state_inputs=None,state_updates=None,user_output_indices=None,compile_workers=4,preflight_only=False,
                  output_layout='preserve',preserve_layer_norm=False,ordered_layer_norm=False,
-                 confidence_features=False,fp32_tile_mib=128,lower_fp32_group_norm=False,stable_topk=False,prepared_validator=None):
+                 confidence_features=False,fp32_tile_mib=128,lower_fp32_group_norm=False,stable_topk=False,prepared_validator=None,
+                 split_levels=None):
     """Generate one declarative plan from frozen Torch graphs, compile and package.
 
     state_inputs maps positional input indices to stable state IDs; state_updates
@@ -392,6 +431,9 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     fp32_batches=lower_oversized_fp32_batches(ep)
     if any((short_ordered_norms,fp32_linears,pointwise_slabs,fp32_batches)):
         ep=materialize_value_inputs(ep)
+    if split_levels:
+        from .split_retry import split_failed_nodes
+        if split_failed_nodes(ep,split_levels):ep=materialize_value_inputs(ep)
     if output_layout=='contiguous':ep,layout_changes=canonicalize_channels_last_outputs(ep)
     capture_s=time.perf_counter()-started
     from .operator_catalog import inventory
@@ -1159,12 +1201,19 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
                           'artifact_root':str(artifact_root.absolute())}})
     preflight_s=time.perf_counter()-started-capture_s;compile_started=time.perf_counter()
     fusion_rejection=None
+    by_name={n.name:n for n in ep.graph.nodes}
+    def failed_nodes(error):
+        from .split_retry import origin
+        keys=set(getattr(error,'failed_keys',()))
+        error.failed_nodes=sorted({origin(by_name[g['output']]) for g in groups if g['key'] in keys and g['output'] in by_name})
+        return error
     try:unique,records=_compile_groups(groups,artifact_root,compile_workers,
         progress_path=work/('fusion-compile-status.json' if fused else 'compile-status.json'))
     except EDFExportError as error:
-        if fused is None or error.code not in ('TCL_COMPILE_FAILED','TCL_COMPILE_TIMEOUT','ABI_ARITY_MISMATCH','ABI_METADATA_MISMATCH','REGION_COMPILE_REJECTED'):raise
+        if fused is None or error.code not in ('TCL_COMPILE_FAILED','TCL_COMPILE_TIMEOUT','ABI_ARITY_MISMATCH','ABI_METADATA_MISMATCH','REGION_COMPILE_REJECTED'):raise failed_nodes(error)
         fusion_rejection={'code':error.code,'error':str(error)[:1500]};groups=old_groups
-        unique,records=_compile_groups(groups,artifact_root,compile_workers,progress_path=work/'compile-status.json')
+        try:unique,records=_compile_groups(groups,artifact_root,compile_workers,progress_path=work/'compile-status.json')
+        except EDFExportError as error:raise failed_nodes(error)
     compile_s=time.perf_counter()-compile_started;kernels={};by_key=dict(zip(unique,records))
     for key,record in by_key.items():
         if 'fragment' in record:continue

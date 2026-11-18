@@ -1,0 +1,158 @@
+"""Split graph nodes whose single kernel the compiler rejects.
+
+export_model first compiles every node as one kernel. When furiosa-tcc
+deterministically rejects one (e.g. "Inconsistent tensor group offsets"), only
+that node is re-planned as smaller exact pieces and compiled again: level 1
+splits it in halves, level 2 in quarters, level 3 in eighths. Kernels that
+compiled stay whole and come from the kernel cache on the retry.
+
+Pieces are exact: a multi-axis constant pad becomes one pad per axis, and other
+supported nodes are cut along an axis whose output rows are independent
+(channels of a pad or pool, rows of a matmul), then concatenated.
+"""
+import torch
+
+MAX_LEVEL = 3
+ORIGIN = 'furyno5_split_origin'
+
+
+def origin(node):
+    return node.meta.get(ORIGIN, node.name)
+
+
+def _pad_attrs(node):
+    from .constant_padding import padding_request
+    (source,), attrs = padding_request(node)
+    return source, list(attrs['padding']), attrs['value']
+
+
+def _independent(node):
+    """(per-input axes or None to pass whole, output axis) for a node cut along independent rows."""
+    aten, target = torch.ops.aten, node.target
+    out = node.meta.get('val')
+    if not isinstance(out, torch.Tensor):
+        return None
+    if str(target) in ('aten.constant_pad_nd.default', 'aten.pad.default'):
+        _, padding, _ = _pad_attrs(node)
+        padded = {out.ndim - 1 - i for i in range(len(padding) // 2) if padding[2*i] or padding[2*i+1]}
+        free = [d for d in range(out.ndim) if d not in padded and out.shape[d] > 1]
+        return ([free[0]], free[0]) if free else None
+    if target == aten.max_pool2d.default and out.ndim == 4:
+        return [1], 1
+    if target in (aten.mm.default, aten.bmm.default, aten.matmul.default):
+        return [out.ndim - 2, None], out.ndim - 2
+    return None
+
+
+def _bounds(size, parts):
+    """Chunk boundaries; chunks are multiples of 8 when the axis allows it."""
+    step = -(-size // parts)
+    if size >= 8 * parts:
+        step = -(-step // 8) * 8
+    edges = list(range(0, size, step)) + [size]
+    return list(zip(edges[:-1], edges[1:]))
+
+
+def _emit(graph, node, target, args, val):
+    new = graph.call_function(target, args)
+    new.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
+    new.meta['val'] = val
+    new.meta[ORIGIN] = origin(node)
+    return new
+
+
+def _cut(graph, node, parts):
+    """Replace node by `parts` independent pieces concatenated; return the result node or None."""
+    aten = torch.ops.aten
+    plan = _independent(node)
+    if plan is None:
+        return None
+    axes, out_axis = plan
+    out = node.meta['val']
+    pieces, vals = [], []
+    tensor_args = [a for a in node.args if isinstance(a, torch.fx.Node)]
+    for begin, end in _bounds(out.shape[out_axis], parts):
+        args, sliced = list(node.args), list(node.args)
+        k = 0
+        for i, a in enumerate(node.args):
+            if not isinstance(a, torch.fx.Node):
+                continue
+            axis = axes[k] if k < len(axes) else None
+            k += 1
+            if axis is None:
+                sliced[i] = a.meta['val']
+                continue
+            val = aten.slice.Tensor(a.meta['val'], axis, begin, end)
+            args[i] = _emit(graph, node, aten.slice.Tensor, (a, axis, begin, end), val)
+            sliced[i] = val
+        val = node.target(*sliced, **node.kwargs)
+        piece = graph.call_function(node.target, tuple(args), dict(node.kwargs))
+        piece.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
+        piece.meta.update({'val': val, ORIGIN: origin(node)})
+        pieces.append(piece)
+        vals.append(val)
+    if len(pieces) < 2 or not tensor_args:
+        for p in reversed(pieces):
+            graph.erase_node(p)
+        return None
+    return _emit(graph, node, aten.cat.default, (pieces, out_axis), aten.cat.default(vals, out_axis))
+
+
+def _split_pad_axes(graph, node):
+    """Chain one constant pad per padded axis; None when only one axis is padded."""
+    aten = torch.ops.aten
+    try:
+        source, padding, value = _pad_attrs(node)
+    except ValueError:
+        return None
+    pairs = [i for i in range(len(padding) // 2) if padding[2*i] or padding[2*i+1]]
+    if len(pairs) < 2:
+        return None
+    current, val = source, source.meta['val']
+    for i in pairs:
+        single = [0] * (2 * i) + padding[2*i:2*i+2]
+        val = aten.constant_pad_nd.default(val, single, value)
+        current = _emit(graph, node, aten.constant_pad_nd.default, (current, single, value), val)
+    return current
+
+
+def split_node(graph, node, level):
+    """Rewrite one node into 2**level exact pieces (fewer when the shape is small)."""
+    with graph.inserting_before(node):
+        if str(node.target) in ('aten.constant_pad_nd.default', 'aten.pad.default'):
+            chained = _split_pad_axes(graph, node)
+            if chained is not None:
+                # Per-axis pads are the halves; deeper levels also cut each pad along a free axis.
+                if level > 1:
+                    pads = [n for n in graph.nodes if n.meta.get(ORIGIN) == origin(node)
+                            and n.target == torch.ops.aten.constant_pad_nd.default]
+                    for pad in pads:
+                        with graph.inserting_before(pad):
+                            cut = _cut(graph, pad, 2 ** (level - 1))
+                        if cut is not None:
+                            pad.replace_all_uses_with(cut)
+                            if chained is pad:
+                                chained = cut
+                            graph.erase_node(pad)
+                return chained
+        return _cut(graph, node, 2 ** level)
+
+
+def split_failed_nodes(exported, levels):
+    """levels maps node name -> split level (1..3). Returns applied changes."""
+    graph, changes = exported.graph, []
+    for node in list(graph.nodes):
+        level = levels.get(node.name)
+        if node.op != 'call_function' or not level:
+            continue
+        out = split_node(graph, node, level)
+        if out is None:
+            raise ValueError(f'no exact split rule for {node.target} ({node.name})')
+        node.replace_all_uses_with(out)
+        graph.erase_node(node)
+        changes.append({'node': node.name, 'target': str(node.target), 'level': level})
+    if changes:
+        graph.eliminate_dead_code()
+        graph.lint()
+        exported.graph_module.recompile()
+    return changes
