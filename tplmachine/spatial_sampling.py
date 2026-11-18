@@ -53,6 +53,15 @@ def spatial_sampling_request(node):
                 or type(args.get('padding_mode')) is not int or args.pop('padding_mode') != 0):
             raise ValueError('grid sampling requires bilinear interpolation and zero padding')
     else:
+        scales = args.get('scale_factors')
+        if scales is not None and args.get('output_size') is None and isinstance(operands[0], Node):
+            # Exact scales (out == in * s) map coordinates exactly like output_size.
+            source, result = operands[0].meta.get('val'), node.meta.get('val')
+            if (isinstance(scales, (list, tuple)) and len(scales) == 2 and source is not None and result is not None
+                    and all(type(s) in (int, float) and size_in * s == size_out
+                            for s, size_in, size_out in zip(scales, source.shape[-2:], result.shape[-2:]))):
+                args['output_size'] = list(result.shape[-2:])
+                args.pop('scale_factors')
         if any(args.pop(name, None) is not None for name in ('scale_factors', 'scales_h', 'scales_w')):
             raise ValueError('resize requires output_size with inferred scales')
         size = args.get('output_size')
@@ -330,3 +339,73 @@ def compile_spatial_sampling(specs, attrs, *, artifact_root=None):
                      else 'fp32_spatial_bilinear_gather_v1'),
     }
     return compile_source(program.dsl, base, artifact_root=artifact_root).contract
+
+
+def lower_large_spatial_resize(exported):
+    """Split bilinear resizes over the working-set limit into channel slabs.
+
+    Resizing is independent per channel, so slice -> resize -> concat along C is
+    exact. BF16 inputs are widened to FP32 around the resize (the rule is FP32
+    only); that is at least as accurate as eager BF16 interpolation.
+    """
+    import torch
+    from torch.fx.node import map_arg
+
+    graph, aten, changes = exported.graph, torch.ops.aten, []
+    for node in list(graph.nodes):
+        if node.op != 'call_function' or TARGETS.get(str(node.target)) != 'resize':
+            continue
+        try:
+            (source,), attrs = spatial_sampling_request(node)
+        except ValueError:
+            continue
+        value, result_value = source.meta.get('val'), node.meta.get('val')
+        if (not isinstance(value, torch.Tensor) or value.dtype not in (torch.float32, torch.bfloat16)
+                or value.ndim != 4 or any(type(n) is not int for n in value.shape)):
+            continue
+        batch, channels, height, width = value.shape
+
+        def fits(c):
+            try:
+                _geometry([{'shape': [batch, c, height, width], 'stride': list(_strides((batch, c, height, width))),
+                            'dtype': 'float32'}], attrs)
+                return True
+            except ValueError:
+                return False
+        widen = value.dtype == torch.bfloat16
+        if fits(channels) and not widen:
+            continue
+        slab = max((c for c in range(1, channels + 1) if fits(c)), default=0)
+        if not slab:
+            continue
+
+        def emit(op, *args):
+            result = graph.call_function(op, args)
+            result.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
+            result.meta['val'] = op(*map_arg(args, lambda operand: operand.meta['val']))
+            return result
+        sizes = [min(slab, channels - start) for start in range(0, channels, slab)]
+        with graph.inserting_before(node):
+            wide = source
+            if widen:
+                wide = graph.call_function(aten._to_copy.default, (source,), {'dtype': torch.float32})
+                wide.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
+                wide.meta['val'] = value.to(torch.float32)
+            parts, start = [], 0
+            for size in sizes:
+                part = emit(aten.slice.Tensor, wide, 1, start, start + size) if len(sizes) > 1 else wide
+                parts.append(emit(aten.upsample_bilinear2d.default, part, attrs['output_size'], attrs['align_corners']))
+                start += size
+            out = emit(aten.cat.default, parts, 1) if len(parts) > 1 else parts[0]
+            if widen:
+                narrow = graph.call_function(aten._to_copy.default, (out,), {'dtype': torch.bfloat16})
+                narrow.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
+                narrow.meta['val'] = result_value
+                out = narrow
+        node.replace_all_uses_with(out)
+        graph.erase_node(node)
+        changes.append({'node': node.name, 'channels': channels, 'slab_channels': sizes, 'widened_bf16': widen})
+    if changes:
+        graph.lint()
+        exported.graph_module.recompile()
+    return changes

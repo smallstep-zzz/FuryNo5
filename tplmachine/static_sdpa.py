@@ -258,6 +258,11 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
         mask = options.get('attn_mask')
         if mask is not None and not isinstance(mask, Node):
             continue
+        proof = proofs.get(mask.name, {}) if mask is not None else {}
+        if mask is not None and not proof.get('buffer_dependencies', [None]) and (
+                proof.get('literal_bool') is True
+                or mask.name in values and values[mask.name].dtype == torch.bool and values[mask.name].all().item()):
+            mask = None  # A static all-true keep mask (Transformers 5 encoders) is unmasked attention.
         mask_value = mask.meta.get('val') if mask is not None else None
         additive = (isinstance(mask_value, FakeTensor) and mask_value.layout == torch.strided
                     and mask_value.device.type == 'cpu' and mask_value.dtype == torch.float32
@@ -469,7 +474,7 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
     if lowered:
         # Remove only now-unused compile-time mask values.
         for node in reversed(list(graph.nodes)):
-            if node.op == 'call_function' and not node.users and node.name in values:
+            if node.op == 'call_function' and not node.users and (node.name in values or node.name in proofs):
                 graph.erase_node(node)
         graph.lint()
         exported.graph_module.recompile()

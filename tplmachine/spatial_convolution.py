@@ -258,3 +258,122 @@ def lower_spatial_convolutions(exported,inputs,decompositions):
     if not count:raise NotImplementedError('no eligible static Conv2d graph')
     module.graph.lint();module.recompile()
     return torch.export.export(module,tuple(inputs),strict=False).run_decompositions(decompositions),count
+
+
+def lower_large_pointwise_convolutions(exported):
+    """Split 1x1 convolutions over the patch-packing budget into row strips.
+
+    A 1x1, stride-1, unpadded convolution reads one pixel per output pixel, so
+    slicing rows, convolving and concatenating rows is exact for any dtype.
+    """
+    import torch
+    from torch.fx.node import map_arg
+
+    from .tcl_conv2d import conv2d_geometry, conv2d_request
+    from .tcl_layout import _strides
+
+    aten, graph, changes = torch.ops.aten, exported.graph, []
+    for node in list(graph.nodes):
+        if node.op != 'call_function' or node.target != aten.conv2d.default:
+            continue
+        try:
+            operands, attrs = conv2d_request(node)
+        except ValueError:
+            continue
+        values = [o.meta.get('val') for o in operands]
+        if (not all(isinstance(v, torch.Tensor) for v in values) or values[0].ndim != 4
+                or tuple(values[1].shape[2:]) != (1, 1) or list(attrs['stride']) != [1, 1]
+                or list(attrs['padding']) != [0, 0] or attrs['groups'] != 1
+                or any(type(n) is not int for v in values for n in v.shape)):
+            continue
+        b, c, h, w = values[0].shape
+
+        def fits(rows):
+            shapes = [(b, c, rows, w), *(tuple(v.shape) for v in values[1:])]
+            try:
+                conv2d_geometry([{'shape': list(s), 'stride': list(_strides(s)), 'dtype': str(values[0].dtype).removeprefix('torch.')}
+                                 for s in shapes], attrs)
+                return True
+            except ValueError:
+                return False
+        if fits(h):
+            continue
+        rows = max((r for r in range(1, h) if fits(r)), default=0)
+        if not rows:
+            continue
+
+        def emit(op, *args):
+            result = graph.call_function(op, args)
+            result.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
+            result.meta['val'] = op(*map_arg(args, lambda operand: operand.meta['val']))
+            return result
+        sizes = [min(rows, h - start) for start in range(0, h, rows)]
+        with graph.inserting_before(node):
+            parts, start = [], 0
+            for size in sizes:
+                strip = emit(aten.slice.Tensor, operands[0], 2, start, start + size)
+                parts.append(emit(aten.conv2d.default, strip, *operands[1:]))
+                start += size
+            out = emit(aten.cat.default, parts, 2)
+        node.replace_all_uses_with(out)
+        graph.erase_node(node)
+        changes.append({'node': node.name, 'rows': sizes})
+    if changes:
+        graph.lint()
+        exported.graph_module.recompile()
+    return changes
+
+
+def widen_unrouted_bf16_convolutions(exported):
+    """Run BF16 convolutions with no BF16 route through the FP32 spatial lowering.
+
+    Transposed convolutions have no BF16 rule, and ordinary BF16 convolutions
+    over the patch-packing budget cannot be packed. Widening is exact for the
+    operands; the FP32 result is rounded back to BF16 once.
+    """
+    import torch
+    from torch.fx.node import map_arg
+
+    from .tcl_conv2d import conv2d_geometry, conv2d_request
+    from .tcl_layout import _strides
+
+    aten, graph, changes = torch.ops.aten, exported.graph, []
+    for node in list(graph.nodes):
+        if node.op != 'call_function' or node.target not in (aten.conv2d.default, aten.conv_transpose2d.input):
+            continue
+        result = node.meta.get('val')
+        tensors = [a for a in node.args if isinstance(a, torch.fx.Node)]
+        vals = [a.meta.get('val') for a in tensors]
+        if (not isinstance(result, torch.Tensor) or result.dtype != torch.bfloat16
+                or not all(isinstance(v, torch.Tensor) and v.dtype == torch.bfloat16 for v in vals)
+                or any(isinstance(v, torch.fx.Node) for v in node.kwargs.values())):
+            continue
+        if node.target == aten.conv2d.default:
+            try:
+                operands, attrs = conv2d_request(node)
+                shapes = [tuple(o.meta['val'].shape) for o in operands]
+                conv2d_geometry([{'shape': list(s), 'stride': list(_strides(s)), 'dtype': 'bfloat16'} for s in shapes], attrs)
+                continue  # BF16 rule applies
+            except ValueError as error:
+                if 'exceeds 128 MiB' not in str(error):
+                    continue
+
+        def emit(op, args, kwargs, val):
+            new = graph.call_function(op, args, kwargs)
+            new.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
+            new.meta['val'] = val
+            return new
+        with graph.inserting_before(node):
+            wide = {a: emit(aten._to_copy.default, (a,), {'dtype': torch.float32}, a.meta['val'].to(torch.float32))
+                    for a in tensors}
+            args = map_arg(node.args, lambda a: wide[a])
+            conv = emit(node.target, args, dict(node.kwargs),
+                        node.target(*map_arg(args, lambda a: a.meta['val']), **node.kwargs))
+            out = emit(aten._to_copy.default, (conv,), {'dtype': torch.bfloat16}, result)
+        node.replace_all_uses_with(out)
+        graph.erase_node(node)
+        changes.append({'node': node.name, 'widened': str(node.target)})
+    if changes:
+        graph.lint()
+        exported.graph_module.recompile()
+    return changes

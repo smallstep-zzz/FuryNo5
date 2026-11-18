@@ -55,7 +55,10 @@ def padding_request(node):
     if set(attrs) - set(keys) or set(attrs) & set(positional):
         raise ValueError('unknown or duplicate constant-padding attributes')
     attrs = positional | attrs
-    if 'pad' not in attrs or attrs.pop('mode', 'constant') != 'constant':
+    mode = attrs.pop('mode', 'constant')
+    # Zero widths copy the input in every mode, e.g. Swin2SR's reflect pad of an aligned image.
+    zero = isinstance(attrs.get('pad'), (list, tuple)) and all(type(n) is int and n == 0 for n in attrs['pad'])
+    if 'pad' not in attrs or mode != 'constant' and not zero:
         raise ValueError('only explicit static constant padding is qualified')
     padding = _padding(attrs['pad'])
     value = attrs.get('value', 0.)

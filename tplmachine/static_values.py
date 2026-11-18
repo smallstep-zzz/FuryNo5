@@ -354,4 +354,10 @@ def collect_static_values(ep, binding, *, with_provenance=False, include_buffer_
             'operator': str(node.target), 'source_nodes': sorted(set(used)),
             'shape': list(result.shape), 'dtype': str(result.dtype).removeprefix('torch.'),
             'buffer_dependencies': [roots[key] for key in sorted(roots)]}
+        # A computed boolean that is constant (e.g. arange >= 0) continues as a literal, so
+        # broadcasts too large to hold as values (an [S, S] keep mask) stay provable.
+        if (result.dtype is torch.bool and not roots and result.numel()
+                and bool(result.all().item()) == bool(result.any().item())):
+            uniform[node.name] = bool(result.flatten()[0].item())
+            provenance[node.name]['literal_bool'] = uniform[node.name]
     return answer()

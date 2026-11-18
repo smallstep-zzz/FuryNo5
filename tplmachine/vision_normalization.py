@@ -4,13 +4,14 @@ from operator import getitem
 from .tcl_layout import _strides
 
 
-def _dense_tensor(node, torch, rank):
+def _dense_tensor(node, torch, rank, channels_last=False):
     value = node.meta.get('val') if isinstance(node, torch.fx.Node) else None
     if (not isinstance(value, torch.Tensor) or value.ndim != rank
             or value.layout != torch.strided or value.device.type != 'cpu'
             or value.dtype not in (torch.bfloat16, torch.float32) or value.requires_grad
             or any(type(size) is not int or size <= 0 for size in value.shape)
-            or tuple(value.stride()) != _strides(value.shape)):
+            or tuple(value.stride()) != _strides(value.shape)
+            and not (channels_last and value.is_contiguous(memory_format=torch.channels_last))):
         return None
     return value
 
@@ -34,7 +35,8 @@ def _eligible_batch_norm(node, torch, native):
     if (type(momentum) not in (int, float) or not -float('inf') < momentum < float('inf')
             or type(eps) not in (int, float) or not limits.tiny <= eps <= limits.max):
         return False
-    image = _dense_tensor(args[0], torch, 4)
+    # Per-channel affine arithmetic keeps its meaning in channels-last storage.
+    image = _dense_tensor(args[0], torch, 4, channels_last=True)
     if image is None:
         return False
     vectors = [_dense_tensor(value, torch, 1) for value in args[1:5] if value is not None]

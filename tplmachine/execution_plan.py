@@ -371,13 +371,18 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     from .group_norm import lower_group_norm
     from .spatial_convolution import lower_bounded_spatial_convolutions
     affine_activations=lower_affine_activation(ep)
-    spatial_convolutions=lower_bounded_spatial_convolutions(ep)
+    from .spatial_convolution import lower_large_pointwise_convolutions,widen_unrouted_bf16_convolutions
+    pointwise_convolutions=lower_large_pointwise_convolutions(ep)
+    widened_convolutions=widen_unrouted_bf16_convolutions(ep)
+    spatial_convolutions=pointwise_convolutions+lower_bounded_spatial_convolutions(ep)
     if spatial_convolutions:
         ep=materialize_value_inputs(ep)
     nearest_resizes=lower_channels_last_nearest_resize(ep)+lower_large_nearest_resize(ep)
+    from .spatial_sampling import lower_large_spatial_resize
+    spatial_resizes=lower_large_spatial_resize(ep)
     group_norms=lower_group_norm(ep) if lower_fp32_group_norm else []
     mask_projections=lower_mask_projections(ep,working_set_bytes=fp32_tile_mib<<20)
-    if any((affine_activations,nearest_resizes,group_norms,mask_projections)):
+    if any((affine_activations,nearest_resizes,spatial_resizes,group_norms,mask_projections)):
         ep=materialize_value_inputs(ep)
     short_ordered_norms=lower_short_ordered_norms(ep) if ordered_layer_norm else []
     fp32_linears=lower_fp32_linears(ep,working_set_bytes=fp32_tile_mib<<20)
@@ -400,6 +405,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         preflight['affine_activations']=affine_activations
     if spatial_convolutions:
         preflight['spatial_convolutions']=spatial_convolutions
+    if widened_convolutions:
+        preflight['widened_convolutions']=widened_convolutions
     if nearest_resizes:
         preflight['nearest_resizes']=nearest_resizes
     if mask_projections:
@@ -410,6 +417,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         preflight['group_norms']=group_norms
     if pointwise_slabs:
         preflight['pointwise_slabs']=pointwise_slabs
+    if spatial_resizes:
+        preflight['spatial_resizes']=spatial_resizes
     if fp32_linears:
         preflight['fp32_linears']=fp32_linears
     if fp32_batches:
