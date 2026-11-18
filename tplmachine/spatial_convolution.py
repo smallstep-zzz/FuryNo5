@@ -377,3 +377,42 @@ def widen_unrouted_bf16_convolutions(exported):
         graph.lint()
         exported.graph_module.recompile()
     return changes
+
+
+def split_narrow_bf16_conv_padding(exported):
+    """Pad narrow BF16 convolution inputs in their own kernel.
+
+    With fewer than 64 BF16 channels (128-byte rows), the SDK rejects a padded
+    convolution's patch gather ("Inconsistent tensor group offsets"); the same
+    convolution without padding compiles. Constant padding first is exact.
+    """
+    import torch
+    from torch.fx.node import map_arg
+
+    from .tcl_conv2d import conv2d_request
+
+    aten, graph, changes = torch.ops.aten, exported.graph, []
+    for node in list(graph.nodes):
+        if node.op != 'call_function' or node.target != aten.conv2d.default or node.kwargs:
+            continue
+        try:
+            operands, attrs = conv2d_request(node)
+        except ValueError:
+            continue
+        x = operands[0].meta.get('val')
+        ph, pw = attrs['padding']
+        if (not isinstance(x, torch.Tensor) or x.dtype != torch.bfloat16 or x.ndim != 4
+                or x.shape[1] >= 64 or not (ph or pw) or len(node.args) < 5):
+            continue
+        with graph.inserting_before(node):
+            pad = graph.call_function(aten.constant_pad_nd.default, (node.args[0], [pw, pw, ph, ph], 0.0))
+            pad.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
+            pad.meta['val'] = aten.constant_pad_nd.default(x, [pw, pw, ph, ph], 0.0)
+        args = list(node.args)
+        args[0], args[4] = pad, [0, 0]
+        node.args = tuple(args)
+        changes.append({'node': node.name, 'channels': x.shape[1], 'padding': [ph, pw]})
+    if changes:
+        graph.lint()
+        exported.graph_module.recompile()
+    return changes

@@ -371,11 +371,13 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
     from .group_norm import lower_group_norm
     from .spatial_convolution import lower_bounded_spatial_convolutions
     affine_activations=lower_affine_activation(ep)
-    from .spatial_convolution import lower_large_pointwise_convolutions,widen_unrouted_bf16_convolutions
+    from .spatial_convolution import (lower_large_pointwise_convolutions,split_narrow_bf16_conv_padding,
+                                      widen_unrouted_bf16_convolutions)
+    padded_convolutions=split_narrow_bf16_conv_padding(ep)
     pointwise_convolutions=lower_large_pointwise_convolutions(ep)
     widened_convolutions=widen_unrouted_bf16_convolutions(ep)
     spatial_convolutions=pointwise_convolutions+lower_bounded_spatial_convolutions(ep)
-    if spatial_convolutions:
+    if spatial_convolutions or padded_convolutions or widened_convolutions:
         ep=materialize_value_inputs(ep)
     nearest_resizes=lower_channels_last_nearest_resize(ep)+lower_large_nearest_resize(ep)
     from .spatial_sampling import lower_large_spatial_resize
@@ -407,6 +409,8 @@ def export_model(model,example_inputs,output,*,source_metadata=None,artifact_roo
         preflight['spatial_convolutions']=spatial_convolutions
     if widened_convolutions:
         preflight['widened_convolutions']=widened_convolutions
+    if padded_convolutions:
+        preflight['padded_convolutions']=padded_convolutions
     if nearest_resizes:
         preflight['nearest_resizes']=nearest_resizes
     if mask_projections:
