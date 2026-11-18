@@ -98,7 +98,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('root'); ap.add_argument('out', type=Path)
     ap.add_argument('--rules', type=Path, required=True); ap.add_argument('--model', required=True)
-    ap.add_argument('--cap', type=int, default=64)  # 256-step neighbours hit HAL PXI-122 on RNGD; ap.add_argument('--workers', type=int, default=6)
+    ap.add_argument('--cap', type=int, default=64)  # 256-step neighbours hit HAL PXI-122 on RNGD
+    ap.add_argument('--workers', type=int, default=6)
     ap.add_argument('--timeout', type=int, default=3600); ap.add_argument('--coalesce-rounds', type=int, default=3)
     ap.add_argument('--reserve-gib', type=int, default=24)
     a = ap.parse_args(argv)
@@ -178,12 +179,18 @@ def main(argv=None):
             count = apply_rule(rule)
         note(event='conflict', start=s, end=e, length=e - s, instances=count, new_rule=new, detail=detail[-200:])
 
+    def timed_out(s, e):
+        return 'timeout' in results.get((s, e), (True, ''))[1]
+
     def settle(group):
         s, e = group
         if compiles(s, e):
             return [group]
         if e - s == 1:
             return []
+        if timed_out(s, e):  # too slow to compile, not incompatible: split without a rule
+            mid = (s + e) // 2
+            return settle((s, mid)) + settle((mid, e))
         learn(*localize(compiles, s, e))
         with lock:
             cs, so = sorted(conflicts), set(solo)
@@ -206,7 +213,7 @@ def main(argv=None):
                     pairs.append(i); i += 2
             oks = list(pool.map(lambda i: compiles(final[i][0], final[i + 1][1]), pairs))
             for i, ok in zip(pairs, oks):
-                if not ok:
+                if not ok and not timed_out(final[i][0], final[i + 1][1]):
                     learn(*localize(compiles, final[i][0], final[i + 1][1]))
             joined = {i for i, ok in zip(pairs, oks) if ok}
             merged, i = [], 0
