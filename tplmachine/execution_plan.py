@@ -1273,9 +1273,10 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     if buffer_guards:
         plan['frozen_buffer_guards']=[buffer_guards[k] for k in sorted(buffer_guards)]
         plan['source_identity']=dict(plan['source_identity'],compile_time_buffer_specialization=True)
+    extra_members=None
     if original_checkpoint is not None:
         from .checkpoint_binding import bind_original_checkpoint,model_values
-        plan=bind_original_checkpoint(plan,model_values(model),original_checkpoint)
+        plan,extra_members=bind_original_checkpoint(plan,model_values(model),original_checkpoint)
     (work/'execution-plan.json').write_text(_json(plan))
     from .io import write_json
     recipes = {
@@ -1286,7 +1287,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     }
     write_json(work/'kernel-recipes.json', recipes)
     package_started=time.perf_counter()
-    result=export_execution_plan(plan,output)
+    result=export_execution_plan(plan,output,extra_members=extra_members or None)
     report={'status':'built_not_runtime_validated','contract_owner':'TCLMachine','output':str(output),
             'plan':str(work/'execution-plan.json'),'preflight':str(work/'preflight.json'),
             'regions':len(groups),'unique_kernels':len(kernels),'execution_steps':len(steps),

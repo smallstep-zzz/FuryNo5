@@ -12,7 +12,7 @@ from fxbex.graph_fxb import _bytes, _sha, _file_sha
 from .native_fxb import build_native
 
 
-def export_execution_plan(plan, output, *, verify_official=True):
+def export_execution_plan(plan, output, *, verify_official=True, extra_members=None):
     """Package a producer's qualified tensor plan; do not discover/compile kernels."""
     if not hasattr(consumer, 'MAX_EXECUTION_PLAN_SIZE') and len(_bytes(plan)) > consumer.MAX_JSON_SIZE:
         raise ExecutionPlanError('Execution plan exceeds 4 MiB; use fxbX with extended execution plan support')
@@ -41,5 +41,5 @@ def export_execution_plan(plan, output, *, verify_official=True):
                 raise ExecutionPlanError('EDF changed during staging')
         result=build_native(root,output,verify_official=verify_official,
             producer_metadata={'execution_plan':staged_plan,'execution_plan_sha256':fingerprint,
-                               'official_llm_dispatch':False,'explicit_consumer_required':True})
+                               'official_llm_dispatch':False,'explicit_consumer_required':True},extra_members=extra_members)
     result['gates']['execution_plan']='passed';return result

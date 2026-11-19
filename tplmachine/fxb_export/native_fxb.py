@@ -6,10 +6,10 @@ import tempfile
 import zipfile
 
 from fxbex import native_fxb as consumer
-from fxbex.native_fxb import MAX_JSON_SIZE, PRODUCER_MEMBER, NativeFXBError, _contract, _json, validate_native
+from fxbex.native_fxb import MAX_JSON_SIZE, PRODUCER_MEMBER, NativeFXBError, _contract, _json, _name, validate_native
 
 
-def build_native(source_dir, output, *, verify_official=True, producer_metadata=None):
+def build_native(source_dir, output, *, verify_official=True, producer_metadata=None, extra_members=None):
     """Archive native manifest+EDFs unchanged, add producer info, never overwrite.
 
     ``producer_metadata`` is experimental FXBEX metadata in a separate ZIP entry,
@@ -57,6 +57,10 @@ def build_native(source_dir, output, *, verify_official=True, producer_metadata=
             for name in sorted(files):
                 archive.write(source / name, name)
             archive.writestr(PRODUCER_MEMBER, metadata_bytes)
+            for name, data in sorted((extra_members or {}).items()):
+                if name in files or name in ('manifest.json', PRODUCER_MEMBER):
+                    raise NativeFXBError(f'Extra member collides with a native member: {name}')
+                archive.writestr(_name(name), data)
         report = validate_native(staged, verify_official=verify_official)
         # A hard link publishes atomically and fails if another producer won.
         os.link(staged, output)
