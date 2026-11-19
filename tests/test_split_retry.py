@@ -60,6 +60,21 @@ class SplitNodes(unittest.TestCase):
         target = next(n.target for n in ep.graph.nodes if n.op == 'call_function')
         self.check(Matmul(), (a, b), target, 2, 4, tol=1e-5)  # CPU BLAS sums cut rows in another order
 
+    def test_conv_cuts_output_channels(self):
+        conv = torch.nn.Conv2d(64, 128, 3, 2, 1).bfloat16()
+        x = torch.randn(1, 64, 40, 40).bfloat16()
+        self.check(conv, (x,), torch.ops.aten.conv2d.default, 1, 2, decompose=False)
+        self.check(conv, (x,), torch.ops.aten.conv2d.default, 3, 8, decompose=False)
+        nobias = torch.nn.Conv2d(64, 128, 1, bias=False)
+        self.check(nobias, (x.float(),), torch.ops.aten.conv2d.default, 2, 4, tol=1e-5)
+
+    def test_grouped_conv_is_not_cut(self):
+        conv = torch.nn.Conv2d(64, 64, 3, 1, 1, groups=64)
+        ep = exported(conv, torch.randn(1, 64, 8, 8), decompose=False)
+        name, = named(ep, torch.ops.aten.conv2d.default)
+        with self.assertRaisesRegex(ValueError, 'no exact split rule'):
+            split_failed_nodes(ep, {name: 1})
+
     def test_unknown_node_is_reported(self):
         ep = exported(Pad(), torch.randn(1, 2, 3, 4), decompose=False)
         name, = named(ep, torch.ops.aten.mul.Tensor)

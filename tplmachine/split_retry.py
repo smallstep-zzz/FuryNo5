@@ -41,6 +41,11 @@ def _independent(node):
         return [1], 1
     if target in (aten.mm.default, aten.bmm.default, aten.matmul.default):
         return [out.ndim - 2, None], out.ndim - 2
+    if target == aten.conv2d.default and out.ndim == 4:
+        # Output channels are independent when groups == 1: whole input, sliced weight and bias.
+        groups = node.args[6] if len(node.args) > 6 else node.kwargs.get('groups', 1)
+        if groups == 1:
+            return [None, 0, 0], 1
     return None
 
 
