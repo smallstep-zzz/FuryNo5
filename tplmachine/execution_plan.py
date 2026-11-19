@@ -416,6 +416,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     from .graph_output_contractions import lower_mask_projections,lower_short_ordered_norms
     from .group_norm import lower_group_norm
     from .spatial_convolution import lower_bounded_spatial_convolutions
+    from .exact_scalar_division import lower_exact_scalar_division
+    scalar_divisions=lower_exact_scalar_division(ep)
     affine_activations=lower_affine_activation(ep)
     from .spatial_convolution import (lower_large_pointwise_convolutions,split_narrow_bf16_conv_padding,
                                       widen_unrouted_bf16_convolutions)
@@ -468,6 +470,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         preflight['short_ordered_norms']=short_ordered_norms
     if group_norms:
         preflight['group_norms']=group_norms
+    if scalar_divisions:
+        preflight['exact_scalar_divisions']=len(scalar_divisions)
     if pointwise_slabs:
         preflight['pointwise_slabs']=pointwise_slabs
     if spatial_resizes:
@@ -1273,9 +1277,10 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     if buffer_guards:
         plan['frozen_buffer_guards']=[buffer_guards[k] for k in sorted(buffer_guards)]
         plan['source_identity']=dict(plan['source_identity'],compile_time_buffer_specialization=True)
+    extra_members=None
     if original_checkpoint is not None:
         from .checkpoint_binding import bind_original_checkpoint,model_values
-        plan=bind_original_checkpoint(plan,model_values(model),original_checkpoint)
+        plan,extra_members=bind_original_checkpoint(plan,model_values(model),original_checkpoint)
     (work/'execution-plan.json').write_text(_json(plan))
     from .io import write_json
     recipes = {
@@ -1286,7 +1291,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     }
     write_json(work/'kernel-recipes.json', recipes)
     package_started=time.perf_counter()
-    result=export_execution_plan(plan,output)
+    result=export_execution_plan(plan,output,extra_members=extra_members or None)
     report={'status':'built_not_runtime_validated','contract_owner':'TCLMachine','output':str(output),
             'plan':str(work/'execution-plan.json'),'preflight':str(work/'preflight.json'),
             'regions':len(groups),'unique_kernels':len(kernels),'execution_steps':len(steps),

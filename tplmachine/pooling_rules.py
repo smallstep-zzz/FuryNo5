@@ -16,6 +16,8 @@ class PoolingProgram:
 
 _OPTIONS = ('kernel_size', 'stride', 'padding', 'dilation', 'ceil_mode')
 _SUPPORTED = ((3, 3), (2, 2), (1, 1), (1, 1), False)
+# YOLO SPPF: same-size 5x5 window, stride 1, padding 2.
+_SUPPORTED_ALL = (_SUPPORTED, ((5, 5), (1, 1), (2, 2), (1, 1), False))
 
 
 def _pair(value):
@@ -36,8 +38,8 @@ def _attributes(attrs):
     dilation = _pair(attrs.get('dilation', 1))
     ceil_mode = attrs.get('ceil_mode', False)
     options = (kernel, stride, padding, dilation, ceil_mode)
-    if ceil_mode is not False or options != _SUPPORTED:
-        raise ValueError('MaxPool2d requires kernel 3×3, stride 2×2, padding 1×1, dilation 1×1 and floor mode')
+    if ceil_mode is not False or options not in _SUPPORTED_ALL:
+        raise ValueError('MaxPool2d requires kernel 3×3/stride 2×2/padding 1×1 or 5×5/1×1/2×2, dilation 1×1 and floor mode')
     return dict(zip(_OPTIONS, options))
 
 
@@ -67,13 +69,16 @@ def validate_max_pool2d(specs, attrs):
             or tuple(stride) != _strides(shape)):
         raise ValueError('MaxPool2d requires positive static dense NCHW shape and strides')
     b, c, h, w = shape
-    if c < 2 or min(h, w) < 3 or h * w > 32768:
+    options = _attributes(attrs)
+    (kh, kw), (sh, sw), (ph, pw) = options['kernel_size'], options['stride'], options['padding']
+    if c < 2 or min(h, w) < max(kh, kw) - 2 or min(h, w) < 3 or h * w > 32768:
         raise ValueError('MaxPool2d requires C≥2, H/W≥3 and H×W≤32768')
-    u, v = (h + 1) // 2, (w + 1) // 2
+    u, v = (h + 2 * ph - kh) // sh + 1, (w + 2 * pw - kw) // sw + 1
     result = (b, c, u, v)
+    window = kh * kw
     # Bound rank transform, padded/packed keys, gathered windows and output staging.
-    working_bytes = (42 * prod(shape) + 12 * b * c * (h + 2) * (w + 2)
-                     + 8 * 9 * prod(result) + 32 * prod(result) + 8 * 9 * u * v)
+    working_bytes = (42 * prod(shape) + 12 * b * c * (h + 2 * ph) * (w + 2 * pw)
+                     + 8 * window * prod(result) + 32 * prod(result) + 8 * window * u * v)
     if working_bytes > 128 << 20:
         raise ValueError('MaxPool2d working set exceeds 128 MiB')
     return result
