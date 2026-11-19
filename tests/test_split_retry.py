@@ -94,6 +94,18 @@ class SplitNodes(unittest.TestCase):
             self.assertEqual(sorted(map(tuple, pads)), sorted([(1, 0), (0, 1), (0, 0, 1, 0), (0, 0, 0, 1)] * (len(pads) // 4)))
             torch.testing.assert_close(ep.module()(x), conv(x), rtol=0, atol=0)
 
+    def test_conv_over_value_budget_is_a_split_rejection_and_halves_fit(self):
+        from math import prod
+        from tplmachine.value_kernels import compile_value
+        spec = lambda shape: {'shape': shape, 'dtype': 'bfloat16', 'stride': [prod(shape[i + 1:]) for i in range(len(shape))]}
+        attrs = {'stride': [1, 1], 'padding': [0, 0], 'dilation': [1, 1], 'groups': 1}
+        specs = [spec([1, 2560, 18, 18]), spec([1280, 2560, 3, 3]), spec([1280])]  # SDXL up-block conv
+        with self.assertRaises(EDFExportError) as caught:
+            compile_value('conv2d', specs, attrs)
+        self.assertTrue(caught.exception.deterministic)
+        half = [specs[0], spec([640, 2560, 3, 3]), spec([640])]
+        self.assertLessEqual(sum(prod(s['shape']) * 8 for s in half), 128 << 20)
+
     def test_grouped_conv_is_not_cut(self):
         conv = torch.nn.Conv2d(64, 64, 3, 1, 0, groups=64)
         ep = exported(conv, torch.randn(1, 64, 8, 8), decompose=False)
