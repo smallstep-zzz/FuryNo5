@@ -97,6 +97,7 @@ def normalize_exported(exported, *, preserve_layer_norm=False):
     normalize_metadata_assertions(exported)
     exported=prune_unused_lifted_constants(exported)
     normalize_integer_identities(exported)
+    normalize_tensor_casts(exported)
     normalize_static_splits(exported)
     if not preserve_layer_norm:exported=normalize_layer_norm(exported)
     attrs=[n for n in exported.graph.nodes if n.op=='get_attr']
@@ -120,6 +121,7 @@ def normalize_exported(exported, *, preserve_layer_norm=False):
     from .export import normalize_metadata_assertions
     normalize_metadata_assertions(normalized)
     normalize_integer_identities(normalized)
+    normalize_tensor_casts(normalized)
     normalize_static_splits(normalized)
     if not preserve_layer_norm:normalized=normalize_layer_norm(normalized)
     return materialize_value_inputs(_eval_dropout(normalized))
@@ -767,4 +769,39 @@ def normalize_static_splits(exported):
                 exported.graph.erase_node(source)
     if changed:
         exported.graph.lint();exported.graph_module.recompile();exported.validate()
+    return changed
+
+
+def normalize_tensor_casts(exported):
+    """Canonicalize CPU `Tensor.to` overloads that the planner reads as `_to_copy`.
+
+    Transformers 5 mask builders emit aten.to.device(mask, cpu, bool) and an
+    identity aten.to.dtype_layout(bool -> bool). An identity cast is removed;
+    a dtype-changing CPU cast becomes aten._to_copy(dtype=...). Values are
+    identical; functionalized inference graphs have no aliasing writes.
+    """
+    import torch
+    aten=torch.ops.aten;changed=[]
+    for node in list(exported.graph.nodes):
+        if node.op!='call_function' or node.target not in (aten.to.device,aten.to.dtype_layout):
+            continue
+        x=node.args[0] if node.args else None
+        value=x.meta.get('val') if isinstance(x,torch.fx.Node) else None
+        result=node.meta.get('val')
+        if (not isinstance(value,torch.Tensor) or not isinstance(result,torch.Tensor)
+                or value.device.type!='cpu' or result.device.type!='cpu' or result.layout!=torch.strided
+                or value.layout!=torch.strided or tuple(value.shape)!=tuple(result.shape)
+                or node.kwargs.get('memory_format') not in (None,torch.preserve_format)
+                or any(n.op=='output' for n in node.users)):
+            continue
+        if result.dtype==value.dtype:
+            node.replace_all_uses_with(x)
+        else:
+            with exported.graph.inserting_before(node):
+                cast=exported.graph.call_function(aten._to_copy.default,(x,),{'dtype':result.dtype})
+            cast.meta=dict(node.meta)
+            node.replace_all_uses_with(cast)
+        exported.graph.erase_node(node);changed.append(node.name)
+    if changed:
+        exported.graph.lint();exported.graph_module.recompile()
     return changed

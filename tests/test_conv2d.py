@@ -246,11 +246,16 @@ class Conv2dGeometry(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'before compile'):
                 export_model(Depthwise().eval(), args, Path(directory) / 'depthwise.fxb', compile_workers=1)
             groups = compile_groups.call_args.args[0]
-        self.assertEqual(len(groups), 1)
-        self.assertEqual(groups[0]['kind'], 'conv2d')
-        self.assertEqual(groups[0]['conv2d']['groups'], 4)
-        self.assertEqual(groups[0]['specs'], [spec(tuple(value.shape)) for value in args])
-        output = {key: groups[0]['output_spec'][key] for key in ('shape', 'dtype', 'stride')}
+        # Fewer than 64 BF16 channels: padding runs as its own exact kernel first
+        # (split_narrow_bf16_conv_padding), then the convolution runs unpadded.
+        self.assertEqual([g['kind'] for g in groups], ['constant_padding', 'conv2d'])
+        self.assertEqual(groups[0]['constant_padding']['padding'], [1, 1, 1, 1])
+        self.assertEqual(groups[1]['conv2d']['groups'], 4)
+        self.assertEqual(groups[1]['conv2d']['padding'], [0, 0])
+        self.assertEqual(groups[1]['specs'], [spec((1, 4, 7, 9)), spec((4, 1, 3, 3)), spec((4,))])
+        padded = {key: groups[0]['output_spec'][key] for key in ('shape', 'dtype', 'stride')}
+        self.assertEqual(padded, spec([1, 4, 7, 9]))
+        output = {key: groups[1]['output_spec'][key] for key in ('shape', 'dtype', 'stride')}
         self.assertEqual(output, spec([1, 4, 5, 7]))
 
     def test_static_public_overloads_canonicalize_the_same_request(self):

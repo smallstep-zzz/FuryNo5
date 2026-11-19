@@ -1,0 +1,106 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import torch
+
+from tplmachine import execution_plan
+from tplmachine.edf_export import EDFExportError
+from tplmachine.split_retry import split_failed_nodes, _bounds
+
+
+def exported(module, *inputs, decompose=True):
+    ep = torch.export.export(module, inputs)
+    return ep.run_decompositions({}) if decompose else ep
+
+
+def named(ep, target):
+    return [n.name for n in ep.graph.nodes if n.target == target]
+
+
+class Pad(torch.nn.Module):
+    def forward(self, x):
+        return torch.ops.aten.constant_pad_nd.default(x, [1, 1, 0, 1], 0.) * 2  # as convolution row strips emit it
+
+
+class Pool(torch.nn.Module):
+    def forward(self, x):
+        return torch.nn.functional.max_pool2d(x, 3, 2, 1)
+
+
+class Matmul(torch.nn.Module):
+    def forward(self, a, b):
+        return a @ b
+
+
+class SplitNodes(unittest.TestCase):
+    def check(self, module, inputs, target, level, expect, tol=0, decompose=True):
+        ep = exported(module, *inputs, decompose=decompose)
+        name, = named(ep, target)
+        changes = split_failed_nodes(ep, {name: level})
+        self.assertEqual(changes[0]['level'], level)
+        self.assertEqual(len(named(ep, target)), expect)
+        torch.testing.assert_close(ep.module()(*inputs), module(*inputs), rtol=tol, atol=tol)
+
+    def test_pad_halves_per_axis_then_cuts_channels(self):
+        x = torch.randn(1, 64, 7, 296)
+        self.check(Pad(), (x,), torch.ops.aten.constant_pad_nd.default, 1, 2, decompose=False)
+        self.check(Pad(), (x,), torch.ops.aten.constant_pad_nd.default, 2, 4, decompose=False)
+        self.check(Pad(), (x,), torch.ops.aten.constant_pad_nd.default, 3, 8, decompose=False)
+
+    def test_pool_cuts_channels(self):
+        x = torch.randn(1, 64, 112, 112).bfloat16()
+        self.check(Pool(), (x,), torch.ops.aten.max_pool2d.default, 1, 2, decompose=False)
+        self.check(Pool(), (x,), torch.ops.aten.max_pool2d.default, 3, 8, decompose=False)
+
+    def test_matmul_cuts_rows(self):
+        a, b = torch.randn(1, 3, 197, 64), torch.randn(1, 3, 64, 197)
+        ep = exported(Matmul(), a, b)
+        target = next(n.target for n in ep.graph.nodes if n.op == 'call_function')
+        self.check(Matmul(), (a, b), target, 2, 4, tol=1e-5)  # CPU BLAS sums cut rows in another order
+
+    def test_unknown_node_is_reported(self):
+        ep = exported(Pad(), torch.randn(1, 2, 3, 4), decompose=False)
+        name, = named(ep, torch.ops.aten.mul.Tensor)
+        with self.assertRaisesRegex(ValueError, 'no exact split rule'):
+            split_failed_nodes(ep, {name: 1})
+
+    def test_bounds_prefer_multiples_of_eight(self):
+        self.assertEqual(_bounds(197, 2), [(0, 104), (104, 197)])
+        self.assertEqual(_bounds(7, 2), [(0, 4), (4, 7)])
+
+
+class RetryLoop(unittest.TestCase):
+    def test_levels_rise_until_compile_succeeds_or_eighths(self):
+        seen = []
+
+        def once(model, inputs, output, *, split_levels, **options):
+            seen.append(dict(split_levels))
+            Path(str(output) + '.plan').mkdir()
+            if len(seen) < 3:
+                error = EDFExportError('TCL_COMPILE_FAILED', 'Inconsistent tensor group offsets')
+                error.failed_nodes = ['pad']
+                raise error
+            return {'ok': True}
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(execution_plan, '_export_model_once', once):
+            result = execution_plan.export_model(None, (), Path(d) / 'm.fxbx', compile_workers=1)
+        self.assertEqual(seen, [{}, {'pad': 1}, {'pad': 2}])
+        self.assertEqual(result['split_levels'], {'pad': 2})
+
+        seen.clear()
+
+        def never(model, inputs, output, *, split_levels, **options):
+            seen.append(1)
+            Path(str(output) + '.plan').mkdir()
+            error = EDFExportError('TCL_COMPILE_FAILED', 'x'); error.failed_nodes = ['pad']; raise error
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(execution_plan, '_export_model_once', never):
+            with self.assertRaises(EDFExportError):
+                execution_plan.export_model(None, (), Path(d) / 'm.fxbx')
+        self.assertEqual(len(seen), 4)  # whole, halves, quarters, eighths
+
+
+if __name__ == '__main__':
+    unittest.main()

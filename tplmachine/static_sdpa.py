@@ -218,6 +218,69 @@ def _unmasked_attention_tiles(batch, heads, queries, keys, dim, features, workin
     return ranges
 
 
+def _bf16_attention_fits(batch, heads, queries, keys, dim, features):
+    """Unmasked BF16 attention fits whole on the DPE: two BF16 matmuls and a BF16 softmax."""
+    import os
+    if os.environ.get('FURYNO5_BF16_ATTENTION', '1') == '0':
+        return False
+    from .batched_matmul import build_batched_matmul
+    from .softmax_rules import build_softmax
+
+    def spec(shape):
+        return {'shape': list(shape), 'stride': list(_strides(shape)), 'dtype': 'bfloat16'}
+    prefix = (batch, heads)
+    try:
+        build_batched_matmul([spec((*prefix, queries, dim)), spec((*prefix, dim, keys))])
+        build_batched_matmul([spec((*prefix, queries, keys)), spec((*prefix, keys, features))])
+        build_softmax([spec((*prefix, queries, keys))], {'dim': -1})
+    except ValueError:
+        return False
+    return True
+
+
+def _bf16_attention(graph, node, q, k, v, scale, is_dense, same_indexing):
+    """Eager-attention precision: BF16 operands, FP32 DPE accumulation, FP32 softmax math.
+
+    Scores and weights are rounded to BF16 between kernels, as Transformers eager
+    attention does; the FP32 lowering keeps them in FP32 on the vector engine.
+    """
+    import torch
+    from torch.fx.node import map_arg
+    aten = torch.ops.aten
+    inserted = []
+
+    def emit(op, *args, **kwargs):
+        result = op(*map_arg(args, lambda n: n.meta['val']), **kwargs)
+        emitted = graph.call_function(op, args, kwargs)
+        inserted.append(emitted)
+        emitted.meta = {key: value for key, value in node.meta.items() if key not in ('val', 'tensor_meta')}
+        emitted.meta['val'] = result
+        return emitted
+
+    def dense(arg):
+        if arg.meta['val'].is_contiguous():
+            return arg
+        return emit(aten.clone.default, arg, memory_format=torch.contiguous_format)
+
+    with graph.inserting_before(node):
+        query = dense(q)
+        if scale != 1:
+            query = emit(aten.mul.Tensor, query, float(scale))
+        key = dense(emit(aten.transpose.int, k, -2, -1))
+        scores = emit(aten.matmul.default, query, key)
+        weights = emit(aten._softmax.default, scores, -1, False)
+        result = emit(aten.matmul.default, weights, dense(v))
+        if not is_dense:
+            result = emit(aten.transpose.int, result, 1, 2)
+            result = emit(aten.clone.default, result, memory_format=torch.contiguous_format)
+            result = emit(aten.transpose.int, result, 1, 2)
+    if not same_indexing(result.meta['val'].stride()):
+        for emitted in reversed(inserted):
+            graph.erase_node(emitted)
+        return None
+    return result
+
+
 def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
     """Lower static attention with a proved predicate or explicit FP32 additive bias."""
     import torch
@@ -258,6 +321,11 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
         mask = options.get('attn_mask')
         if mask is not None and not isinstance(mask, Node):
             continue
+        proof = proofs.get(mask.name, {}) if mask is not None else {}
+        if mask is not None and not proof.get('buffer_dependencies', [None]) and (
+                proof.get('literal_bool') is True
+                or mask.name in values and values[mask.name].dtype == torch.bool and values[mask.name].all().item()):
+            mask = None  # A static all-true keep mask (Transformers 5 encoders) is unmasked attention.
         mask_value = mask.meta.get('val') if mask is not None else None
         additive = (isinstance(mask_value, FakeTensor) and mask_value.layout == torch.strided
                     and mask_value.device.type == 'cpu' and mask_value.dtype == torch.float32
@@ -286,7 +354,8 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
                 or mk.shape != (batch, heads, keys, dim) or mv.shape[:3] != (batch, heads, keys)
                 or expected.shape != (batch, heads, queries, features)):
             continue
-        can_tile = mask is None or additive
+        # Tiles split batch/heads/queries only, so a proved padding/causal bias slices like an additive one.
+        can_tile = mask is None or additive or dynamic
         attention_budget = min(working_set_bytes, 120 << 20) if can_tile else 120 << 20
         oversized = 12 * prod((batch, heads, queries, keys, max(dim, features))) > attention_budget
         if oversized and not can_tile:
@@ -320,6 +389,16 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
         if scale is None:
             scale = 1 / sqrt(dim)
         if type(scale) not in (float, int) or not isfinite(scale) or scale <= 0:
+            continue
+        if mask is None and mq.dtype == torch.bfloat16 and _bf16_attention_fits(
+                batch, heads, queries, keys, dim, features):
+            result = _bf16_attention(graph, node, q, k, v, scale, is_dense, same_indexing)
+            if result is None:
+                continue
+            lowered.append({'node': node.name, 'shape': list(expected.shape), 'mask': False,
+                            'causal': False, 'bf16_dpe': True})
+            node.replace_all_uses_with(result)
+            graph.erase_node(node)
             continue
         scale = sqrt(scale)
         tiles = None
@@ -385,12 +464,13 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
         def join(parts, axis):
             return join_tiles(parts, lambda chunk: emit(aten.cat.default, chunk, axis))
 
-        def mask_tile(batch_span, head_span, query_span):
-            tile = mask
-            offset = 4 - mask_value.ndim
+        def mask_tile(batch_span, head_span, query_span, source=None):
+            tile = mask if source is None else source
+            shape = tile.meta['val'].shape
+            offset = 4 - len(shape)
             for axis, span in enumerate((batch_span, head_span, query_span)):
                 dim = axis - offset
-                if dim >= 0 and mask_value.shape[dim] != 1:
+                if dim >= 0 and shape[dim] != 1:
                     tile = slice_dense(tile, dim, span)
             return dense(tile)
 
@@ -409,6 +489,9 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
                         if additive:
                             scores = emit(aten.add.Tensor, scores,
                                           mask_tile(batch_span, head_span, query_span))
+                        elif dynamic:
+                            scores = emit(aten.add.Tensor, scores,
+                                          mask_tile(batch_span, head_span, query_span, bias))
                         weights = emit(aten._safe_softmax.default, scores, -1)
                         query_result.append(matmul(weights, val))
                     heads_result.append(join(query_result, 2))
@@ -428,6 +511,10 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
             right = scaled(k)
             right = emit(aten.transpose.int, right, -2, -1)
             if tiled:
+                if dynamic:
+                    bias = biases.get(mask)
+                    if bias is None:
+                        bias = emit(aten.where.Scalar, mask, 0.0, float('-inf'))
                 result = tiled_attention(dense(left), dense(right), dense(fp32(v)))
             else:
                 scores = matmul(left, right)
@@ -469,7 +556,7 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
     if lowered:
         # Remove only now-unused compile-time mask values.
         for node in reversed(list(graph.nodes)):
-            if node.op == 'call_function' and not node.users and node.name in values:
+            if node.op == 'call_function' and not node.users and (node.name in values or node.name in proofs):
                 graph.erase_node(node)
         graph.lint()
         exported.graph_module.recompile()

@@ -63,6 +63,7 @@ class ConstantPaddingTests(unittest.TestCase):
         self.assertEqual(request(args=(value, [0, 48], 'constant', None)), expected)
         self.assertEqual(request(args=(value,), kwargs={'pad': [0, 48], 'value': 0.}), expected)
         self.assertEqual(request('aten.constant_pad_nd.default'), expected)
+        self.assertEqual(request(args=(value, [0, 0, 0, 0], 'reflect', None)), ([value], {'padding': [0, 0, 0, 0], 'value': 0.}))
         self.assertEqual(request('aten.constant_pad_nd.default', (value, (0, 48), -1.)),
                          ([value], {'padding': [0, 48], 'value': -1.}))
         invalid = [('aten.pad.default', (), {}), ('aten.pad.default', (value,), {}),
