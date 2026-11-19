@@ -172,7 +172,9 @@ class ExecutionPlanTests(unittest.TestCase):
                 output_dram_shapes=args['outputs'],expected_num_fusion=state['fusion'])
         sdk.ir=types.SimpleNamespace(Runnable=types.SimpleNamespace(from_serialized_edf=deserialize))
         class Program:
-            def __init__(self,ir):self.name=ir.name
+            def __init__(self,ir):
+                self.name=ir.name
+                self._inner=types.SimpleNamespace(binary=None,weight=None,stacks=None,_flattened_params=None,program=self)
             def to(self,device):calls.append(('load',self.name));return self
             def __call__(self,*args):
                 calls.append(('run',self.name,[a.device.type for a in args]))
@@ -185,7 +187,33 @@ class ExecutionPlanTests(unittest.TestCase):
         sdk.current_stream=lambda device:types.SimpleNamespace(synchronize=lambda:calls.append(('sync',)))
         config=types.ModuleType('furiosa.torch.config');config.set_cpu_fallback=lambda value:state.update(fallback=value)
         config.get_cpu_fallback=lambda:state['fallback'];furiosa=types.ModuleType('furiosa');furiosa.torch=sdk
-        return {'torch':torch,'furiosa':furiosa,'furiosa.torch':sdk,'furiosa.torch.config':config},calls
+        # fxbx >= 0.9 replays stateless entries as one SDK RunnableSequence; this fake replays
+        # the recorded graph through the same Program calls, so per-step call checks still hold.
+        class Sequence:
+            def __init__(self,outputs):self.outputs=outputs
+            def run(self,inputs):
+                values={}
+                def value(node):
+                    kind=node[0]
+                    if kind=='placeholder':return inputs[node[1]]
+                    if kind=='const':return node[1]
+                    if kind=='getitem':return value(node[1])[node[2]]
+                    if id(node) not in values:
+                        values[id(node)]=node[1].program(*(value(n) for n in node[2]))
+                    return values[id(node)]
+                return [value(n) for n in self.outputs]
+        class Builder:
+            def __init__(self):self.outputs=[]
+            def placeholder(self,index):return ('placeholder',index)
+            def const_tensor(self,tensor):return ('const',tensor)
+            def runnable(self,binary,weight,stacks,params,inputs,inner):return ('runnable',inner,list(inputs))
+            def getitem(self,launch,index):return ('getitem',launch,index)
+            def output(self,nodes):self.outputs=list(nodes)
+            def build(self):return Sequence(self.outputs)
+        native=types.ModuleType('furiosa.torch._C');native.module=types.SimpleNamespace(_RunnableSequenceBuilder=Builder)
+        sdk._C=native
+        return {'torch':torch,'furiosa':furiosa,'furiosa.torch':sdk,'furiosa.torch.config':config,
+                'furiosa.torch._C':native},calls
     def test_runtime_multistep_state_reset_and_completion(self):
         self.export();modules,calls=self.backend()
         with patch.dict(sys.modules,modules),patch('importlib.metadata.version',return_value='test'),patch('fxbex.settings.npu_lock',return_value=nullcontext()):
