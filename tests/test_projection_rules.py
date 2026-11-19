@@ -76,7 +76,11 @@ class ProjectionTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             report = export_model(model, inputs, Path(tmp) / 'projection.fxb', preflight_only=True)
         self.assertEqual(report['status'], 'admitted_not_compiled')
-        self.assertEqual(report['regions'], 6)
+        # 34x16x4096 exceeds the 2**20-element materialized FP32 bound, so the contraction is
+        # planned as 32-row tiles (32 + 2 padded to 32) and restored: 13 regions instead of 6.
+        contraction, = report['materialized_fp32_contractions']
+        self.assertEqual(contraction['row_tiles'], [32, 2])
+        self.assertEqual(report['regions'], 13)
 
     def test_bf16_addmm_activation_rounds_affine_before_gelu(self):
         import torch
