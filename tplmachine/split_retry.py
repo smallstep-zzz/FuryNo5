@@ -103,19 +103,22 @@ def _cut(graph, node, parts):
     return _emit(graph, node, aten.cat.default, (pieces, out_axis), aten.cat.default(vals, out_axis))
 
 
-def _split_pad_axes(graph, node):
-    """Chain one constant pad per padded axis; None when only one axis is padded."""
+def _split_pad_sides(graph, node):
+    """Chain one constant pad per padded side; None when only one side is padded.
+
+    One-sided pads matter: TCC rejects a 160-row BF16 pad of 1 on both sides of H
+    ("Inconsistent tensor group offsets", YOLO11n) but compiles each side alone."""
     aten = torch.ops.aten
     try:
         source, padding, value = _pad_attrs(node)
     except ValueError:
         return None
-    pairs = [i for i in range(len(padding) // 2) if padding[2*i] or padding[2*i+1]]
-    if len(pairs) < 2:
+    sides = [i for i, p in enumerate(padding) if p]
+    if len(sides) < 2:
         return None
     current, val = source, source.meta['val']
-    for i in pairs:
-        single = [0] * (2 * i) + padding[2*i:2*i+2]
+    for i in sides:
+        single = [0] * i + [padding[i]] + [0] * (i % 2 == 0)
         val = aten.constant_pad_nd.default(val, single, value)
         current = _emit(graph, node, aten.constant_pad_nd.default, (current, single, value), val)
     return current
@@ -125,9 +128,9 @@ def split_node(graph, node, level):
     """Rewrite one node into 2**level exact pieces (fewer when the shape is small)."""
     with graph.inserting_before(node):
         if str(node.target) in ('aten.constant_pad_nd.default', 'aten.pad.default'):
-            chained = _split_pad_axes(graph, node)
+            chained = _split_pad_sides(graph, node)
             if chained is not None:
-                # Per-axis pads are the halves; deeper levels also cut each pad along a free axis.
+                # One pad per side; deeper levels also cut each pad along a free axis.
                 if level > 1:
                     pads = [n for n in graph.nodes if n.meta.get(ORIGIN) == origin(node)
                             and n.target == torch.ops.aten.constant_pad_nd.default]

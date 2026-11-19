@@ -43,11 +43,23 @@ class SplitNodes(unittest.TestCase):
         self.assertEqual(len(named(ep, target)), expect)
         torch.testing.assert_close(ep.module()(*inputs), module(*inputs), rtol=tol, atol=tol)
 
-    def test_pad_halves_per_axis_then_cuts_channels(self):
-        x = torch.randn(1, 64, 7, 296)
-        self.check(Pad(), (x,), torch.ops.aten.constant_pad_nd.default, 1, 2, decompose=False)
-        self.check(Pad(), (x,), torch.ops.aten.constant_pad_nd.default, 2, 4, decompose=False)
-        self.check(Pad(), (x,), torch.ops.aten.constant_pad_nd.default, 3, 8, decompose=False)
+    def test_pad_splits_per_side_then_cuts_channels(self):
+        x = torch.randn(1, 64, 7, 296)  # left, right and bottom padded: three one-sided pads
+        self.check(Pad(), (x,), torch.ops.aten.constant_pad_nd.default, 1, 3, decompose=False)
+        self.check(Pad(), (x,), torch.ops.aten.constant_pad_nd.default, 2, 6, decompose=False)
+        self.check(Pad(), (x,), torch.ops.aten.constant_pad_nd.default, 3, 12, decompose=False)
+
+    def test_two_sided_pad_on_one_axis_becomes_one_sided_pads(self):
+        class Rows(torch.nn.Module):
+            def forward(self, x):
+                return torch.ops.aten.constant_pad_nd.default(x, [0, 0, 1, 1], 0.) * 2
+        x = torch.randn(1, 16, 160, 162).bfloat16()
+        ep = exported(Rows(), x, decompose=False)
+        name, = named(ep, torch.ops.aten.constant_pad_nd.default)
+        split_failed_nodes(ep, {name: 1})
+        pads = [n.args[1] for n in ep.graph.nodes if n.target == torch.ops.aten.constant_pad_nd.default]
+        self.assertEqual(pads, [[0, 0, 1, 0], [0, 0, 0, 1]])
+        torch.testing.assert_close(ep.module()(x), Rows()(x), rtol=0, atol=0)
 
     def test_pool_cuts_channels(self):
         x = torch.randn(1, 64, 112, 112).bfloat16()
