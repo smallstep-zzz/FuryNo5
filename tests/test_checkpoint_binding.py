@@ -67,3 +67,18 @@ class CheckpointBinding(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ExactScalarDivision(unittest.TestCase):
+    def test_power_of_two_division_becomes_the_same_multiplication(self):
+        from tplmachine.exact_scalar_division import lower_exact_scalar_division
+
+        class M(torch.nn.Module):
+            def forward(self, x):
+                return (x / 1.0 + x / 4 + x / 3,)
+        x = torch.randn(4, 8, dtype=torch.bfloat16)
+        ep = torch.export.export(M(), (x,)).run_decompositions({})
+        changed = lower_exact_scalar_division(ep)
+        self.assertEqual(sorted(c['divisor'] for c in changed), [1.0, 4])
+        ep.graph_module.recompile()
+        self.assertTrue(torch.equal(ep.module()(x)[0], M()(x)[0]))
