@@ -124,8 +124,51 @@ def _split_pad_sides(graph, node):
     return current
 
 
+def _conv_padding(node):
+    """(ph, pw) of a conv2d with static nonzero padding, else None."""
+    pad = node.args[4] if len(node.args) > 4 else node.kwargs.get('padding', 0)
+    pad = [pad, pad] if isinstance(pad, int) else list(pad) if isinstance(pad, (list, tuple)) else None
+    if pad is None or len(pad) != 2 or not all(isinstance(p, int) for p in pad) or not any(pad):
+        return None
+    return pad
+
+
+def _hoist_conv_padding(graph, node, level):
+    """conv2d(x, padding=p) -> conv2d(pad(x, p), padding=0), the pad split one side at a time.
+
+    TCC rejects some padded 3x3 BF16 convs ("Inconsistent tensor group offsets", YOLO11n
+    40x40x64) at any output-channel cut, but compiles the same conv on a pre-padded input.
+    Deeper levels also cut the hoisted pads and the conv's output channels."""
+    aten = torch.ops.aten
+    ph, pw = _conv_padding(node)
+    x = node.args[0]
+    padding = [pw, pw, ph, ph]
+    with graph.inserting_before(node):
+        pad = _emit(graph, node, aten.constant_pad_nd.default, (x, padding, 0.),
+                    aten.constant_pad_nd.default(x.meta['val'], padding, 0.))
+    source = split_node(graph, pad, level)
+    if source is None:
+        source = pad
+    else:
+        graph.erase_node(pad)
+    args = list(node.args)
+    args[0], args[4] = source, [0, 0]
+    with graph.inserting_before(node):
+        conv = graph.call_function(node.target, tuple(args), dict(node.kwargs))
+        conv.meta = {k: v for k, v in node.meta.items() if k != 'tensor_meta'}
+        conv.meta[ORIGIN] = origin(node)
+        if level > 1:
+            cut = _cut(graph, conv, 2 ** (level - 1))
+            if cut is not None:
+                graph.erase_node(conv)
+                return cut
+    return conv
+
+
 def split_node(graph, node, level):
     """Rewrite one node into 2**level exact pieces (fewer when the shape is small)."""
+    if node.target == torch.ops.aten.conv2d.default and _conv_padding(node):
+        return _hoist_conv_padding(graph, node, level)
     with graph.inserting_before(node):
         if str(node.target) in ('aten.constant_pad_nd.default', 'aten.pad.default'):
             chained = _split_pad_sides(graph, node)

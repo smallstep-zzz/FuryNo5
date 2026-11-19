@@ -73,15 +73,29 @@ class SplitNodes(unittest.TestCase):
         self.check(Matmul(), (a, b), target, 2, 4, tol=1e-5)  # CPU BLAS sums cut rows in another order
 
     def test_conv_cuts_output_channels(self):
-        conv = torch.nn.Conv2d(64, 128, 3, 2, 1).bfloat16()
+        conv = torch.nn.Conv2d(64, 128, 3, 2, 0).bfloat16()  # unpadded: cut output channels only
         x = torch.randn(1, 64, 40, 40).bfloat16()
         self.check(conv, (x,), torch.ops.aten.conv2d.default, 1, 2, decompose=False)
         self.check(conv, (x,), torch.ops.aten.conv2d.default, 3, 8, decompose=False)
         nobias = torch.nn.Conv2d(64, 128, 1, bias=False)
         self.check(nobias, (x.float(),), torch.ops.aten.conv2d.default, 2, 4, tol=1e-5)
 
+    def test_padded_conv_hoists_padding_one_side_at_a_time(self):
+        conv = torch.nn.Conv2d(64, 64, 3, 1, 1).bfloat16()
+        x = torch.randn(1, 64, 40, 40).bfloat16()
+        for level, convs in ((1, 1), (2, 2), (3, 4)):
+            ep = exported(conv, x, decompose=False)
+            name, = named(ep, torch.ops.aten.conv2d.default)
+            split_failed_nodes(ep, {name: level})
+            nodes = [n for n in ep.graph.nodes if n.target == torch.ops.aten.conv2d.default]
+            self.assertEqual(len(nodes), convs)
+            self.assertTrue(all(list(n.args[4]) == [0, 0] for n in nodes))
+            pads = [n.args[1] for n in ep.graph.nodes if n.target == torch.ops.aten.constant_pad_nd.default]
+            self.assertEqual(sorted(map(tuple, pads)), sorted([(1, 0), (0, 1), (0, 0, 1, 0), (0, 0, 0, 1)] * (len(pads) // 4)))
+            torch.testing.assert_close(ep.module()(x), conv(x), rtol=0, atol=0)
+
     def test_grouped_conv_is_not_cut(self):
-        conv = torch.nn.Conv2d(64, 64, 3, 1, 1, groups=64)
+        conv = torch.nn.Conv2d(64, 64, 3, 1, 0, groups=64)
         ep = exported(conv, torch.randn(1, 64, 8, 8), decompose=False)
         name, = named(ep, torch.ops.aten.conv2d.default)
         with self.assertRaisesRegex(ValueError, 'no exact split rule'):
