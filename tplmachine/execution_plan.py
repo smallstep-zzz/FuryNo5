@@ -356,7 +356,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                  state_inputs=None,state_updates=None,user_output_indices=None,compile_workers=4,preflight_only=False,
                  output_layout='preserve',preserve_layer_norm=False,ordered_layer_norm=False,
                  confidence_features=False,fp32_tile_mib=128,lower_fp32_group_norm=False,stable_topk=False,prepared_validator=None,
-                 split_levels=None):
+                 split_levels=None,original_checkpoint=None):
     """Generate one declarative plan from frozen Torch graphs, compile and package.
 
     state_inputs maps positional input indices to stable state IDs; state_updates
@@ -1273,6 +1273,9 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     if buffer_guards:
         plan['frozen_buffer_guards']=[buffer_guards[k] for k in sorted(buffer_guards)]
         plan['source_identity']=dict(plan['source_identity'],compile_time_buffer_specialization=True)
+    if original_checkpoint is not None:
+        from .checkpoint_binding import bind_original_checkpoint,model_values
+        plan=bind_original_checkpoint(plan,model_values(model),original_checkpoint)
     (work/'execution-plan.json').write_text(_json(plan))
     from .io import write_json
     recipes = {
