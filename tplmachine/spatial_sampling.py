@@ -1,5 +1,6 @@
 """Bounded FP32 spatial sampling through public TCL gathers and vector arithmetic."""
 
+import os
 from dataclasses import dataclass
 
 from .tcl_layout import _dense, _strides
@@ -341,6 +342,105 @@ def compile_spatial_sampling(specs, attrs, *, artifact_root=None):
     return compile_source(program.dsl, base, artifact_root=artifact_root).contract
 
 
+def _bf16_separable_resize(graph, node, source, attrs):
+    """Bilinear resize of BF16 images as two DPE matmuls: width taps, then height taps.
+
+    The tap matrices are the FP32 resize of an identity (the same kernel and
+    coordinates as the FP32 route); they depend on no input, so the runtime
+    computes them once at load. Per request: [C*H, W] @ [W, V], then
+    [C, U, H] @ [C, H, V], with FP32 accumulation and BF16 operands.
+    """
+    import torch
+    from torch.fx.node import map_arg
+    from .batched_matmul import build_batched_matmul
+    aten = torch.ops.aten
+    batch, channels, height, width = source.meta['val'].shape
+    out_h, out_w = attrs['output_size']
+    corners = attrs['align_corners']
+    if batch != 1:
+        return None
+
+    def spec(shape):
+        return {'shape': list(shape), 'stride': list(_strides(shape)), 'dtype': 'bfloat16'}
+
+    def fits(c):
+        try:
+            build_batched_matmul([spec((1, 1, c * height, width)), spec((1, 1, width, out_w))])
+            build_batched_matmul([spec((1, c, out_h, height)), spec((1, c, height, out_w))])
+            return True
+        except ValueError:
+            return False
+    chunk = max((c for c in range(1, channels + 1) if fits(c)), default=0)
+    if not chunk:
+        return None
+    inserted = []
+
+    def emit(op, *args, **kwargs):
+        val = op(*map_arg(args, lambda n: n.meta['val']), **kwargs)
+        new = graph.call_function(op, args, kwargs)
+        new.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
+        new.meta['val'] = val
+        inserted.append(new)
+        return new
+
+    def iota(n, axis, shape):
+        """FP32 0..n-1 along ``axis`` of a static 4-D ``shape`` (a prepared axis iota)."""
+        view = [1, 1, 1, 1]
+        view[axis] = n
+        value = emit(aten.view.default, emit(aten.arange.default, n, dtype=torch.float32), view)
+        if list(shape) != view:
+            value = emit(aten.clone.default, emit(aten.expand.default, value, list(shape)),
+                         memory_format=torch.contiguous_format)
+        return value
+
+    def taps(size_in, size_out, inputs, outputs, copies=1):
+        """Bilinear tap weights relu(1 - |src(o) - i|) as FP32, i along ``inputs``, o along ``outputs``.
+
+        src follows PyTorch's linear source index: o * (in-1)/(out-1) with
+        align_corners, else max(0, (o + 0.5) * in/out - 0.5); clamping to in-1
+        puts the whole weight on the last pixel, like PyTorch's edge rule.
+        """
+        shape = [1, 1, 1, 1]
+        shape[outputs] = size_out
+        source_index = iota(size_out, outputs, shape)
+        if corners:
+            scale = (size_in - 1) / (size_out - 1) if size_out > 1 else 0.
+            source_index = emit(aten.mul.Tensor, source_index, scale)
+        else:
+            source_index = emit(aten.sub.Tensor, emit(aten.mul.Tensor, emit(aten.add.Tensor, source_index, .5),
+                                                      size_in / size_out), .5)
+            source_index = emit(aten.relu.default, source_index)
+        # min(s, in-1) = (in-1) - relu((in-1) - s), from operations the vector engine already runs
+        last = float(size_in - 1)
+        overshoot = emit(aten.relu.default, emit(aten.add.Tensor, emit(aten.mul.Tensor, source_index, -1.), last))
+        source_index = emit(aten.add.Tensor, emit(aten.mul.Tensor, overshoot, -1.), last)
+        grid = [1, 1, 1, 1]
+        grid[inputs] = size_in
+        grid[1] = copies  # repeated per channel by broadcasting, not by a copy
+        pixels = iota(size_in, inputs, grid)
+        distance = emit(aten.abs.default, emit(aten.sub.Tensor, pixels, source_index))
+        return emit(aten.relu.default, emit(aten.add.Tensor, emit(aten.mul.Tensor, distance, -1.), 1.))
+
+    across = emit(aten._to_copy.default, taps(width, out_w, 2, 3), dtype=torch.bfloat16)  # [1, 1, W, V]
+    image = source if source.meta['val'].is_contiguous() else emit(
+        aten.clone.default, source, memory_format=torch.contiguous_format)
+    parts, down = [], {}
+    for start in range(0, channels, chunk):
+        size = min(chunk, channels - start)
+        if size not in down:  # [1, size, U, H], one tap matrix per channel of the batched matmul
+            down[size] = emit(aten._to_copy.default, taps(height, out_h, 3, 2, size), dtype=torch.bfloat16)
+        part = image if size == channels else emit(
+            aten.clone.default, emit(aten.slice.Tensor, image, 1, start, start + size), memory_format=torch.contiguous_format)
+        wide = emit(aten.matmul.default, emit(aten.view.default, part, [1, 1, size * height, width]), across)
+        parts.append(emit(aten.matmul.default, down[size], emit(aten.view.default, wide, [1, size, height, out_w])))
+    out = parts[0] if len(parts) == 1 else emit(aten.cat.default, parts, 1)
+    if out.meta['val'].shape != node.meta['val'].shape or out.meta['val'].dtype != node.meta['val'].dtype:
+        for new in reversed(inserted):
+            graph.erase_node(new)
+        return None
+    return out
+
+
 def lower_large_spatial_resize(exported):
     """Split bilinear resizes over the working-set limit into channel slabs.
 
@@ -375,6 +475,14 @@ def lower_large_spatial_resize(exported):
         widen = value.dtype == torch.bfloat16
         if fits(channels) and not widen:
             continue
+        if widen and os.environ.get('FURYNO5_BF16_RESIZE', '1') != '0':
+            with graph.inserting_before(node):
+                out = _bf16_separable_resize(graph, node, source, attrs)
+            if out is not None:
+                node.replace_all_uses_with(out)
+                graph.erase_node(node)
+                changes.append({'node': node.name, 'channels': channels, 'bf16_matmul': True})
+                continue
         slab = max((c for c in range(1, channels + 1) if fits(c)), default=0)
         if not slab:
             continue

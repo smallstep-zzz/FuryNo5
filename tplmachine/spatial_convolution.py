@@ -335,6 +335,127 @@ def lower_large_pointwise_convolutions(exported):
     return changes
 
 
+def _emitter(graph, node, inserted):
+    from torch.fx.node import map_arg
+
+    def emit(op, *args, **kwargs):
+        val = op(*map_arg(args, lambda n: n.meta['val']), **kwargs)
+        new = graph.call_function(op, args, kwargs)
+        new.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
+        new.meta['val'] = val
+        inserted.append(new)
+        return new
+    return emit
+
+
+def _bf16_patch_transpose(graph, node):
+    """A transposed convolution whose kernel equals its stride (no overlap) is one BF16 matmul.
+
+    y[k, i*s+u, j*t+v] = sum_c x[c, i, j] w[c, k, u, v] + b[k]: the DPE computes
+    [K*s*t, C] @ [C, H*W] with FP32 accumulation, then a permutation interleaves
+    the taps into the output pixels.
+    """
+    import torch
+    from .batched_matmul import build_batched_matmul
+    from .tcl_layout import _strides
+    aten = torch.ops.aten
+    try:
+        operands, attrs = _transpose_request(node)
+        stride, padding, dilation = (_static_pair(attrs[key]) for key in ('stride', 'padding', 'dilation'))
+    except ValueError:
+        return None
+    x, weight = operands[:2]
+    xv, wv = x.meta['val'], weight.meta['val']
+    if (attrs['groups'] != 1 or padding != (0, 0) or dilation != (1, 1) or xv.ndim != 4 or xv.shape[0] != 1
+            or tuple(wv.shape[2:]) != stride or wv.shape[0] != xv.shape[1]):
+        return None
+    _, c, h, w = xv.shape
+    k, s, t = wv.shape[1], *stride
+    specs = [{'shape': list(shape), 'stride': list(_strides(shape)), 'dtype': 'bfloat16'}
+             for shape in ((1, 1, k * s * t, c), (1, 1, c, h * w))]
+    try:
+        build_batched_matmul(specs)
+    except ValueError:
+        return None
+    inserted = []
+    emit = _emitter(graph, node, inserted)
+    taps = emit(aten.clone.default, emit(aten.permute.default, weight, [1, 2, 3, 0]),
+                memory_format=torch.contiguous_format)  # [K, s, t, C], folded at load
+    taps = emit(aten.view.default, taps, [1, 1, k * s * t, c])
+    pixels = emit(aten.view.default, x if xv.is_contiguous() else emit(
+        aten.clone.default, x, memory_format=torch.contiguous_format), [1, 1, c, h * w])
+    product = emit(aten.view.default, emit(aten.matmul.default, taps, pixels), [k, s, t, h, w])
+    image = emit(aten.clone.default, emit(aten.permute.default, product, [0, 3, 1, 4, 2]),
+                 memory_format=torch.contiguous_format)  # [K, H, s, W, t]
+    out = emit(aten.view.default, image, [1, k, h * s, w * t])
+    if len(operands) == 3:
+        out = emit(aten.add.Tensor, out, emit(aten.view.default, operands[2], [1, k, 1, 1]))
+    if out.meta['val'].shape != node.meta['val'].shape:
+        for new in reversed(inserted):
+            graph.erase_node(new)
+        return None
+    return out, {'matmul': [k * s * t, c, h * w]}
+
+
+def _bf16_row_strips(graph, node):
+    """Split a BF16 convolution over the patch-packing budget into output-row strips.
+
+    Each strip reads its rows plus the filter halo from the explicitly padded
+    input, so every output pixel is the same dot product as the whole convolution.
+    """
+    import torch
+    from .concat_rules import join_tiles
+    from .tcl_conv2d import conv2d_geometry, conv2d_request
+    from .tcl_layout import _strides
+    aten = torch.ops.aten
+    try:
+        operands, attrs = conv2d_request(node)
+    except ValueError:
+        return None
+    x = operands[0]
+    xv, wv = x.meta['val'], operands[1].meta['val']
+    (ph, pw), (sh, _) = attrs['padding'], attrs['stride']
+    kh = wv.shape[2]
+    b, c, h, w = xv.shape
+    hp = h + 2 * ph
+    rows_out = (hp - kh) // sh + 1
+
+    def spec(shape):
+        return {'shape': list(shape), 'stride': list(_strides(shape)), 'dtype': 'bfloat16'}
+
+    def fits(rows):
+        shape = (b, c, (rows - 1) * sh + kh, w + 2 * pw)
+        try:
+            conv2d_geometry([spec(shape)] + [spec(o.meta['val'].shape) for o in operands[1:]],
+                            attrs | {'padding': [0, 0]})
+            return True
+        except ValueError:
+            return False
+
+    rows = next((r for r in range(rows_out - 1, 0, -1) if fits(r)), None)
+    if rows is None:
+        return None
+    count = -(-rows_out // rows)
+    rows = -(-rows_out // count)  # equal strips; the last one may be shorter
+    inserted = []
+    emit = _emitter(graph, node, inserted)
+    padded = emit(aten.constant_pad_nd.default, x, [pw, pw, ph, ph], 0.0) if (ph or pw) else x
+    bias = operands[2] if len(operands) == 3 else None
+    strips = []
+    for start in range(0, rows_out, rows):
+        stop = min(rows_out, start + rows)
+        piece = emit(aten.clone.default, emit(aten.slice.Tensor, padded, 2, start * sh, (stop - 1) * sh + kh),
+                     memory_format=torch.contiguous_format)
+        strips.append(emit(aten.conv2d.default, piece, operands[1], bias, attrs['stride'], [0, 0],
+                           attrs['dilation'], attrs['groups']))
+    out = join_tiles(strips, lambda chunk: emit(aten.cat.default, chunk, 2))
+    if out.meta['val'].shape != node.meta['val'].shape:
+        for new in reversed(inserted):
+            graph.erase_node(new)
+        return None
+    return out, {'strips': len(strips), 'strip_rows': rows}
+
+
 def widen_unrouted_bf16_convolutions(exported):
     """Run BF16 convolutions with no BF16 route through the FP32 spatial lowering.
 
@@ -348,6 +469,7 @@ def widen_unrouted_bf16_convolutions(exported):
     from .tcl_conv2d import conv2d_geometry, conv2d_request
     from .tcl_layout import _strides
 
+    import os
     aten, graph, changes = torch.ops.aten, exported.graph, []
     for node in list(graph.nodes):
         if node.op != 'call_function' or node.target not in (aten.conv2d.default, aten.conv_transpose2d.input):
@@ -374,6 +496,15 @@ def widen_unrouted_bf16_convolutions(exported):
             new.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
             new.meta['val'] = val
             return new
+        bf16 = None
+        if os.environ.get('FURYNO5_BF16_CONV', '1') != '0':
+            with graph.inserting_before(node):
+                bf16 = (_bf16_patch_transpose(graph, node) if node.target == aten.conv_transpose2d.input
+                        else _bf16_row_strips(graph, node))
+        if bf16 is not None:
+            _replace_node(exported, node, bf16[0])
+            changes.append({'node': node.name, 'bf16': str(node.target), **bf16[1]})
+            continue
         with graph.inserting_before(node):
             wide = {a: emit(aten._to_copy.default, (a,), {'dtype': torch.float32}, a.meta['val'].to(torch.float32))
                     for a in tensors}
