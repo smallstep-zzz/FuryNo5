@@ -15,6 +15,60 @@ from pathlib import Path
 
 FLOATS = ('float32', 'float16', 'bfloat16')
 PACKAGE_TENSORS = 'checkpoint/derived-tensors.safetensors'
+TORCH_FILES = ('.ckpt', '.pt', '.pth', '.bin')
+
+
+def torch_state_dict(path):
+    """Tensors of a single PyTorch checkpoint file, read with the safe loader (no code execution).
+
+    Accepts a flat {name: tensor} dict or one nested under 'state_dict'; the file is memory-mapped
+    when the format allows, so tensors are paged in only when read.
+    """
+    import torch
+    try:
+        state = torch.load(str(path), map_location='cpu', weights_only=True, mmap=True)
+    except RuntimeError:  # legacy (non-zip) serialization cannot be memory-mapped
+        state = torch.load(str(path), map_location='cpu', weights_only=True)
+    if isinstance(state, dict) and isinstance(state.get('state_dict'), dict):
+        state = state['state_dict']
+    if not isinstance(state, dict) or not state or not all(isinstance(k, str) and isinstance(v, torch.Tensor)
+                                                            for k, v in state.items()):
+        raise ValueError('PyTorch checkpoint must hold a flat {name: tensor} state dict')
+    return state
+
+
+def _open_checkpoint(root, files):
+    """Return ({key: (file, dtype name)}, {shape: [keys]}, load(key)) for safetensors or one PyTorch file."""
+    from safetensors import safe_open
+    shards = [f for f in files if f.endswith('.safetensors')]
+    torch_files = [f for f in files if f.endswith(TORCH_FILES)]
+    if torch_files:
+        if len(files) != 1:
+            raise ValueError('a PyTorch original checkpoint must be exactly one file')
+        state = torch_state_dict(root / torch_files[0])
+        source = {k: (torch_files[0], str(v.dtype).removeprefix('torch.')) for k, v in state.items()}
+        by_shape = {}
+        for k, v in state.items():
+            by_shape.setdefault(tuple(v.shape), []).append(k)
+        return source, by_shape, state.__getitem__
+    if not shards or (len(shards) > 1 and not any(f.endswith('.safetensors.index.json') for f in files)):
+        raise ValueError('original checkpoint needs safetensors files (and the index for shards), or one PyTorch file')
+    by_shape, source = {}, {}
+    for name in shards:
+        with safe_open(str(root / name), framework='pt', device='cpu') as reader:
+            for key in reader.keys():
+                if key in source:
+                    raise ValueError('duplicate checkpoint tensor: ' + key)
+                source[key] = (name, reader.get_slice(key).get_dtype())
+                by_shape.setdefault(tuple(reader.get_slice(key).get_shape()), []).append(key)
+    readers = {}
+
+    def load(key):
+        name = source[key][0]
+        if name not in readers:
+            readers[name] = safe_open(str(root / name), framework='pt', device='cpu')
+        return readers[name].get_tensor(key)
+    return source, by_shape, load
 
 
 def _sha256(path):
@@ -40,37 +94,24 @@ def model_values(model):
     return dict(model.named_parameters()) | dict(model.named_buffers())
 
 
-def bind_original_checkpoint(plan, values, checkpoint):
+def bind_original_checkpoint(plan, values, checkpoint, *, derived_parameters=()):
     """Return (PLAN with targets renamed to original checkpoint keys, extra package members).
 
     checkpoint: {'repo': 'org/name', 'revision': 40-hex commit, 'root': local snapshot dir,
-                 'files': ['model.safetensors', ...]} (index JSON included for sharded files).
+                 'files': ['model.safetensors', ...]} (index JSON included for sharded files),
+                 or exactly one PyTorch file such as ['model.ckpt'] (read with weights_only=True).
+    derived_parameters: parameter targets the caller computed from checkpoint weights once (e.g.
+    interpolated position embeddings, a transposed-conv weight laid out as a Linear). Listed
+    targets that match no checkpoint tensor ship in the package like derived buffers and are
+    recorded by name; unlisted mismatches are still reported, never guessed.
     """
     import re
     import torch
-    from safetensors import safe_open
     repo, revision, root = checkpoint['repo'], checkpoint['revision'], Path(checkpoint['root'])
     files = list(checkpoint['files'])
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo) or not re.fullmatch('[0-9a-f]{40}', revision):
         raise ValueError('original checkpoint needs repo and a 40-hex commit')
-    shards = [f for f in files if f.endswith('.safetensors')]
-    if not shards or (len(shards) > 1 and not any(f.endswith('.safetensors.index.json') for f in files)):
-        raise ValueError('original checkpoint needs safetensors files (and the index for shards)')
-    by_shape, source = {}, {}
-    for name in shards:
-        with safe_open(str(root / name), framework='pt', device='cpu') as reader:
-            for key in reader.keys():
-                if key in source:
-                    raise ValueError('duplicate checkpoint tensor: ' + key)
-                source[key] = (name, reader.get_slice(key).get_dtype())
-                by_shape.setdefault(tuple(reader.get_slice(key).get_shape()), []).append(key)
-    readers = {}
-
-    def load(key):
-        name = source[key][0]
-        if name not in readers:
-            readers[name] = safe_open(str(root / name), framework='pt', device='cpu')
-        return readers[name].get_tensor(key)
+    source, by_shape, load = _open_checkpoint(root, files)
 
     tensors = plan['tensors']
     kinds = {}
@@ -110,7 +151,7 @@ def bind_original_checkpoint(plan, values, checkpoint):
                     break
         if hit:
             sliced[target] = hit
-        elif kinds[target] == 'buffer':
+        elif kinds[target] == 'buffer' or target in derived_parameters:
             derived[target] = value.contiguous()  # computed from config (rotary freqs, ids), not a checkpoint weight
         else:
             missing.append(target)
@@ -145,5 +186,8 @@ def bind_original_checkpoint(plan, values, checkpoint):
     if derived:
         record['package_tensors'] = {'member': PACKAGE_TENSORS, 'sha256': hashlib.sha256(extra[PACKAGE_TENSORS]).hexdigest(),
                                      'targets': sorted(derived)}
+        computed = sorted(t for t in derived if kinds[t] == 'parameter')
+        if computed:
+            record['package_tensors']['derived_parameters'] = computed
     plan['source_metadata'] = dict(plan['source_metadata'], checkpoint=record)
     return plan, extra
