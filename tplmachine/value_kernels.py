@@ -17,6 +17,11 @@ def conv1d_geometry(specs,attrs):
 
 
 def compile_value(kind,specs,attrs,*,artifact_root=None):
+    if sum(prod(v['shape'])*8 for v in specs)>128<<20:
+        # Same shape always fails, so split retry may cut the node (conv2d: output channels).
+        from .edf_export import EDFExportError
+        error=EDFExportError('VALUE_INPUT_BUDGET','value kernel input budget exceeded');error.deterministic=True
+        raise error
     import furiosa.tcl as tcl
     from . import tcl_primitives as kernels
     from .tcl_compiler import compile_source
@@ -45,7 +50,6 @@ def compile_value(kind,specs,attrs,*,artifact_root=None):
     else:raise ValueError('unknown value kernel')
     if any(any(type(n) is not int or n<1 for n in v['shape']) or tuple(v['stride'])!=_strides(v['shape']) for v in specs):
         raise ValueError('value kernel inputs must be positive static dense tensors')
-    if sum(prod(v['shape'])*8 for v in specs)>128<<20:raise ValueError('value kernel input budget exceeded')
     if kind=='conv1d':source=build_conv1d(dims,bias=len(specs)==3)
     elif kind=='conv2d':source=build_conv2d(dims,bias=len(specs)==3,dtype=dtype)
     else:

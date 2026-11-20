@@ -43,11 +43,23 @@ class SplitNodes(unittest.TestCase):
         self.assertEqual(len(named(ep, target)), expect)
         torch.testing.assert_close(ep.module()(*inputs), module(*inputs), rtol=tol, atol=tol)
 
-    def test_pad_halves_per_axis_then_cuts_channels(self):
-        x = torch.randn(1, 64, 7, 296)
-        self.check(Pad(), (x,), torch.ops.aten.constant_pad_nd.default, 1, 2, decompose=False)
-        self.check(Pad(), (x,), torch.ops.aten.constant_pad_nd.default, 2, 4, decompose=False)
-        self.check(Pad(), (x,), torch.ops.aten.constant_pad_nd.default, 3, 8, decompose=False)
+    def test_pad_splits_per_side_then_cuts_channels(self):
+        x = torch.randn(1, 64, 7, 296)  # left, right and bottom padded: three one-sided pads
+        self.check(Pad(), (x,), torch.ops.aten.constant_pad_nd.default, 1, 3, decompose=False)
+        self.check(Pad(), (x,), torch.ops.aten.constant_pad_nd.default, 2, 6, decompose=False)
+        self.check(Pad(), (x,), torch.ops.aten.constant_pad_nd.default, 3, 12, decompose=False)
+
+    def test_two_sided_pad_on_one_axis_becomes_one_sided_pads(self):
+        class Rows(torch.nn.Module):
+            def forward(self, x):
+                return torch.ops.aten.constant_pad_nd.default(x, [0, 0, 1, 1], 0.) * 2
+        x = torch.randn(1, 16, 160, 162).bfloat16()
+        ep = exported(Rows(), x, decompose=False)
+        name, = named(ep, torch.ops.aten.constant_pad_nd.default)
+        split_failed_nodes(ep, {name: 1})
+        pads = [n.args[1] for n in ep.graph.nodes if n.target == torch.ops.aten.constant_pad_nd.default]
+        self.assertEqual(pads, [[0, 0, 1, 0], [0, 0, 0, 1]])
+        torch.testing.assert_close(ep.module()(x), Rows()(x), rtol=0, atol=0)
 
     def test_pool_cuts_channels(self):
         x = torch.randn(1, 64, 112, 112).bfloat16()
@@ -59,6 +71,47 @@ class SplitNodes(unittest.TestCase):
         ep = exported(Matmul(), a, b)
         target = next(n.target for n in ep.graph.nodes if n.op == 'call_function')
         self.check(Matmul(), (a, b), target, 2, 4, tol=1e-5)  # CPU BLAS sums cut rows in another order
+
+    def test_conv_cuts_output_channels(self):
+        conv = torch.nn.Conv2d(64, 128, 3, 2, 0).bfloat16()  # unpadded: cut output channels only
+        x = torch.randn(1, 64, 40, 40).bfloat16()
+        self.check(conv, (x,), torch.ops.aten.conv2d.default, 1, 2, decompose=False)
+        self.check(conv, (x,), torch.ops.aten.conv2d.default, 3, 8, decompose=False)
+        nobias = torch.nn.Conv2d(64, 128, 1, bias=False)
+        self.check(nobias, (x.float(),), torch.ops.aten.conv2d.default, 2, 4, tol=1e-5)
+
+    def test_padded_conv_hoists_padding_one_side_at_a_time(self):
+        conv = torch.nn.Conv2d(64, 64, 3, 1, 1).bfloat16()
+        x = torch.randn(1, 64, 40, 40).bfloat16()
+        for level, convs in ((1, 1), (2, 2), (3, 4)):
+            ep = exported(conv, x, decompose=False)
+            name, = named(ep, torch.ops.aten.conv2d.default)
+            split_failed_nodes(ep, {name: level})
+            nodes = [n for n in ep.graph.nodes if n.target == torch.ops.aten.conv2d.default]
+            self.assertEqual(len(nodes), convs)
+            self.assertTrue(all(list(n.args[4]) == [0, 0] for n in nodes))
+            pads = [n.args[1] for n in ep.graph.nodes if n.target == torch.ops.aten.constant_pad_nd.default]
+            self.assertEqual(sorted(map(tuple, pads)), sorted([(1, 0), (0, 1), (0, 0, 1, 0), (0, 0, 0, 1)] * (len(pads) // 4)))
+            torch.testing.assert_close(ep.module()(x), conv(x), rtol=0, atol=0)
+
+    def test_conv_over_value_budget_is_a_split_rejection_and_halves_fit(self):
+        from math import prod
+        from tplmachine.value_kernels import compile_value
+        spec = lambda shape: {'shape': shape, 'dtype': 'bfloat16', 'stride': [prod(shape[i + 1:]) for i in range(len(shape))]}
+        attrs = {'stride': [1, 1], 'padding': [0, 0], 'dilation': [1, 1], 'groups': 1}
+        specs = [spec([1, 2560, 18, 18]), spec([1280, 2560, 3, 3]), spec([1280])]  # SDXL up-block conv
+        with self.assertRaises(EDFExportError) as caught:
+            compile_value('conv2d', specs, attrs)
+        self.assertTrue(caught.exception.deterministic)
+        half = [specs[0], spec([640, 2560, 3, 3]), spec([640])]
+        self.assertLessEqual(sum(prod(s['shape']) * 8 for s in half), 128 << 20)
+
+    def test_grouped_conv_is_not_cut(self):
+        conv = torch.nn.Conv2d(64, 64, 3, 1, 0, groups=64)
+        ep = exported(conv, torch.randn(1, 64, 8, 8), decompose=False)
+        name, = named(ep, torch.ops.aten.conv2d.default)
+        with self.assertRaisesRegex(ValueError, 'no exact split rule'):
+            split_failed_nodes(ep, {name: 1})
 
     def test_unknown_node_is_reported(self):
         ep = exported(Pad(), torch.randn(1, 2, 3, 4), decompose=False)

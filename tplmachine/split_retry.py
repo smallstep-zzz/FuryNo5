@@ -41,6 +41,11 @@ def _independent(node):
         return [1], 1
     if target in (aten.mm.default, aten.bmm.default, aten.matmul.default):
         return [out.ndim - 2, None], out.ndim - 2
+    if target == aten.conv2d.default and out.ndim == 4:
+        # Output channels are independent when groups == 1: whole input, sliced weight and bias.
+        groups = node.args[6] if len(node.args) > 6 else node.kwargs.get('groups', 1)
+        if groups == 1:
+            return [None, 0, 0], 1
     return None
 
 
@@ -98,31 +103,77 @@ def _cut(graph, node, parts):
     return _emit(graph, node, aten.cat.default, (pieces, out_axis), aten.cat.default(vals, out_axis))
 
 
-def _split_pad_axes(graph, node):
-    """Chain one constant pad per padded axis; None when only one axis is padded."""
+def _split_pad_sides(graph, node):
+    """Chain one constant pad per padded side; None when only one side is padded.
+
+    One-sided pads matter: TCC rejects a 160-row BF16 pad of 1 on both sides of H
+    ("Inconsistent tensor group offsets", YOLO11n) but compiles each side alone."""
     aten = torch.ops.aten
     try:
         source, padding, value = _pad_attrs(node)
     except ValueError:
         return None
-    pairs = [i for i in range(len(padding) // 2) if padding[2*i] or padding[2*i+1]]
-    if len(pairs) < 2:
+    sides = [i for i, p in enumerate(padding) if p]
+    if len(sides) < 2:
         return None
     current, val = source, source.meta['val']
-    for i in pairs:
-        single = [0] * (2 * i) + padding[2*i:2*i+2]
+    for i in sides:
+        single = [0] * i + [padding[i]] + [0] * (i % 2 == 0)
         val = aten.constant_pad_nd.default(val, single, value)
         current = _emit(graph, node, aten.constant_pad_nd.default, (current, single, value), val)
     return current
 
 
+def _conv_padding(node):
+    """(ph, pw) of a conv2d with static nonzero padding, else None."""
+    pad = node.args[4] if len(node.args) > 4 else node.kwargs.get('padding', 0)
+    pad = [pad, pad] if isinstance(pad, int) else list(pad) if isinstance(pad, (list, tuple)) else None
+    if pad is None or len(pad) != 2 or not all(isinstance(p, int) for p in pad) or not any(pad):
+        return None
+    return pad
+
+
+def _hoist_conv_padding(graph, node, level):
+    """conv2d(x, padding=p) -> conv2d(pad(x, p), padding=0), the pad split one side at a time.
+
+    TCC rejects some padded 3x3 BF16 convs ("Inconsistent tensor group offsets", YOLO11n
+    40x40x64) at any output-channel cut, but compiles the same conv on a pre-padded input.
+    Deeper levels also cut the hoisted pads and the conv's output channels."""
+    aten = torch.ops.aten
+    ph, pw = _conv_padding(node)
+    x = node.args[0]
+    padding = [pw, pw, ph, ph]
+    with graph.inserting_before(node):
+        pad = _emit(graph, node, aten.constant_pad_nd.default, (x, padding, 0.),
+                    aten.constant_pad_nd.default(x.meta['val'], padding, 0.))
+    source = split_node(graph, pad, level)
+    if source is None:
+        source = pad
+    else:
+        graph.erase_node(pad)
+    args = list(node.args)
+    args[0], args[4] = source, [0, 0]
+    with graph.inserting_before(node):
+        conv = graph.call_function(node.target, tuple(args), dict(node.kwargs))
+        conv.meta = {k: v for k, v in node.meta.items() if k != 'tensor_meta'}
+        conv.meta[ORIGIN] = origin(node)
+        if level > 1:
+            cut = _cut(graph, conv, 2 ** (level - 1))
+            if cut is not None:
+                graph.erase_node(conv)
+                return cut
+    return conv
+
+
 def split_node(graph, node, level):
     """Rewrite one node into 2**level exact pieces (fewer when the shape is small)."""
+    if node.target == torch.ops.aten.conv2d.default and _conv_padding(node):
+        return _hoist_conv_padding(graph, node, level)
     with graph.inserting_before(node):
         if str(node.target) in ('aten.constant_pad_nd.default', 'aten.pad.default'):
-            chained = _split_pad_axes(graph, node)
+            chained = _split_pad_sides(graph, node)
             if chained is not None:
-                # Per-axis pads are the halves; deeper levels also cut each pad along a free axis.
+                # One pad per side; deeper levels also cut each pad along a free axis.
                 if level > 1:
                     pads = [n for n in graph.nodes if n.meta.get(ORIGIN) == origin(node)
                             and n.target == torch.ops.aten.constant_pad_nd.default]
