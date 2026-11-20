@@ -119,6 +119,8 @@ class SplitNodes(unittest.TestCase):
                          sorted(f'{p}__rows_{a}_{b}' for p in ('weight', 'bias')
                                 for a, b in ((0, 24), (24, 48), (48, 72), (72, 96))))
         torch.testing.assert_close(ep.state_dict['weight__rows_24_48'], conv.weight[24:48], rtol=0, atol=0)
+        from tplmachine.checkpoint_binding import model_values
+        self.assertIn('weight__rows_24_48', model_values(ep))  # what checkpoint binding reads
         torch.testing.assert_close(ep.module()(x), conv(x), rtol=0, atol=0)
 
     def test_grouped_conv_is_not_cut(self):
