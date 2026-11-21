@@ -63,7 +63,44 @@ class CheckpointBinding(unittest.TestCase):
         self.values['net.enc.q_proj.weight'] = self.values['net.enc.q_proj.weight'].t().contiguous()
         with self.assertRaisesRegex(ValueError, 'no equal tensor'):
             bind_original_checkpoint(self.plan(), self.values, self.checkpoint)
+    def test_listed_derived_parameters_ship_in_the_package_and_are_recorded(self):
+        w = torch.randn(4, 4)
+        save_file({'up.weight': w}, str(self.root / 'model.safetensors'))
+        self.values = {'net.up_w': w.t().contiguous().bfloat16()}
+        with self.assertRaises(ValueError):
+            bind_original_checkpoint(self.plan(), self.values, self.checkpoint)
+        plan, extra = bind_original_checkpoint(self.plan(), self.values, self.checkpoint, derived_parameters={'net.up_w'})
+        self.assertTrue(plan['tensors']['p0']['package_tensor'])
+        record = plan['source_metadata']['checkpoint']['package_tensors']
+        self.assertEqual((record['targets'], record['derived_parameters']), (['net.up_w'], ['net.up_w']))
 
+    def test_a_single_pytorch_checkpoint_binds_like_safetensors(self):
+        q, k = torch.randn(4, 4), torch.randn(4, 4)
+        torch.save({'enc.attention.query.weight': q, 'enc.attention.key.weight': k, 'head.bias': torch.zeros(4)},
+                   self.root / 'model.ckpt')
+        self.values = {'net.enc.q_proj.weight': q.bfloat16(), 'net.enc.k_proj.weight': k.bfloat16(),
+                       'net.head.bias': torch.zeros(4, dtype=torch.bfloat16)}
+        self.checkpoint['files'] = ['model.ckpt']
+        plan, extra = bind_original_checkpoint(self.plan(), self.values, self.checkpoint)
+        self.assertEqual(extra, {})
+        self.assertEqual([s['target'] for s in plan['tensors'].values()],
+                         ['enc.attention.query.weight', 'enc.attention.key.weight', 'head.bias'])
+        self.assertTrue(all(s['checkpoint_dtype'] == 'float32' for s in plan['tensors'].values()))
+        self.assertEqual(list(plan['source_metadata']['checkpoint']['files']), ['model.ckpt'])
+
+    def test_a_pytorch_checkpoint_may_nest_its_state_dict_but_must_hold_only_tensors(self):
+        from tplmachine.checkpoint_binding import torch_state_dict
+        torch.save({'state_dict': {'w': torch.ones(2)}, 'epoch': 3}, self.root / 'nested.pt')
+        self.assertEqual(list(torch_state_dict(self.root / 'nested.pt')), ['w'])
+        torch.save({'w': torch.ones(2), 'step': 3}, self.root / 'mixed.pt')
+        with self.assertRaises(ValueError):
+            torch_state_dict(self.root / 'mixed.pt')
+
+    def test_a_pytorch_checkpoint_must_be_a_single_file(self):
+        torch.save({'head.bias': torch.zeros(4)}, self.root / 'model.ckpt')
+        self.checkpoint['files'] = ['model.ckpt', 'model.safetensors']
+        with self.assertRaises(ValueError):
+            bind_original_checkpoint(self.plan(), self.values, self.checkpoint)
 
 if __name__ == '__main__':
     unittest.main()
