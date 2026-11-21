@@ -494,8 +494,13 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     if 'aten.scaled_dot_product_attention.default' in preflight['op_counts']:
         preflight['static_sdpa']=lower_static_sdpa(ep,binding,working_set_bytes=fp32_tile_mib<<20)
     preflight['materialized_fp32_contractions']=lower_materialized_fp32_contractions(ep)
+    late_splits=[]
+    if split_levels:
+        # Attention lowering above creates new nodes; split the rejected ones among them too.
+        from .split_retry import split_failed_nodes
+        late_splits=split_failed_nodes(ep,split_levels)
     if (preflight['decoder_attention'] or preflight.get('static_sdpa')
-            or preflight['materialized_fp32_contractions']):
+            or preflight['materialized_fp32_contractions'] or late_splits):
         ep=materialize_value_inputs(ep)
         binding=bind_exported(ep,tuple(example_inputs))
         if output_layout=='contiguous':

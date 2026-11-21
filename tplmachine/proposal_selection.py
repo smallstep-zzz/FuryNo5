@@ -8,7 +8,7 @@ from .static_slices import normalize_slice
 from .tcl_layout import _dim, _shape, _strides, build_layout
 
 _DTYPES = {'float32', 'bfloat16'}
-_MAX_COMPARISONS = 1 << 20
+_MAX_COMPARISONS = 1 << 22
 _TIE_POLICY = 'lower source row first; PyTorch topk does not specify tied indices'
 
 

@@ -165,8 +165,59 @@ def _hoist_conv_padding(graph, node, level):
     return conv
 
 
+def _pad_fp32_matmul(graph, node):
+    """Zero-pad M and N of a rejected FP32 matmul to multiples of 128, then slice back.
+
+    Exact: padded rows/columns only produce extra outputs that are discarded; every
+    original product and its K reduction are unchanged. Returns None when not applicable.
+    """
+    aten = torch.ops.aten
+    if node.target not in (aten.mm.default, aten.bmm.default, aten.matmul.default) or len(node.args) != 2:
+        return None
+    left, right = node.args
+    a, b, out = left.meta.get('val'), right.meta.get('val'), node.meta.get('val')
+    if not all(isinstance(v, torch.Tensor) and v.dtype == torch.float32 and v.ndim >= 2 for v in (a, b, out)):
+        return None
+    m, n = a.shape[-2], b.shape[-1]
+    pm, pn = -(-m // 128) * 128 - m, -(-n // 128) * 128 - n
+    if not (pm or pn) or (a.ndim != b.ndim):
+        return None
+    if pm:
+        val = aten.constant_pad_nd.default(a, [0, 0, 0, pm], 0.0)
+        left = _emit(graph, node, aten.constant_pad_nd.default, (left, [0, 0, 0, pm], 0.0), val); a = val
+    if pn:
+        val = aten.constant_pad_nd.default(b, [0, pn], 0.0)
+        right = _emit(graph, node, aten.constant_pad_nd.default, (right, [0, pn], 0.0), val); b = val
+    val = node.target(a, b)
+    y = _emit(graph, node, node.target, (left, right), val)
+    if pm:
+        val = aten.slice.Tensor(val, val.ndim - 2, 0, m)
+        y = _emit(graph, node, aten.slice.Tensor, (y, val.ndim - 2, 0, m), val)
+    if pn:
+        val = aten.slice.Tensor(val, val.ndim - 1, 0, n)
+        y = _emit(graph, node, aten.slice.Tensor, (y, val.ndim - 1, 0, n), val)
+    val = aten.clone.default(val, memory_format=torch.contiguous_format)
+    return _emit_kw(graph, node, aten.clone.default, (y,), {'memory_format': torch.contiguous_format}, val)
+
+
+def _emit_kw(graph, node, target, args, kwargs, val):
+    new = graph.call_function(target, args, kwargs)
+    new.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
+    new.meta['val'] = val
+    new.meta[ORIGIN] = origin(node)
+    return new
+
+
 def split_node(graph, node, level):
-    """Rewrite one node into 2**level exact pieces (fewer when the shape is small)."""
+    """Rewrite one node into 2**level exact pieces (fewer when the shape is small).
+
+    A rejected FP32 matmul is first zero-padded to 128-aligned M/N (level 1); deeper
+    levels cut its rows as before."""
+    if level == 1:
+        with graph.inserting_before(node):
+            padded = _pad_fp32_matmul(graph, node)
+        if padded is not None:
+            return padded
     if node.target == torch.ops.aten.conv2d.default and _conv_padding(node):
         return _hoist_conv_padding(graph, node, level)
     with graph.inserting_before(node):
