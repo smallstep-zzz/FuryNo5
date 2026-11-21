@@ -1,0 +1,37 @@
+{
+  "cli": {
+    "logs": [
+      "shutdown-validated-cli.log",
+      "cli-sample.PseKdp/runtime.log"
+    ],
+    "errors": [],
+    "worker_manager_stopped": true,
+    "cleanup_completed": true,
+    "text": "2 + 2 = 4.",
+    "correct": true,
+    "smi_after": "+-----+----------+-----+\n| PID | NPU core | CMD |\n+-----+----------+-----+\n"
+  },
+  "official_http": {
+    "logs": [
+      "/root/fury/opt-serving/validation.C2kunh/http-1795230900183426546/service.log"
+    ],
+    "errors": [],
+    "worker_manager_stopped": true,
+    "cleanup_completed": true,
+    "correct": true,
+    "smi_after": "+-----+----------+-----+\n| PID | NPU core | CMD |\n+-----+----------+-----+\n",
+    "requests": 4
+  },
+  "fxbx_http": {
+    "logs": [
+      "/root/fury/opt-serving/validation.C2kunh/fxbx-http-1795231091429378779/service.log",
+      "/root/fury/opt-serving/validation.C2kunh/fxbx-http-1795231091429378779/runtime/runtime.log"
+    ],
+    "errors": [],
+    "worker_manager_stopped": true,
+    "cleanup_completed": true,
+    "correct": true,
+    "smi_after": "+-----+----------+-----+\n| PID | NPU core | CMD |\n+-----+----------+-----+\n",
+    "requests": 2
+  }
+}

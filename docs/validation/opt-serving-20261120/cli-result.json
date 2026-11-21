@@ -1,0 +1,22 @@
+{
+  "text": "2 + 2 = 4.",
+  "finish_reason": "stop",
+  "metrics": {
+    "output_tokens": 9,
+    "prompt_tokens": 19
+  },
+  "memory": {
+    "schema": 1,
+    "phase": "after_load",
+    "time_unix": 1795181596.9795504,
+    "source": "furiosa-smi status --format json",
+    "physical_allocated_bytes": null,
+    "note": "SMI-reported counters are not allocator proof; zero does not establish zero HBM use.",
+    "error_type": "FileNotFoundError",
+    "requested_phase": "after_chat",
+    "cached_snapshot": true,
+    "sample_age_s": 1.6119057582691312
+  },
+  "report_dir": "/work/cli-sample.ciRC9g",
+  "result_file": "/work/cli-sample.ciRC9g/result.json"
+}
