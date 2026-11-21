@@ -72,6 +72,26 @@ class SplitNodes(unittest.TestCase):
         target = next(n.target for n in ep.graph.nodes if n.op == 'call_function')
         self.check(Matmul(), (a, b), target, 2, 4, tol=1e-5)  # CPU BLAS sums cut rows in another order
 
+    def test_rejected_fp32_matmul_pads_to_128_first(self):
+        # RF-DETR base window attention: tcc rejects [2,6,101,64]x[2,6,64,101] at any row cut,
+        # while the 128-aligned shape compiles. Padding is exact: the extra rows/columns are sliced off.
+        a, b = torch.randn(2, 6, 101, 64), torch.randn(2, 6, 64, 101)
+        ep = exported(Matmul(), a, b)
+        target = next(n.target for n in ep.graph.nodes if n.op == 'call_function')
+        name, = named(ep, target)
+        split_failed_nodes(ep, {name: 1})
+        shapes = [tuple(n.meta['val'].shape) for n in ep.graph.nodes if n.target == target]
+        self.assertEqual(shapes, [(2, 6, 128, 128)])
+        out = ep.module()(a, b)
+        self.assertTrue(out.is_contiguous())
+        torch.testing.assert_close(out, Matmul()(a, b), rtol=0, atol=0)
+
+    def test_aligned_fp32_matmul_still_cuts_rows(self):
+        a, b = torch.randn(1, 2, 128, 64), torch.randn(1, 2, 64, 128)
+        ep = exported(Matmul(), a, b)
+        target = next(n.target for n in ep.graph.nodes if n.op == 'call_function')
+        self.check(Matmul(), (a, b), target, 1, 2, tol=1e-5)
+
     def test_conv_cuts_output_channels(self):
         conv = torch.nn.Conv2d(64, 128, 3, 2, 0).bfloat16()  # unpadded: cut output channels only
         x = torch.randn(1, 64, 40, 40).bfloat16()
