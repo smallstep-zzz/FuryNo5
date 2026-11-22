@@ -150,9 +150,17 @@ def lower_materialized_fp32_contractions(exported):
         # Limit the extra copies to large materialized products. Split irregular
         # output channels into bounded panels instead of padding the full output.
         if n < 8 or n & (n-1):
-            if n <= 128 or prod(output.shape)*k <= 1 << 22:
+            if n <= 128 and batches == 1:
                 continue
-            columns = [min(128, n-start) for start in range(0, n, 128)]
+            if n <= 128:
+                # One zero-padded panel per batch: an irregular narrow output (e.g. 101x101
+                # attention) otherwise reaches tcc as one materialized [B,M,N,K]
+                # program that compiles for tens of minutes.
+                columns = [n]
+            elif prod(output.shape)*k <= 1 << 22:
+                continue
+            else:
+                columns = [min(128, n-start) for start in range(0, n, 128)]
         else:
             columns = [n]
         extents = [max(8, 1 << (size-1).bit_length()) for size in columns]
