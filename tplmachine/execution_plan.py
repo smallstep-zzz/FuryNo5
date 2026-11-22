@@ -340,6 +340,16 @@ def export_model(model,example_inputs,output,**options):
         try:
             result=_export_model_once(model,example_inputs,output,split_levels=dict(levels),**options)
         except EDFExportError as error:
+            layers=getattr(error,'layer_candidates',None)
+            if error.code=='EXECUTION_RULE_GAP' and layers:
+                # A layer the rule check rejects is split and planned again; admitted layers stay whole.
+                layer_splits=options.setdefault('layer_splits',{})
+                grow=[k for k,top in layers if layer_splits.get(k,0)<top]
+                if not grow:raise
+                for k in grow:layer_splits[k]=layer_splits.get(k,0)+1
+                print(json.dumps({'furyno5_layer_split':layer_splits}),flush=True)
+                shutil.rmtree(work)
+                continue
             failed=getattr(error,'failed_nodes',None)
             if not failed:raise
             for name in failed:
@@ -349,6 +359,7 @@ def export_model(model,example_inputs,output,**options):
             shutil.rmtree(work)
             continue
         if levels and isinstance(result,dict):result['split_levels']=levels
+        if options.get('layer_splits') and isinstance(result,dict):result['layer_splits']=options['layer_splits']
         return result
 
 
@@ -356,7 +367,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                  state_inputs=None,state_updates=None,user_output_indices=None,compile_workers=4,preflight_only=False,
                  output_layout='preserve',preserve_layer_norm=False,ordered_layer_norm=False,
                  confidence_features=False,fp32_tile_mib=128,lower_fp32_group_norm=False,stable_topk=False,prepared_validator=None,
-                 split_levels=None,original_checkpoint=None):
+                 split_levels=None,original_checkpoint=None,layer_splits=None):
     """Generate one declarative plan from frozen Torch graphs, compile and package.
 
     state_inputs maps positional input indices to stable state IDs; state_updates
@@ -409,6 +420,11 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     normalized=normalize_vision_inference(ep)
     if normalized is not ep:
         ep=materialize_value_inputs(normalized)
+    applied_layer_splits=[]
+    if layer_splits:
+        from .layer_split import split_layers
+        applied_layer_splits=split_layers(ep,layer_splits)
+        if applied_layer_splits:ep=materialize_value_inputs(ep)
     from .graph_affine_activation import lower_affine_activation
     from .bounded_pointwise import lower_large_pointwise
     from .fp32_contraction import (lower_fp32_linears,lower_oversized_fp32_batches,
@@ -480,6 +496,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         preflight['fp32_linears']=fp32_linears
     if fp32_batches:
         preflight['fp32_batches']=fp32_batches
+    if applied_layer_splits:
+        preflight['layer_splits']=applied_layer_splits
     if output_layout=='contiguous':
         preflight['output_layout']={'policy':output_layout,'copies':layout_changes}
     try:binding=bind_exported(ep,tuple(example_inputs))
@@ -1181,7 +1199,10 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         (work/'preflight.json').write_text(_json(summary))
         # The LLM summary stays bounded; code can queue every deduplicated cause.
         (work/'failure-groups.json').write_text(_json(list(grouped.values())))
-        raise EDFExportError('EXECUTION_RULE_GAP',f"{len(gaps)} unresolved nodes; first={gaps[0]}; details={work/'preflight.json'}")
+        error=EDFExportError('EXECUTION_RULE_GAP',f"{len(gaps)} unresolved nodes; first={gaps[0]}; details={work/'preflight.json'}")
+        from .layer_split import owning_layers
+        error.layer_candidates=owning_layers(ep.graph,[g['node'] for g in gaps if g['category']!='binding_dependency'])
+        raise error
     admission=preflight|{'status':'admitted_not_compiled','regions':len(groups),
         'unique_kernels':len({g['key'] for g in groups}),'npu_execution':'not_run',
         'compilation':'not_run','output':None,'work':str(work)}
