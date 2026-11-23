@@ -7,6 +7,32 @@ except ImportError:torch=None
 
 @unittest.skipIf(torch is None,'optional Torch')
 class CompositeNormalizationTests(unittest.TestCase):
+    def test_unqualified_update_dtype_keeps_original_operator(self):
+        from tplmachine.composite_normalization import normalize_composite_inference
+        class M(torch.nn.Module):
+            def forward(self,x,y):return torch.select_scatter(x,y,0,0)
+        args=(torch.ones(3,2,dtype=torch.int32),torch.zeros(2,dtype=torch.int32))
+        ep=normalize_composite_inference(torch.export.export(M(),args,strict=False))
+        self.assertTrue(any(n.target==torch.ops.aten.select_scatter.default for n in ep.graph.nodes))
+        torch.testing.assert_close(ep.module()(*args),M()(*args),rtol=0,atol=0)
+
+    def test_select_update_split_preserves_bits_without_input_mutation(self):
+        from tplmachine.composite_normalization import normalize_composite_inference
+        for shape,dim in (((3,1,128,64),0),((2,3,4),1),((2,1,4),1)):
+            for dtype in (torch.float32,torch.bfloat16):
+                for index in (0,-1):
+                    class M(torch.nn.Module):
+                        def forward(self,x,y):return torch.select_scatter(x,y,dim,index)
+                    x=torch.randn(shape,dtype=dtype)
+                    y=torch.randn(shape[:dim]+shape[dim+1:],dtype=dtype)
+                    y.reshape(-1)[:3]=torch.tensor([-0.,float('inf'),float('nan')],dtype=dtype)
+                    before=x.clone();ep=torch.export.export(M(),(x,y),strict=False)
+                    fixed=normalize_composite_inference(ep)
+                    self.assertFalse(any(n.target==torch.ops.aten.select_scatter.default for n in fixed.graph.nodes))
+                    bits=torch.int32 if dtype==torch.float32 else torch.int16
+                    self.assertTrue(torch.equal(fixed.module()(x,y).view(bits),M()(x,y).view(bits)))
+                    self.assertTrue(torch.equal(x,before))
+
     def test_rms_keeps_affine_before_bf16_rounding(self):
         from tplmachine.composite_normalization import normalize_composite_inference
         class M(torch.nn.Module):

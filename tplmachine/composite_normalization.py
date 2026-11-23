@@ -29,7 +29,8 @@ def normalize_composite_inference(exported):
     import math
     import torch
     aten=torch.ops.aten
-    table={}
+    from .functional_update_normalization import update_decompositions
+    table=update_decompositions(exported)
     nodes=[n for n in exported.graph.nodes if n.op=='call_function']
     if any(n.target==aten.meshgrid.indexing for n in nodes):
         table[aten.meshgrid.indexing]=meshgrid_reference
