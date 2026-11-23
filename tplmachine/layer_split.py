@@ -47,9 +47,14 @@ def owning_layers(graph, failed_names, max_hops=8):
         for _ in range(max_hops):
             if node is None or node.op != 'call_function':
                 break
-            if _is_attention(node) or _is_linear(node):
-                # A linear has one split (per piece); attention halves its head groups per level.
-                keys.add((origin(node), MAX_LEVEL if _is_attention(node) else 1))
+            if _is_attention(node):
+                # Attention halves its head groups per level; a single head has nothing to split.
+                q = node.args[0].meta.get('val') if isinstance(node.args[0], torch.fx.Node) else None
+                if isinstance(q, torch.Tensor) and q.ndim == 4 and q.shape[1] > 1:
+                    keys.add((origin(node), max(1, (q.shape[1] - 1).bit_length())))
+                break
+            if _is_linear(node):
+                keys.add((origin(node), 1))  # one split: a linear per piece
                 break
             reader = _cat_reader(node)
             if reader is not None:
@@ -167,6 +172,8 @@ def _split_attention(graph, node, key, level):
         return False
     heads = shape[1]
     groups = min(heads, 1 << level)
+    if groups <= 1:
+        return False
     edges = [round(i * heads / groups) for i in range(groups + 1)]
     outs = []
     with graph.inserting_before(node):
@@ -180,7 +187,7 @@ def _split_attention(graph, node, key, level):
             sub = graph.call_function(node.target, tuple(parts) + tuple(extra), dict(node.kwargs))
             sub.meta = {m: x for m, x in node.meta.items() if m not in ('val', 'tensor_meta')}
             sub.meta['val'] = val
-            sub.meta[ORIGIN] = f'{key}.h[{a}:{b}]'
+            sub.meta[ORIGIN] = key
             outs.append(sub)
         joined = _emit(graph, node, aten.cat.default, (outs, 1), node.meta['val'].contiguous(), key + '.join')
     node.replace_all_uses_with(joined)

@@ -1,5 +1,6 @@
 """Lower fixed inference attention through the existing FP32 operator families."""
 
+import os
 from functools import lru_cache
 from math import isfinite, prod, sqrt
 
@@ -161,6 +162,10 @@ def lower_decoder_attention(exported, *, working_set_bytes=128 << 20):
     return changes
 
 
+# Widest FP32 vector-contraction output tcc lowers (measured: 4096 compiles, 4097+ is rejected).
+FP32_MAX_COLUMNS = 4096
+
+
 @lru_cache(maxsize=128)
 def _unmasked_attention_tiles(batch, heads, queries, keys, dim, features, working_set_bytes):
     """Find independent batch/head/query tiles with no split softmax or dot product."""
@@ -270,6 +275,79 @@ def _bf16_attention(graph, node, q, k, v, scale, is_dense, same_indexing):
         scores = emit(aten.matmul.default, query, key)
         weights = emit(aten._softmax.default, scores, -1, False)
         result = emit(aten.matmul.default, weights, dense(v))
+        if not is_dense:
+            result = emit(aten.transpose.int, result, 1, 2)
+            result = emit(aten.clone.default, result, memory_format=torch.contiguous_format)
+            result = emit(aten.transpose.int, result, 1, 2)
+    if not same_indexing(result.meta['val'].stride()):
+        for emitted in reversed(inserted):
+            graph.erase_node(emitted)
+        return None
+    return result
+
+
+def _bf16_attention_tile_widths(batch, heads, queries, keys, dim, features, max_tiles=4096):
+    """Largest (head, query) tile whose BF16 attention fits whole on the DPE; None if none does."""
+    h, q = heads, queries
+    while not _bf16_attention_fits(batch, h, q, keys, dim, features):
+        if h > 1:
+            h = (h + 1) // 2
+        elif q > 8:
+            q = max(8, (q + 1) // 2 // 8 * 8)
+        else:
+            return None
+    if -(-heads // h) * -(-queries // q) > max_tiles:
+        return None
+    return h, q
+
+
+def _bf16_attention_tiled(graph, node, q, k, v, scale, is_dense, same_indexing, widths):
+    """_bf16_attention per (head, query) tile, joined with the bounded concat rule.
+
+    Each tile is an exact sub-problem (every query row sees all keys), so tiling changes
+    no arithmetic; it only bounds the DPE working set for long sequences.
+    """
+    import torch
+    from torch.fx.node import map_arg
+    aten = torch.ops.aten
+    inserted = []
+
+    def emit(op, *args, **kwargs):
+        result = op(*map_arg(args, lambda n: n.meta['val']), **kwargs)
+        emitted = graph.call_function(op, args, kwargs)
+        inserted.append(emitted)
+        emitted.meta = {key: value for key, value in node.meta.items() if key not in ('val', 'tensor_meta')}
+        emitted.meta['val'] = result
+        return emitted
+
+    def dense(arg):
+        if arg.meta['val'].is_contiguous():
+            return arg
+        return emit(aten.clone.default, arg, memory_format=torch.contiguous_format)
+
+    def part(arg, axis, start, stop, full):
+        if start == 0 and stop == full:
+            return arg
+        return dense(emit(aten.slice.Tensor, arg, axis, start, stop))
+
+    heads, queries = q.meta['val'].shape[1], q.meta['val'].shape[2]
+    h_w, q_w = widths
+    with graph.inserting_before(node):
+        query = dense(q)
+        if scale != 1:
+            query = emit(aten.mul.Tensor, query, float(scale))
+        key = dense(emit(aten.transpose.int, k, -2, -1))
+        value = dense(v)
+        by_head = []
+        for h0, h1 in _tile_ranges(heads, h_w):
+            qh, kh, vh = (part(t, 1, h0, h1, heads) for t in (query, key, value))
+            rows = []
+            for a, b in _tile_ranges(queries, q_w):
+                scores = emit(aten.matmul.default, part(qh, 2, a, b, queries), kh)
+                weights = emit(aten._softmax.default, scores, -1, False)
+                rows.append(emit(aten.matmul.default, weights, vh))
+            by_head.append(rows[0] if len(rows) == 1 else join_tiles(rows, lambda chunk: emit(aten.cat.default, chunk, 2)))
+        result = by_head[0] if len(by_head) == 1 else join_tiles(by_head, lambda chunk: emit(aten.cat.default, chunk, 1))
         if not is_dense:
             result = emit(aten.transpose.int, result, 1, 2)
             result = emit(aten.clone.default, result, memory_format=torch.contiguous_format)
@@ -400,6 +478,18 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
             node.replace_all_uses_with(result)
             graph.erase_node(node)
             continue
+        # Long BF16 attention: exact (head, query) tiles that each fit whole on the DPE.
+        widths = (_bf16_attention_tile_widths(batch, heads, queries, keys, dim, features)
+                  if mask is None and mq.dtype == torch.bfloat16 and os.environ.get('FURYNO5_BF16_ATTENTION', '1') != '0'
+                  else None)
+        if widths is not None:
+            result = _bf16_attention_tiled(graph, node, q, k, v, scale, is_dense, same_indexing, widths)
+            if result is not None:
+                lowered.append({'node': node.name, 'shape': list(expected.shape), 'mask': False,
+                                'causal': False, 'bf16_dpe': True, 'bf16_tiles': list(widths)})
+                node.replace_all_uses_with(result)
+                graph.erase_node(node)
+                continue
         scale = sqrt(scale)
         tiles = None
         if oversized:
@@ -431,6 +521,14 @@ def lower_static_sdpa(exported, binding, *, working_set_bytes=128 << 20):
                 return emit(aten.matmul.default, left, right)
             m, k = left.meta['val'].shape[-2:]
             n = right.meta['val'].shape[-1]
+            if n > FP32_MAX_COLUMNS:
+                # tcc rejects FP32 vector contractions wider than 4096 output columns; columns are
+                # independent, so compute balanced 128-aligned panels and join them on the last axis.
+                panels = -(-n // FP32_MAX_COLUMNS)
+                width = -(-n // panels // 128) * 128
+                edges = list(range(0, n, width)) + [n]
+                return emit(aten.cat.default, [matmul(left, dense(emit(aten.slice.Tensor, right, -1, a, b)))
+                                               for a, b in zip(edges, edges[1:])], -1)
             # Short irregular FP32 tiles can fail the SDK's fused reduction.
             dm, dk, dn = (aligned_short_axis(size) - size for size in (m, k, n))
             if tiled:

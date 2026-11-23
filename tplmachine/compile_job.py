@@ -12,12 +12,95 @@ import time
 from .io import digest, write_json
 
 
-def run_compiler(command, *, log, env, timeout):
-    """Own one process group so a timeout also stops compiler children."""
-    process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT,
-                               env=env, start_new_session=True)
+MEMORY_EXCEEDED = 'Compilation failed: compile memory budget exceeded'
+TIME_EXCEEDED = 'Compilation failed: compile time budget exceeded'
+
+
+def compile_split_seconds():
+    """Per-kernel compile time after which the kernel is split instead (FURYNO5_COMPILE_SPLIT_S).
+
+    Default 600 s; 0 disables. Compile time grows steeply for oversized kernels (an FP32
+    [2,6,128,64]x[2,6,64,128] contraction: 2308 s whole, 8.5 s per batch-head tile), so a kernel
+    past this budget is stopped and reported as a rejection: its layer is split, or split retry
+    compiles it as smaller pieces that are joined afterwards.
+    """
+    raw = os.environ.get('FURYNO5_COMPILE_SPLIT_S', '').strip().lower()
+    return 600.0 if raw == '' else (0.0 if raw == 'none' else float(raw))
+
+
+def _group_rss(pgid):
+    """Resident bytes of every process in a process group (Linux /proc; 0 elsewhere)."""
+    total, page = 0, os.sysconf('SC_PAGE_SIZE') if hasattr(os, 'sysconf') else 4096
     try:
-        return process.wait(timeout=timeout)
+        entries = os.listdir('/proc')
+    except OSError:
+        return 0
+    for entry in entries:
+        if not entry.isdigit():
+            continue
+        try:
+            with open(f'/proc/{entry}/stat') as f:
+                fields = f.read().rsplit(')', 1)[1].split()
+            if int(fields[2]) == pgid:  # field 5 (pgrp) after the command name
+                with open(f'/proc/{entry}/statm') as f:
+                    total += int(f.read().split()[1]) * page
+        except (OSError, ValueError, IndexError):
+            continue
+    return total
+
+
+def compile_memory_limit():
+    """Per-compile resident-memory budget (FURYNO5_COMPILE_MEM_BYTES, default 40 GB; 0 disables).
+
+    One tcc process compiling an admitted but very large kernel can grow past a container's
+    memory cap (a 4224x3072x9216 BF16 linear reached 52 GB). Over the budget the compile is
+    stopped and reported as a rejection, so split retry compiles the kernel in smaller pieces.
+    """
+    raw = os.environ.get('FURYNO5_COMPILE_MEM_BYTES', '').strip()
+    return int(float(raw)) if raw else 40_000_000_000
+
+
+def _die_with_parent():
+    """Linux: SIGKILL the compiler when its parent dies. tcc runs in its own session, so killing the
+    export's process group otherwise leaves it running (seen: a 16 GB orphan after a restart)."""
+    try:
+        import ctypes
+        ctypes.CDLL('libc.so.6', use_errno=True).prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG
+    except (OSError, AttributeError):
+        pass
+
+
+def run_compiler(command, *, log, env, timeout, memory_limit=None, split_seconds=None):
+    """Own one process group so a timeout or memory/time budget also stops compiler children."""
+    import time
+    limit = compile_memory_limit() if memory_limit is None else memory_limit
+    budget = compile_split_seconds() if split_seconds is None else split_seconds
+    started = time.monotonic()
+    process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT,
+                               env=env, start_new_session=True, preexec_fn=_die_with_parent)
+    deadline = None if timeout is None else time.monotonic() + timeout
+    try:
+        while True:
+            try:
+                return process.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                pass
+            if deadline is not None and time.monotonic() > deadline:
+                raise subprocess.TimeoutExpired(command, timeout)
+            elapsed = time.monotonic() - started
+            if budget > 0 and elapsed > budget:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+                log.write(f'\n{TIME_EXCEEDED} ({int(elapsed)} > {int(budget)} s)\n'.encode())
+                log.flush()
+                return 1
+            used = _group_rss(process.pid) if limit > 0 else 0
+            if limit > 0 and used > limit:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+                log.write(f'\n{MEMORY_EXCEEDED} ({used} > {limit} bytes)\n'.encode())
+                log.flush()
+                return 1
     except BaseException:
         try:
             os.killpg(process.pid, signal.SIGTERM)
@@ -34,6 +117,21 @@ def run_compiler(command, *, log, env, timeout):
             except ProcessLookupError:
                 pass
         raise
+
+
+# tcc diagnostics that reproduce on every attempt for the same kernel; only these qualify for
+# exact rejection reuse and for split retry. Each was reproduced before being listed.
+DETERMINISTIC_REJECTIONS = (
+    r'^Compilation failed: Inconsistent tensor group offsets for T\d+ and T\d+\s*$',
+    # FP32 vector contraction wider than 4096 output columns (8/16/32 x 128 x 4224 FLUX.2 scores)
+    r'^Compilation failed: while lowering vector_contract_y\s*$',
+    # tactic-solver panic on a 12.5M-element BF16 layout copy (FLUX.2 1024)
+    r'^Compilation failed: EdgeIndex\(\d+\) has empty transition cost table\s*$',
+    # one kernel's compile outgrew the per-compile memory budget (see compile_memory_limit)
+    r'^Compilation failed: compile memory budget exceeded \(\d+ > \d+ bytes\)\s*$',
+    # one kernel's compile outgrew the per-kernel split budget (see compile_split_seconds)
+    r'^Compilation failed: compile time budget exceeded \(\d+ > \d+ s\)\s*$',
+)
 
 
 def compile_job(source, base, context, root, flags):
@@ -72,9 +170,7 @@ def compile_job(source, base, context, root, flags):
                 tail = log.read().decode(errors='replace')
             error = EDFExportError('TCL_COMPILE_FAILED', f'{tail}\nevidence={receipt}')
             # Only a reproduced lowering diagnostic qualifies for exact rejection reuse.
-            error.deterministic = code > 0 and bool(re.search(
-                r'^Compilation failed: Inconsistent tensor group offsets for T\d+ and T\d+\s*$',
-                tail, re.MULTILINE))
+            error.deterministic = code > 0 and any(re.search(p, tail, re.MULTILINE) for p in DETERMINISTIC_REJECTIONS)
             report['deterministic'] = error.deterministic
             raise error
         raw = (attempt / 'model.edf').read_bytes()

@@ -48,10 +48,10 @@ class LayerSplitTests(unittest.TestCase):
                 return torch.nn.functional.scaled_dot_product_attention(q, k, v)
 
         q, k, v = (torch.randn(1, 6, 10, 8) for _ in range(3))
-        for level, groups in ((1, 2), (2, 4), (5, 6)):
+        for level, groups in ((1, 2), (2, 4), (3, 6)):
             ep = self.capture(Attend(), (q, k, v))
             node = next(n for n in ep.graph.nodes if n.target == torch.ops.aten.scaled_dot_product_attention.default)
-            self.assertEqual(owning_layers(ep.graph, [node.name]), [(node.name, 5)])
+            self.assertEqual(owning_layers(ep.graph, [node.name]), [(node.name, 3)])  # 6 heads: up to 8 groups
             applied, = split_layers(ep, {node.name: level})
             self.assertEqual(applied['groups'], groups)
             count = sum(n.target == torch.ops.aten.scaled_dot_product_attention.default for n in ep.graph.nodes)
@@ -79,6 +79,34 @@ class LayerSplitTests(unittest.TestCase):
         applied, = split_layers(ep, {layer: 2})
         self.assertEqual(applied, {'layer': layer, 'kind': 'concat_token_chunks', 'chunks': 4})
         torch.testing.assert_close(ep.module()(a, b), model(a, b), atol=1e-5, rtol=1e-5)
+
+    def test_single_head_attention_is_not_a_split_candidate(self):
+        import torch
+        from tplmachine.layer_split import owning_layers, split_layers
+
+        class Attend(torch.nn.Module):
+            def forward(self, q, k, v):
+                return torch.nn.functional.scaled_dot_product_attention(q, k, v)
+
+        q, k, v = (torch.randn(1, 1, 10, 8) for _ in range(3))
+        ep = self.capture(Attend(), (q, k, v))
+        node = next(n for n in ep.graph.nodes if n.target == torch.ops.aten.scaled_dot_product_attention.default)
+        self.assertEqual(owning_layers(ep.graph, [node.name]), [])
+        self.assertEqual(split_layers(ep, {node.name: 1}), [])
+
+    def test_concat_alias_is_normalized_to_cat(self):
+        import torch
+
+        class Join(torch.nn.Module):
+            def forward(self, a, b):
+                return torch.concat([a, b], -1) * 2
+
+        a, b = torch.randn(2, 3), torch.randn(2, 5)
+        ep = self.capture(Join(), (a, b))
+        targets = {n.target for n in ep.graph.nodes if n.op == 'call_function'}
+        self.assertNotIn(torch.ops.aten.concat.default, targets)
+        self.assertIn(torch.ops.aten.cat.default, targets)
+        torch.testing.assert_close(ep.module()(a, b), Join()(a, b))
 
     def test_admitted_layers_and_other_readers_stay_whole(self):
         import torch

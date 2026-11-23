@@ -39,8 +39,15 @@ def _independent(node):
         return ([free[0]], free[0]) if free else None
     if target == aten.max_pool2d.default and out.ndim == 4:
         return [1], 1
+    if target in (aten.clone.default, aten._to_copy.default):
+        # A layout copy: every output element reads the same input position.
+        free = [d for d in range(out.ndim) if out.shape[d] > 1]
+        return ([free[0]], free[0]) if free else None
     if target in (aten.mm.default, aten.bmm.default, aten.matmul.default):
         return [out.ndim - 2, None], out.ndim - 2
+    if target == aten.linear.default and out.ndim >= 2:
+        # Output rows (tokens) are independent: sliced input, whole weight and bias.
+        return [out.ndim - 2, None, None], out.ndim - 2
     if target == aten.conv2d.default and out.ndim == 4:
         # Output channels are independent when groups == 1: whole input, sliced weight and bias.
         groups = node.args[6] if len(node.args) > 6 else node.kwargs.get('groups', 1)

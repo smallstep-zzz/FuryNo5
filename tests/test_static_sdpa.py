@@ -26,6 +26,49 @@ class StaticAttention(unittest.TestCase):
         self.assertGreater(changes[0]['tile_counts']['queries'],1)
         torch.testing.assert_close(captured.module()(*args),model(*args),atol=2e-6,rtol=3e-5)
 
+    def test_wide_key_scores_use_column_panels_within_the_compiler_limit(self):
+        from unittest.mock import patch
+        from tplmachine import static_sdpa
+        from tplmachine.edf_export import bind_exported
+        from tplmachine.graph_capture import capture_for_export
+
+        class Attention(torch.nn.Module):
+            def forward(self, q, k, v):
+                return torch.nn.functional.scaled_dot_product_attention(q, k, v).clone()
+
+        generator=torch.Generator().manual_seed(31)
+        args=tuple(torch.randn(1,2,n,16,generator=generator) for n in (40,300,300))
+        model=Attention()
+        captured=capture_for_export(model,args)
+        with patch.object(static_sdpa,'FP32_MAX_COLUMNS',128):
+            changes=static_sdpa.lower_static_sdpa(captured,bind_exported(captured,args),working_set_bytes=256 << 10)
+        self.assertEqual(len(changes),1)
+        widths=[n.meta['val'].shape[-1] for n in captured.graph.nodes if n.target==torch.ops.aten.matmul.default]
+        self.assertTrue(widths)
+        self.assertLessEqual(max(widths),128)
+        torch.testing.assert_close(captured.module()(*args),model(*args),atol=2e-6,rtol=3e-5)
+
+    def test_long_bf16_attention_uses_exact_dpe_tiles(self):
+        from unittest.mock import patch
+        from tplmachine import static_sdpa
+        from tplmachine.edf_export import bind_exported
+        from tplmachine.graph_capture import capture_for_export
+
+        class Attention(torch.nn.Module):
+            def forward(self, q, k, v):
+                return torch.nn.functional.scaled_dot_product_attention(q, k, v).clone()
+
+        generator=torch.Generator().manual_seed(37)
+        args=tuple(torch.randn(1,4,64,16,generator=generator).bfloat16() for _ in range(3))
+        model=Attention()
+        captured=capture_for_export(model,args)
+        # Pretend whole tiles above 2 heads x 16 queries do not fit the DPE.
+        fits=lambda b,h,q,k,d,f: h<=2 and q<=16
+        with patch.object(static_sdpa,'_bf16_attention_fits',fits):
+            changes=static_sdpa.lower_static_sdpa(captured,bind_exported(captured,args))
+        self.assertEqual(changes[0].get('bf16_tiles'),[1,16])  # heads shrink first
+        torch.testing.assert_close(captured.module()(*args).float(),model(*args).float(),atol=2e-2,rtol=2e-2)
+
     def test_all_true_static_mask_preserves_values_and_strides(self):
         from tplmachine.edf_export import bind_exported
         from tplmachine.graph_capture import capture_for_export

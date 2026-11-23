@@ -328,9 +328,32 @@ def _compile_groups(groups,artifact_root,compile_workers,*,progress_path=None):
     return unique,[results[key] for key in unique]
 
 
-def export_model(model,example_inputs,output,**options):
+def export_model(model,example_inputs,output,*,strict=False,**options):
     """Export; when the compiler deterministically rejects kernels, re-plan only
-    those nodes in halves, then quarters, then eighths (see split_retry)."""
+    those nodes in halves, then quarters, then eighths (see split_retry).
+
+    strict=False (default) also weighs compile cost: a kernel whose compile passes the
+    per-kernel time or memory budget (FURYNO5_COMPILE_SPLIT_S, FURYNO5_COMPILE_MEM_BYTES) is
+    stopped and its layer split, so oversized layers are computed in pieces and joined.
+    strict=True keeps every admitted layer whole however long it compiles (no compile budgets);
+    only rule-check rejections and real compiler rejections cause splits.
+    """
+    import os
+    if strict:
+        saved={k:os.environ.get(k) for k in ('FURYNO5_COMPILE_SPLIT_S','FURYNO5_COMPILE_MEM_BYTES')}
+        os.environ.update(FURYNO5_COMPILE_SPLIT_S='0',FURYNO5_COMPILE_MEM_BYTES='0')
+        try:
+            result=_export_model_retrying(model,example_inputs,output,**options)
+        finally:
+            for k,v in saved.items():
+                if v is None:os.environ.pop(k,None)
+                else:os.environ[k]=v
+        if isinstance(result,dict):result['strict']=True
+        return result
+    return _export_model_retrying(model,example_inputs,output,**options)
+
+
+def _export_model_retrying(model,example_inputs,output,**options):
     import shutil
     from .edf_export import EDFExportError
     from .split_retry import MAX_LEVEL
@@ -340,12 +363,12 @@ def export_model(model,example_inputs,output,**options):
         try:
             result=_export_model_once(model,example_inputs,output,split_levels=dict(levels),**options)
         except EDFExportError as error:
-            layers=getattr(error,'layer_candidates',None)
-            if error.code=='EXECUTION_RULE_GAP' and layers:
-                # A layer the rule check rejects is split and planned again; admitted layers stay whole.
-                layer_splits=options.setdefault('layer_splits',{})
-                grow=[k for k,top in layers if layer_splits.get(k,0)<top]
-                if not grow:raise
+            layers=getattr(error,'layer_candidates',None) or []
+            layer_splits=options.setdefault('layer_splits',{})
+            grow=[k for k,top in layers if layer_splits.get(k,0)<top]
+            if grow:
+                # A layer the rule check or the compiler rejects is split and planned again;
+                # admitted layers stay whole. Exhausted layers fall through to split retry.
                 for k in grow:layer_splits[k]=layer_splits.get(k,0)+1
                 print(json.dumps({'furyno5_layer_split':layer_splits}),flush=True)
                 shutil.rmtree(work)
@@ -1244,8 +1267,12 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     scope_of={name:_node_scope(node) for name,node in by_name.items() if node.op=='call_function'}
     def failed_nodes(error):
         from .split_retry import origin
+        from .layer_split import owning_layers
         keys=set(getattr(error,'failed_keys',()))
-        error.failed_nodes=sorted({origin(by_name[g['output']]) for g in groups if g['key'] in keys and g['output'] in by_name})
+        outputs=[g['output'] for g in groups if g['key'] in keys and g['output'] in by_name]
+        error.failed_nodes=sorted({origin(by_name[name]) for name in outputs})
+        # A rejected kernel inside a splittable layer (fused projection, attention) splits that layer first.
+        error.layer_candidates=owning_layers(ep.graph,outputs)
         return error
     try:unique,records=_compile_groups(groups,artifact_root,compile_workers,
         progress_path=work/('fusion-compile-status.json' if fused else 'compile-status.json'))

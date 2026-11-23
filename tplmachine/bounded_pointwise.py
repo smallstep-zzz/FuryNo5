@@ -38,7 +38,9 @@ def lower_large_pointwise(exported):
         # Constrain the cast/activation itself and the separate dense transport.
         # Use 1-D slabs to cover singleton or very wide rows without rounding.
         elements = prod(y.shape)
-        slab = (32 << 20) // bytes_per_element
+        # 4096-aligned: tcc rejects the joining concat for unaligned slabs (2796202 x5 BF16,
+        # "BridgeTacticFailure") and compiles the same join at 2793472 or 2795520.
+        slab = (32 << 20) // bytes_per_element // 4096 * 4096
         dtypes = [str(value.dtype).removeprefix('torch.') for value in values]
         def spec(shape, kind):
             return {'shape': shape, 'stride': _strides(shape), 'dtype': kind}
