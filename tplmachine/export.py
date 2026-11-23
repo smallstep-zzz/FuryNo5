@@ -21,6 +21,10 @@ def normalize_metadata_assertions(exported):
             raise InputError('dynamic metadata assertion must not be erased')
         removed.append({'node':node.name,'operator':str(node.target),'action':'checked_static_contract',
                         'shape':list(value.shape),'stride':list(value.stride()),'dtype':str(value.dtype)})
+        # Export can leave stale reverse-use bookkeeping for dead guard nodes.
+        # Restore only the edges declared by this already-checked guard before erasing it.
+        for source in getattr(node,'all_input_nodes',()):
+            source.users.setdefault(node,None)
         exported.graph.erase_node(node)
     exported.graph.lint();exported.graph_module.recompile()
     return removed

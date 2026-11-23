@@ -440,6 +440,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     artifact_root=Path(artifact_root or os.environ.get('TCLMACHINE_ARTIFACT_ROOT',Path.home()/'.local/share/tclmachine/artifacts'))
     started=time.perf_counter()
     ep=capture_for_export(model,tuple(example_inputs),preserve_layer_norm=preserve_layer_norm)
+    from .composite_normalization import normalize_composite_inference
+    ep=normalize_composite_inference(ep)
     normalized=normalize_vision_inference(ep)
     if normalized is not ep:
         ep=materialize_value_inputs(normalized)
