@@ -34,6 +34,10 @@ class CompileJobTests(unittest.TestCase):
     def test_only_known_positive_exit_rejections_are_cacheable(self):
         for code, message, expected in ((1, 'Compilation failed: Inconsistent tensor group offsets for T1 and T2', True),
                                         (-9, 'Compilation failed: Inconsistent tensor group offsets for T1 and T2', False),
+                                        (1, 'Compilation failed: while lowering vector_contract_y', True),
+                                        (1, 'Compilation failed: EdgeIndex(0) has empty transition cost table', True),
+                                        (1, 'Compilation failed: compile memory budget exceeded (52000000000 > 40000000000 bytes)', True),
+                                        (1, 'Compilation failed: compile time budget exceeded (612 > 600 s)', True),
                                         (1, 'allocation failed', False)):
             with tempfile.TemporaryDirectory() as directory:
                 def fail(command, *, log, **kwargs):
@@ -95,3 +99,73 @@ class CompileDeadlineDefaults(unittest.TestCase):
                     with self.assertRaises(RuntimeError):
                         compile_job('src', {}, {}, directory, ())
                     self.assertIsNone(run.call_args.kwargs['timeout'])
+
+
+class CompileMemoryBudget(unittest.TestCase):
+    @unittest.skipUnless(os.path.isdir('/proc/self'), 'needs Linux /proc')
+    def test_compiler_over_its_memory_budget_is_stopped_and_reported(self):
+        import io, sys
+        from tplmachine.compile_job import MEMORY_EXCEEDED, run_compiler
+        grow = 'import time\nx = b"\\x01" * 200_000_000\ntime.sleep(30)'  # written pages count as resident
+        with tempfile.TemporaryFile() as log:
+            code = run_compiler([sys.executable, '-c', grow], log=log, env=dict(os.environ), timeout=60,
+                                memory_limit=50_000_000)
+            log.seek(0)
+            text = log.read().decode()
+        self.assertEqual(code, 1)
+        self.assertIn(MEMORY_EXCEEDED, text)
+
+    def test_compiler_over_its_time_budget_is_stopped_and_reported(self):
+        import sys
+        from tplmachine.compile_job import TIME_EXCEEDED, run_compiler
+        with tempfile.TemporaryFile() as log:
+            code = run_compiler([sys.executable, '-c', 'import time; time.sleep(30)'], log=log, env=dict(os.environ),
+                                timeout=60, memory_limit=0, split_seconds=2)
+            log.seek(0)
+            text = log.read().decode()
+        self.assertEqual(code, 1)
+        self.assertIn(TIME_EXCEEDED, text)
+
+    @unittest.skipUnless(os.path.isdir('/proc/self'), 'needs Linux /proc')
+    def test_compiler_dies_with_its_parent(self):
+        import signal, sys, textwrap, time
+        script = textwrap.dedent('''
+            import os, sys, tempfile
+            from tplmachine.compile_job import run_compiler
+            with tempfile.TemporaryFile() as log:
+                run_compiler([sys.executable, '-c', 'import os,time; print(os.getpid(), flush=True); time.sleep(60)'],
+                             log=log, env=dict(os.environ), timeout=120, memory_limit=0, split_seconds=0)
+        ''')
+        parent = subprocess.Popen([sys.executable, '-c', script], env=dict(os.environ))
+        time.sleep(3)
+        kids = [int(p) for p in os.listdir('/proc') if p.isdigit()
+                and open(f'/proc/{p}/stat').read().rsplit(')', 1)[1].split()[1] == str(parent.pid)]
+        self.assertTrue(kids)
+        parent.kill(); parent.wait()
+        time.sleep(1)
+        alive = [k for k in kids if os.path.exists(f'/proc/{k}') and open(f'/proc/{k}/stat').read().rsplit(')', 1)[1].split()[0] != 'Z']
+        self.assertEqual(alive, [])
+
+    def test_zero_budget_disables_the_watch(self):
+        import sys
+        from tplmachine.compile_job import run_compiler
+        with tempfile.TemporaryFile() as log:
+            self.assertEqual(run_compiler([sys.executable, '-c', 'pass'], log=log, env=dict(os.environ),
+                                          timeout=60, memory_limit=0, split_seconds=0), 0)
+
+
+class StrictMode(unittest.TestCase):
+    def test_strict_export_disables_compile_budgets_only_while_it_runs(self):
+        from tplmachine import execution_plan
+        seen = {}
+
+        def fake(model, inputs, output, **options):
+            seen.update({k: os.environ.get(k) for k in ('FURYNO5_COMPILE_SPLIT_S', 'FURYNO5_COMPILE_MEM_BYTES')})
+            return {'status': 'ok'}
+        with patch.object(execution_plan, '_export_model_retrying', side_effect=fake), \
+                patch.dict(os.environ, {'FURYNO5_COMPILE_SPLIT_S': '600'}):
+            result = execution_plan.export_model(None, (), 'x.fxbx', strict=True)
+            self.assertEqual(os.environ['FURYNO5_COMPILE_SPLIT_S'], '600')
+        self.assertEqual(seen, {'FURYNO5_COMPILE_SPLIT_S': '0', 'FURYNO5_COMPILE_MEM_BYTES': '0'})
+        self.assertTrue(result['strict'])
+

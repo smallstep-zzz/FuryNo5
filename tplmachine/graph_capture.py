@@ -80,6 +80,19 @@ def _eval_dropout(exported):
     return normalized
 
 
+def normalize_concat_alias(exported):
+    """aten.concat is an alias of aten.cat (same schema); rules and planners key on aten.cat."""
+    import torch
+    changed = 0
+    for node in exported.graph.nodes:
+        if node.op == 'call_function' and node.target == torch.ops.aten.concat.default:
+            node.target = torch.ops.aten.cat.default
+            changed += 1
+    if changed:
+        exported.graph_module.recompile()
+    return changed
+
+
 def normalize_exported(exported, *, preserve_layer_norm=False):
     """Inline grad-mode graphs and functionalize mutations; retain state semantics.
 
@@ -97,6 +110,7 @@ def normalize_exported(exported, *, preserve_layer_norm=False):
     normalize_metadata_assertions(exported)
     exported=prune_unused_lifted_constants(exported)
     normalize_integer_identities(exported)
+    normalize_concat_alias(exported)
     normalize_tensor_casts(exported)
     normalize_static_splits(exported)
     if not preserve_layer_norm:exported=normalize_layer_norm(exported)

@@ -34,6 +34,11 @@ class Matmul(torch.nn.Module):
         return a @ b
 
 
+class Transposed(torch.nn.Module):
+    def forward(self, x):
+        return x.transpose(1, 2).contiguous() * 2
+
+
 class SplitNodes(unittest.TestCase):
     def check(self, module, inputs, target, level, expect, tol=0, decompose=True):
         ep = exported(module, *inputs, decompose=decompose)
@@ -60,6 +65,16 @@ class SplitNodes(unittest.TestCase):
         pads = [n.args[1] for n in ep.graph.nodes if n.target == torch.ops.aten.constant_pad_nd.default]
         self.assertEqual(pads, [[0, 0, 1, 0], [0, 0, 0, 1]])
         torch.testing.assert_close(ep.module()(x), Rows()(x), rtol=0, atol=0)
+
+    def test_layout_copy_cuts_first_axis(self):
+        x = torch.randn(1, 16, 24).bfloat16()
+        self.check(Transposed(), (x,), torch.ops.aten.clone.default, 1, 2)
+        self.check(Transposed(), (x,), torch.ops.aten.clone.default, 3, 8)
+
+    def test_linear_cuts_token_rows(self):
+        x = torch.randn(1, 64, 32)
+        layer = torch.nn.Linear(32, 48)
+        self.check(layer, (x,), torch.ops.aten.linear.default, 2, 4, tol=1e-5, decompose=False)
 
     def test_pool_cuts_channels(self):
         x = torch.randn(1, 64, 112, 112).bfloat16()
