@@ -340,9 +340,8 @@ def export_model(model,example_inputs,output,*,strict=False,**options):
     """Export; when the compiler deterministically rejects kernels, re-plan only
     those nodes in halves, then quarters, then eighths (see split_retry).
 
-    strict=False (default) also weighs compile cost: a kernel whose compile passes the
-    per-kernel time or memory budget (FURYNO5_COMPILE_SPLIT_S, FURYNO5_COMPILE_MEM_BYTES) is
-    stopped and its layer split, so oversized layers are computed in pieces and joined.
+    strict=False (default) plans oversized BF16 affine layers as independent
+    tiles first. Per-kernel time and memory budgets still govern compile retries.
     strict=True keeps every admitted layer whole however long it compiles (no compile budgets);
     only rule-check rejections and real compiler rejections cause splits.
     """
@@ -351,6 +350,7 @@ def export_model(model,example_inputs,output,*,strict=False,**options):
         saved={k:os.environ.get(k) for k in ('FURYNO5_COMPILE_SPLIT_S','FURYNO5_COMPILE_MEM_BYTES')}
         os.environ.update(FURYNO5_COMPILE_SPLIT_S='0',FURYNO5_COMPILE_MEM_BYTES='0')
         try:
+            options['_split_large_layers']=False
             result=_export_model_retrying(model,example_inputs,output,**options)
         finally:
             for k,v in saved.items():
@@ -399,7 +399,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                  output_layout='preserve',preserve_layer_norm=False,ordered_layer_norm=False,
                  confidence_features=False,fp32_tile_mib=128,lower_fp32_group_norm=False,stable_topk=False,prepared_validator=None,
                  split_levels=None,original_checkpoint=None,layer_splits=None,
-                 region_fusion='whole',region_compile_limit=8):
+                 region_fusion='whole',region_compile_limit=8,_split_large_layers=True):
     """Generate one declarative plan from frozen Torch graphs, compile and package.
 
     state_inputs maps positional input indices to stable state IDs; state_updates
@@ -491,10 +491,12 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     if any((affine_activations,nearest_resizes,spatial_resizes,group_norms,mask_projections)):
         ep=materialize_value_inputs(ep)
     short_ordered_norms=lower_short_ordered_norms(ep) if ordered_layer_norm else []
+    from .split_retry import BF16_COMPILE_PRODUCTS, lower_large_bf16_linears, region_contraction_products
+    bf16_linear_tiles=lower_large_bf16_linears(ep,skip=split_levels or ()) if _split_large_layers else []
     fp32_linears=lower_fp32_linears(ep,working_set_bytes=fp32_tile_mib<<20)
     pointwise_slabs=lower_large_pointwise(ep)
     fp32_batches=lower_oversized_fp32_batches(ep)
-    if any((short_ordered_norms,fp32_linears,pointwise_slabs,fp32_batches)):
+    if any((short_ordered_norms,bf16_linear_tiles,fp32_linears,pointwise_slabs,fp32_batches)):
         ep=materialize_value_inputs(ep)
     if split_levels:
         from .split_retry import split_failed_nodes
@@ -534,6 +536,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         preflight['spatial_resizes']=spatial_resizes
     if fp32_linears:
         preflight['fp32_linears']=fp32_linears
+    if bf16_linear_tiles:
+        preflight['bf16_linear_tiles']=bf16_linear_tiles
     if fp32_batches:
         preflight['fp32_batches']=fp32_batches
     if applied_layer_splits:
@@ -1269,12 +1273,19 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         if state_inputs or state_updates:
             partial_report={'status':'stateful_entry_skipped'}
         else:
+            oversized_regions=0
             def build_partial(candidate, outputs):
+                nonlocal oversized_regions
                 for group in candidate:
                     for name,spec in zip(group['operands'],group['specs']):
                         if name not in tensors or any(spec[k]!=tensors[name][k] for k in ('shape','dtype','stride')):
                             return None
-                return _closed_region(candidate,outputs,extended=True)
+                region=_closed_region(candidate,outputs,extended=True)
+                if (region is not None and _split_large_layers
+                        and region_contraction_products(region['region']) > BF16_COMPILE_PRODUCTS):
+                    oversized_regions+=1
+                    return None  # Smaller regions can still be considered.
+                return region
             def allowed(group):
                 return eligible_group(group) and (
                     region_fusion=='partial' or group['kind'] in ('pointwise','add','relu'))
@@ -1283,6 +1294,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                 allowed_kinds=allowed,
                 scope_of={g['output']:scope_of.get(g['output'].split(':')[0], '') for g in groups},
                 keep_alternatives=True)
+            if oversized_regions:
+                partial_report['oversized_regions_split']=oversized_regions
         admission['partial_fusion']=partial_report
         write_json(work/'aten-fusion.json',partial_report)
         write_json(work/'preflight.json',admission)
@@ -1299,13 +1312,18 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         [g|{'operands':[names[name] for name in g['operands']]} for g in groups],
         [names[name] for name in raw_outputs],
     ) if region_fusion=='whole' else None
+    fusion_rejection=None
+    if fused is not None and _split_large_layers:
+        products=region_contraction_products(fused['region'])
+        if products > BF16_COMPILE_PRODUCTS:
+            fusion_rejection={'code':'COMPILE_SIZE_SPLIT','contraction_products':products}
+            fused=None
     if fused is not None:
         groups=[fused]
         write_json(work/'fusion-compile-requests.json', {
             fused['key']:{'kind':'region','specs':fused['specs'],'attrs':fused['region'],
                           'artifact_root':str(artifact_root.absolute())}})
     preflight_s=time.perf_counter()-started-capture_s;compile_started=time.perf_counter()
-    fusion_rejection=None
     compiled_regions={}
     merged_groups=[]
     if partial:
@@ -1444,6 +1462,9 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         plan['source_identity']=dict(plan['source_identity'],
             compile_safety={'policy':'bounded_fp32_output_tiles_v1',
                             'rewritten_contractions':len(preflight['materialized_fp32_contractions'])})
+    if bf16_linear_tiles:
+        plan['source_identity']=dict(plan['source_identity'],
+            bf16_compile_safety={'policy':'independent_output_tiles_v1','layers':len(bf16_linear_tiles)})
     if proposal_indices:
         plan['source_identity']=dict(plan['source_identity'],topk_ties='smaller_row_index_first')
     if buffer_guards:

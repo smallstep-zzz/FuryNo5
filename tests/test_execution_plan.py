@@ -109,6 +109,31 @@ class Producer(unittest.TestCase):
   self.assertEqual(result['fusion']['partial']['applied_region_sizes'], {3: 1})
   self.assertEqual(len(writer.call_args.args[0]['entries']['forward']['steps']), 2)
 
+ def test_compile_size_splits_a_fusion_before_submitting_it(self):
+  from tplmachine.execution_plan import export_model
+
+  class Block(torch.nn.Module):
+   def __init__(self):
+    super().__init__()
+    self.up = torch.nn.Linear(8, 12)
+    self.down = torch.nn.Linear(12, 8)
+
+   def forward(self, x, gate):
+    return self.down(self.up(x) * gate)
+
+  model = Block().bfloat16().eval().requires_grad_(False)
+  inputs = (torch.ones(1, 4, 8, dtype=torch.bfloat16), torch.ones(1, 4, 12, dtype=torch.bfloat16))
+  for strict in (False, True):
+   with self.subTest(strict=strict), tempfile.TemporaryDirectory() as temp, \
+        patch('tplmachine.split_retry.BF16_COMPILE_PRODUCTS', 500), \
+        patch('tplmachine.execution_plan._compile_kernel', side_effect=self.compile) as compile, \
+        patch('tplmachine.fxb_export.execution_fxb.export_execution_plan', return_value={}):
+    result = export_model(model, inputs, Path(temp) / 'model.fxbx', compile_workers=1,
+                          region_fusion='partial', strict=strict)
+    regions = [call.args[0][3]['nodes'] for call in compile.call_args_list if call.args[0][0]=='region']
+    self.assertEqual(len(regions[0]), 3 if strict else 2)
+    self.assertEqual(result['fusion']['partial'].get('oversized_regions_split', 0), 0 if strict else 1)
+
  def test_state_outputs_remain_device_state_not_default_user_results(self):
   from tplmachine.execution_plan import export_model
   class Cell(torch.nn.Module):
