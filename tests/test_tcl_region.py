@@ -45,6 +45,20 @@ class TypedRegion(unittest.TestCase):
         changed['outputs'].reverse()
         self.assertNotEqual(program.semantic_digest, emit_region(changed).semantic_digest)
 
+    def test_rank_four_pointwise_keeps_public_shape_and_flattens_execution(self):
+        shape = [1, 3, 5, 7]
+        region = {'tensors': {k: dict(spec(shape), dtype='float32') for k in 'xyab'},
+                  'inputs': ['x', 'y'], 'nodes': [
+                      {'op': 'mul', 'inputs': ['x', 'y'], 'output': 'a'},
+                      {'op': 'sub', 'inputs': ['a', 'x'], 'output': 'b'},
+                  ], 'outputs': ['b']}
+        program = emit_region(region)
+        self.assertEqual(program.intermediate_bytes, 2 * 105 * 4)
+        self.assertIn('p0: [A0, A1, A2, A3]/f32', program.dsl)
+        self.assertEqual(program.dsl.count('write.to('), 2)
+        self.assertIn('write.to([A8]/f32)', program.dsl)
+        self.assertIn('reshape(v1)', program.dsl)
+
     def test_digest_reuses_semantics_without_fx_or_model_names(self):
         region = residual()
         renamed = {k: 'a different layer / ' + k for k in region['tensors']}

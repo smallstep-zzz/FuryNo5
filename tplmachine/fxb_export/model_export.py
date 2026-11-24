@@ -31,7 +31,7 @@ def _official_build(model, output, *, concurrency, options):
 def build_model(model, output, *, example_inputs=None, contract_provider=None,
                 source_metadata=None, concurrency=4, work_dir=None,
                 state_inputs=None,state_updates=None,user_output_indices=None,verification=None,
-                fp32_tile_mib=128,stable_topk=False,**options):
+                fp32_tile_mib=128,stable_topk=False,region_fusion='whole',region_compile_limit=8,**options):
     """Build a registered model, or package FuryNo5's static execution plan.
 
     A HF ID/local asset directory uses the official architecture-aware compiler.
@@ -44,6 +44,8 @@ def build_model(model, output, *, example_inputs=None, contract_provider=None,
     custom_plan = not isinstance(model, (str, os.PathLike)) and contract_provider is None
     if type(stable_topk) is not bool or stable_topk and not custom_plan:
         raise ValueError('stable_topk requires the FuryNo5 Torch graph route')
+    if not custom_plan and (region_fusion!='whole' or region_compile_limit!=8):
+        raise ValueError('region fusion requires the FuryNo5 Torch graph route')
     if output.suffix != '.fxb' and not (custom_plan and output.suffix == '.fxbx'):
         raise ValueError('Official output uses .fxb; custom execution plans may use .fxbx')
     if output.exists() or output.is_symlink():raise FileExistsError(output)
@@ -97,6 +99,8 @@ def build_model(model, output, *, example_inputs=None, contract_provider=None,
             report['route']='custom_static_graph'
             tiling={} if fp32_tile_mib==128 else {'fp32_tile_mib':fp32_tile_mib}
             selection = {'stable_topk': True} if stable_topk else {}
+            if region_fusion != 'whole' or region_compile_limit != 8:
+                selection.update(region_fusion=region_fusion, region_compile_limit=region_compile_limit)
             if options:
                 raise ValueError('STATIC_GRAPH_OPTIONS_UNSUPPORTED: custom graph export cannot honor model context/bucket/compiler options: '+','.join(sorted(options)))
             if example_inputs is None:raise ValueError('torch models require example_inputs')

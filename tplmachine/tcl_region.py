@@ -1,11 +1,25 @@
-"""Bounded, functional BF16 SSA regions in trusted public TCL syntax.
+"""Bounded, functional SSA regions in trusted public TCL syntax.
 
-No archive source is evaluated. Arithmetic boundaries retain BF16 writes; the
+No archive source is evaluated. Arithmetic boundaries retain the original dtype writes; the
 compiler owns scheduling and physical storage. Admission never promises aliasing.
 """
 from dataclasses import dataclass
 from hashlib import sha256
 from math import prod
+
+
+_REGION_GROUP_KINDS = frozenset({'mm', 'bmm', 'linear', 'batch_linear', 'linear_relu',
+                                 'batch_linear_relu', 'add', 'relu'})
+_POINTWISE_OPS = frozenset({'add', 'sub', 'mul', 'relu'})
+
+
+def eligible_group(group, *, extended=True):
+    if group['kind'] in _REGION_GROUP_KINDS:
+        return True
+    if not extended or group['kind'] != 'pointwise':
+        return False
+    pointwise = group['pointwise']
+    return pointwise['operation'] in _POINTWISE_OPS and not pointwise['attributes']
 
 
 @dataclass(frozen=True)
@@ -21,15 +35,15 @@ def _spec(value):
     if not isinstance(value, dict) or set(value) != {'shape', 'dtype', 'stride'}:
         raise ValueError('region tensors require shape, dtype and stride only')
     shape, stride = value['shape'], value['stride']
-    if not isinstance(shape, (list, tuple)) or not 1 <= len(shape) <= 3:
-        raise ValueError('region tensor rank must be 1..3')
+    if not isinstance(shape, (list, tuple)) or not 1 <= len(shape) <= 4:
+        raise ValueError('region tensor rank must be 1..4')
     if any(type(d) is not int or d <= 0 for d in shape):
         raise ValueError('region dimensions must be positive static integers')
     expected = [prod(shape[i+1:]) for i in range(len(shape))]
-    if (value['dtype'] != 'bfloat16' or not isinstance(stride, (list, tuple))
+    if (value['dtype'] not in ('bfloat16', 'float32') or not isinstance(stride, (list, tuple))
             or any(type(s) is not int for s in stride) or list(stride) != expected):
-        raise ValueError('region requires dense contiguous BF16 values without casts')
-    return {'shape': list(shape), 'dtype': 'bfloat16', 'stride': expected}
+        raise ValueError('region requires dense contiguous BF16/FP32 values without casts')
+    return {'shape': list(shape), 'dtype': value['dtype'], 'stride': expected}
 
 
 def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 20):
@@ -37,7 +51,7 @@ def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 2
 
     Input: {tensors:{id:{shape,dtype,stride}}, inputs:[id],
     nodes:[{op,inputs:[id],output:id}], outputs:[id]}. Allowed operations:
-    mm, bmm, linear (optional bias), same-shape add and relu. Shapes are static;
+    BF16 mm, bmm and linear (optional bias), and same-shape add, sub, mul and relu. Shapes are static;
     layouts/mutation/dynamic scalar attributes belong to separate qualified rules.
     intermediate_bytes conservatively sums every produced tensor, including
     live-outs; it is a logical admission bound, not physical HBM measurement.
@@ -68,7 +82,7 @@ def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 2
         if not isinstance(node, dict) or set(node) != {'op', 'inputs', 'output'}:
             raise ValueError('node requires op, inputs and output only')
         op, args, out = node['op'], node['inputs'], node['output']
-        if op not in ('mm', 'bmm', 'linear', 'add', 'relu'):
+        if op not in ('mm', 'bmm', 'linear', 'add', 'sub', 'mul', 'relu'):
             raise ValueError('unqualified region operation')
         if (not isinstance(args, (list, tuple)) or any(not isinstance(k, str) or k not in known for k in args)
                 or not isinstance(out, str) or out not in specs or out in known):
@@ -76,10 +90,14 @@ def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 2
         shapes = [specs[k]['shape'] for k in args]
         shape = specs[out]['shape']
         valid = False
+        dtype = specs[out]['dtype']
+        same_dtype = all(specs[k]['dtype'] == dtype for k in args)
         if op == 'relu':
-            valid = len(shapes) == 1 and len(shape) in (2, 3) and shapes[0] == shape
-        elif op == 'add':
-            valid = len(shapes) == 2 and len(shape) in (2, 3) and shapes[0] == shapes[1] == shape
+            valid = len(shapes) == 1 and shapes[0] == shape
+        elif op in ('add', 'sub', 'mul'):
+            valid = len(shapes) == 2 and shapes[0] == shapes[1] == shape
+        elif dtype != 'bfloat16':
+            raise ValueError('contraction regions require BF16')
         elif op == 'mm' and len(shapes) == 2 and all(len(s) == 2 for s in shapes):
             a, b = shapes
             valid = a[1] == b[0] and shape == [a[0], b[1]]
@@ -90,11 +108,11 @@ def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 2
             a, w = shapes[:2]
             valid = (a[-1] == w[1] and shape == a[:-1] + [w[0]]
                      and (len(shapes) == 2 or shapes[2] == [w[0]]))
-        if not valid:
+        if not valid or not same_dtype:
             raise ValueError('operation arity/shape differs from qualified semantics')
         known.add(out)
         normalized.append({'op': op, 'inputs': list(args), 'output': out})
-        intermediate_bytes += 2 * prod(shape)
+        intermediate_bytes += (2 if dtype == 'bfloat16' else 4) * prod(shape)
     if any(k not in known for k in outputs) or known != set(specs):
         raise ValueError('unproduced outputs or unused tensor declarations')
     needed = set(outputs)
@@ -115,22 +133,27 @@ def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 2
             result.append(name)
         return result
 
-    def typed(names):
-        return '[' + ', '.join(names) + ']/bf16'
+    def typed(names, key):
+        dtype = 'bf16' if specs[key]['dtype'] == 'bfloat16' else 'f32'
+        return '[' + ', '.join(names) + ']/' + dtype
 
     def rename(key, target):
         if axes[key] == target:
             return variables[key]
         name = f'r{len(lines)}'
-        lines.append(f'    {name}: {typed(target)} = reshape({variables[key]})')
+        lines.append(f'    {name}: {typed(target, key)} = reshape({variables[key]})')
         return name
 
     for i, key in enumerate(inputs):
         variables[key], axes[key] = f'p{i}', fresh(specs[key]['shape'])
-    parameters = [f'    {variables[k]}: {typed(axes[k])}' for k in inputs]
+    parameters = [f'    {variables[k]}: {typed(axes[k], k)}' for k in inputs]
+    flat = (all(node['op'] in _POINTWISE_OPS for node in normalized)
+            and all(spec['shape'] == specs[inputs[0]]['shape'] for spec in specs.values())
+            and len(specs[inputs[0]]['shape']) == 4)
     for i, node in enumerate(normalized):
         op, args, out = node['op'], node['inputs'], node['output']
-        target = fresh(specs[out]['shape'])
+        shape = specs[out]['shape']
+        target = fresh([prod(shape)] if flat else shape)
         axes[out], variables[out] = target, f'v{i}'
         if op in ('linear', 'mm', 'bmm'):
             reduction = fresh([specs[args[0]]['shape'][-1]])[0]
@@ -149,12 +172,20 @@ def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 2
         else:
             operands = [rename(k, target) for k in args]
             body = [f'        %{j} = read({value})' for j, value in enumerate(operands)]
-            expression = '%0 + %1' if op == 'add' else 'if %0 < f0.0 { f0.0 } else { %0 }'
+            expression = {
+                'add': '%0 + %1', 'sub': '%0 - %1', 'mul': '%0 * %1',
+                'relu': 'if %0 < f0.0 { f0.0 } else { %0 }',
+            }[op]
             body.append(f'        %{len(args)} = ve.exec({expression})')
-            kind = 'Interleaving' if op == 'add' else 'Elementwise'
-        body.append(f'        write.to({typed(target)})')
-        lines.append(f'    v{i}: {typed(target)} = tk.{kind}(\n' + '\n'.join(body) + '\n    )')
-    output_types = [typed(axes[k]) for k in outputs]
+            kind = 'Interleaving' if op == 'add' and specs[out]['dtype'] == 'bfloat16' else 'Elementwise'
+        body.append(f'        write.to({typed(target, out)})')
+        lines.append(f'    v{i}: {typed(target, out)} = tk.{kind}(\n' + '\n'.join(body) + '\n    )')
+    if flat:
+        for key in outputs:
+            target = fresh(specs[key]['shape'])
+            variables[key] = rename(key, target)
+            axes[key] = target
+    output_types = [typed(axes[k], k) for k in outputs]
     result_type = ', '.join(output_types)
     bindings = ', '.join(f'{a}={size}' for a, size in sizes.items())
     parameters += [f'    {a}: Axis' for a in sizes if not any(a in axes[k] for k in inputs)]
@@ -163,5 +194,5 @@ def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 2
     source += '\n'.join(lines) + '\n    return '
     source += ', '.join(variables[k] for k in outputs)
     # Emitted names are ordinal: repeated layers reuse a digest despite FX IDs.
-    digest = sha256(('tcl-region-v1\nbf16_at_each_arithmetic_node\n' + source + '\n').encode()).hexdigest()
+    digest = sha256(('tcl-region-v2\ndtype_at_each_arithmetic_node\n' + source + '\n').encode()).hexdigest()
     return RegionSource(source + '\n', tuple(inputs), tuple(outputs), digest, intermediate_bytes)

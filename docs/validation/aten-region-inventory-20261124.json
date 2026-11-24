@@ -1,0 +1,354 @@
+{
+  "host": "hancom-furi-agent-5",
+  "model_count": 8,
+  "plan_count": 9,
+  "source_files_in_each_plan": [
+    "execution-plan.json",
+    "compile-requests.json"
+  ],
+  "scope": "Retained lowered execution plans. Family counts overlap. Dispatch reduction is estimated before compilation. Missing compile requests lower detectable coverage.",
+  "plans": [
+    {
+      "model": "Laya-Typed-Decisions",
+      "component": null,
+      "plan_directory": "/root/.cache/hf25/build/laya-orig/Laya-Typed-Decisions.fxbx.plan",
+      "steps": 2483,
+      "missing_compile_requests": 0,
+      "eligible_steps": 1546,
+      "truncated_entries": 0,
+      "selected_disjoint_regions": 56,
+      "estimated_dispatches_removed": 56,
+      "overlapping_candidate_patterns": {
+        "linear → add": 56
+      }
+    },
+    {
+      "model": "Julia-1",
+      "component": null,
+      "plan_directory": "/root/.cache/hf25/build/julia-orig/Julia-1.fxbx.plan",
+      "steps": 1960,
+      "missing_compile_requests": 0,
+      "eligible_steps": 1239,
+      "truncated_entries": 0,
+      "selected_disjoint_regions": 48,
+      "estimated_dispatches_removed": 50,
+      "overlapping_candidate_patterns": {
+        "linear → add": 48,
+        "linear → relu → linear": 2,
+        "linear → relu → linear → add": 2
+      }
+    },
+    {
+      "model": "all-MiniLM-L6-v2",
+      "component": null,
+      "plan_directory": "/root/.cache/hf25/build/minilm-orig/all-MiniLM-L6-v2.fxbx.plan",
+      "steps": 360,
+      "missing_compile_requests": 0,
+      "eligible_steps": 267,
+      "truncated_entries": 0,
+      "selected_disjoint_regions": 1,
+      "estimated_dispatches_removed": 1,
+      "overlapping_candidate_patterns": {
+        "add → add": 1
+      }
+    },
+    {
+      "model": "RF-DETR-Seg",
+      "component": null,
+      "plan_directory": "/root/.cache/hf25/build/rf-mix-ck/rf-detr-seg.fxbx.plan",
+      "steps": 13241,
+      "missing_compile_requests": 11550,
+      "eligible_steps": 1009,
+      "truncated_entries": 0,
+      "selected_disjoint_regions": 6,
+      "estimated_dispatches_removed": 10,
+      "overlapping_candidate_patterns": {
+        "add → linear": 1,
+        "add → linear → bmm": 1,
+        "linear → add": 1,
+        "linear → add → linear": 1,
+        "linear → add → linear → bmm": 1,
+        "linear → bmm": 1,
+        "linear → relu → linear": 2,
+        "linear → relu → linear → relu": 2,
+        "linear → relu → linear → relu → linear": 2,
+        "mul → add": 3
+      }
+    },
+    {
+      "model": "Depth Anything V2 Small BF16",
+      "component": null,
+      "plan_directory": "/root/.cache/hf25/build/depth-anything-v2-small-bf16-rev/depth-anything-v2-small-bf16-rev.fxbx.plan",
+      "steps": 123675,
+      "missing_compile_requests": 0,
+      "eligible_steps": 2110,
+      "truncated_entries": 0,
+      "selected_disjoint_regions": 3,
+      "estimated_dispatches_removed": 3,
+      "overlapping_candidate_patterns": {
+        "add → add": 3
+      }
+    },
+    {
+      "model": "FLUX.2 Klein",
+      "component": "transformer",
+      "plan_directory": "/root/.cache/flux-native/orig/transformer/klein-transformer.fxbx.plan",
+      "steps": 24341,
+      "missing_compile_requests": 0,
+      "eligible_steps": 1727,
+      "truncated_entries": 0,
+      "selected_disjoint_regions": 10,
+      "estimated_dispatches_removed": 10,
+      "overlapping_candidate_patterns": {
+        "mul → linear": 10
+      }
+    },
+    {
+      "model": "FLUX.3 Klein",
+      "component": "text",
+      "plan_directory": "/root/.cache/flux3/b512/text/flux3-klein-text.fxbx.plan",
+      "steps": 4278,
+      "missing_compile_requests": 0,
+      "eligible_steps": 1965,
+      "truncated_entries": 0,
+      "selected_disjoint_regions": 64,
+      "estimated_dispatches_removed": 128,
+      "overlapping_candidate_patterns": {
+        "linear → add": 64,
+        "linear → mul": 32,
+        "linear → mul → linear": 32,
+        "linear → mul → linear → add": 32,
+        "mul → linear": 32,
+        "mul → linear → add": 32
+      }
+    },
+    {
+      "model": "Qwen-Image-2.1",
+      "component": "text",
+      "plan_directory": "/root/.cache/qwen-image/b512/qwen-image-2.1-text.fxbx.plan",
+      "steps": 3781,
+      "missing_compile_requests": 0,
+      "eligible_steps": 2052,
+      "truncated_entries": 0,
+      "selected_disjoint_regions": 72,
+      "estimated_dispatches_removed": 144,
+      "overlapping_candidate_patterns": {
+        "linear → add": 72,
+        "linear → mul": 36,
+        "linear → mul → linear": 36,
+        "linear → mul → linear → add": 36,
+        "mul → linear": 36,
+        "mul → linear → add": 36
+      }
+    },
+    {
+      "model": "Qwen-Image-2.1",
+      "component": "prefill",
+      "plan_directory": "/root/.cache/qwen-image/b512/qwen-image-2.1-prefill.fxbx.plan",
+      "steps": 3657,
+      "missing_compile_requests": 0,
+      "eligible_steps": 2652,
+      "truncated_entries": 0,
+      "selected_disjoint_regions": 32,
+      "estimated_dispatches_removed": 64,
+      "overlapping_candidate_patterns": {
+        "linear → mul": 31,
+        "linear → mul → linear": 31,
+        "mul → add": 1,
+        "mul → linear": 31,
+        "mul → mul": 1,
+        "mul → mul → add": 1
+      }
+    }
+  ],
+  "patterns": [
+    {
+      "pattern": "linear → add",
+      "model_count": 5,
+      "occurrences": 241,
+      "by_model": {
+        "Laya-Typed-Decisions": 56,
+        "Julia-1": 48,
+        "RF-DETR-Seg": 1,
+        "FLUX.3 Klein": 64,
+        "Qwen-Image-2.1": 72
+      }
+    },
+    {
+      "pattern": "mul → linear",
+      "model_count": 3,
+      "occurrences": 109,
+      "by_model": {
+        "FLUX.2 Klein": 10,
+        "FLUX.3 Klein": 32,
+        "Qwen-Image-2.1": 67
+      }
+    },
+    {
+      "pattern": "linear → mul",
+      "model_count": 2,
+      "occurrences": 99,
+      "by_model": {
+        "FLUX.3 Klein": 32,
+        "Qwen-Image-2.1": 67
+      }
+    },
+    {
+      "pattern": "linear → mul → linear",
+      "model_count": 2,
+      "occurrences": 99,
+      "by_model": {
+        "FLUX.3 Klein": 32,
+        "Qwen-Image-2.1": 67
+      }
+    },
+    {
+      "pattern": "linear → mul → linear → add",
+      "model_count": 2,
+      "occurrences": 68,
+      "by_model": {
+        "FLUX.3 Klein": 32,
+        "Qwen-Image-2.1": 36
+      }
+    },
+    {
+      "pattern": "mul → linear → add",
+      "model_count": 2,
+      "occurrences": 68,
+      "by_model": {
+        "FLUX.3 Klein": 32,
+        "Qwen-Image-2.1": 36
+      }
+    },
+    {
+      "pattern": "add → add",
+      "model_count": 2,
+      "occurrences": 4,
+      "by_model": {
+        "all-MiniLM-L6-v2": 1,
+        "Depth Anything V2 Small BF16": 3
+      }
+    },
+    {
+      "pattern": "linear → relu → linear",
+      "model_count": 2,
+      "occurrences": 4,
+      "by_model": {
+        "Julia-1": 2,
+        "RF-DETR-Seg": 2
+      }
+    },
+    {
+      "pattern": "mul → add",
+      "model_count": 2,
+      "occurrences": 4,
+      "by_model": {
+        "RF-DETR-Seg": 3,
+        "Qwen-Image-2.1": 1
+      }
+    },
+    {
+      "pattern": "linear → relu → linear → add",
+      "model_count": 1,
+      "occurrences": 2,
+      "by_model": {
+        "Julia-1": 2
+      }
+    },
+    {
+      "pattern": "linear → relu → linear → relu",
+      "model_count": 1,
+      "occurrences": 2,
+      "by_model": {
+        "RF-DETR-Seg": 2
+      }
+    },
+    {
+      "pattern": "linear → relu → linear → relu → linear",
+      "model_count": 1,
+      "occurrences": 2,
+      "by_model": {
+        "RF-DETR-Seg": 2
+      }
+    },
+    {
+      "pattern": "add → linear",
+      "model_count": 1,
+      "occurrences": 1,
+      "by_model": {
+        "RF-DETR-Seg": 1
+      }
+    },
+    {
+      "pattern": "add → linear → bmm",
+      "model_count": 1,
+      "occurrences": 1,
+      "by_model": {
+        "RF-DETR-Seg": 1
+      }
+    },
+    {
+      "pattern": "linear → add → linear",
+      "model_count": 1,
+      "occurrences": 1,
+      "by_model": {
+        "RF-DETR-Seg": 1
+      }
+    },
+    {
+      "pattern": "linear → add → linear → bmm",
+      "model_count": 1,
+      "occurrences": 1,
+      "by_model": {
+        "RF-DETR-Seg": 1
+      }
+    },
+    {
+      "pattern": "linear → bmm",
+      "model_count": 1,
+      "occurrences": 1,
+      "by_model": {
+        "RF-DETR-Seg": 1
+      }
+    },
+    {
+      "pattern": "mul → mul",
+      "model_count": 1,
+      "occurrences": 1,
+      "by_model": {
+        "Qwen-Image-2.1": 1
+      }
+    },
+    {
+      "pattern": "mul → mul → add",
+      "model_count": 1,
+      "occurrences": 1,
+      "by_model": {
+        "Qwen-Image-2.1": 1
+      }
+    }
+  ],
+  "additional_models_checked": [
+    {
+      "model": "YOLO11",
+      "host": "hancom-furi-agent-5",
+      "path": "/root/.cache/yolo11-fxbx-publication/yolo11-onnx.fxbx",
+      "reason": "Retained ONNX-origin release. No matching FuryNo5 lowered execution-plan and compile-requests pair."
+    },
+    {
+      "model": "SAM 3.1",
+      "host": "hancom-furi-agent-5",
+      "path": "/root/.cache/sam31-validation.toJ8iu/encoder/sam31-propagation-encoder.fxbx.plan",
+      "reason": "Encoder preflight and operator inventory available. No completed execution-plan and compile-requests pair.",
+      "partial_probe": "/root/.cache/sam31-layout-norm-zEEZZ4/sam-projection-qkv/projection.fxb.plan",
+      "partial_probe_steps": 2
+    },
+    {
+      "model": "MiniMax H3-Image",
+      "host": "hancom-furi-agent-5",
+      "path": "/root/.cache/minimax-h3-diffusers",
+      "reason": "This cache is H3 video/base, verified by audio components. Latest local handoff points to H3-Image build on hancom-furi-agent-3.",
+      "handoff_build_path": "/root/dongjin/minimax-h3-image/"
+    }
+  ]
+}

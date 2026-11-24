@@ -239,3 +239,7 @@ Native FXB weights remain separate; functional state is not paged KV support.
 ### 생성부터 독립 실행 검증까지
 
 FuryNo5이 생성과 검증 완료를 책임지고 fxbX의 기존 런타임으로 새 프로세스에서 재적재·실행합니다. [단일 호출 사용법과 검증 범위](docs/VERIFIED_BUILD.md)를 참고하세요.
+
+### 반복 ATen 부분 그래프 융합
+
+`region_fusion='pointwise'` 또는 `'partial'`을 지정하면 지원하는 ATen 연산의 연결을 분석해, 검사에 통과한 묶음을 하나의 TCL로 컴파일합니다. [사용법과 NPU 비교 결과](docs/ATEN_REGION_FUSION.md)를 참고하세요.

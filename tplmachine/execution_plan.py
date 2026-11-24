@@ -181,17 +181,23 @@ def _compile_kernel(request):
         return retain_record(record)
 
 
-def _closed_region(groups,outputs):
+def _closed_region(groups,outputs,*,extended=False):
     """Fuse an already-qualified closed graph; unusual boundaries keep old rules."""
-    from .tcl_region import emit_region
+    from .tcl_region import eligible_group, emit_region
     if len(groups)<2 or len(set(outputs))!=1:return None
-    allowed={'mm','bmm','linear','batch_linear','linear_relu','batch_linear_relu','add','relu'}
-    if any(g['kind'] not in allowed for g in groups):return None
+    if not all(eligible_group(g,extended=extended) for g in groups):return None
+    if not extended and any(
+        s['dtype'] != 'bfloat16' or len(s['shape']) > 3
+        or g['kind'] in ('add','relu') and len(s['shape']) < 2
+        for g in groups for s in (*g['specs'], g['output_spec'])
+    ):return None
     produced={g['output'] for g in groups};external=[];specs={}
     for g in groups:
         for name,spec in zip(g['operands'],g['specs']):
             if name not in produced and name not in external:external.append(name)
-            specs[name]=spec
+            contract={k:spec[k] for k in ('shape','dtype','stride')}
+            if name in specs and specs[name]!=contract:return None
+            specs[name]=contract
         specs[g['output']]={k:g['output_spec'][k] for k in ('shape','dtype','stride')}
     if outputs[0] not in produced:return None
     names={name:f'p{i}' for i,name in enumerate(external)}
@@ -200,6 +206,8 @@ def _closed_region(groups,outputs):
         for g in groups:
             args=[names[k] for k in g['operands']]
             kind=g['kind'];op='linear' if kind.startswith(('linear','batch_linear')) else kind
+            if kind=='pointwise':
+                op=g['pointwise']['operation']
             out=f'v{len(nodes)}';tensors[out]=specs[g['output']]
             nodes.append({'op':op,'inputs':args,'output':out})
             if kind.endswith('_relu'):
@@ -390,7 +398,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                  state_inputs=None,state_updates=None,user_output_indices=None,compile_workers=4,preflight_only=False,
                  output_layout='preserve',preserve_layer_norm=False,ordered_layer_norm=False,
                  confidence_features=False,fp32_tile_mib=128,lower_fp32_group_norm=False,stable_topk=False,prepared_validator=None,
-                 split_levels=None,original_checkpoint=None,layer_splits=None):
+                 split_levels=None,original_checkpoint=None,layer_splits=None,
+                 region_fusion='whole',region_compile_limit=8):
     """Generate one declarative plan from frozen Torch graphs, compile and package.
 
     state_inputs maps positional input indices to stable state IDs; state_updates
@@ -408,6 +417,10 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     and spatial mask projection.
     lower_fp32_group_norm opts into the static two-pass FP32 GroupNorm recipe.
     stable_topk opts into smaller row indices first when proposal scores tie.
+    region_fusion='partial' discovers and compiles bounded ATen-derived regions.
+    'pointwise' restricts trials to arithmetic chains without contractions;
+    'whole' retains the existing policy and 'off' is a paired-test baseline.
+    region_compile_limit bounds the number of different candidate compilations.
     """
     import torch
     from fxbx import ExecutionFXB  # Resolve the matching consumer before expensive work.
@@ -420,6 +433,10 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     from .vision_normalization import normalize_vision_inference
     from .edf_export import bind_exported,_tensor,EDFExportError
     from .aten import lower_aten_node
+    if region_fusion not in ('off','whole','pointwise','partial'):
+        raise ValueError('region_fusion must be off, whole, pointwise or partial')
+    if type(region_compile_limit) is not int or not 1<=region_compile_limit<=32:
+        raise ValueError('region_compile_limit must be 1..32')
     if type(preflight_only) is not bool:raise ValueError('preflight_only must be bool')
     if type(ordered_layer_norm) is not bool or ordered_layer_norm and not preserve_layer_norm:
         raise ValueError('ordered_layer_norm requires preserve_layer_norm=True')
@@ -1233,7 +1250,9 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     # must not guess a missing file means failed admission or successful execution.
     (work/'preflight.json').write_text(_json(admission))
     # Module scope per produced tensor: fusion selection and multi-NPU stages cut at these boundaries.
-    (work/'step-scopes.json').write_text(_json({n.name:_node_scope(n) for n in ep.graph.nodes if n.op=='call_function'}))
+    by_name={n.name:n for n in ep.graph.nodes}
+    scope_of={n.name:_node_scope(n) for n in ep.graph.nodes if n.op=='call_function'}
+    (work/'step-scopes.json').write_text(_json(scope_of))
     # Retain exact recipe requests even when the first compiler job fails.
     from .io import write_json
     unique_groups = {group['key']: group for group in groups}
@@ -1241,6 +1260,31 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                      'attrs': group.get(group['kind']), 'artifact_root': str(artifact_root.absolute())}
                 for key, group in unique_groups.items()}
     write_json(work/'compile-requests.json', requests)
+    output_node=next(n for n in ep.graph.nodes if n.op=='output')
+    raw_outputs=[n.name for n in output_node.args[0]]
+    partial=[];partial_report=None
+    if region_fusion in ('partial','pointwise'):
+        from .aten_region_selection import select_regions
+        from .tcl_region import eligible_group
+        if state_inputs or state_updates:
+            partial_report={'status':'stateful_entry_skipped'}
+        else:
+            def build_partial(candidate, outputs):
+                for group in candidate:
+                    for name,spec in zip(group['operands'],group['specs']):
+                        if name not in tensors or any(spec[k]!=tensors[name][k] for k in ('shape','dtype','stride')):
+                            return None
+                return _closed_region(candidate,outputs,extended=True)
+            def allowed(group):
+                return eligible_group(group) and (
+                    region_fusion=='partial' or group['kind'] in ('pointwise','add','relu'))
+            partial,partial_report=select_regions(
+                groups,[names[n] for n in raw_outputs],names.__getitem__,build_partial,
+                allowed_kinds=allowed,
+                scope_of={g['output']:scope_of.get(g['output'].split(':')[0], '') for g in groups})
+        admission['partial_fusion']=partial_report
+        write_json(work/'aten-fusion.json',partial_report)
+        write_json(work/'preflight.json',admission)
     if preflight_only:return admission
     if prepared_validator is not None:
         before = str(ep.graph) + str(ep.graph_signature)
@@ -1249,13 +1293,11 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
             raise ValueError('Prepared validator mutated the planned graph')
         admission['prepared_graph_sha256'] = sha256(before.encode()).hexdigest()
         write_json(work/'preflight.json', admission)
-    output_node=next(n for n in ep.graph.nodes if n.op=='output')
-    raw_outputs=[n.name for n in output_node.args[0]]
     old_groups=groups
     fused=_closed_region(
         [g|{'operands':[names[name] for name in g['operands']]} for g in groups],
         [names[name] for name in raw_outputs],
-    )
+    ) if region_fusion=='whole' else None
     if fused is not None:
         groups=[fused]
         write_json(work/'fusion-compile-requests.json', {
@@ -1263,8 +1305,48 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                           'artifact_root':str(artifact_root.absolute())}})
     preflight_s=time.perf_counter()-started-capture_s;compile_started=time.perf_counter()
     fusion_rejection=None
-    by_name={n.name:n for n in ep.graph.nodes}
-    scope_of={name:_node_scope(node) for name,node in by_name.items() if node.op=='call_function'}
+    compiled_regions={}
+    if partial:
+        # Try each exact recipe once, prioritizing total removed dispatches.
+        scores=Counter()
+        candidates={}
+        for indices,candidate in partial:
+            key=candidate['key']
+            scores[key]+=len(indices)-1
+            candidates[key]=candidate
+        results={}
+        rejected_codes={'TCL_COMPILE_FAILED','TCL_COMPILE_TIMEOUT','ABI_ARITY_MISMATCH',
+                        'ABI_METADATA_MISMATCH','REGION_COMPILE_REJECTED'}
+        budget_keys=sorted(candidates,key=lambda key:(-scores[key],key))[:region_compile_limit]
+        write_json(work/'fusion-compile-requests.json',{
+            key:{'kind':'region','specs':candidates[key]['specs'],
+                 'attrs':candidates[key]['region'],'artifact_root':str(artifact_root.absolute())}
+            for key in budget_keys})
+        for key in budget_keys:
+            g=candidates[key]
+            started_region=time.perf_counter()
+            try:
+                compiled_regions[key]=_compile_group(('region',g['specs'],str(artifact_root),g['region']))
+            except EDFExportError as error:
+                if error.code not in rejected_codes:raise
+                results[key]={'status':'rejected','code':error.code,'reason':str(error)[-1000:]}
+            else:
+                results[key]={'status':'compiled_not_runtime_validated',
+                              'reused':bool(compiled_regions[key]['compile_reused'])}
+            results[key]['compile_s']=time.perf_counter()-started_region
+            partial_report['compilation']=results
+            write_json(work/'aten-fusion.json',partial_report)
+        removed=set(); replacements={}
+        for indices,g in partial:
+            if g['key'] in compiled_regions:
+                removed.update(indices[:-1])
+                replacements[indices[-1]]=g
+        groups=[replacements.get(i,g) for i,g in enumerate(groups) if i not in removed]
+        deleted={old_groups[i]['output'] for i in removed}
+        tensors={k:v for k,v in tensors.items() if k not in deleted}
+        partial_report.update(applied_regions=len(replacements),removed_steps=len(removed),
+                              compile_budget_skipped=len(candidates)-len(budget_keys))
+        write_json(work/'aten-fusion.json',partial_report)
     def failed_nodes(error):
         from .split_retry import origin
         from .layer_split import owning_layers
@@ -1274,8 +1356,13 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         # A rejected kernel inside a splittable layer (fused projection, attention) splits that layer first.
         error.layer_candidates=owning_layers(ep.graph,outputs)
         return error
-    try:unique,records=_compile_groups(groups,artifact_root,compile_workers,
-        progress_path=work/('fusion-compile-status.json' if fused else 'compile-status.json'))
+    try:
+        regular=[g for g in groups if g['key'] not in compiled_regions]
+        unique,records=_compile_groups(regular,artifact_root,compile_workers,
+            progress_path=work/('fusion-compile-status.json' if fused else 'compile-status.json'))
+        for key, record in compiled_regions.items():
+            unique[key]=candidates[key]
+            records.append(record)
     except EDFExportError as error:
         if fused is None or error.code not in ('TCL_COMPILE_FAILED','TCL_COMPILE_TIMEOUT','ABI_ARITY_MISMATCH','ABI_METADATA_MISMATCH','REGION_COMPILE_REJECTED'):raise failed_nodes(error)
         fusion_rejection={'code':error.code,'error':str(error)[:1500]};groups=old_groups
@@ -1297,7 +1384,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
             append_resident_fragment(record['fragment'],[names[n] for n in g['operands']],g['outputs'],
                                      tensors,steps,kernels,g['scope'])
             continue
-        arguments=[names[g['operands'][s['user_index']]] for s in record['inputs']]
+        arguments=[(n if g['kind']=='region' else names[n])
+                   for n in (g['operands'][s['user_index']] for s in record['inputs'])]
         steps.append({'kernel':g['key'],'inputs':arguments,'outputs':[g['output']]})
         source=g['output'].split(':')[0]  # region rules name their pieces '<node>:<part>'
         if source in scope_of:steps[-1]['scope']=scope_of[source]
@@ -1349,8 +1437,9 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
             'plan':str(work/'execution-plan.json'),'preflight':str(work/'preflight.json'),
             'regions':len(groups),'unique_kernels':len(kernels),'execution_steps':len(steps),
             'reused_kernels':sum(r['compile_reused'] for r in records),'package':result,
-            'fusion':{'applied':fused is not None and fusion_rejection is None,
-                      'original_regions':len(old_groups),'rejection':fusion_rejection},
+            'fusion':{'applied':bool(compiled_regions) or (fused is not None and fusion_rejection is None),
+                      'original_regions':len(old_groups),'rejection':fusion_rejection,
+                      'policy':region_fusion,'partial':partial_report},
             'timings_s':{'capture':capture_s,'binding_and_preflight':preflight_s,'parallel_compile':compile_s,
                          'package':time.perf_counter()-package_started,'total':time.perf_counter()-started}}
     (work/'result.json').write_text(_json(report));return report

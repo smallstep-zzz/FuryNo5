@@ -1,0 +1,1688 @@
+{
+  "hardware": {
+    "server": 5,
+    "target": "renegade-8pe",
+    "furiosa-sdk": "2026.4.0",
+    "torch": "2.10.0+cpu"
+  },
+  "full_checkpoints": {
+    "minilm": {
+      "measurements": {
+        "off": {
+          "warm_median_ms": [
+            4.419278,
+            4.417927
+          ],
+          "load_s": [
+            0.2618186748586595,
+            0.17791237775236368
+          ],
+          "steps": 360,
+          "relative_l2": [
+            0.01102242711931467,
+            0.01212941762059927
+          ],
+          "npu_steps": 358,
+          "unknown_steps": 0,
+          "cpu_fallback_events": 0,
+          "npu_tasks": 720,
+          "median_ms": 4.4186025,
+          "build_seconds": 12.555549374781549,
+          "unique_kernels": 34,
+          "estimated_regions": 0,
+          "actual_regions": 0
+        },
+        "partial": {
+          "warm_median_ms": [
+            4.411598,
+            4.450709
+          ],
+          "load_s": [
+            0.18120050290599465,
+            0.17098326236009598
+          ],
+          "steps": 359,
+          "relative_l2": [
+            0.01102242711931467,
+            0.01212941762059927
+          ],
+          "npu_steps": 357,
+          "unknown_steps": 0,
+          "cpu_fallback_events": 0,
+          "npu_tasks": 718,
+          "median_ms": 4.4311535,
+          "build_seconds": 9.169981661252677,
+          "unique_kernels": 35,
+          "estimated_regions": 1,
+          "actual_regions": 1
+        }
+      },
+      "bitwise_equal": true,
+      "rtol": 0.02,
+      "atol": 0.02,
+      "speedup": 0.9971675546784828,
+      "timing_scope": "unprofiled SDK execution, including host transfer and completed CPU result"
+    },
+    "julia": {
+      "measurements": {
+        "off": {
+          "warm_median_ms": [
+            50.995029,
+            50.750516
+          ],
+          "load_s": [
+            1.0250960914418101,
+            0.9559962879866362
+          ],
+          "steps": 1960,
+          "relative_l2": [
+            0.00810018926858902,
+            0.002970611909404397
+          ],
+          "npu_steps": 1956,
+          "unknown_steps": 0,
+          "cpu_fallback_events": 0,
+          "npu_tasks": 3920,
+          "median_ms": 50.872772499999996,
+          "build_seconds": 33.119285999797285,
+          "unique_kernels": 88,
+          "estimated_regions": 0,
+          "actual_regions": 0
+        },
+        "partial": {
+          "warm_median_ms": [
+            51.083359,
+            51.102558
+          ],
+          "load_s": [
+            0.8011454371735454,
+            0.8105783639475703
+          ],
+          "steps": 1960,
+          "relative_l2": [
+            0.00810018926858902,
+            0.002970611909404397
+          ],
+          "npu_steps": 1956,
+          "unknown_steps": 0,
+          "cpu_fallback_events": 0,
+          "npu_tasks": 3920,
+          "median_ms": 51.0929585,
+          "build_seconds": 165.703055893071,
+          "unique_kernels": 88,
+          "estimated_regions": 7,
+          "actual_regions": 0
+        }
+      },
+      "bitwise_equal": true,
+      "rtol": 0.02,
+      "atol": 0.02,
+      "speedup": 0.9956904824761712,
+      "timing_scope": "unprofiled SDK execution, including host transfer and completed CPU result"
+    }
+  },
+  "shape_reproducers": {
+    "laya-linear-add": {
+      "region": {
+        "tensors": {
+          "p0": {
+            "shape": [
+              1,
+              42,
+              1024
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              43008,
+              1024,
+              1
+            ]
+          },
+          "p1": {
+            "shape": [
+              1024,
+              1024
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              1024,
+              1
+            ]
+          },
+          "p2": {
+            "shape": [
+              1,
+              42,
+              1024
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              43008,
+              1024,
+              1
+            ]
+          },
+          "v0": {
+            "shape": [
+              1,
+              42,
+              1024
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              43008,
+              1024,
+              1
+            ]
+          },
+          "v1": {
+            "shape": [
+              1,
+              42,
+              1024
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              43008,
+              1024,
+              1
+            ]
+          }
+        },
+        "inputs": [
+          "p0",
+          "p1",
+          "p2"
+        ],
+        "nodes": [
+          {
+            "op": "linear",
+            "inputs": [
+              "p0",
+              "p1"
+            ],
+            "output": "v0"
+          },
+          {
+            "op": "add",
+            "inputs": [
+              "p2",
+              "v0"
+            ],
+            "output": "v1"
+          }
+        ],
+        "outputs": [
+          "v1"
+        ]
+      },
+      "build": {
+        "off": {
+          "steps": 2,
+          "timings_s": {
+            "capture": 0.019154543057084084,
+            "binding_and_preflight": 0.0024188230745494366,
+            "parallel_compile": 4.172981936950237,
+            "package": 0.0034109302796423435,
+            "total": 4.19842987973243
+          },
+          "fusion": {
+            "applied": false,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "off",
+            "partial": null
+          }
+        },
+        "partial": {
+          "steps": 2,
+          "timings_s": {
+            "capture": 0.010587483644485474,
+            "binding_and_preflight": 0.0027242242358624935,
+            "parallel_compile": 124.88240284798667,
+            "package": 0.007534537930041552,
+            "total": 124.90387152601033
+          },
+          "fusion": {
+            "applied": false,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "partial",
+            "partial": {
+              "examined": 1,
+              "admitted": 1,
+              "truncated": false,
+              "distinct_recipes": 1,
+              "selected_occurrences": 1,
+              "estimated_launches_removed": 1,
+              "patterns": [
+                {
+                  "ops": [
+                    "linear",
+                    "add"
+                  ],
+                  "occurrences": 1
+                }
+              ],
+              "repeated_recipes": [],
+              "compilation": {
+                "bb71b82ec9693f85279bf33b": {
+                  "status": "rejected",
+                  "code": "TCL_COMPILE_FAILED",
+                  "reason": "region [([1, 42, 1024], 'bfloat16'), ([1024, 1024], 'bfloat16'), ([1, 42, 1024], 'bfloat16')]: [1/13] \ud83d\udd0d   Compiling from tcl to dfg\nDone in 0.01600167s\n[2/13] \ud83d\udd0d   Compiling from dfg to primitive\nDone in 0.013978913s\n[3/13] \ud83d\udd0d   Compiling from primitive to kernelized\nDone in 0.013201544s\n[4/13] \ud83d\udd0d   Compiling from kernelized to prelower\nDone in 0.01259925s\n[5/13] \ud83d\udd0d   Compiling from prelower to postlower\n\nCompilation failed: compile time budget exceeded (120 > 120 s)",
+                  "compile_s": 120.87507656542584
+                }
+              },
+              "applied_regions": 0,
+              "removed_steps": 0,
+              "compile_budget_skipped": 0
+            }
+          }
+        }
+      },
+      "status": "no_fusion"
+    },
+    "flux3-linear-add": {
+      "region": {
+        "tensors": {
+          "p0": {
+            "shape": [
+              1,
+              240,
+              4096
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              983040,
+              4096,
+              1
+            ]
+          },
+          "p1": {
+            "shape": [
+              2560,
+              4096
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              4096,
+              1
+            ]
+          },
+          "p2": {
+            "shape": [
+              1,
+              240,
+              2560
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              614400,
+              2560,
+              1
+            ]
+          },
+          "v0": {
+            "shape": [
+              1,
+              240,
+              2560
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              614400,
+              2560,
+              1
+            ]
+          },
+          "v1": {
+            "shape": [
+              1,
+              240,
+              2560
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              614400,
+              2560,
+              1
+            ]
+          }
+        },
+        "inputs": [
+          "p0",
+          "p1",
+          "p2"
+        ],
+        "nodes": [
+          {
+            "op": "linear",
+            "inputs": [
+              "p0",
+              "p1"
+            ],
+            "output": "v0"
+          },
+          {
+            "op": "add",
+            "inputs": [
+              "p2",
+              "v0"
+            ],
+            "output": "v1"
+          }
+        ],
+        "outputs": [
+          "v1"
+        ]
+      },
+      "build": {
+        "off": {
+          "steps": 2,
+          "timings_s": {
+            "capture": 0.01895565027371049,
+            "binding_and_preflight": 0.002510847058147192,
+            "parallel_compile": 4.181038707960397,
+            "package": 0.0034584086388349533,
+            "total": 4.206433430314064
+          },
+          "fusion": {
+            "applied": false,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "off",
+            "partial": null
+          }
+        },
+        "partial": {
+          "steps": 2,
+          "timings_s": {
+            "capture": 0.010387825779616833,
+            "binding_and_preflight": 0.0026051891036331654,
+            "parallel_compile": 124.46210939390585,
+            "package": 0.004584724083542824,
+            "total": 124.48022198909894
+          },
+          "fusion": {
+            "applied": false,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "partial",
+            "partial": {
+              "examined": 1,
+              "admitted": 1,
+              "truncated": false,
+              "distinct_recipes": 1,
+              "selected_occurrences": 1,
+              "estimated_launches_removed": 1,
+              "patterns": [
+                {
+                  "ops": [
+                    "linear",
+                    "add"
+                  ],
+                  "occurrences": 1
+                }
+              ],
+              "repeated_recipes": [],
+              "compilation": {
+                "80860d4162d6a194702fa16b": {
+                  "status": "rejected",
+                  "code": "TCL_COMPILE_FAILED",
+                  "reason": "region [([1, 240, 4096], 'bfloat16'), ([2560, 4096], 'bfloat16'), ([1, 240, 2560], 'bfloat16')]: [1/13] \ud83d\udd0d   Compiling from tcl to dfg\nDone in 0.015466479s\n[2/13] \ud83d\udd0d   Compiling from dfg to primitive\nDone in 0.010946455s\n[3/13] \ud83d\udd0d   Compiling from primitive to kernelized\nDone in 0.014733294s\n[4/13] \ud83d\udd0d   Compiling from kernelized to prelower\nDone in 0.010469358s\n[5/13] \ud83d\udd0d   Compiling from prelower to postlower\n\nCompilation failed: compile time budget exceeded (120 > 120 s)",
+                  "compile_s": 120.88000167161226
+                }
+              },
+              "applied_regions": 0,
+              "removed_steps": 0,
+              "compile_budget_skipped": 0
+            }
+          }
+        }
+      },
+      "status": "no_fusion"
+    },
+    "minilm-add": {
+      "region": {
+        "tensors": {
+          "p0": {
+            "shape": [
+              1,
+              16,
+              384
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              6144,
+              384,
+              1
+            ]
+          },
+          "p1": {
+            "shape": [
+              1,
+              16,
+              384
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              6144,
+              384,
+              1
+            ]
+          },
+          "p2": {
+            "shape": [
+              1,
+              16,
+              384
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              6144,
+              384,
+              1
+            ]
+          },
+          "v0": {
+            "shape": [
+              1,
+              16,
+              384
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              6144,
+              384,
+              1
+            ]
+          },
+          "v1": {
+            "shape": [
+              1,
+              16,
+              384
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              6144,
+              384,
+              1
+            ]
+          }
+        },
+        "inputs": [
+          "p0",
+          "p1",
+          "p2"
+        ],
+        "nodes": [
+          {
+            "op": "add",
+            "inputs": [
+              "p0",
+              "p1"
+            ],
+            "output": "v0"
+          },
+          {
+            "op": "add",
+            "inputs": [
+              "v0",
+              "p2"
+            ],
+            "output": "v1"
+          }
+        ],
+        "outputs": [
+          "v1"
+        ]
+      },
+      "build": {
+        "off": {
+          "steps": 2,
+          "timings_s": {
+            "capture": 0.14299449091777205,
+            "binding_and_preflight": 0.0061643910594284534,
+            "parallel_compile": 0.2772692455910146,
+            "package": 0.006220392882823944,
+            "total": 0.43303597113117576
+          },
+          "fusion": {
+            "applied": false,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "off",
+            "partial": null
+          }
+        },
+        "partial": {
+          "steps": 1,
+          "timings_s": {
+            "capture": 0.009159910958260298,
+            "binding_and_preflight": 0.005336018744856119,
+            "parallel_compile": 7.2803377863019705,
+            "package": 0.0032883542589843273,
+            "total": 7.298505450133234
+          },
+          "fusion": {
+            "applied": true,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "partial",
+            "partial": {
+              "examined": 1,
+              "admitted": 1,
+              "truncated": false,
+              "distinct_recipes": 1,
+              "selected_occurrences": 1,
+              "estimated_launches_removed": 1,
+              "patterns": [
+                {
+                  "ops": [
+                    "add",
+                    "add"
+                  ],
+                  "occurrences": 1
+                }
+              ],
+              "repeated_recipes": [],
+              "compilation": {
+                "6b4eb3c2b5d762fcc1c27f34": {
+                  "status": "compiled_not_runtime_validated",
+                  "reused": false,
+                  "compile_s": 7.278434610925615
+                }
+              },
+              "applied_regions": 1,
+              "removed_steps": 1,
+              "compile_budget_skipped": 0
+            }
+          }
+        }
+      },
+      "measurements": {
+        "off": {
+          "warm_median_ms": [
+            0.651082,
+            0.622141
+          ],
+          "load_s": [
+            0.12468639481812716,
+            0.0028890538960695267
+          ],
+          "steps": 2,
+          "relative_l2": [
+            0.0,
+            0.0
+          ],
+          "npu_steps": 2,
+          "unknown_steps": 0,
+          "cpu_fallback_events": 0,
+          "npu_tasks": 4,
+          "median_ms": 0.6366115000000001
+        },
+        "partial": {
+          "warm_median_ms": [
+            0.60972,
+            0.608481
+          ],
+          "load_s": [
+            0.004396060016006231,
+            0.0028331917710602283
+          ],
+          "steps": 1,
+          "relative_l2": [
+            0.0,
+            0.0
+          ],
+          "npu_steps": 1,
+          "unknown_steps": 0,
+          "cpu_fallback_events": 0,
+          "npu_tasks": 2,
+          "median_ms": 0.6091005
+        }
+      },
+      "bitwise_equal": true,
+      "rtol": 0.02,
+      "atol": 0.02,
+      "speedup": 1.045166602227383,
+      "timing_scope": "unprofiled SDK execution, including host transfer and completed CPU result",
+      "status": "measured"
+    },
+    "rf-mul-add": {
+      "region": {
+        "tensors": {
+          "p0": {
+            "shape": [
+              1,
+              100,
+              2
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              200,
+              2,
+              1
+            ]
+          },
+          "p1": {
+            "shape": [
+              1,
+              100,
+              2
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              200,
+              2,
+              1
+            ]
+          },
+          "p2": {
+            "shape": [
+              1,
+              100,
+              2
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              200,
+              2,
+              1
+            ]
+          },
+          "v0": {
+            "shape": [
+              1,
+              100,
+              2
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              200,
+              2,
+              1
+            ]
+          },
+          "v1": {
+            "shape": [
+              1,
+              100,
+              2
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              200,
+              2,
+              1
+            ]
+          }
+        },
+        "inputs": [
+          "p0",
+          "p1",
+          "p2"
+        ],
+        "nodes": [
+          {
+            "op": "mul",
+            "inputs": [
+              "p0",
+              "p1"
+            ],
+            "output": "v0"
+          },
+          {
+            "op": "add",
+            "inputs": [
+              "v0",
+              "p2"
+            ],
+            "output": "v1"
+          }
+        ],
+        "outputs": [
+          "v1"
+        ]
+      },
+      "build": {
+        "off": {
+          "steps": 2,
+          "timings_s": {
+            "capture": 0.01527078403159976,
+            "binding_and_preflight": 0.002417400013655424,
+            "parallel_compile": 3.985415623988956,
+            "package": 0.005345126148313284,
+            "total": 4.009031172841787
+          },
+          "fusion": {
+            "applied": false,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "off",
+            "partial": null
+          }
+        },
+        "partial": {
+          "steps": 1,
+          "timings_s": {
+            "capture": 0.015669149812310934,
+            "binding_and_preflight": 0.0033870283514261246,
+            "parallel_compile": 3.862814037129283,
+            "package": 0.0034110387787222862,
+            "total": 3.8857124247588217
+          },
+          "fusion": {
+            "applied": true,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "partial",
+            "partial": {
+              "examined": 1,
+              "admitted": 1,
+              "truncated": false,
+              "distinct_recipes": 1,
+              "selected_occurrences": 1,
+              "estimated_launches_removed": 1,
+              "patterns": [
+                {
+                  "ops": [
+                    "mul",
+                    "add"
+                  ],
+                  "occurrences": 1
+                }
+              ],
+              "repeated_recipes": [],
+              "compilation": {
+                "4c3cc6e09fc5eb3cd0508f24": {
+                  "status": "compiled_not_runtime_validated",
+                  "reused": false,
+                  "compile_s": 3.8608330488204956
+                }
+              },
+              "applied_regions": 1,
+              "removed_steps": 1,
+              "compile_budget_skipped": 0
+            }
+          }
+        }
+      },
+      "measurements": {
+        "off": {
+          "warm_median_ms": [
+            0.619591,
+            0.568608
+          ],
+          "load_s": [
+            0.005107513163238764,
+            0.004102453123778105
+          ],
+          "steps": 2,
+          "relative_l2": [
+            0.0,
+            0.0
+          ],
+          "npu_steps": 2,
+          "unknown_steps": 0,
+          "cpu_fallback_events": 0,
+          "npu_tasks": 4,
+          "median_ms": 0.5940995
+        },
+        "partial": {
+          "warm_median_ms": [
+            0.562999,
+            0.562098
+          ],
+          "load_s": [
+            0.003132305108010769,
+            0.003012469969689846
+          ],
+          "steps": 1,
+          "relative_l2": [
+            0.0,
+            0.0
+          ],
+          "npu_steps": 1,
+          "unknown_steps": 0,
+          "cpu_fallback_events": 0,
+          "npu_tasks": 2,
+          "median_ms": 0.5625485
+        }
+      },
+      "bitwise_equal": true,
+      "rtol": 0.02,
+      "atol": 0.02,
+      "speedup": 1.056085830821698,
+      "timing_scope": "unprofiled SDK execution, including host transfer and completed CPU result",
+      "status": "measured"
+    },
+    "julia-linear-add": {
+      "region": {
+        "tensors": {
+          "p0": {
+            "shape": [
+              1,
+              40,
+              384
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              15360,
+              384,
+              1
+            ]
+          },
+          "p1": {
+            "shape": [
+              384,
+              384
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              384,
+              1
+            ]
+          },
+          "p2": {
+            "shape": [
+              1,
+              40,
+              384
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              15360,
+              384,
+              1
+            ]
+          },
+          "v0": {
+            "shape": [
+              1,
+              40,
+              384
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              15360,
+              384,
+              1
+            ]
+          },
+          "v1": {
+            "shape": [
+              1,
+              40,
+              384
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              15360,
+              384,
+              1
+            ]
+          }
+        },
+        "inputs": [
+          "p0",
+          "p1",
+          "p2"
+        ],
+        "nodes": [
+          {
+            "op": "linear",
+            "inputs": [
+              "p0",
+              "p1"
+            ],
+            "output": "v0"
+          },
+          {
+            "op": "add",
+            "inputs": [
+              "p2",
+              "v0"
+            ],
+            "output": "v1"
+          }
+        ],
+        "outputs": [
+          "v1"
+        ]
+      },
+      "build": {
+        "off": {
+          "steps": 2,
+          "timings_s": {
+            "capture": 0.021923362277448177,
+            "binding_and_preflight": 0.002229665871709585,
+            "parallel_compile": 4.121888044290245,
+            "package": 0.004664620850235224,
+            "total": 4.151173603255302
+          },
+          "fusion": {
+            "applied": false,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "off",
+            "partial": null
+          }
+        },
+        "partial": {
+          "steps": 2,
+          "timings_s": {
+            "capture": 0.010454271920025349,
+            "binding_and_preflight": 0.002753789070993662,
+            "parallel_compile": 124.73484157584608,
+            "package": 0.005204649642109871,
+            "total": 124.75376591598615
+          },
+          "fusion": {
+            "applied": false,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "partial",
+            "partial": {
+              "examined": 1,
+              "admitted": 1,
+              "truncated": false,
+              "distinct_recipes": 1,
+              "selected_occurrences": 1,
+              "estimated_launches_removed": 1,
+              "patterns": [
+                {
+                  "ops": [
+                    "linear",
+                    "add"
+                  ],
+                  "occurrences": 1
+                }
+              ],
+              "repeated_recipes": [],
+              "compilation": {
+                "c7cdb511b203a26c3a216449": {
+                  "status": "rejected",
+                  "code": "TCL_COMPILE_FAILED",
+                  "reason": "region [([1, 40, 384], 'bfloat16'), ([384, 384], 'bfloat16'), ([1, 40, 384], 'bfloat16')]: [1/13] \ud83d\udd0d   Compiling from tcl to dfg\nDone in 0.018100852s\n[2/13] \ud83d\udd0d   Compiling from dfg to primitive\nDone in 0.012469319s\n[3/13] \ud83d\udd0d   Compiling from primitive to kernelized\nDone in 0.011875023s\n[4/13] \ud83d\udd0d   Compiling from kernelized to prelower\nDone in 0.011927485s\n[5/13] \ud83d\udd0d   Compiling from prelower to postlower\n\nCompilation failed: compile time budget exceeded (120 > 120 s)",
+                  "compile_s": 120.8946538940072
+                }
+              },
+              "applied_regions": 0,
+              "removed_steps": 0,
+              "compile_budget_skipped": 0
+            }
+          }
+        }
+      },
+      "status": "no_fusion"
+    },
+    "depth-add": {
+      "region": {
+        "tensors": {
+          "p0": {
+            "shape": [
+              1,
+              64,
+              37,
+              37
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              87616,
+              1369,
+              37,
+              1
+            ]
+          },
+          "p1": {
+            "shape": [
+              1,
+              64,
+              37,
+              37
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              87616,
+              1369,
+              37,
+              1
+            ]
+          },
+          "p2": {
+            "shape": [
+              1,
+              64,
+              37,
+              37
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              87616,
+              1369,
+              37,
+              1
+            ]
+          },
+          "v0": {
+            "shape": [
+              1,
+              64,
+              37,
+              37
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              87616,
+              1369,
+              37,
+              1
+            ]
+          },
+          "v1": {
+            "shape": [
+              1,
+              64,
+              37,
+              37
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              87616,
+              1369,
+              37,
+              1
+            ]
+          }
+        },
+        "inputs": [
+          "p0",
+          "p1",
+          "p2"
+        ],
+        "nodes": [
+          {
+            "op": "add",
+            "inputs": [
+              "p0",
+              "p1"
+            ],
+            "output": "v0"
+          },
+          {
+            "op": "add",
+            "inputs": [
+              "p2",
+              "v0"
+            ],
+            "output": "v1"
+          }
+        ],
+        "outputs": [
+          "v1"
+        ]
+      },
+      "build": {
+        "off": {
+          "steps": 2,
+          "timings_s": {
+            "capture": 0.014443136285990477,
+            "binding_and_preflight": 0.002426290884613991,
+            "parallel_compile": 0.23497532587498426,
+            "package": 0.0031339749693870544,
+            "total": 0.25537187699228525
+          },
+          "fusion": {
+            "applied": false,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "off",
+            "partial": null
+          }
+        },
+        "partial": {
+          "steps": 2,
+          "timings_s": {
+            "capture": 0.008888460230082273,
+            "binding_and_preflight": 0.002724125050008297,
+            "parallel_compile": 120.98626113589853,
+            "package": 0.0033366046845912933,
+            "total": 121.001672165934
+          },
+          "fusion": {
+            "applied": false,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "partial",
+            "partial": {
+              "examined": 1,
+              "admitted": 1,
+              "truncated": false,
+              "distinct_recipes": 1,
+              "selected_occurrences": 1,
+              "estimated_launches_removed": 1,
+              "patterns": [
+                {
+                  "ops": [
+                    "add",
+                    "add"
+                  ],
+                  "occurrences": 1
+                }
+              ],
+              "repeated_recipes": [],
+              "compilation": {
+                "856faabdba7e524ef02f9804": {
+                  "status": "rejected",
+                  "code": "TCL_COMPILE_FAILED",
+                  "reason": "region [([1, 64, 37, 37], 'bfloat16'), ([1, 64, 37, 37], 'bfloat16'), ([1, 64, 37, 37], 'bfloat16')]: [1/13] \ud83d\udd0d   Compiling from tcl to dfg\nDone in 0.015848054s\n[2/13] \ud83d\udd0d   Compiling from dfg to primitive\nDone in 0.011375503s\n[3/13] \ud83d\udd0d   Compiling from primitive to kernelized\nDone in 0.014001623s\n[4/13] \ud83d\udd0d   Compiling from kernelized to prelower\nDone in 0.008389165s\n[5/13] \ud83d\udd0d   Compiling from prelower to postlower\n\nCompilation failed: compile time budget exceeded (120 > 120 s)",
+                  "compile_s": 120.87154191592708
+                }
+              },
+              "applied_regions": 0,
+              "removed_steps": 0,
+              "compile_budget_skipped": 0
+            }
+          }
+        }
+      },
+      "status": "no_fusion"
+    },
+    "depth-add-flattened": {
+      "region": {
+        "tensors": {
+          "p0": {
+            "shape": [
+              1,
+              64,
+              37,
+              37
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              87616,
+              1369,
+              37,
+              1
+            ]
+          },
+          "p1": {
+            "shape": [
+              1,
+              64,
+              37,
+              37
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              87616,
+              1369,
+              37,
+              1
+            ]
+          },
+          "p2": {
+            "shape": [
+              1,
+              64,
+              37,
+              37
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              87616,
+              1369,
+              37,
+              1
+            ]
+          },
+          "v0": {
+            "shape": [
+              1,
+              64,
+              37,
+              37
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              87616,
+              1369,
+              37,
+              1
+            ]
+          },
+          "v1": {
+            "shape": [
+              1,
+              64,
+              37,
+              37
+            ],
+            "dtype": "bfloat16",
+            "stride": [
+              87616,
+              1369,
+              37,
+              1
+            ]
+          }
+        },
+        "inputs": [
+          "p0",
+          "p1",
+          "p2"
+        ],
+        "nodes": [
+          {
+            "op": "add",
+            "inputs": [
+              "p0",
+              "p1"
+            ],
+            "output": "v0"
+          },
+          {
+            "op": "add",
+            "inputs": [
+              "p2",
+              "v0"
+            ],
+            "output": "v1"
+          }
+        ],
+        "outputs": [
+          "v1"
+        ]
+      },
+      "build": {
+        "off": {
+          "steps": 2,
+          "timings_s": {
+            "capture": 0.1467620339244604,
+            "binding_and_preflight": 0.00623670220375061,
+            "parallel_compile": 0.10940502490848303,
+            "package": 0.00643392838537693,
+            "total": 0.26924899220466614
+          },
+          "fusion": {
+            "applied": false,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "off",
+            "partial": null
+          }
+        },
+        "partial": {
+          "steps": 1,
+          "timings_s": {
+            "capture": 0.009564294014126062,
+            "binding_and_preflight": 0.003626081161201,
+            "parallel_compile": 1.1292894021607935,
+            "package": 0.0032925009727478027,
+            "total": 1.146158680319786
+          },
+          "fusion": {
+            "applied": true,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "partial",
+            "partial": {
+              "examined": 1,
+              "admitted": 1,
+              "truncated": false,
+              "distinct_recipes": 1,
+              "selected_occurrences": 1,
+              "estimated_launches_removed": 1,
+              "patterns": [
+                {
+                  "ops": [
+                    "add",
+                    "add"
+                  ],
+                  "occurrences": 1
+                }
+              ],
+              "repeated_recipes": [],
+              "compilation": {
+                "405bc961c70eb3ca77c1f0ea": {
+                  "status": "compiled_not_runtime_validated",
+                  "reused": false,
+                  "compile_s": 1.127408394124359
+                }
+              },
+              "applied_regions": 1,
+              "removed_steps": 1,
+              "compile_budget_skipped": 0
+            }
+          }
+        }
+      },
+      "measurements": {
+        "off": {
+          "warm_median_ms": [
+            0.806145,
+            0.775864
+          ],
+          "load_s": [
+            0.115298624150455,
+            0.003725494723767042
+          ],
+          "steps": 2,
+          "relative_l2": [
+            0.0,
+            0.0
+          ],
+          "npu_steps": 2,
+          "unknown_steps": 0,
+          "cpu_fallback_events": 0,
+          "npu_tasks": 4,
+          "median_ms": 0.7910045
+        },
+        "partial": {
+          "warm_median_ms": [
+            0.766564,
+            0.763544
+          ],
+          "load_s": [
+            0.003922611009329557,
+            0.0034301350824534893
+          ],
+          "steps": 1,
+          "relative_l2": [
+            0.0,
+            0.0
+          ],
+          "npu_steps": 1,
+          "unknown_steps": 0,
+          "cpu_fallback_events": 0,
+          "npu_tasks": 2,
+          "median_ms": 0.765054
+        }
+      },
+      "bitwise_equal": true,
+      "rtol": 0.02,
+      "atol": 0.02,
+      "speedup": 1.0339198278814306,
+      "timing_scope": "unprofiled SDK execution, including host transfer and completed CPU result",
+      "status": "measured"
+    },
+    "qwen-image-prefill-mul-add": {
+      "region": {
+        "tensors": {
+          "p0": {
+            "shape": [
+              1,
+              64,
+              4096
+            ],
+            "dtype": "float32",
+            "stride": [
+              262144,
+              4096,
+              1
+            ]
+          },
+          "p1": {
+            "shape": [
+              1,
+              64,
+              4096
+            ],
+            "dtype": "float32",
+            "stride": [
+              262144,
+              4096,
+              1
+            ]
+          },
+          "v0": {
+            "shape": [
+              1,
+              64,
+              4096
+            ],
+            "dtype": "float32",
+            "stride": [
+              262144,
+              4096,
+              1
+            ]
+          },
+          "v1": {
+            "shape": [
+              1,
+              64,
+              4096
+            ],
+            "dtype": "float32",
+            "stride": [
+              262144,
+              4096,
+              1
+            ]
+          }
+        },
+        "inputs": [
+          "p0",
+          "p1"
+        ],
+        "nodes": [
+          {
+            "op": "mul",
+            "inputs": [
+              "p0",
+              "p1"
+            ],
+            "output": "v0"
+          },
+          {
+            "op": "add",
+            "inputs": [
+              "p1",
+              "v0"
+            ],
+            "output": "v1"
+          }
+        ],
+        "outputs": [
+          "v1"
+        ]
+      },
+      "build": {
+        "off": {
+          "steps": 2,
+          "timings_s": {
+            "capture": 0.14228814095258713,
+            "binding_and_preflight": 0.006269332021474838,
+            "parallel_compile": 3.6363365561701357,
+            "package": 0.006924841087311506,
+            "total": 3.792362934909761
+          },
+          "fusion": {
+            "applied": false,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "off",
+            "partial": null
+          }
+        },
+        "partial": {
+          "steps": 1,
+          "timings_s": {
+            "capture": 0.008778437972068787,
+            "binding_and_preflight": 0.003775354940444231,
+            "parallel_compile": 0.10830369731411338,
+            "package": 0.0026715118438005447,
+            "total": 0.12388085201382637
+          },
+          "fusion": {
+            "applied": true,
+            "original_regions": 2,
+            "rejection": null,
+            "policy": "partial",
+            "partial": {
+              "examined": 1,
+              "admitted": 1,
+              "truncated": false,
+              "distinct_recipes": 1,
+              "selected_occurrences": 1,
+              "estimated_launches_removed": 1,
+              "patterns": [
+                {
+                  "ops": [
+                    "mul",
+                    "add"
+                  ],
+                  "occurrences": 1
+                }
+              ],
+              "repeated_recipes": [],
+              "compilation": {
+                "5f45e239909ce76f34affaa4": {
+                  "status": "compiled_not_runtime_validated",
+                  "reused": true,
+                  "compile_s": 0.10648674191907048
+                }
+              },
+              "applied_regions": 1,
+              "removed_steps": 1,
+              "compile_budget_skipped": 0
+            }
+          }
+        }
+      },
+      "measurements": {
+        "off": {
+          "warm_median_ms": [
+            1.042262,
+            1.027821
+          ],
+          "load_s": [
+            0.06984783569350839,
+            0.003526207059621811
+          ],
+          "steps": 2,
+          "relative_l2": [
+            0.0,
+            0.0
+          ],
+          "npu_steps": 2,
+          "unknown_steps": 0,
+          "cpu_fallback_events": 0,
+          "npu_tasks": 4,
+          "median_ms": 1.0350415000000002
+        },
+        "partial": {
+          "warm_median_ms": [
+            1.014211,
+            1.003011
+          ],
+          "load_s": [
+            0.00553697906434536,
+            0.0028480268083512783
+          ],
+          "steps": 1,
+          "relative_l2": [
+            0.0,
+            0.0
+          ],
+          "npu_steps": 1,
+          "unknown_steps": 0,
+          "cpu_fallback_events": 0,
+          "npu_tasks": 2,
+          "median_ms": 1.0086110000000001
+        }
+      },
+      "bitwise_equal": true,
+      "rtol": 0.02,
+      "atol": 0.02,
+      "speedup": 1.0262048500363372,
+      "timing_scope": "unprofiled SDK execution, including host transfer and completed CPU result",
+      "status": "measured"
+    }
+  },
+  "strict_replay": {
+    "regions": 1,
+    "steps": 2,
+    "atol": 0,
+    "rtol": 0,
+    "status": "verified",
+    "stage": "complete",
+    "calls": [
+      {
+        "npu_steps": [
+          "execution_plan::forward::0::4c3cc6e09fc5eb3cd0508f24",
+          "execution_plan::forward::1::1b06e71dbcf2a34a3919cd42"
+        ],
+        "constant_steps_without_task": [],
+        "cpu_routes": 0,
+        "trace_sha256": "a3d40686cb2b3edbf51581a732e54d5b144ae6cb5ffbb2516dbcf84db6766ea0",
+        "trace": "trace-0000.json"
+      },
+      {
+        "npu_steps": [
+          "execution_plan::forward::0::4c3cc6e09fc5eb3cd0508f24",
+          "execution_plan::forward::1::1b06e71dbcf2a34a3919cd42"
+        ],
+        "constant_steps_without_task": [],
+        "cpu_routes": 0,
+        "trace_sha256": "59c0c3b887daa417d98dd35fdd022333a7bb0d92f9ea4b3e07b895813bdd8e3d",
+        "trace": "trace-0001.json"
+      },
+      {
+        "npu_steps": [
+          "execution_plan::forward::0::4c3cc6e09fc5eb3cd0508f24",
+          "execution_plan::forward::1::1b06e71dbcf2a34a3919cd42"
+        ],
+        "constant_steps_without_task": [],
+        "cpu_routes": 0,
+        "trace_sha256": "6d9cafd1517a29b4a41ee83cfdf02405479e00579dbec03c849417007ed8f897",
+        "trace": "trace-0002.json"
+      },
+      {
+        "npu_steps": [
+          "execution_plan::forward::0::4c3cc6e09fc5eb3cd0508f24",
+          "execution_plan::forward::1::1b06e71dbcf2a34a3919cd42"
+        ],
+        "constant_steps_without_task": [],
+        "cpu_routes": 0,
+        "trace_sha256": "cb22f8d18293e73b2458daa4f066ee817e1e9bfa94e770241ec3da03feb62719",
+        "trace": "trace-0003.json"
+      },
+      {
+        "npu_steps": [
+          "execution_plan::forward::0::4c3cc6e09fc5eb3cd0508f24",
+          "execution_plan::forward::1::1b06e71dbcf2a34a3919cd42"
+        ],
+        "constant_steps_without_task": [],
+        "cpu_routes": 0,
+        "trace_sha256": "cb8128d93586f40ff6c06de05644438ead12724eb42fc7e3ff65b1743e770174",
+        "trace": "trace-0004.json"
+      },
+      {
+        "npu_steps": [
+          "execution_plan::forward::0::4c3cc6e09fc5eb3cd0508f24",
+          "execution_plan::forward::1::1b06e71dbcf2a34a3919cd42"
+        ],
+        "constant_steps_without_task": [],
+        "cpu_routes": 0,
+        "trace_sha256": "7402d4f7ed152669db2a174d9f5ae00ac96a54188c36238b46e9a4a12dd5bb8f",
+        "trace": "trace-0005.json"
+      }
+    ],
+    "producer_imports": [],
+    "compile_attempts": [],
+    "runtime_versions": {
+      "torch": "2.10.0+cpu",
+      "fxbx": "0.9.4",
+      "furiosa-torch": "2026.4.0"
+    },
+    "runtime_source_sha256": "e579b9f26c8aeaa9cb4c8500e70d61b08a90a928b2d8a30ae4462bc7a1c7ecde"
+  },
+  "offline_regressions": {
+    "passed": 141,
+    "subtests_passed": 89
+  }
+}

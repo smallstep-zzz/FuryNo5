@@ -34,6 +34,37 @@ class Producer(unittest.TestCase):
    self.assertEqual([n['op'] for n in compile.call_args.args[0][3]['nodes']],['linear','relu','linear'])
    self.assertEqual(len([s for s in plan['tensors'].values() if s['kind']=='parameter']),4)
    self.assertEqual(result['contract_owner'],'TCLMachine')
+ def test_partial_fusion_and_rejection_preserve_public_outputs(self):
+  from tplmachine.edf_export import EDFExportError
+  from tplmachine.execution_plan import export_model
+
+  class Block(torch.nn.Module):
+   def forward(self, x, y, z):
+    return (x * y) + z, x - y
+
+  x = torch.ones(1, 8, dtype=torch.bfloat16)
+
+  for policy, reject in (('partial', False), ('pointwise', False), ('partial', True)):
+   with self.subTest(policy=policy, reject=reject), tempfile.TemporaryDirectory() as temp:
+    def compile_kernel(request):
+     if reject and request[0] == 'region':
+      raise EDFExportError('TCL_COMPILE_FAILED', 'fixture compiler rejection')
+     return self.compile(request)
+
+    path = Path(temp) / 'partial.fxb'
+    with patch('tplmachine.execution_plan._compile_kernel', side_effect=compile_kernel), \
+         patch('tplmachine.fxb_export.execution_fxb.export_execution_plan', return_value={}) as writer:
+     report = export_model(Block().eval(), (x, x, x), path, compile_workers=1, region_fusion=policy)
+    plan = writer.call_args.args[0]
+    entry = plan['entries']['forward']
+    self.assertEqual(len(entry['steps']), 3 if reject else 2)
+    self.assertEqual(entry['outputs'], ['add', 'sub'])
+    self.assertEqual('mul' in plan['tensors'], reject)
+    self.assertEqual(report['fusion']['applied'], not reject)
+    decisions = report['fusion']['partial']['compilation']
+    self.assertEqual(next(iter(decisions.values()))['status'],
+                     'rejected' if reject else 'compiled_not_runtime_validated')
+
  def test_state_outputs_remain_device_state_not_default_user_results(self):
   from tplmachine.execution_plan import export_model
   class Cell(torch.nn.Module):
