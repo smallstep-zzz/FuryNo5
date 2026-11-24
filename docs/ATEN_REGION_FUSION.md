@@ -26,9 +26,11 @@ report = build_verified_model(
 | `whole` | 기존 기본값입니다. 자격 조건에 맞는 작은 전체 그래프를 융합합니다. |
 | `off` | 이 TCL 융합을 끕니다. 같은 입력과 SDK로 비교할 때 사용합니다. |
 
+`partial`에서는 같은 MLP에 속한 두 선형 투영과 그 사이 곱셈을 자동으로 찾습니다. bias 없는 정적 BF16 `linear → mul → linear`에는 세 연산의 출력 반올림을 유지하는 TCL을 생성합니다. 병합 Runnable을 지원하는 fxbX에서는 Furiosa SDK로 이 TCL을 한 번 컴파일하고, 반복되는 모든 동일 계약에서 재사용합니다. FXBX에는 원래 EDF와 병합 Runnable을 함께 보존합니다. `build_verified_model`은 별도 프로세스에서 원래 단계와 병합 실행의 수치·NPU 실행을 모두 확인한 뒤 산출물을 공개합니다.
+
 부분 융합은 한 묶음에 최대 8개 연산과 16개 입출력 텐서, 논리적 중간 텐서 합계 64 MiB를 허용합니다. 모델 출력과 외부 소비자, 별칭, 레이아웃, 모듈 경계를 확인합니다. 연산마다 원래 dtype으로 쓰는 경계를 TCL에 유지합니다. 일반 브로드캐스팅, 동적 shape, 비연속 뷰, 상태 갱신, 별도 상주 실행 조각은 기존 경로로 처리합니다.
 
-후보는 최대 512개까지 검사합니다. 같은 레시피를 여러 번 쓰는 경우 제거 가능한 실행 단계 수를 합산해 순위를 매깁니다. `region_compile_limit`으로 추가 컴파일을 시도할 서로 다른 레시피 수를 정합니다. 기본값은 8이며 허용 범위는 1–32입니다. 컴파일러가 후보를 거부하거나 기존 컴파일 상한에 걸리면 해당 묶음의 원래 커널을 사용합니다. 캐시 무결성 오류는 빌드를 실패시킵니다. 한도를 바꿔 실패한 계약을 다시 조사하려면 `FURYNO5_RETRY_REJECTED=1`을 설정할 수 있습니다.
+후보는 최대 512개까지 검사합니다. 특수 세 연산 계약을 우선 시험하고, 다른 후보는 반복 사용을 포함해 제거 가능한 실행 단계 수로 순위를 매깁니다. 후보가 거부되면 같은 구간에서 더 작은 묶음도 다시 검토합니다. `region_compile_limit`으로 추가 컴파일을 시도할 서로 다른 레시피 수를 정합니다. 기본값은 8이며 허용 범위는 1–32입니다. 선택된 후보가 없으면 원래 커널을 사용합니다. 캐시 무결성 오류는 빌드를 실패시킵니다. 한도를 바꿔 실패한 계약을 다시 조사하려면 `FURYNO5_RETRY_REJECTED=1`을 설정할 수 있습니다.
 
 ## 후보 조사
 
@@ -43,6 +45,8 @@ print(report["partial_fusion"])
 ```
 
 `model.fxbx.plan/aten-fusion.json`에 연산 순서별 빈도, 반복 레시피, 후보 검색 한도 도달 여부, 컴파일 결과와 실제 적용 건수를 남깁니다. 이미 저장된 실행 계획은 아래 도구로 한꺼번에 조사할 수 있습니다.
+
+`sdk_merged_regions`는 패키지에 봉입한 세 연산 묶음 수입니다. `removed_steps`에는 원래 계획에서 실제 삭제한 단계만 들어갑니다. SDK 병합 시 원래 계획의 세 단계는 추적과 호환성 확인에 쓸 수 있도록 보존합니다.
 
 ```bash
 PYTHONPATH=. python tests/hardware/bench_aten_regions.py \
@@ -83,3 +87,20 @@ Depth Anything의 4차원 산술은 처음에 컴파일러의 prelower → postl
 PYTHONPATH=. python tests/hardware/compare_aten_regions.py cases.json results \
   --artifact-root "$HOME/.local/share/tclmachine/artifacts"
 ```
+
+## 실제 모델의 세 연산 검증
+
+FLUX.3 Klein의 32개 텍스트 MLP를 단일 TCL 묶음으로 바꾸고 같은 원본 가중치와 두 프롬프트로 512×512 이미지 생성을 6쌍 교대 실행했습니다. 원시 `furiosa-tcc`의 180초 기준과 600초 재시험은 스케줄 결정 중 종료됐습니다. 공개 SDK의 `TclModule` 경로는 동일 3차원 ABI의 Runnable을 생성했습니다. 전체 비교 범위는 텍스트 인코더, 디노이저 16스텝, VAE이며 토큰화·로드·PNG 저장은 제외했습니다.
+
+| 범위 | 원본 P50 | 융합 P50 |
+| --- | ---: | ---: |
+| 텍스트 인코더 | 124.357ms | 122.845ms |
+| 전체 이미지 생성 | 9,842.009ms | 9,841.572ms |
+
+텍스트 단계의 호출은 4,274→4,210회, 전체 NPU Task는 93,462→93,334개였고 CPU 폴백은 양쪽 모두 0건이었습니다. 첫 MLP에서 기준과 최대 0.001953125 차이로 허용오차를 통과했으나, 32곳을 적용한 두 최종 VAE 출력에서 기존 NPU 대비 상대 L2가 4.280%와 4.718%였습니다. `0.02 + 0.02×|기준|` 밖 원소는 각각 15,828/786,432개와 44,946/786,432개였습니다. 전체 지연 차이는 0.437ms로 측정 변동 안에 있었으며 이 모델의 적용은 보류했습니다. [전체 A/B 수치](validation/aten-gated-linear-20261124/flux3-image-ab.json) · [단일 FXBX 재생](validation/aten-gated-linear-20261124/flux3-embedded-package.json)
+
+Qwen3-Embedding-0.6B의 첫 MLP에서는 원본 체크포인트와 실제 두 8토큰 입력을 사용했습니다. FuryNo5가 생성한 TCL을 공개 SDK로 13.06초에 컴파일했고, 상주 상태에서 세 호출과 단일 TCL을 교대로 실행한 P50은 **0.1667 → 0.1014ms**였습니다. 출력 모두 허용오차 안에 있었고 CPU 최대 절대오차는 0.0009765625였습니다. [첫 MLP 수치와 추적](validation/aten-gated-linear-20261124/qwen3-embedding-region-19.json) · [컴파일 기록](validation/aten-gated-linear-20261124/qwen3-compile-19.json)
+
+같은 원본의 28개 층 전체를 36쌍 실행한 진단 비교에서는 CPU 토큰 입력부터 CPU 출력까지 P50이 **79.244 → 77.072ms**로 2.74% 줄었습니다. 양쪽은 같은 SDK 기반 구현을 쓰고 후보의 28곳만 융합했습니다. 단일 EDF 기본 빌드는 일부 연산의 컴파일 중 막혀 이 비교는 SDK 실행 계획 재생으로 진행했습니다. 확인된 NPU Task는 4,106→3,994개이고 CPU 폴백은 0건입니다. CPU 기준과의 허용오차 초과 수는 두 입력 각각 기준 2,980/3,097개, 융합 2,913/3,127개였으며 입력별 전체 원소는 8,192개입니다. 양쪽 모두 전체 수치 검증을 통과하지 못해 모델 적용은 보류했습니다. [28층 전체 비교와 추적](validation/aten-gated-linear-20261124/qwen3-embedding-full-19.json)
+
+5번의 합성 BF16 작은 모델에서 정상 `build_verified_model` 진입점으로 생성한 FXBX도 별도 프로세스에서 확인했습니다. 원래 EDF와 병합 Runnable의 출력이 모두 CPU 오차 기준을 통과했고 총 4회 재생에서 매회 병합 NPU Task 2개와 CPU 폴백 0건을 확인했습니다. 소비자에서 FuryNo5 import와 재컴파일은 0건이었습니다. [독립 재생 기록](validation/aten-gated-linear-20261124/verified-producer-smoke-5.json)

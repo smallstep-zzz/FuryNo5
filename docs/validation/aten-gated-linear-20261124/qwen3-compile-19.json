@@ -1,0 +1,103 @@
+{
+  "examined": 364,
+  "admitted": 196,
+  "truncated": false,
+  "distinct_recipes": 7,
+  "selected_occurrences": 56,
+  "estimated_launches_removed": 112,
+  "patterns": [
+    {
+      "ops": [
+        "linear",
+        "add"
+      ],
+      "occurrences": 56
+    },
+    {
+      "ops": [
+        "linear",
+        "mul"
+      ],
+      "occurrences": 28
+    },
+    {
+      "ops": [
+        "mul",
+        "linear"
+      ],
+      "occurrences": 28
+    },
+    {
+      "ops": [
+        "linear",
+        "mul",
+        "linear"
+      ],
+      "occurrences": 28
+    },
+    {
+      "ops": [
+        "mul",
+        "linear",
+        "add"
+      ],
+      "occurrences": 28
+    },
+    {
+      "ops": [
+        "linear",
+        "mul",
+        "linear",
+        "add"
+      ],
+      "occurrences": 28
+    }
+  ],
+  "repeated_recipes": [
+    {
+      "key": "5e7f1f4c018bb5ca8fabd14c",
+      "occurrences": 28
+    },
+    {
+      "key": "fa3f55785d359dfe7e900259",
+      "occurrences": 28
+    },
+    {
+      "key": "eba88d1bfaf86671a4b12918",
+      "occurrences": 28
+    },
+    {
+      "key": "774016bdded51ab2f80066bb",
+      "occurrences": 28
+    },
+    {
+      "key": "bace6cc506fe39a0df09c4ef",
+      "occurrences": 28
+    },
+    {
+      "key": "ba8d0763c427fd357e597823",
+      "occurrences": 28
+    },
+    {
+      "key": "7fb4573210f648a9a7c30e89",
+      "occurrences": 28
+    }
+  ],
+  "compilation": {
+    "774016bdded51ab2f80066bb": {
+      "status": "compiled_not_runtime_validated",
+      "format": "sdk_runnable",
+      "compile_s": 13.061756301671267,
+      "ops": [
+        "linear",
+        "mul",
+        "linear"
+      ],
+      "schedule": "gated_linear"
+    }
+  },
+  "applied_regions": 0,
+  "removed_steps": 0,
+  "applied_region_sizes": {},
+  "compile_budget_skipped": 1
+}

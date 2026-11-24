@@ -64,6 +64,22 @@ class RegionSelection(unittest.TestCase):
         groups = [group('a', 'add', 'x', 'y'), group('b', 'relu', 'a')]
         self.assertEqual(self.select(groups, ['b'], scope_of={'a': 'one', 'b': 'two'})[0], [])
 
+    def test_gate_joins_sibling_projections_owned_by_the_same_mlp(self):
+        groups = [group('up', 'linear', 'x', 'w1'), group('gate', 'mul', 'up', 'activation'),
+                  group('down', 'linear', 'gate', 'w2'), group('out', 'add', 'down', 'x')]
+        scopes = {'up': 'layer.mlp.up', 'gate': 'layer.mlp', 'down': 'layer.mlp.down',
+                  'out': 'layer'}
+        candidates, _ = select_regions(groups, ['out'], lambda value: value, candidate,
+                                       allowed_kinds={'linear', 'mul', 'add'}, scope_of=scopes,
+                                       keep_alternatives=True)
+        self.assertEqual(candidates[0][0], (0, 1, 2, 3))
+        self.assertIn((0, 1, 2), [indices for indices, _ in candidates])
+        scopes['up'] = 'other.mlp.up'
+        candidates, _ = select_regions(groups, ['out'], lambda value: value, candidate,
+                                       allowed_kinds={'linear', 'mul', 'add'}, scope_of=scopes,
+                                       keep_alternatives=True)
+        self.assertTrue(all(0 not in indices for indices, _ in candidates))
+
 
 if __name__ == '__main__':
     unittest.main()

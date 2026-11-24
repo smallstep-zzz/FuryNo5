@@ -18,6 +18,10 @@ def _compatible(region):
     return True
 
 
+def _inside(scope, owner):
+    return not owner or scope == owner or scope.startswith(owner + '.')
+
+
 def _regions(sink, parents, consumers, eligible, outputs, max_ops, scope_of, groups):
     """Grow backward only when all readers of a candidate intermediate are inside."""
     first = frozenset((sink,))
@@ -33,11 +37,14 @@ def _regions(sink, parents, consumers, eligible, outputs, max_ops, scope_of, gro
         for parent in sorted(upstream, reverse=True):
             value = groups[parent]['output']
             scope = scopes.get(value)
-            if (not eligible[parent] or value in outputs or consumers[value] - region
-                    or (scope and sink_scope and scope != sink_scope
-                        and not sink_scope.startswith(scope + '.')
-                        and not scope.startswith(sink_scope + '.'))):
+            if not eligible[parent] or value in outputs or consumers[value] - region:
                 continue
+            if scope and sink_scope and not (_inside(scope, sink_scope) or _inside(sink_scope, scope)):
+                # A captured op in the owning module can join its sibling projections.
+                owners = (scopes.get(groups[i]['output']) for i in region)
+                if not any(owner is not None and _inside(scope, owner) and _inside(sink_scope, owner)
+                           for owner in owners):
+                    continue
             candidate = region | {parent}
             if candidate not in seen:
                 seen.add(candidate)
@@ -45,7 +52,7 @@ def _regions(sink, parents, consumers, eligible, outputs, max_ops, scope_of, gro
 
 
 def select_regions(groups, outputs, resolve_name, build_region, *, allowed_kinds,
-                   max_ops=8, max_candidates=512, scope_of=None):
+                   max_ops=8, max_candidates=512, scope_of=None, keep_alternatives=False):
     """Return ``(selections, report)`` for a topologically ordered group list.
 
     A selection is ``(original_indices, fused_group)``. Insert the replacement
@@ -53,6 +60,8 @@ def select_regions(groups, outputs, resolve_name, build_region, *, allowed_kinds
     ``outputs`` already contains resolved model and state outputs. The builder
     owns arithmetic and ABI admission, and returns None for unmatched regions.
     ``allowed_kinds`` may be a set of group kinds or a predicate over groups.
+    When keep_alternatives is set, return the ranked candidates before overlap
+    removal so the compiler can fall back to a smaller region after rejection.
     """
     if type(max_ops) is not int or not 2 <= max_ops <= 8:
         raise ValueError('partial fusion needs an operation limit in 2..8')
@@ -109,12 +118,13 @@ def select_regions(groups, outputs, resolve_name, build_region, *, allowed_kinds
 
     used = set()
     selected = []
-    for indices, replacement in sorted(candidates, key=priority):
+    ranked = sorted(candidates, key=priority)
+    for indices, replacement in ranked:
         if used.isdisjoint(indices):
             selected.append((indices, replacement))
             used.update(indices)
     selected.sort(key=lambda x: x[0][-1])
-    return selected, {
+    return (ranked if keep_alternatives else selected), {
         'examined': examined,
         'admitted': len(candidates),
         'truncated': truncated,

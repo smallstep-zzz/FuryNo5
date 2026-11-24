@@ -20,6 +20,22 @@ def residual():
 
 
 class TypedRegion(unittest.TestCase):
+    def test_gated_linear_shares_the_token_axis_and_keeps_bf16_boundaries(self):
+        shapes = {'x': [1, 4, 8], 'up': [12, 8], 'gate': [1, 4, 12], 'down': [8, 12],
+                  'u': [1, 4, 12], 'p': [1, 4, 12], 'y': [1, 4, 8]}
+        region = {'tensors': {name: spec(shape) for name, shape in shapes.items()},
+                  'inputs': ['x', 'up', 'gate', 'down'], 'outputs': ['y'], 'nodes': [
+                      {'op': 'linear', 'inputs': ['x', 'up'], 'output': 'u'},
+                      {'op': 'mul', 'inputs': ['gate', 'u'], 'output': 'p'},
+                      {'op': 'linear', 'inputs': ['p', 'down'], 'output': 'y'},
+                  ]}
+        source = emit_region(region).dsl
+        self.assertIn('p0: [B,R,H]/bf16', source)
+        self.assertIn('gated: [B,R,I]/bf16 = tk.Interleaving(', source)
+        self.assertIn('%0 = read(p2)\n        %1 = read(projected)', source)
+        self.assertIn('result: [B,R,O]/bf16 = tk.EinsumByDpe(', source)
+        self.assertEqual(source.count('write.to('), 3)
+
     def test_residual_uses_distinct_axes_and_bf16_boundaries(self):
         program = emit_region(residual())
         self.assertEqual(program.input_ids, ('x', 'w', 'b'))

@@ -65,6 +65,50 @@ class Producer(unittest.TestCase):
     self.assertEqual(next(iter(decisions.values()))['status'],
                      'rejected' if reject else 'compiled_not_runtime_validated')
 
+ def test_partial_fusion_retries_a_smaller_region_after_rejection(self):
+  from tplmachine.edf_export import EDFExportError
+  from tplmachine.execution_plan import export_model
+
+  class MLP(torch.nn.Module):
+   def __init__(self):
+    super().__init__()
+    self.up_proj = torch.nn.Linear(8, 12)
+    self.down_proj = torch.nn.Linear(12, 8, bias=False)
+
+   def forward(self, x, gate):
+    return self.down_proj(self.up_proj(x) * gate)
+
+  class Block(torch.nn.Module):
+   def __init__(self):
+    super().__init__()
+    self.mlp = MLP()
+
+   def forward(self, x, gate):
+    return x + self.mlp(x, gate)
+
+  triple = ['linear', 'mul', 'linear']
+  attempts = []
+
+  def compile_kernel(request):
+   if request[0] == 'region':
+    ops = [node['op'] for node in request[3]['nodes']]
+    attempts.append(ops)
+    if ops != triple:
+     raise EDFExportError('TCL_COMPILE_FAILED', 'fixture compiler rejection')
+   return self.compile(request)
+
+  inputs = (torch.ones(1, 4, 8, dtype=torch.bfloat16),
+            torch.ones(1, 4, 12, dtype=torch.bfloat16))
+  with tempfile.TemporaryDirectory() as temp, \
+       patch('tplmachine.execution_plan._compile_kernel', side_effect=compile_kernel), \
+       patch('tplmachine.fxb_export.execution_fxb.export_execution_plan', return_value={}) as writer:
+   result = export_model(Block().bfloat16().eval().requires_grad_(False), inputs,
+                         Path(temp) / 'partial.fxb', compile_workers=1, region_fusion='partial')
+  self.assertEqual(attempts[0], triple + ['add'])
+  self.assertIn(triple, attempts[1:])
+  self.assertEqual(result['fusion']['partial']['applied_region_sizes'], {3: 1})
+  self.assertEqual(len(writer.call_args.args[0]['entries']['forward']['steps']), 2)
+
  def test_state_outputs_remain_device_state_not_default_user_results(self):
   from tplmachine.execution_plan import export_model
   class Cell(torch.nn.Module):

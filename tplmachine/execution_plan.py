@@ -220,7 +220,7 @@ def _closed_region(groups,outputs,*,extended=False):
     except (KeyError,ValueError):return None
     return {'key':program.semantic_digest[:24],'kind':'region','operands':external,
             'specs':[specs[k] for k in external],'output':outputs[0],
-            'output_spec':groups[-1]['output_spec'],'region':data}
+            'output_spec':groups[-1]['output_spec'],'region':data,'region_schedule':program.schedule}
 
 
 def _compile_group(request):
@@ -1281,7 +1281,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
             partial,partial_report=select_regions(
                 groups,[names[n] for n in raw_outputs],names.__getitem__,build_partial,
                 allowed_kinds=allowed,
-                scope_of={g['output']:scope_of.get(g['output'].split(':')[0], '') for g in groups})
+                scope_of={g['output']:scope_of.get(g['output'].split(':')[0], '') for g in groups},
+                keep_alternatives=True)
         admission['partial_fusion']=partial_report
         write_json(work/'aten-fusion.json',partial_report)
         write_json(work/'preflight.json',admission)
@@ -1306,46 +1307,76 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     preflight_s=time.perf_counter()-started-capture_s;compile_started=time.perf_counter()
     fusion_rejection=None
     compiled_regions={}
+    merged_groups=[]
     if partial:
-        # Try each exact recipe once, prioritizing total removed dispatches.
-        scores=Counter()
         candidates={}
+        occurrences={}
         for indices,candidate in partial:
             key=candidate['key']
-            scores[key]+=len(indices)-1
             candidates[key]=candidate
+            occurrences.setdefault(key,[]).append((indices,candidate))
         results={}
         rejected_codes={'TCL_COMPILE_FAILED','TCL_COMPILE_TIMEOUT','ABI_ARITY_MISMATCH',
                         'ABI_METADATA_MISMATCH','REGION_COMPILE_REJECTED'}
-        budget_keys=sorted(candidates,key=lambda key:(-scores[key],key))[:region_compile_limit]
-        write_json(work/'fusion-compile-requests.json',{
-            key:{'kind':'region','specs':candidates[key]['specs'],
-                 'attrs':candidates[key]['region'],'artifact_root':str(artifact_root.absolute())}
-            for key in budget_keys})
-        for key in budget_keys:
+        occupied=set();removed=set();replacements={};attempted={}
+        budget_skipped=0
+        from importlib.util import find_spec
+        can_merge=find_spec('fxbex.merged') is not None
+        for _ in range(region_compile_limit + 1):
+            available={key:[use for use in uses if occupied.isdisjoint(use[0])]
+                       for key,uses in occurrences.items() if key not in results}
+            available={key:uses for key,uses in available.items() if uses}
+            if not available:break
+            if len(results)==region_compile_limit:
+                budget_skipped=len(available)
+                break
+            key=min(available,key=lambda key:(candidates[key]['region_schedule']!='gated_linear',
+                                             -sum(len(ids)-1 for ids,_ in available[key]),key))
             g=candidates[key]
+            attempted[key]={'kind':'region','specs':g['specs'],'attrs':g['region'],
+                            'artifact_root':str(artifact_root.absolute())}
+            write_json(work/'fusion-compile-requests.json',attempted)
             started_region=time.perf_counter()
             try:
-                compiled_regions[key]=_compile_group(('region',g['specs'],str(artifact_root),g['region']))
+                uses=available[key]
+                sdk_runnable=None
+                if can_merge and g['region_schedule']=='gated_linear':
+                    contiguous=[(ids,c) for ids,c in uses if ids==tuple(range(ids[0],ids[-1]+1))]
+                    if contiguous:
+                        from .fxb_export.merged_regions import compile_runnable
+                        sdk_runnable=compile_runnable(g['region'])
+                        uses=contiguous
+                if sdk_runnable is None:
+                    compiled_regions[key]=_compile_group(('region',g['specs'],str(artifact_root),g['region']))
             except EDFExportError as error:
                 if error.code not in rejected_codes:raise
                 results[key]={'status':'rejected','code':error.code,'reason':str(error)[-1000:]}
             else:
                 results[key]={'status':'compiled_not_runtime_validated',
-                              'reused':bool(compiled_regions[key]['compile_reused'])}
+                              'format':'sdk_runnable' if sdk_runnable is not None else 'edf'}
+                if sdk_runnable is None:
+                    results[key]['reused']=bool(compiled_regions[key]['compile_reused'])
+                for indices,replacement in uses:
+                    if not occupied.isdisjoint(indices):continue
+                    occupied.update(indices)
+                    if sdk_runnable is not None:
+                        merged_groups.append(([old_groups[i]['output'] for i in indices],
+                                              replacement['operands'],key,sdk_runnable))
+                        continue
+                    removed.update(indices[:-1])
+                    replacements[indices[-1]]=replacement
             results[key]['compile_s']=time.perf_counter()-started_region
+            results[key]['ops']=[node['op'] for node in g['region']['nodes']]
+            results[key]['schedule']=g['region_schedule']
             partial_report['compilation']=results
             write_json(work/'aten-fusion.json',partial_report)
-        removed=set(); replacements={}
-        for indices,g in partial:
-            if g['key'] in compiled_regions:
-                removed.update(indices[:-1])
-                replacements[indices[-1]]=g
         groups=[replacements.get(i,g) for i,g in enumerate(groups) if i not in removed]
         deleted={old_groups[i]['output'] for i in removed}
         tensors={k:v for k,v in tensors.items() if k not in deleted}
         partial_report.update(applied_regions=len(replacements),removed_steps=len(removed),
-                              compile_budget_skipped=len(candidates)-len(budget_keys))
+                              applied_region_sizes=dict(Counter(len(g['region']['nodes'])
+                                                                for g in replacements.values())),
+                              compile_budget_skipped=budget_skipped)
         write_json(work/'aten-fusion.json',partial_report)
     def failed_nodes(error):
         from .split_retry import origin
@@ -1432,12 +1463,21 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     }
     write_json(work/'kernel-recipes.json', recipes)
     package_started=time.perf_counter()
-    result=export_execution_plan(plan,output,extra_members=extra_members or None)
+    package_options={'merged_groups':merged_groups} if merged_groups else {}
+    result=export_execution_plan(plan,output,extra_members=extra_members or None,**package_options)
+    if merged_groups:
+        merged_count=result.get('merged_regions',0)
+        partial_report['sdk_merged_regions']=merged_count
+        if merged_count:
+            partial_report['applied_regions']+=merged_count
+            sizes=partial_report['applied_region_sizes']
+            sizes[3]=sizes.get(3,0)+merged_count
+        write_json(work/'aten-fusion.json',partial_report)
     report={'status':'built_not_runtime_validated','contract_owner':'TCLMachine','output':str(output),
             'plan':str(work/'execution-plan.json'),'preflight':str(work/'preflight.json'),
             'regions':len(groups),'unique_kernels':len(kernels),'execution_steps':len(steps),
             'reused_kernels':sum(r['compile_reused'] for r in records),'package':result,
-            'fusion':{'applied':bool(compiled_regions) or (fused is not None and fusion_rejection is None),
+            'fusion':{'applied':bool(compiled_regions) or bool(result.get('merged_regions')) or (fused is not None and fusion_rejection is None),
                       'original_regions':len(old_groups),'rejection':fusion_rejection,
                       'policy':region_fusion,'partial':partial_report},
             'timings_s':{'capture':capture_s,'binding_and_preflight':preflight_s,'parallel_compile':compile_s,

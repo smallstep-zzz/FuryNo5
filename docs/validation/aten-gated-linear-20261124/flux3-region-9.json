@@ -1,0 +1,551 @@
+{
+  "phase": "package_ready",
+  "backend": "edsl3",
+  "occurrences": [
+    [
+      149,
+      150,
+      151
+    ],
+    [
+      282,
+      283,
+      284
+    ],
+    [
+      415,
+      416,
+      417
+    ],
+    [
+      548,
+      549,
+      550
+    ],
+    [
+      681,
+      682,
+      683
+    ],
+    [
+      814,
+      815,
+      816
+    ],
+    [
+      947,
+      948,
+      949
+    ],
+    [
+      1080,
+      1081,
+      1082
+    ],
+    [
+      1213,
+      1214,
+      1215
+    ],
+    [
+      1346,
+      1347,
+      1348
+    ],
+    [
+      1479,
+      1480,
+      1481
+    ],
+    [
+      1612,
+      1613,
+      1614
+    ],
+    [
+      1745,
+      1746,
+      1747
+    ],
+    [
+      1878,
+      1879,
+      1880
+    ],
+    [
+      2011,
+      2012,
+      2013
+    ],
+    [
+      2144,
+      2145,
+      2146
+    ],
+    [
+      2277,
+      2278,
+      2279
+    ],
+    [
+      2410,
+      2411,
+      2412
+    ],
+    [
+      2543,
+      2544,
+      2545
+    ],
+    [
+      2676,
+      2677,
+      2678
+    ],
+    [
+      2809,
+      2810,
+      2811
+    ],
+    [
+      2942,
+      2943,
+      2944
+    ],
+    [
+      3075,
+      3076,
+      3077
+    ],
+    [
+      3208,
+      3209,
+      3210
+    ],
+    [
+      3341,
+      3342,
+      3343
+    ],
+    [
+      3474,
+      3475,
+      3476
+    ],
+    [
+      3607,
+      3608,
+      3609
+    ],
+    [
+      3740,
+      3741,
+      3742
+    ],
+    [
+      3873,
+      3874,
+      3875
+    ],
+    [
+      4006,
+      4007,
+      4008
+    ],
+    [
+      4139,
+      4140,
+      4141
+    ],
+    [
+      4272,
+      4273,
+      4274
+    ]
+  ],
+  "signature": "65e978480241a4f675d5217b",
+  "stats": {
+    "examined": 294,
+    "admitted": 32,
+    "truncated": false,
+    "distinct_recipes": 1,
+    "selected_occurrences": 32,
+    "estimated_launches_removed": 64,
+    "patterns": [
+      {
+        "ops": [
+          "linear",
+          "mul",
+          "linear"
+        ],
+        "occurrences": 32
+      }
+    ],
+    "repeated_recipes": [
+      {
+        "key": "65e978480241a4f675d5217b",
+        "occurrences": 32
+      }
+    ]
+  },
+  "region": {
+    "tensors": {
+      "p0": {
+        "shape": [
+          1,
+          240,
+          2560
+        ],
+        "dtype": "bfloat16",
+        "stride": [
+          614400,
+          2560,
+          1
+        ]
+      },
+      "p1": {
+        "shape": [
+          9728,
+          2560
+        ],
+        "dtype": "bfloat16",
+        "stride": [
+          2560,
+          1
+        ]
+      },
+      "p2": {
+        "shape": [
+          1,
+          240,
+          9728
+        ],
+        "dtype": "bfloat16",
+        "stride": [
+          2334720,
+          9728,
+          1
+        ]
+      },
+      "p3": {
+        "shape": [
+          2560,
+          9728
+        ],
+        "dtype": "bfloat16",
+        "stride": [
+          9728,
+          1
+        ]
+      },
+      "v0": {
+        "shape": [
+          1,
+          240,
+          9728
+        ],
+        "dtype": "bfloat16",
+        "stride": [
+          2334720,
+          9728,
+          1
+        ]
+      },
+      "v1": {
+        "shape": [
+          1,
+          240,
+          9728
+        ],
+        "dtype": "bfloat16",
+        "stride": [
+          2334720,
+          9728,
+          1
+        ]
+      },
+      "v2": {
+        "shape": [
+          1,
+          240,
+          2560
+        ],
+        "dtype": "bfloat16",
+        "stride": [
+          614400,
+          2560,
+          1
+        ]
+      }
+    },
+    "inputs": [
+      "p0",
+      "p1",
+      "p2",
+      "p3"
+    ],
+    "nodes": [
+      {
+        "op": "linear",
+        "inputs": [
+          "p0",
+          "p1"
+        ],
+        "output": "v0"
+      },
+      {
+        "op": "mul",
+        "inputs": [
+          "p2",
+          "v0"
+        ],
+        "output": "v1"
+      },
+      {
+        "op": "linear",
+        "inputs": [
+          "v1",
+          "p3"
+        ],
+        "output": "v2"
+      }
+    ],
+    "outputs": [
+      "v2"
+    ]
+  },
+  "compile_s": 156.98809320712462,
+  "record": {
+    "edf_path": "/root/.cache/fury-triple-flux3-20261124/direct-edsl3/region.runnable",
+    "edf_sha256": "393306e09753c060cbdbec8f81a238fc76db8b20714bf717c7fdc5d59c0b8b9d",
+    "serialization": "runnable",
+    "expected_num_fusion": 8,
+    "inputs": [
+      {
+        "user_index": 0
+      },
+      {
+        "user_index": 1
+      },
+      {
+        "user_index": 2
+      },
+      {
+        "user_index": 3
+      }
+    ],
+    "abi": {
+      "inputs": [
+        "FlatDramShape { inner: FlatDramShapeInner { host_sizes: [1, 240, 2560], host_strides: [614400, 2560, 1], intra_chip_sizes: [1, 240, 2560], intra_chip_strides: [614400, 2560, 1], inter_chip_axes: [(None, 1)], raw_dtype: ftext_dtype(5) } }",
+        "FlatDramShape { inner: FlatDramShapeInner { host_sizes: [9728, 2560], host_strides: [2560, 1], intra_chip_sizes: [9728, 2560], intra_chip_strides: [2560, 1], inter_chip_axes: [(None, 1)], raw_dtype: ftext_dtype(5) } }",
+        "FlatDramShape { inner: FlatDramShapeInner { host_sizes: [1, 240, 9728], host_strides: [2334720, 9728, 1], intra_chip_sizes: [1, 240, 9728], intra_chip_strides: [2334720, 9728, 1], inter_chip_axes: [(None, 1)], raw_dtype: ftext_dtype(5) } }",
+        "FlatDramShape { inner: FlatDramShapeInner { host_sizes: [2560, 9728], host_strides: [9728, 1], intra_chip_sizes: [2560, 9728], intra_chip_strides: [9728, 1], inter_chip_axes: [(None, 1)], raw_dtype: ftext_dtype(5) } }"
+      ],
+      "outputs": [
+        "FlatDramShape { inner: FlatDramShapeInner { host_sizes: [1, 240, 2560], host_strides: [614400, 2560, 1], intra_chip_sizes: [1, 240, 2560], intra_chip_strides: [614400, 2560, 1], inter_chip_axes: [(None, 1)], raw_dtype: ftext_dtype(5) } }"
+      ]
+    }
+  },
+  "qualification": {
+    "output": [
+      {
+        "shape": [
+          1,
+          240,
+          2560
+        ],
+        "dtype": "torch.bfloat16",
+        "bitwise_equal": false,
+        "max_abs": 0.001953125,
+        "relative_l2": 7.938991620903835e-05,
+        "outside_002_rel_002_abs": 0,
+        "elements": 614400,
+        "finite": true
+      },
+      {
+        "shape": [
+          1,
+          240,
+          2560
+        ],
+        "dtype": "torch.bfloat16",
+        "bitwise_equal": false,
+        "max_abs": 0.001953125,
+        "relative_l2": 8.156125841196626e-05,
+        "outside_002_rel_002_abs": 0,
+        "elements": 614400,
+        "finite": true
+      }
+    ],
+    "timing": {
+      "split": {
+        "p50_ms": 0.332131,
+        "min_ms": 0.327211,
+        "max_ms": 2.420638,
+        "samples_ms": [
+          2.420638,
+          0.332341,
+          0.334821,
+          0.330892,
+          0.340511,
+          0.330161,
+          0.335321,
+          0.335101,
+          0.331961,
+          0.337031,
+          0.331812,
+          0.330651,
+          0.330131,
+          0.337321,
+          0.332651,
+          0.331201,
+          0.333961,
+          0.334782,
+          0.336541,
+          0.331271,
+          0.338691,
+          0.330421,
+          0.327391,
+          0.353141,
+          0.332701,
+          0.329771,
+          0.334111,
+          0.338222,
+          0.333791,
+          0.332241,
+          0.329341,
+          0.330011,
+          0.335641,
+          0.327211,
+          0.341741,
+          0.328781,
+          0.330611,
+          0.331051,
+          0.330721,
+          0.328071,
+          0.333001,
+          0.338271,
+          0.333922,
+          0.331281,
+          0.330151,
+          0.332661,
+          0.336221,
+          0.330491,
+          0.339501,
+          0.330322,
+          0.328311,
+          0.329371,
+          0.331611,
+          0.331291,
+          0.337471,
+          0.331731,
+          0.336341,
+          0.331801,
+          0.333151,
+          0.332131,
+          0.337091,
+          0.329381,
+          0.338171,
+          0.331652,
+          0.331082
+        ]
+      },
+      "triple": {
+        "p50_ms": 0.311081,
+        "min_ms": 0.302141,
+        "max_ms": 2.9793,
+        "samples_ms": [
+          2.9793,
+          0.324151,
+          0.312732,
+          0.309161,
+          0.310291,
+          0.306811,
+          0.309891,
+          0.311821,
+          0.313621,
+          0.312941,
+          0.313302,
+          0.308121,
+          0.319281,
+          0.310511,
+          0.319761,
+          0.315501,
+          0.314041,
+          0.309001,
+          0.309871,
+          0.312991,
+          0.306201,
+          0.318871,
+          2.77422,
+          0.398611,
+          0.317751,
+          0.314231,
+          0.309232,
+          0.306072,
+          0.310901,
+          0.313321,
+          0.312611,
+          0.307661,
+          0.312081,
+          0.307871,
+          0.302141,
+          0.305941,
+          0.307911,
+          0.307901,
+          0.310281,
+          0.306151,
+          0.316281,
+          0.308161,
+          0.311081,
+          0.312791,
+          0.315461,
+          0.309811,
+          0.310621,
+          0.307731,
+          0.309341,
+          0.308881,
+          0.309321,
+          0.311721,
+          0.314691,
+          0.311831,
+          0.313261,
+          0.310271,
+          0.309772,
+          0.314481,
+          0.315831,
+          0.310771,
+          0.314031,
+          0.312951,
+          0.310551,
+          0.313671,
+          0.309461
+        ]
+      }
+    },
+    "traces": {
+      "split": [
+        {
+          "path": "split-trace0.json",
+          "sha256": "b69b6e3437d04ea1dced60efccf80a5565e489926e549828e2d5f0dd4d7a9fc5",
+          "npu_tasks": 6,
+          "cpu_routes": 0
+        }
+      ],
+      "triple": [
+        {
+          "path": "triple-trace0.json",
+          "sha256": "96127785c15ee5b251598a139f61bf26b0dfd5fbf6c39acfb5f78dbca82b8123",
+          "npu_tasks": 2,
+          "cpu_routes": 0
+        }
+      ]
+    }
+  },
+  "package": {
+    "path": "direct-edsl3/flux3-klein-text.fxbx",
+    "kind": "SDK merged runnable sidecar diagnostic",
+    "groups": 32,
+    "removed_steps_at_replay": 64
+  }
+}

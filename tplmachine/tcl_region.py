@@ -29,6 +29,7 @@ class RegionSource:
     output_ids: tuple
     semantic_digest: str
     intermediate_bytes: int
+    schedule: str = 'generic'
 
 
 def _spec(value):
@@ -44,6 +45,64 @@ def _spec(value):
             or any(type(s) is not int for s in stride) or list(stride) != expected):
         raise ValueError('region requires dense contiguous BF16/FP32 values without casts')
     return {'shape': list(shape), 'dtype': value['dtype'], 'stride': expected}
+
+
+def _gated_linear_source(specs, inputs, nodes):
+    """Keep the same token and feature axes through both BF16 projections."""
+    if [node['op'] for node in nodes] != ['linear', 'mul', 'linear']:
+        return None
+    up, gate, down = nodes
+    if len(up['inputs']) != 2 or len(down['inputs']) != 2:
+        return None
+    x, up_weight = up['inputs']
+    if down['inputs'][0] != gate['output'] or gate['inputs'].count(up['output']) != 1:
+        return None
+    down_weight = down['inputs'][1]
+    gate_value = next(i for i in gate['inputs'] if i != up['output'])
+    shapes = {x: ['R', 'H'], up_weight: ['I', 'H'], gate_value: ['R', 'I'], down_weight: ['O', 'I']}
+    if len(shapes) != 4 or shapes.keys() != set(inputs):
+        return None
+    x_shape = specs[x]['shape']
+    if len(x_shape) == 3:
+        shapes[x] = ['B', 'R', 'H']
+        shapes[gate_value] = ['B', 'R', 'I']
+    rows, hidden = prod(x_shape[:-1]), x_shape[-1]
+    intermediate = specs[up_weight]['shape'][0]
+    dimensions = {'R': rows, 'H': hidden, 'I': intermediate, 'O': specs[down_weight]['shape'][0]}
+    if len(x_shape) == 3:
+        dimensions.update(B=x_shape[0], R=x_shape[1])
+    values = {name: f'p{i}' for i, name in enumerate(inputs)}
+    parameters = ',\n'.join(f'    {values[name]}: [{",".join(shapes[name])}]/bf16' for name in inputs)
+    layout = ','.join([*shapes[x][:-1], 'O'])
+    features = ','.join(shapes[gate_value])
+    values[up['output']] = 'projected'
+    left, right = (values[name] for name in gate['inputs'])
+    bindings = ', '.join(f'{name}={size}' for name, size in dimensions.items())
+    assertions = ''.join(f'    assert {name} == {size}\n' for name, size in dimensions.items())
+    # The explicit writes preserve the original BF16 rounding before and after the gate.
+    return f'''def region<{bindings}>(
+{parameters}
+) -> [{layout}]/bf16:
+{assertions}    projected: [{features}]/bf16 = tk.EinsumByDpe(
+        %0 = read({values[x]})
+        %1 = read({values[up_weight]})
+        %2 = dpe.exec(%0,%1 -> [{features}])
+        write.to([{features}]/bf16)
+    )
+    gated: [{features}]/bf16 = tk.Interleaving(
+        %0 = read({left})
+        %1 = read({right})
+        %2 = ve.exec(%0 * %1)
+        write.to([{features}]/bf16)
+    )
+    result: [{layout}]/bf16 = tk.EinsumByDpe(
+        %0 = read(gated)
+        %1 = read({values[down_weight]})
+        %2 = dpe.exec(%0,%1 -> [{layout}])
+        write.to([{layout}]/bf16)
+    )
+    return result
+'''
 
 
 def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 20):
@@ -122,6 +181,13 @@ def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 2
         needed.update(node['inputs'])
     if not set(inputs) <= needed or intermediate_bytes > max_intermediate_bytes:
         raise ValueError('unused external inputs or intermediate memory limit exceeded')
+
+    if list(outputs) == [normalized[-1]['output']]:
+        source = _gated_linear_source(specs, inputs, normalized)
+        if source is not None:
+            digest = sha256(('tcl-region-gated-linear-v1\n' + source).encode()).hexdigest()
+            return RegionSource(source, tuple(inputs), tuple(outputs), digest, intermediate_bytes,
+                                schedule='gated_linear')
 
     sizes, axes, variables, lines = {}, {}, {}, []
 
