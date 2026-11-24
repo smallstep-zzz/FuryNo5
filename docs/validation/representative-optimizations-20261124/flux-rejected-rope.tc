@@ -1,0 +1,55 @@
+def interleaved_rope<B=1, S=1152, H=24, D=128, R=27648, A=64, P=2, U=1>(
+    x: [B, S, H, D]/bf16, cos: [B, S, U, D]/f32, sin: [B, S, U, D]/f32,
+    R: Axis, A: Axis, P: Axis
+) -> [B, S, H, D]/bf16:
+    assert B == 1
+    assert S == 1152
+    assert H == 24
+    assert D == 128
+    assert R == 27648
+    assert A == 64
+    assert P == 2
+    assert U == 1
+    paired: [R, A, P]/bf16 = reshape(x)
+    even: [R, A, U]/bf16 = slice(paired, P, 0)
+    odd: [R, A, U]/bf16 = slice(paired, P, 1)
+    neg: [R, A, U]/bf16 = tk.Elementwise(
+        %0 = read(odd)
+        %1 = ve.exec(f0.0 - %0)
+        write.to([R, A, U]/bf16)
+    )
+    swapped: [R, A, P]/bf16 = concat([neg, even])
+    rot: [B, S, H, D]/bf16 = reshape(swapped)
+    c: [B, S, D]/f32 = reshape(cos)
+    s: [B, S, D]/f32 = reshape(sin)
+    xf: [B, S, H, D]/f32 = tk.Elementwise(
+        %0 = read(x)
+        write.to([B, S, H, D]/f32)
+    )
+    rf: [B, S, H, D]/f32 = tk.Elementwise(
+        %0 = read(rot)
+        write.to([B, S, H, D]/f32)
+    )
+    lhs: [B, S, H, D]/f32 = tk.Elementwise(
+        %0 = read(xf)
+        %1 = read(c)
+        %2 = ve.exec(%0 * %1)
+        write.to([B, S, H, D]/f32)
+    )
+    rhs: [B, S, H, D]/f32 = tk.Elementwise(
+        %0 = read(rf)
+        %1 = read(s)
+        %2 = ve.exec(%0 * %1)
+        write.to([B, S, H, D]/f32)
+    )
+    added: [B, S, H, D]/f32 = tk.Elementwise(
+        %0 = read(lhs)
+        %1 = read(rhs)
+        %2 = ve.exec(%0 + %1)
+        write.to([B, S, H, D]/f32)
+    )
+    y: [B, S, H, D]/bf16 = tk.Elementwise(
+        %0 = read(added)
+        write.to([B, S, H, D]/bf16)
+    )
+    return y

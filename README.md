@@ -243,3 +243,5 @@ FuryNo5이 생성과 검증 완료를 책임지고 fxbX의 기존 런타임으�
 ### 반복 ATen 부분 그래프 융합
 
 `region_fusion='pointwise'` 또는 `'partial'`을 지정하면 지원하는 ATen 연산의 연결을 분석해, 검사에 통과한 묶음을 하나의 TCL로 컴파일합니다. [사용법과 NPU 비교 결과](docs/ATEN_REGION_FUSION.md)를 참고하세요.
+
+YOLO·SAM 3.1·FLUX.2에서 선택한 병목 구간의 변경과 실제 NPU 결과는 [모델별 최적화 비교](docs/REPRESENTATIVE_MODEL_OPTIMIZATIONS.md)에 기록했습니다.

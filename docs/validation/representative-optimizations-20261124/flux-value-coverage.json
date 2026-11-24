@@ -1,0 +1,12 @@
+{
+  "baseline": {
+    "expected": 20,
+    "observed": 20,
+    "npu_tasks": 40
+  },
+  "candidate": {
+    "expected": 20,
+    "observed": 20,
+    "npu_tasks": 40
+  }
+}

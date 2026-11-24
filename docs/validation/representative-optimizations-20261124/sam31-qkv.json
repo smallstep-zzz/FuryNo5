@@ -1,0 +1,609 @@
+{
+  "model": "facebook/sam3.1",
+  "checkpoint_revision": "daa63191845a41281374e725f4c9e51c7a824460",
+  "scope": "FP32 QKV layout after projection, before attention. Fixture captured from real frame bus.jpg.",
+  "server": 25,
+  "device": "RNGD npu3, 8 fused PEs, Single mesh",
+  "package_versions": {
+    "torch": "2.10.0",
+    "furiosa-torch": "2026.4.0",
+    "furiosa-tcc": "2026.4.0"
+  },
+  "comparison": "Three fresh processes per geometry, 50 warmed alternating repeats per variant. Resident synchronization timing and D2H timing are separate. Bitwise tests use the fixture and its negation.",
+  "fixtures": {
+    "windowed": {
+      "path": "/root/.cache/sam31-patch25-kUx9wv/sam-layout-fixtures/qkv-576.pt",
+      "sha256": "1ac68512912b900b0e8a67060819057ad44fd26fe835a1465aad00877e260b04"
+    },
+    "global": {
+      "path": "/root/.cache/sam31-patch25-kUx9wv/sam-layout-fixtures/qkv-5184.pt",
+      "sha256": "c98729f37eb794f70f94aa35ce86febf91755b1fe9c8e24f502cd46b9c814f28"
+    }
+  },
+  "mode_contracts": {
+    "baseline": "three independent select+permute TCL kernels",
+    "packed": "one FP32 row-gather TCL returns QKV-major tensor",
+    "packed_views": "one FP32 row-gather TCL returns QKV-major tensor plus three contiguous resident views",
+    "split": "one TCL returning 3 separate outputs; both shapes stopped at 45s compile budget in prelower \u2192 postlower"
+  },
+  "geometries": {
+    "windowed": {
+      "compilation": {
+        "baseline-0": {
+          "status": "compiled",
+          "compile_s": 2.2609623139724135,
+          "edf_sha256": "865bcfb6642356e9341df29095ea48f1a4f1e8760473c00151b428ff39be9ee9"
+        },
+        "baseline-1": {
+          "status": "compiled",
+          "compile_s": 2.256205609999597,
+          "edf_sha256": "eb159dea9f0c092f27817b58e8671d6ff6b90abf2ce6b817335847e0ae1f5725"
+        },
+        "baseline-2": {
+          "status": "compiled",
+          "compile_s": 2.255316470284015,
+          "edf_sha256": "5304b03606358c3617d2f4fd02ea015d4f6c3176fd459be9ae28f19bf313b171"
+        },
+        "packed": {
+          "status": "compiled",
+          "compile_s": 3.7615434643812478,
+          "edf_sha256": "44f8bb893c0babe6618d1fee37ec0854d2deb1a410876940be0fbbeb406192e3"
+        },
+        "split": {
+          "status": "failed",
+          "reason": "[1/13]  Compiling from tcl to dfg\nDone in 0.002274931s\n[2/13]  Compiling from dfg to primitive\nDone in 0.07790359s\n[3/13]  Compiling from primitive to kernelized\nDone in 0.002792628s\n[4/13]  Compiling from kernelized to prelower\nDone in 0.000785821s\n[5/13]  Compiling from prelower to postlower\n\nCompilation failed: compile time budget exceeded (45 > 45 s)\n\nevidence=/root/.cache/sam31-qkv-opt-20261124/windowed/artifacts/compile-attempts/287fe7b483ce5d506da4b88f96d61aac72cec78a25e0341665881bc5fc33eed0/attempt-_3a2o68k/result.json",
+          "compile_s": 45.22717235703021
+        }
+      },
+      "trials": [
+        {
+          "shape": [
+            9,
+            576,
+            3,
+            16,
+            64
+          ],
+          "dtype": "torch.float32",
+          "mesh": "Single",
+          "fused_pes": 8,
+          "cpu_fallback_enabled": false,
+          "warm_repetitions": 50,
+          "timings": {
+            "baseline": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 3,
+              "resident_median_ms": 0.9063773322850466,
+              "resident_p95_ms": 0.912393257021904,
+              "cpu_output_median_ms": 12.370486976578832,
+              "cpu_output_p95_ms": 12.446931470185518,
+              "trace_repetitions": [
+                {
+                  "tasks": 4,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 6,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 6,
+                  "cpu_routes": 0
+                }
+              ]
+            },
+            "packed": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 1,
+              "resident_median_ms": 0.8849420119076967,
+              "resident_p95_ms": 0.8924766210839152,
+              "cpu_output_median_ms": 12.005383148789406,
+              "cpu_output_p95_ms": 12.182886223308742,
+              "trace_repetitions": [
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                }
+              ]
+            },
+            "packed_views": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 1,
+              "resident_median_ms": 0.8837268687784672,
+              "resident_p95_ms": 0.8890198776498437,
+              "cpu_output_median_ms": 12.436073739081621,
+              "cpu_output_p95_ms": 12.646589707583189,
+              "trace_repetitions": [
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                }
+              ]
+            }
+          },
+          "packed_boundary": "packed returns a single projection-major tensor; packed_views includes unpacking on NPU",
+          "packed_views_probe_error": null,
+          "resident_reduction_percent": 2.499010367953025,
+          "raw_path": "/root/.cache/sam31-qkv-opt-20261124/windowed-repeat-1/result.json"
+        },
+        {
+          "shape": [
+            9,
+            576,
+            3,
+            16,
+            64
+          ],
+          "dtype": "torch.float32",
+          "mesh": "Single",
+          "fused_pes": 8,
+          "cpu_fallback_enabled": false,
+          "warm_repetitions": 50,
+          "timings": {
+            "baseline": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 3,
+              "resident_median_ms": 0.906781991943717,
+              "resident_p95_ms": 0.9124750271439552,
+              "cpu_output_median_ms": 7.9910228960216045,
+              "cpu_output_p95_ms": 22.75092441122979,
+              "trace_repetitions": [
+                {
+                  "tasks": 4,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 6,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 6,
+                  "cpu_routes": 0
+                }
+              ]
+            },
+            "packed": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 1,
+              "resident_median_ms": 0.8859767112880945,
+              "resident_p95_ms": 0.8909923722967505,
+              "cpu_output_median_ms": 27.71470951847732,
+              "cpu_output_p95_ms": 27.846496016718447,
+              "trace_repetitions": [
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                }
+              ]
+            },
+            "packed_views": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 1,
+              "resident_median_ms": 0.8827417623251677,
+              "resident_p95_ms": 0.8902189088985324,
+              "cpu_output_median_ms": 7.8997015953063965,
+              "cpu_output_p95_ms": 21.369521995075047,
+              "trace_repetitions": [
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                }
+              ]
+            }
+          },
+          "packed_boundary": "packed returns a single projection-major tensor; packed_views includes unpacking on NPU",
+          "packed_views_probe_error": null,
+          "resident_reduction_percent": 2.651158694386768,
+          "raw_path": "/root/.cache/sam31-qkv-opt-20261124/windowed-repeat-2/result.json"
+        },
+        {
+          "shape": [
+            9,
+            576,
+            3,
+            16,
+            64
+          ],
+          "dtype": "torch.float32",
+          "mesh": "Single",
+          "fused_pes": 8,
+          "cpu_fallback_enabled": false,
+          "warm_repetitions": 50,
+          "timings": {
+            "baseline": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 3,
+              "resident_median_ms": 0.9120018221437931,
+              "resident_p95_ms": 0.9239590493962169,
+              "cpu_output_median_ms": 5.930549930781126,
+              "cpu_output_p95_ms": 6.517042499035597,
+              "trace_repetitions": [
+                {
+                  "tasks": 4,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 6,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 6,
+                  "cpu_routes": 0
+                }
+              ]
+            },
+            "packed": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 1,
+              "resident_median_ms": 0.8895276114344597,
+              "resident_p95_ms": 0.896606408059597,
+              "cpu_output_median_ms": 5.665427073836327,
+              "cpu_output_p95_ms": 9.414067468605936,
+              "trace_repetitions": [
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                }
+              ]
+            },
+            "packed_views": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 1,
+              "resident_median_ms": 0.8893513586372137,
+              "resident_p95_ms": 0.8978934725746512,
+              "cpu_output_median_ms": 6.250540027394891,
+              "cpu_output_p95_ms": 7.128247548826039,
+              "trace_repetitions": [
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                }
+              ]
+            }
+          },
+          "packed_boundary": "packed returns a single projection-major tensor; packed_views includes unpacking on NPU",
+          "packed_views_probe_error": null,
+          "resident_reduction_percent": 2.4835984925267174,
+          "raw_path": "/root/.cache/sam31-qkv-opt-20261124/windowed-repeat-3/result.json"
+        }
+      ]
+    },
+    "global": {
+      "compilation": {
+        "baseline-0": {
+          "status": "compiled",
+          "compile_s": 1.75613152096048,
+          "edf_sha256": "6d3daadf43a17c50a474e3941e16cb499200a01cd86ea28c98e053e7daaf87e3"
+        },
+        "baseline-1": {
+          "status": "compiled",
+          "compile_s": 1.7550059747882187,
+          "edf_sha256": "ea3eb0b85d84ca279d0c44db70139f54f63b00e32ebcf8001d735fb6fa6e9f11"
+        },
+        "baseline-2": {
+          "status": "compiled",
+          "compile_s": 1.804534644819796,
+          "edf_sha256": "a2859885d84581229442a8885f0530045ddb6659b100d1b496d691f9bfc1e557"
+        },
+        "packed": {
+          "status": "compiled",
+          "compile_s": 3.3600854580290616,
+          "edf_sha256": "12c8c3603d4c917c2df7d57d7e50c329bb5c661fbbb77ab17d9d76801bc2912f"
+        },
+        "split": {
+          "status": "failed",
+          "reason": "[1/13]  Compiling from tcl to dfg\nDone in 0.002365492s\n[2/13]  Compiling from dfg to primitive\nDone in 0.06112225s\n[3/13]  Compiling from primitive to kernelized\nDone in 0.010804686s\n[4/13]  Compiling from kernelized to prelower\nDone in 0.000784991s\n[5/13]  Compiling from prelower to postlower\n\nCompilation failed: compile time budget exceeded (45 > 45 s)\n\nevidence=/root/.cache/sam31-qkv-opt-20261124/global/artifacts/compile-attempts/d6ed3d3c793b7d3bee32b38448e710322395ac2b9629867bc65761dd4261f1c2/attempt-7sw80py1/result.json",
+          "compile_s": 45.22361938096583
+        }
+      },
+      "trials": [
+        {
+          "shape": [
+            1,
+            5184,
+            3,
+            16,
+            64
+          ],
+          "dtype": "torch.float32",
+          "mesh": "Single",
+          "fused_pes": 8,
+          "cpu_fallback_enabled": false,
+          "warm_repetitions": 50,
+          "timings": {
+            "baseline": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 3,
+              "resident_median_ms": 0.9079175069928169,
+              "resident_p95_ms": 0.915945740416646,
+              "cpu_output_median_ms": 7.789460709318519,
+              "cpu_output_p95_ms": 8.218804420903325,
+              "trace_repetitions": [
+                {
+                  "tasks": 4,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 6,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 6,
+                  "cpu_routes": 0
+                }
+              ]
+            },
+            "packed": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 1,
+              "resident_median_ms": 0.8880018722265959,
+              "resident_p95_ms": 0.8933033794164658,
+              "cpu_output_median_ms": 7.280003512278199,
+              "cpu_output_p95_ms": 27.896567014977336,
+              "trace_repetitions": [
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                }
+              ]
+            },
+            "packed_views": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 1,
+              "resident_median_ms": 0.8872270118445158,
+              "resident_p95_ms": 0.8932962315157056,
+              "cpu_output_median_ms": 7.73563445545733,
+              "cpu_output_p95_ms": 8.088767528533936,
+              "trace_repetitions": [
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                }
+              ]
+            }
+          },
+          "packed_boundary": "packed returns a single projection-major tensor; packed_views includes unpacking on NPU",
+          "packed_views_probe_error": null,
+          "resident_reduction_percent": 2.278895933710068,
+          "raw_path": "/root/.cache/sam31-qkv-opt-20261124/global-repeat-1/result.json"
+        },
+        {
+          "shape": [
+            1,
+            5184,
+            3,
+            16,
+            64
+          ],
+          "dtype": "torch.float32",
+          "mesh": "Single",
+          "fused_pes": 8,
+          "cpu_fallback_enabled": false,
+          "warm_repetitions": 50,
+          "timings": {
+            "baseline": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 3,
+              "resident_median_ms": 0.9113370906561613,
+              "resident_p95_ms": 0.917328055948019,
+              "cpu_output_median_ms": 17.463921336457133,
+              "cpu_output_p95_ms": 21.862893737852573,
+              "trace_repetitions": [
+                {
+                  "tasks": 4,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 6,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 6,
+                  "cpu_routes": 0
+                }
+              ]
+            },
+            "packed": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 1,
+              "resident_median_ms": 0.8908819872885942,
+              "resident_p95_ms": 0.8983467239886522,
+              "cpu_output_median_ms": 25.78904340043664,
+              "cpu_output_p95_ms": 26.821018429473042,
+              "trace_repetitions": [
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                }
+              ]
+            },
+            "packed_views": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 1,
+              "resident_median_ms": 0.8909420575946569,
+              "resident_p95_ms": 0.8953340351581573,
+              "cpu_output_median_ms": 20.644894102588296,
+              "cpu_output_p95_ms": 21.71217161230743,
+              "trace_repetitions": [
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                }
+              ]
+            }
+          },
+          "packed_boundary": "packed returns a single projection-major tensor; packed_views includes unpacking on NPU",
+          "packed_views_probe_error": null,
+          "resident_reduction_percent": 2.2379241743381684,
+          "raw_path": "/root/.cache/sam31-qkv-opt-20261124/global-repeat-2/result.json"
+        },
+        {
+          "shape": [
+            1,
+            5184,
+            3,
+            16,
+            64
+          ],
+          "dtype": "torch.float32",
+          "mesh": "Single",
+          "fused_pes": 8,
+          "cpu_fallback_enabled": false,
+          "warm_repetitions": 50,
+          "timings": {
+            "baseline": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 3,
+              "resident_median_ms": 0.9121468756347895,
+              "resident_p95_ms": 0.9190797572955489,
+              "cpu_output_median_ms": 5.2278360817581415,
+              "cpu_output_p95_ms": 5.4252993781119585,
+              "trace_repetitions": [
+                {
+                  "tasks": 4,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 6,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 6,
+                  "cpu_routes": 0
+                }
+              ]
+            },
+            "packed": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 1,
+              "resident_median_ms": 0.8918566163629293,
+              "resident_p95_ms": 0.8982883766293526,
+              "cpu_output_median_ms": 4.966802196577191,
+              "cpu_output_p95_ms": 27.933900174684823,
+              "trace_repetitions": [
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                }
+              ]
+            },
+            "packed_views": {
+              "cases_bitwise_equal": 2,
+              "runnable_calls": 1,
+              "resident_median_ms": 0.891316682100296,
+              "resident_p95_ms": 0.8953030686825514,
+              "cpu_output_median_ms": 5.195745499804616,
+              "cpu_output_p95_ms": 5.2929064957425,
+              "trace_repetitions": [
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                },
+                {
+                  "tasks": 2,
+                  "cpu_routes": 0
+                }
+              ]
+            }
+          },
+          "packed_boundary": "packed returns a single projection-major tensor; packed_views includes unpacking on NPU",
+          "packed_views_probe_error": null,
+          "resident_reduction_percent": 2.2836446729039284,
+          "raw_path": "/root/.cache/sam31-qkv-opt-20261124/global-repeat-3/result.json"
+        }
+      ]
+    }
+  }
+}

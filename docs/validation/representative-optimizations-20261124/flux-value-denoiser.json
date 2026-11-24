@@ -1,0 +1,96 @@
+{
+  "reference_cases": 4,
+  "package_sha256": {
+    "baseline": "b351b58aec7a93c17e15ab66cb62b6837c8c59f5bd3bbc2819a38633e18a0148",
+    "candidate": "05b554fdce3217239885221b8d948854016a5e8c6e648fefdea1d95b0e55c58f"
+  },
+  "trace": {
+    "baseline": {
+      "expected_compute_graphs": 24384,
+      "npu_confirmed_graphs": 24378,
+      "unknown_graphs": 6,
+      "npu_compute_status": "not_established",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage",
+      "task_events": 48756,
+      "run_by_cpu": 0,
+      "sha256": "01c69c8f2a1869cf0dd970e87f4a61b2e4a9d009dc3506ac6f8e91368758326a"
+    },
+    "candidate": {
+      "expected_compute_graphs": 24384,
+      "npu_confirmed_graphs": 24373,
+      "unknown_graphs": 11,
+      "npu_compute_status": "not_established",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage",
+      "task_events": 48746,
+      "run_by_cpu": 0,
+      "sha256": "6102eb05d4a35be19d4a50f9f293f1fb3c12aab6a46990c098dfe0ef6dc00a71"
+    }
+  },
+  "timing": {
+    "baseline": {
+      "load_s": [
+        9.35411891527474,
+        8.950176349841058
+      ],
+      "steps": 24385,
+      "relative_l2_vs_cpu_pipeline": [
+        0.012487726286053658,
+        0.02256668172776699,
+        0.019646307453513145,
+        0.012674306519329548
+      ],
+      "p50_ms": 7837.164533499999,
+      "p95_ms": 7852.09475305,
+      "samples_ms": [
+        7818.713712,
+        7838.47012,
+        7835.858947,
+        7816.334712,
+        7854.371187,
+        7840.594878,
+        7828.753695,
+        7847.86709
+      ]
+    },
+    "candidate": {
+      "load_s": [
+        9.10740578174591,
+        9.126815012190491
+      ],
+      "steps": 24385,
+      "relative_l2_vs_cpu_pipeline": [
+        0.012487726286053658,
+        0.02256668172776699,
+        0.019646307453513145,
+        0.012674306519329548
+      ],
+      "p50_ms": 565.4311685,
+      "p95_ms": 566.4977387,
+      "samples_ms": [
+        564.783471,
+        565.120026,
+        564.75785,
+        565.102836,
+        565.968594,
+        566.430894,
+        565.742311,
+        566.533732
+      ]
+    }
+  },
+  "cpu_fallback_enabled": false,
+  "bitwise_equal": [
+    true,
+    true,
+    true,
+    true
+  ],
+  "max_abs_variant_difference": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ]
+}
