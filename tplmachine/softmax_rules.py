@@ -95,9 +95,17 @@ def build_softmax(specs, attrs):
 
     axes = [f"A{i}" for i in range(len(shape))]
     typed = lambda dt: "[" + ", ".join(axes) + "]/" + DTYPES[dt]
+    # Preserve the reduction width/order while removing expensive outer-axis geometry.
+    coalesced = (input_dtype == dtype == 'float32' and not safe and len(shape) > 2
+                 and dim == len(shape)-1 and elements >= 1 << 20)
     source = "def softmax<" + ", ".join(f"{a}={n}" for a, n in zip(axes, shape))
-    source += f">(\n    x: {typed(input_dtype)}\n) -> {typed(dtype)}:\n"
+    if coalesced:
+        source += f", Rows={prod(shape[:-1])}"
+    parameter = f"    x: {typed(input_dtype)}" + (",\n    Rows: Axis" if coalesced else "")
+    source += f">(\n{parameter}\n) -> {typed(dtype)}:\n"
     source += "".join(f"    assert {a} == {n}\n" for a, n in zip(axes, shape))
+    if coalesced:
+        source += f"    assert Rows == {prod(shape[:-1])}\n"
     value = "x"
     if rounding:
         source += f"""    rounded: {typed(dtype)} = tk.Elementwise(
@@ -106,17 +114,23 @@ def build_softmax(specs, attrs):
     )
 """
         value = "rounded"
-    softmax = "normalized" if safe else "y"
-    source += f"""    {softmax}: {typed(dtype)} = tk.ReduceByVe(
+    work_type = f"[Rows, {axes[-1]}]/f32" if coalesced else typed(dtype)
+    if coalesced:
+        source += f"    packed: {work_type} = reshape({value})\n"
+        value = "packed"
+    softmax = "normalized" if safe or coalesced else "y"
+    source += f"""    {softmax}: {work_type} = tk.ReduceByVe(
         %0 = read({value}, typecast_to=f32)
         %1 = ve.exec(max_f t[{axes[dim]}] %0)
         %2 = ve.exec(%0 - %1)
         %3 = ve.exec(exp %2)
         %4 = ve.exec(+ t[{axes[dim]}] %3)
         %5 = ve.exec(%3 / %4)
-        write.to({typed(dtype)})
+        write.to({work_type})
     )
 """
+    if coalesced:
+        source += f"    y: {typed(dtype)} = reshape(normalized)\n"
     if safe:
         row = "[" + ", ".join(a for i, a in enumerate(axes) if i != dim) + "]/f32"
         source += f"""    row_max: {row} = tk.ReduceByVe(

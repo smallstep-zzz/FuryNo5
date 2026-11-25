@@ -54,6 +54,22 @@ def _cross_broadcast(operand_axes, output_axes):
             and set(operand_axes[0])|set(operand_axes[1])==full)
 
 
+def _coalesced_axes(output_axes, operand_axes, sizes):
+    """Adjacent axes can merge only when every input has the same broadcast role."""
+    active = [axis for axis in output_axes if sizes[axis] != 1]
+    groups, roles = [], []
+    for axis in active:
+        role = tuple(axis in axes for axes in operand_axes)
+        if roles and roles[-1] == role:
+            groups[-1].append(axis)
+        else:
+            groups.append([axis]); roles.append(role)
+    packed = [[i for i, group in enumerate(groups) if group[0] in axes] for axes in operand_axes]
+    if len(groups) >= len(active) or not all(packed):
+        return None  # A scalar input or no merged axis retains its existing route.
+    return groups, packed
+
+
 def build_pointwise(operation, specs, attrs=None):
     attrs = attrs or {}
     scalar=attrs.get("scalar") if "scalar" in attrs else None
@@ -146,6 +162,24 @@ def build_pointwise(operation, specs, attrs=None):
             value = promoted
         values.append(value)
         operand_axes.append(kept)
+    repack = bool(drop)
+    # Large prime-sized attention axes can dominate TCC planning even for one multiply.
+    if (operation in ('add','mul') and prod(output) >= 1 << 20
+            and all(spec['dtype'] == 'float32' for spec in specs)
+            and any(axes == target for axes in operand_axes)):
+        coalesced = _coalesced_axes(target, operand_axes, sizes)
+        if coalesced is not None:
+            groups, packed = coalesced
+            grouped_axes = [f'C{i}' for i in range(len(groups))]
+            sizes.update({axis: prod(sizes[item] for item in group)
+                          for axis, group in zip(grouped_axes, groups)})
+            operand_axes = [[grouped_axes[i] for i in indices] for indices in packed]
+            for i, axes in enumerate(operand_axes):
+                name = f'g{i}'
+                lines.append(f"    {name}: {typed(axes, dtype)} = reshape({values[i]})")
+                values[i] = name
+            target = grouped_axes
+            repack = True
     parameters += [f"    {a}: Axis" for a in sizes if a not in in_axes]
     # Elementwise needs the full output geometry on its first read when the
     # other input broadcasts. Keep ABI parameters and arithmetic order intact.
@@ -208,9 +242,9 @@ def build_pointwise(operation, specs, attrs=None):
         tactic="EinsumByVe"
     else:
         tactic="Interleaving" if operation in ("gelu","silu") else "Elementwise"
-    value = "packed" if drop else "y"
+    value = "packed" if repack else "y"
     lines.append(f"    {value}: {typed(target,dtype)} = tk.{tactic}(\n" + "\n".join(body) + "\n    )")
-    if drop:
+    if repack:
         lines.append(f"    y: {typed(output_axes,dtype)} = reshape(packed)")
     source = "def pointwise<" + ", ".join(f"{a}={n}" for a,n in sizes.items()) + ">(\n" + ",\n".join(parameters) + f"\n) -> {typed(output_axes,dtype)}:\n"
     source += "".join(f"    assert {a} == {n}\n" for a,n in sizes.items()) + "\n".join(lines) + "\n    return y\n"
