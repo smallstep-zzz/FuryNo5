@@ -148,7 +148,8 @@ def rank(rows, costs, *, target, baseline=None, slowdown_ratio=1.5):
 def markdown(report):
     def cell(value):
         return str(value).replace('|', '\\|').replace('\n', ' ')[:180]
-    lines = ['# TCL 전체 성능 감사', '',
+    lines = ['# TCL 정적 예상 비용 점검', '',
+             '**용도: 컴파일 전 후보 선별을 위한 보조 정보입니다. 실제 병목의 주판정은 실행 추적과 반복 실측으로 합니다.**', '',
              f"- 고유 TCL {len(report['rows'])}개 / 예상 비용 확보 {report['estimated']}개 / 분석 불가 {len(report['rows'])-report['estimated']}개",
              f"- 평가기의0응답 {report['zero_cycle_unmodeled']}개는 비용 미확정으로 기록했습니다. 실제 실행 시간0이라는 뜻이 아닙니다.",
              '- 공식 TCL 정적 예상 사이클입니다. EDF 생성·NPU 실행·모델 가중치 로드는 하지 않았습니다.',
@@ -282,6 +283,7 @@ def audit(*, sources=(), plans=(), output, data_root=None, workers=2, total_thre
                   new_tool_calls=sum(s['new_tool_calls'] for s in summaries),
                   reused_evaluations=sum(s['reused_evaluations'] for s in summaries),
                   npu_calls=0, edf_generation=False, automatic_repair=False,
+                  primary_runtime_bottleneck_detector=False,
                   runtime_acceptance=False, unit='compiler_estimated_cycles')
     disk_report = report
     if len(canonical(report).encode()) > 8*1024**2:

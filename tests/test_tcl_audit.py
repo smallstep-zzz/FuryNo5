@@ -11,6 +11,22 @@ TOOL = {'available': True, 'evaluate_tcl': True, 'version': 'fake-contract-test'
 
 
 class TCLAuditTests(unittest.TestCase):
+    def test_fractional_stdout_is_rejected_instead_of_truncated(self):
+        from tplmachine.official_tools import evaluate
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);source=root/'source.tc';source.write_text('trusted TCL')
+            for index,raw in enumerate(('0.0004\n','0.9\n','1.9\n')):
+                with self.subTest(raw=raw):
+                    def observe(command,log,*,timeout,env):
+                        log.write_text(raw)
+                        return dict(returncode=0)
+                    with patch('tplmachine.research.watchdog.observe',side_effect=observe):
+                        result=evaluate(source,dict(TOOL,executable='fake-tcc'),root/str(index),compile_threads=1)
+                    self.assertEqual(result['status'],'failed')
+                    self.assertIsNone(result['estimated_cycles'])
+                    self.assertNotIn('reported_cycles',result)
+                    self.assertEqual((root/str(index)/'evaluate.log').read_text(),raw)
+
     def test_zero_estimator_answer_is_not_free_execution_or_a_training_label(self):
         from tplmachine.official_tools import evaluate
         with tempfile.TemporaryDirectory() as tmp:

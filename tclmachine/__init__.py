@@ -5,7 +5,7 @@ from tplmachine.public_decompositions import inference_decompositions
 
 
 def audit_tcl(**options):
-    """Bulk official TCL estimates and reports; no EDF generation or NPU execution."""
+    """Static candidate screening; use runtime traces to determine real bottlenecks."""
     from tplmachine.tcl_audit import audit
     return audit(**options)
 
