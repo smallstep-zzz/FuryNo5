@@ -104,7 +104,7 @@ def make_reproducer(region):
             operations = {
                 'linear': torch.nn.functional.linear, 'mm': torch.mm,
                 'bmm': torch.bmm, 'add': torch.add, 'relu': torch.relu,
-                'mul': torch.mul, 'sub': torch.sub,
+                'mul': torch.mul, 'sub': torch.sub, 'sigmoid': torch.sigmoid,
             }
             for node in region['nodes']:
                 values[node['output']] = operations[node['op']](

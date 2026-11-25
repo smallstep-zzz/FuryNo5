@@ -20,6 +20,23 @@ def residual():
 
 
 class TypedRegion(unittest.TestCase):
+    def test_sigmoid_gate_preserves_intermediate_dtype_and_liveout(self):
+        for dtype in ('bfloat16', 'float32'):
+            region = {'tensors': {k: dict(spec([1, 3, 5, 7]), dtype=dtype) for k in 'xsya'},
+                      'inputs': ['x'], 'outputs': ['s', 'a'], 'nodes': [
+                          {'op': 'sigmoid', 'inputs': ['x'], 'output': 's'},
+                          {'op': 'mul', 'inputs': ['x', 's'], 'output': 'y'},
+                          {'op': 'add', 'inputs': ['y', 'x'], 'output': 'a'}]}
+            source = emit_region(region).dsl
+            self.assertEqual(source.count('write.to('), 3)
+            self.assertIn('ve.exec(f1.0 / %3)', source)
+            self.assertIn('ve.exec(%0 * %1)', source)
+            self.assertIn('write.to([A4]/' + ('bf16' if dtype == 'bfloat16' else 'f32') + ')', source)
+            wrong = copy.deepcopy(region)
+            wrong['tensors']['s']['dtype'] = 'float32' if dtype == 'bfloat16' else 'bfloat16'
+            with self.assertRaises(ValueError):
+                emit_region(wrong)
+
     def test_gated_linear_shares_the_token_axis_and_keeps_bf16_boundaries(self):
         shapes = {'x': [1, 4, 8], 'up': [12, 8], 'gate': [1, 4, 12], 'down': [8, 12],
                   'u': [1, 4, 12], 'p': [1, 4, 12], 'y': [1, 4, 8]}

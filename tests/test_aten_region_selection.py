@@ -21,6 +21,28 @@ def candidate(groups, outputs):
 
 
 class RegionSelection(unittest.TestCase):
+    def test_sigmoid_gate_crosses_only_matching_sibling_wrappers(self):
+        from tplmachine.execution_plan import _closed_region
+        from tplmachine.tcl_region import eligible_group
+        groups = [group('s', 'pointwise', 'x', pointwise={'operation': 'sigmoid', 'attributes': {}}),
+                  group('y', 'pointwise', 'x', 's', pointwise={'operation': 'mul', 'attributes': {}})]
+        for prefix, separator in [('block.act', '.'), ('upstream.model/0/act', '/')]:
+            scopes = {'s': prefix + separator + 'sigmoid', 'y': prefix + separator + 'multiply'}
+            def select(outputs, **options):
+                return select_regions(groups, outputs, lambda x: x,
+                    lambda gs, ys: _closed_region(gs, ys, extended=True),
+                    allowed_kinds=eligible_group, scope_of=scopes, **options)[0]
+            self.assertEqual([ids for ids, _ in select(['y'])], [(0, 1)])
+            self.assertEqual(select(['s', 'y']), [])
+            scopes['y'] = 'other' + separator + 'multiply'
+            self.assertEqual(select(['y']), [])
+        groups[1]['operands'] = ['z', 's']
+        scopes = {'s': 'block.sigmoid', 'y': 'block.multiply'}
+        selected, _ = select_regions(groups, ['y'], lambda x: x,
+            lambda gs, ys: _closed_region(gs, ys, extended=True),
+            allowed_kinds=eligible_group, scope_of=scopes)
+        self.assertEqual(selected, [])
+
     def select(self, groups, outputs, aliases=None, **options):
         return select_regions(groups, outputs, lambda x: (aliases or {}).get(x, x), candidate,
                               allowed_kinds={'add', 'mul', 'relu'}, **options)

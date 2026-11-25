@@ -22,6 +22,22 @@ def _inside(scope, owner):
     return not owner or scope == owner or scope.startswith(owner + '.')
 
 
+def _activation_edge(parent, child, scope, sink_scope):
+    """A pure sigmoid/multiply pair may span sibling operator wrappers only."""
+    if parent['kind'] != 'pointwise' or child['kind'] != 'pointwise':
+        return False
+    if (parent['pointwise'] != {'operation': 'sigmoid', 'attributes': {}}
+            or child['pointwise'] != {'operation': 'mul', 'attributes': {}}
+            or len(parent['operands']) != 1
+            or sorted(child['operands']) != sorted([parent['operands'][0], parent['output']])):
+        return False
+    def owner(path):
+        # ONNX adapters use slash paths; ordinary Torch modules use dots.
+        separator = '/' if '/' in path else '.'
+        return path.rsplit(separator, 1)[0] if separator in path else ''
+    return bool(owner(scope)) and owner(scope) == owner(sink_scope)
+
+
 def _regions(sink, parents, consumers, eligible, outputs, max_ops, scope_of, groups):
     """Grow backward only when all readers of a candidate intermediate are inside."""
     first = frozenset((sink,))
@@ -42,8 +58,9 @@ def _regions(sink, parents, consumers, eligible, outputs, max_ops, scope_of, gro
             if scope and sink_scope and not (_inside(scope, sink_scope) or _inside(sink_scope, scope)):
                 # A captured op in the owning module can join its sibling projections.
                 owners = (scopes.get(groups[i]['output']) for i in region)
-                if not any(owner is not None and _inside(scope, owner) and _inside(sink_scope, owner)
-                           for owner in owners):
+                if not (any(owner is not None and _inside(scope, owner) and _inside(sink_scope, owner)
+                            for owner in owners)
+                        or _activation_edge(groups[parent], groups[sink], scope, sink_scope)):
                     continue
             candidate = region | {parent}
             if candidate not in seen:
