@@ -20,6 +20,21 @@ def spec(shape=(2, 3, 8), dtype="float32"):
 
 
 class SoftmaxGuards(unittest.TestCase):
+    def test_large_final_axis_fp32_softmax_coalesces_only_outer_geometry(self):
+        metadata = spec((1,16,257,257))
+        result = build_softmax([metadata], {'dim': -1})
+        self.assertEqual((result.shape,result.dtype), ((1,16,257,257),'float32'))
+        self.assertIn('Rows=4112',result.dsl)
+        self.assertIn('assert Rows == 4112',result.dsl)
+        self.assertIn('packed: [Rows, A3]/f32 = reshape(x)',result.dsl)
+        self.assertIn('max_f t[A3] %0',result.dsl)
+        self.assertIn('+ t[A3] %3',result.dsl)
+        self.assertIn('y: [A0, A1, A2, A3]/f32 = reshape(normalized)',result.dsl)
+        for dt,attrs in [('bfloat16',{'dim':-1}),('float32',{'dim':-1,'dtype':'bfloat16'}),
+                         ('float32',{'dim':1}),('float32',{'dim':-1,'safe':True})]:
+            self.assertNotIn('Rows=',build_softmax([metadata|{'dtype':dt}],attrs).dsl)
+        self.assertNotIn('Rows=',build_softmax([spec((1,16,17,17))],{'dim':-1}).dsl)
+
     def test_accepts_padding_stride_only_on_singleton_axes(self):
         metadata = spec((1, 1, 5, 677))
         attrs = {'dim': -1, 'safe': True}

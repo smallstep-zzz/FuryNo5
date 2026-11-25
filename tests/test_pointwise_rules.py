@@ -3,11 +3,56 @@ try:
  import torch
 except ImportError:
  torch=None
-from tplmachine.pointwise_rules import build_pointwise
+from tplmachine.pointwise_rules import build_pointwise, _coalesced_axes
 from tplmachine.edf_export import _tensor
 
 @unittest.skipIf(torch is None,'optional PyTorch')
 class PointwiseRules(unittest.TestCase):
+    def test_large_fp32_axes_merge_without_changing_public_geometry(self):
+        x = _tensor(torch.empty(1,16,257,257), 'x')
+        bias = _tensor(torch.empty(1,1,257,257), 'bias')
+        mul = build_pointwise('mul', [x], {'scalar': .125})
+        self.assertEqual(mul.shape, (1,16,257,257))
+        self.assertIn('C0=1056784', mul.dsl)
+        self.assertIn('g0: [C0]/f32 = reshape(p0)', mul.dsl)
+        self.assertIn('y: [A0, A1, A2, A3]/f32 = reshape(packed)', mul.dsl)
+        for args in ([x,bias], [bias,x]):
+            add = build_pointwise('add', args)
+            self.assertEqual(add.shape, mul.shape)
+            self.assertIn('C0=16, C1=66049', add.dsl)
+            self.assertIn('assert C1 == 66049', add.dsl)
+            self.assertIn('tk.Elementwise(', add.dsl)
+
+    def test_coalescing_retains_broadcast_boundaries_and_existing_precision_routes(self):
+        self.assertEqual(_coalesced_axes(['a','b','c'], [['a','b','c'],['b','c']],
+                                        {'a':16,'b':257,'c':257}),
+                         ([['a'],['b','c']], [[0,1],[1]]))
+        self.assertIsNone(_coalesced_axes(['a','b','c'], [['a','c'],['b']],
+                                         {'a':16,'b':257,'c':257}))
+        self.assertIsNone(_coalesced_axes(['a','b'], [['a','b'],[]], {'a':1024,'b':1024}))
+        for dtype in (torch.bfloat16,):
+            x = _tensor(torch.empty(1,16,257,257,dtype=dtype), 'x')
+            self.assertNotIn('C0=', build_pointwise('mul',[x],{'scalar':.125}).dsl)
+        small = _tensor(torch.empty(1,16,17,17), 'small')
+        self.assertNotIn('C0=', build_pointwise('mul',[small],{'scalar':.125}).dsl)
+
+    def test_coalesced_addressing_matches_broadcast_with_internal_and_unit_axes(self):
+        from math import prod
+        shape = (1,2,3,5,7)
+        axes = [f'a{i}' for i in range(len(shape))]
+        sizes = dict(zip(axes, shape))
+        for other in ((1,1,3,5,7),(1,2,1,5,7),(1,1,1,5,7),(1,2,3,1,1)):
+            x = torch.arange(prod(shape),dtype=torch.float32).reshape(shape)
+            y = torch.arange(prod(other),dtype=torch.float32).reshape(other)
+            for operands in ((x,y),(y,x)):
+                roles = [[axis for axis,n,total in zip(axes,t.shape,shape) if n == total]
+                         for t in operands]
+                groups, packed = _coalesced_axes(axes, roles, sizes)
+                compact_shape = [prod(sizes[a] for a in group) for group in groups]
+                values = [tensor.reshape([n if i in indices else 1 for i,n in enumerate(compact_shape)])
+                          for tensor,indices in zip(operands,packed)]
+                self.assertTrue(torch.equal((values[0]+values[1]).reshape(shape),operands[0]+operands[1]))
+
     def test_shape_and_dtype_match_torch_without_computing_values(self):
         count=0
         shapes=[(8,),(1,),(2,8),(1,8),(2,1),(1,2,3,8),(3,1),(1,1,1,1,8)]
