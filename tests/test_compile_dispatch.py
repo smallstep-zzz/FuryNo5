@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import threading
 
-from tplmachine.execution_plan import _compile_groups
+from tplmachine.execution_plan import _compile_groups, _compile_group
 from tplmachine.edf_export import EDFExportError
 
 
@@ -15,6 +15,18 @@ def group(key):
 
 
 class CompileDispatchTests(TestCase):
+    def test_ordered_norm_dispatch_preserves_epsilon(self):
+        group = {'key': 'norm', 'kind': 'ordered_norm',
+                 'specs': [{'shape': [32, 128]}], 'ordered_norm': {'epsilon': 1e-6}}
+        with patch('tplmachine.execution_plan._compile_group', return_value={}) as compile:
+            _compile_groups([group], '/tmp/a', 1)
+        self.assertEqual(compile.call_args.args[0][-1], {'epsilon': 1e-6})
+        fragment = {'compatibility': {}, 'compiler_identity': {}}
+        with patch('tplmachine.research.ordered_layer_norm_plan.build_ordered_layer_norm_plan') as build, \
+             patch('tplmachine.research.ordered_layer_norm_plan.compile_ordered_layer_norm_plan', return_value=fragment):
+            _compile_group(('ordered_norm', group['specs'], '/tmp/a', {'epsilon': 1e-6}))
+        build.assert_called_once_with([32, 128], eps=1e-6)
+
     def test_completion_order_does_not_change_recipe_bindings(self):
         with patch('concurrent.futures.ProcessPoolExecutor', side_effect=lambda **kw: ThreadPoolExecutor(kw['max_workers'])), \
              patch('tplmachine.execution_plan._compile_group', side_effect=lambda r: {'tag':r[1][0]}):

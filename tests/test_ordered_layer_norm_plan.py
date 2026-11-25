@@ -18,6 +18,15 @@ class OrderedLayerNormPlanTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_ordered_layer_norm_plan((32, 1024), eps=1e-4)
 
+    def test_epsilon_is_retained_and_changes_arithmetic_identity(self):
+        a = build_ordered_layer_norm_plan((32, 128), eps=1e-5)
+        b = build_ordered_layer_norm_plan((32, 128), eps=1e-6)
+        self.assertEqual((a.epsilon, b.epsilon), (1e-5, 1e-6))
+        self.assertNotEqual(set(a.kernels), set(b.kernels))
+        for epsilon in (True, 0, -1e-6, 1e-4, float('nan'), float('inf')):
+            with self.assertRaises(ValueError):
+                build_ordered_layer_norm_plan((32, 128), eps=epsilon)
+
     def test_request_binds_native_tuple_outputs_individually(self):
         class Norm(torch.nn.Module):
             def forward(self, x, w, b):

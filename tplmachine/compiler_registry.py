@@ -35,6 +35,9 @@ def compiler_sources(kind):
         files.update((entrypoint[0]+'.py','tcl_layout.py'))
     elif kind=='layout':files.add('tcl_layout.py')
     elif kind=='region':files.add('tcl_region.py')
+    elif kind=='ordered_norm':
+        files.update(('research/ordered_layer_norm_plan.py','accurate_layer_norm.py',
+                      'fp32_compensation.py','tcl_layout.py','prepared_constants.py'))
     elif kind in VALUE_KINDS:
         files.update(('value_kernels.py','tcl_primitives.py'))
         if kind=='conv1d':files.add('tcl_conv1d.py')
