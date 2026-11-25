@@ -4,6 +4,41 @@ from tplmachine.tcl_layout import build_layout
 
 
 class StaticLayout(unittest.TestCase):
+    @staticmethod
+    def crop_operations(height, width, step=1):
+        count = len(range(1, height-1, step)) * len(range(2, width, step))
+        return [{'op':'slice','dim':2,'start':1,'end':height-1,'step':step},
+                {'op':'contiguous'},
+                {'op':'slice','dim':3,'start':2,'end':width,'step':step},
+                {'op':'contiguous'}, {'op':'permute','dims':[0,2,3,1]},
+                {'op':'contiguous'}, {'op':'view','shape':[count,16]}]
+
+    def test_spatial_crop_rows_matches_retained_hotspot_abi(self):
+        for step in (1, 2):
+            ops = self.crop_operations(79, 162, step)
+            result = build_layout((1,16,79,162),'float32',ops)
+            self.assertEqual(result.output_shape,tuple(ops[-1]['shape']))
+            self.assertEqual(result.output_stride,(16,1))
+            self.assertTrue(result.logical_contiguous)
+            self.assertEqual(result.dsl.count('= gather('),1)
+            self.assertEqual(result.dsl.count('= tk.TensorOperation('),2)
+            self.assertIn('arange(start=162, 12636, step='+str(step*162)+')',result.dsl)
+            self.assertNotIn(']/f32 = slice(',result.dsl)
+
+    def test_spatial_crop_fast_path_preserves_other_contracts_and_validation(self):
+        from tplmachine.tcl_layout import _spatial_crop_rows
+        shape = (1,16,79,162)
+        ops = self.crop_operations(79,162)
+        for dims,dtype,operations in ((shape,'bf16',ops),((2,16,79,162),'f32',ops),
+                ((1,1,79,162),'f32',ops),((1,32,79,162),'f32',ops),
+                ((1,16,1024,1024),'f32',ops),(shape,'f32',ops+[{'op':'alias'}])):
+            self.assertIsNone(_spatial_crop_rows(dims,dtype,operations))
+        for change in ({'dim':2.0},{'step':True},{'extra':1}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                build_layout(shape,'float32',[ops[0]|change,*ops[1:]])
+        with self.assertRaises(ValueError):
+            build_layout(shape,'float32',[*ops[:-1],{'op':'view','shape':[1,16]}])
+
     def test_spatial_repeat_pair_uses_integer_indices_and_preserves_dense_value_contract(self):
         operations = [{'op':'repeat_interleave','dim':2,'repeats':2},
                       {'op':'repeat_interleave','dim':3,'repeats':2}]
