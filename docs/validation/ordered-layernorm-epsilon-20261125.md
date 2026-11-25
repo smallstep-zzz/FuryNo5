@@ -28,3 +28,5 @@ PYTHONPATH=. python tests/hardware/probe_ordered_norm_epsilon_transport.py /tmp/
 SDK·fxbX가 설치된 Python에서 비어 있는 단일 RNGD를 사용한다. 출력 폴더는 새 경로여야 한다. CPU 폴백을 끄고 canonical NPU 잠금 아래에서 실행한다. 일반 회귀는 `test_ordered_layer_norm_plan.py`, `test_compile_dispatch.py`, `test_compile_source_dependencies.py`다.
 
 TripoSG 전체 이미지 인코더는 고정224px 위치 보간과 no-padding full4D mask를 CPU 동치 확인 후 사전검사했다.49개 ordered norm,92875개 region/219개 unique kernel이 승인됐지만, 이는 컴파일·전체 NPU 실행·3D 메시/UV/텍스처·엔진 검증 완료를 뜻하지 않는다. 전체 인코더 빌드는 별도 단계다. 이 문서의 통과 범위를 다른 width, 비정규·nonfinite·subnormal 도메인의 보장으로 확장하지 않는다.
+
+추가 확인(같은 날): 폭512/768·32행에서도 각각 두 epsilon 그래프의 near-constant/normal/zero 총6건이 비트 일치·CPU경로0·미확인단계0으로 통과했다. 완전한 SDK2026.4.0/Torch2.10.0+cpu의 오프라인 일반 회귀는849개 통과·5개 skip이었다. FXB 모의 테스트의 Tensor.to가 실제 API의non_blocking 키워드를 누락한 문제는 테스트 객체의 두 메서드만 보완한다. 실제 SDK·런타임의 동작이나 수치 판정을 바꾸지 않는다. GitHub Actions는 계정 결제/spending limit 문제로 job이 시작되지 않아 로컬 서버 결과와 구분한다.
