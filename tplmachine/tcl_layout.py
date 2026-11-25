@@ -149,6 +149,37 @@ def build_layout(input_shape, dtype, operations):
         emit([output_rows, lane], f'gather({base}, {indices}, {source_rows})')
         emit(target, f'reshape({value})')
 
+    spatial_repeat = (len(original) == 4 and dtype == 'f32'
+                      and 256 << 10 <= prod(original) * 4 <= 1 << 20
+                      and len(operations) == 2
+                      and all(isinstance(op, dict) and set(op) == {'op', 'dim', 'repeats'}
+                              and op['op'] == 'repeat_interleave'
+                              and type(op['dim']) is int and op['dim'] % 4 == dim
+                              and -4 <= op['dim'] < 4
+                              and type(op['repeats']) is int and op['repeats'] == 2
+                              for op, dim in zip(operations, (2, 3))))
+    if spatial_repeat:
+        # A second identical lane satisfies gather's row geometry without float arithmetic.
+        flat, count, row = axis(prod(original)), axis(prod(original) * 4), axis(2)
+        rh, rw = axis(2), axis(2)
+        grid = [*input_axes[:3], rh, input_axes[3], rw]
+        lines.append(f'    spatial_positions: [{flat}]/i32 = arange(start=0, {prod(original)})')
+        lines.append(f'    spatial_grid: {typed(input_axes).replace("/f32", "/i32")} = reshape(spatial_positions)')
+        index_type = typed(grid).replace('/f32', '/i32')
+        lines.append(f'    spatial_repeated: {index_type} = tk.TensorOperation(\n'
+                     f'        %0 = read(spatial_grid, broadcast_to=[{", ".join(grid)}])\n'
+                     f'        write.to({index_type})\n    )')
+        lines.append(f'    spatial_indices: [{count}]/i32 = reshape(spatial_repeated)')
+        emit([flat], f'reshape({value})')
+        fetch_write([flat, row], broadcast=True)
+        emit([count, row], f'gather({value}, spatial_indices, {flat})')
+        emit([count], f'slice({value}, {row}, 0)')
+        output = (*original[:2], original[2] * 2, original[3] * 2)
+        axes = [*input_axes[:2], axis(output[2]), axis(output[3])]
+        emit(axes, f'reshape({value})')
+        logical_strides = _strides(output)
+        operations = []
+
     if (gatherable(original) and len(operations) >= 2
             and all(isinstance(op, dict) for op in operations[:2])
             and set(operations[0]) == {'op', 'dim', 'index'} and operations[0]['op'] == 'select'
