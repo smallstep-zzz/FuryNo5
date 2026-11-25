@@ -57,6 +57,67 @@ def _dense(shape, strides):
     return True
 
 
+def _spatial_crop_rows(shape, dtype, operations):
+    """Copy a bounded NCHW spatial crop directly into contiguous channel rows."""
+    if (dtype != 'f32' or len(shape) != 4 or shape[0] != 1
+            or not 2 <= shape[1] <= 16 or prod(shape) > 1 << 20
+            or not isinstance(operations, (list, tuple)) or len(operations) != 7
+            or any(not isinstance(op, dict) for op in operations)):
+        return None
+    y, a, x, b, permutation, c, view = operations
+    if ([op.get('op') for op in operations] !=
+            ['slice', 'contiguous', 'slice', 'contiguous', 'permute', 'contiguous', 'view']
+            or any(set(op) != {'op'} for op in (a, b, c))
+            or set(permutation) != {'op', 'dims'} or permutation['dims'] != [0, 2, 3, 1]
+            or set(view) != {'op', 'shape'}):
+        return None
+    spans = []
+    for spec, dim, size in ((y, 2, shape[2]), (x, 3, shape[3])):
+        if (set(spec) != {'op', 'dim', 'start', 'end', 'step'}
+                or type(spec['dim']) is not int or spec['dim'] != dim
+                or any(type(spec[key]) is not int for key in ('start', 'end', 'step'))
+                or spec['step'] not in (1, 2)):
+            return None
+        span = range(*slice(spec['start'], spec['end'], spec['step']).indices(size))
+        if len(span) < 2:
+            return None
+        spans.append(span)
+    h, w = spans
+    channels, height, width = shape[1:]
+    count = len(h) * len(w)
+    if view['shape'] != [count, channels] or any(type(n) is not int for n in view['shape']):
+        return None
+    axes = dict(B=1, C=channels, H=height, W=width, S=height * width, Y=len(h), X=len(w), P=count)
+    bindings = ', '.join(f'{name}={size}' for name, size in axes.items())
+    checks = '\n'.join(f'    assert {name} == {size}' for name, size in axes.items())
+    source = f'''def layout<{bindings}>(
+    value: [B, C, H, W]/f32, S: Axis, Y: Axis, X: Axis, P: Axis
+) -> [P, C]/f32:
+{checks}
+    nchw: [C, S]/f32 = reshape(value)
+    pixels: [S, C]/f32 = tk.TensorOperation(
+        %0 = read(nchw)
+        write.to([S, C]/f32)
+    )
+    rows: [Y]/i32 = arange(start={h.start * width}, {h.stop * width}, step={h.step * width})
+    cols: [X]/i32 = arange(start={w.start}, {w.stop}, step={w.step})
+    row_grid: [Y, X]/i32 = tk.TensorOperation(
+        %0 = read(rows, broadcast_to=[Y, X])
+        write.to([Y, X]/i32)
+    )
+    address: [Y, X]/i32 = tk.Elementwise(
+        %0 = read(row_grid)
+        %1 = read(cols)
+        %2 = ve.exec(%0 +_fxp %1)
+        write.to([Y, X]/i32)
+    )
+    indices: [P]/i32 = reshape(address)
+    result: [P, C]/f32 = gather(pixels, indices, S)
+    return result
+'''
+    return LayoutProgram(source, shape, (count, channels), dtype, (channels, 1), logical_contiguous=True)
+
+
 def build_layout(input_shape, dtype, operations):
     """Build one TCL region from trusted static attributes, never source strings.
 
@@ -75,6 +136,9 @@ def build_layout(input_shape, dtype, operations):
                  'f32': 'f32', 'int32': 'i32', 'i32': 'i32', 'int64': 'i64', 'i64': 'i64'}[dtype]
     except (KeyError, TypeError):
         raise ValueError('layout supports BF16, FP32, int32 and int64 without casts') from None
+    crop = _spatial_crop_rows(original, dtype, operations)
+    if crop is not None:
+        return crop
     sizes = {}
 
     def axis(size):
