@@ -21,6 +21,7 @@ def capabilities(executable='furiosa-tcc'):
             'executable': str(Path(path).resolve()), 'executable_sha256': file_digest(path),
             'version': (version.stdout + version.stderr).strip()[:1000],
             'help_sha256': digest(text), 'evaluate_tcl': '--evaluate-tcl' in text,
+            'parser_schema': 'positive-cycles-or-unmodeled-zero.v2',
             'tcl_plot': '--tcl-plot' in text, 'observation': 'capability probe; not successful evaluation'}
 
 
@@ -34,7 +35,7 @@ def parse_cycles(text):
     return value
 
 
-def evaluate(source, tool, output, *, target='renegade-8pe', timeout=120):
+def evaluate(source, tool, output, *, target='renegade-8pe', timeout=120, compile_threads=None):
     from .research.watchdog import observe, cpu_budget
     source, output = Path(source), Path(output)
     if not tool.get('available') or not tool.get('evaluate_tcl'):
@@ -43,7 +44,10 @@ def evaluate(source, tool, output, *, target='renegade-8pe', timeout=120):
         raise InputError('bounded TCL source and explicit renegade target required')
     command = [tool['executable'], '--evaluate-tcl', '--target-npu', target, str(source)]
     output.mkdir(parents=True, exist_ok=False)
-    env=dict(os.environ,RAYON_NUM_THREADS=str(cpu_budget()['compile_threads']),OMP_NUM_THREADS='1')
+    threads=cpu_budget()['compile_threads'] if compile_threads is None else compile_threads
+    if type(threads) is not int or not 1 <= threads <= 16:
+        raise InputError('compile_threads must be1..16')
+    env=dict(os.environ,RAYON_NUM_THREADS=str(threads),OMP_NUM_THREADS='1',MKL_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1')
     receipt = observe(command, output / 'evaluate.log', timeout=timeout,env=env)
     with (output / 'evaluate.log').open('rb') as stream:
         raw = stream.read(1024**2 + 1)
@@ -55,8 +59,13 @@ def evaluate(source, tool, output, *, target='renegade-8pe', timeout=120):
               'receipt': receipt, 'raw_output_sha256': file_digest(output / 'evaluate.log')}
     if receipt['returncode'] == 0 and len(raw) <= 1024**2:
         try:
-            result['estimated_cycles'] = parse_cycles(raw.decode())
-            result['status'] = 'estimated'
+            text = raw.decode()
+            if text.strip() == '0':
+                result.update(status='unmodeled', reported_cycles=0,
+                              message='Official evaluator returned0 cycles; execution cost is not established, not free execution')
+            else:
+                result['estimated_cycles'] = parse_cycles(text)
+                result['status'] = 'estimated'
         except (InputError, UnicodeError) as exc:
             result['message'] = str(exc)
     else:

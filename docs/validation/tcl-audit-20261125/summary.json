@@ -1,0 +1,109 @@
+{
+  "schema": "furyno5.tcl-audit-validation.v1",
+  "date": "2026-11-25",
+  "server": 19,
+  "unique_tcl": 1020,
+  "positive_estimates": 368,
+  "zero_cycle_unmodeled": 649,
+  "other_failures": 3,
+  "discovery_issues": 0,
+  "first_evaluation_seconds": 66.94216068694368,
+  "reuse_seconds": 1.202521761879325,
+  "fresh_evaluate_calls": 0,
+  "reused_evaluations": 1020,
+  "evaluation_peak_memory_bytes": 64361402368,
+  "npu_calls": 0,
+  "edf_generation": false,
+  "packages": "tcc v2026.4.0 (b1baffa75), furiosa-compiler 2026.4.0 (ae27d44cd8)",
+  "target": "renegade-8pe",
+  "plan_coverage": [
+    {
+      "path": "/root/.cache/fury-yolo26-upstream-cpu-20261125.mDoTX8/full-r6-common-crop-20261125/run/yolo26n-upstream-640.fxbx.plan/execution-plan.json",
+      "linked_calls": 7276,
+      "estimated_calls": 3372,
+      "known_serial_cycles_sum": 7250639,
+      "discovery_issues": 0
+    }
+  ],
+  "family_coverage": [
+    {
+      "operator": "typed_dense_layout_v1",
+      "kernels": 654,
+      "estimated": 145,
+      "zero_cycle_unmodeled": 509,
+      "unavailable": 0
+    },
+    {
+      "operator": "conv2d_v1",
+      "kernels": 94,
+      "estimated": 94,
+      "zero_cycle_unmodeled": 0,
+      "unavailable": 0
+    },
+    {
+      "operator": "dense_concat_packed_v1",
+      "kernels": 94,
+      "estimated": 0,
+      "zero_cycle_unmodeled": 94,
+      "unavailable": 0
+    },
+    {
+      "operator": "typed_broadcast_pointwise_v1",
+      "kernels": 80,
+      "estimated": 79,
+      "zero_cycle_unmodeled": 0,
+      "unavailable": 1
+    },
+    {
+      "operator": "dense_constant_padding_packed_v1",
+      "kernels": 33,
+      "estimated": 4,
+      "zero_cycle_unmodeled": 29,
+      "unavailable": 0
+    },
+    {
+      "operator": "fp32_equal_batch_vector_contraction_v1",
+      "kernels": 25,
+      "estimated": 25,
+      "zero_cycle_unmodeled": 0,
+      "unavailable": 0
+    },
+    {
+      "operator": "fp32_rowwise_pointwise_v1",
+      "kernels": 17,
+      "estimated": 14,
+      "zero_cycle_unmodeled": 3,
+      "unavailable": 0
+    },
+    {
+      "operator": "dense_stack_packed_v1",
+      "kernels": 12,
+      "estimated": 0,
+      "zero_cycle_unmodeled": 12,
+      "unavailable": 0
+    },
+    {
+      "operator": "unknown",
+      "kernels": 6,
+      "estimated": 4,
+      "zero_cycle_unmodeled": 0,
+      "unavailable": 2
+    },
+    {
+      "operator": "fp32_max_pool2d_integer_ordered_keys_v1",
+      "kernels": 4,
+      "estimated": 2,
+      "zero_cycle_unmodeled": 2,
+      "unavailable": 0
+    },
+    {
+      "operator": "fp32_stable_softmax_v1",
+      "kernels": 1,
+      "estimated": 1,
+      "zero_cycle_unmodeled": 0,
+      "unavailable": 0
+    }
+  ],
+  "raw_report_sha256": "36e4b68f6f6b81ae2ce12eec212149230394ea695e795036b09bf1ffbf8795ff",
+  "scope": "Complete YOLO26 R6 backbone plan plus retained RF-DETR/OCR TCL parts; not complete RF-DETR/OCR model coverage. Reuse run tests cache/report generation, not inference performance."
+}
