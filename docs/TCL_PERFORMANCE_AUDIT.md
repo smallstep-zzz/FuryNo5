@@ -30,6 +30,7 @@ furyNo5 audit-tcl --plan ./model-a.fxbx.plan --plan ./model-b.fxbx.plan -o ./aud
 FuryNo5 `.plan/execution-plan.json`과 인접한 커널 계약 JSON을 읽습니다.
 계약의 `graph_metadata`에 보존된 TCL 원문과 SHA를 확인하고, shape·dtype·stride·연산군·scope와
 계획의 커널 호출 횟수를 연결합니다. **EDF 파일이 없어도 계약 JSON과 TCL 원문이 있으면 분석합니다.**
+여러 entry가 있으면 각 entry를1회씩 펼친 정적 호출 수입니다. 실제 decode 반복·요청 빈도·조건 분기의 실행 횟수를 추측하지 않습니다.
 가중치·EDF는 열지 않습니다. 패키지 안에만 있고 TCL이 보존되지 않은 커널은
 소스 누락으로 기록합니다. 이전 캐시에서 소스를 못 찾았다고 임의 재컴파일하지 않습니다.
 
