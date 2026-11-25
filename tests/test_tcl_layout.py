@@ -4,6 +4,38 @@ from tplmachine.tcl_layout import build_layout
 
 
 class StaticLayout(unittest.TestCase):
+    def test_spatial_repeat_pair_uses_integer_indices_and_preserves_dense_value_contract(self):
+        operations = [{'op':'repeat_interleave','dim':2,'repeats':2},
+                      {'op':'repeat_interleave','dim':3,'repeats':2}]
+        for shape in ((1,256,20,20),(1,128,40,40),(2,64,25,33)):
+            with self.subTest(shape=shape):
+                result = build_layout(shape,'float32',operations)
+                self.assertEqual(result.input_shape,shape)
+                self.assertEqual(result.output_shape,(*shape[:2],shape[2]*2,shape[3]*2))
+                self.assertTrue(result.logical_contiguous)
+                self.assertIn('spatial_indices:',result.dsl)
+                self.assertIn('gather(',result.dsl)
+                self.assertIn(']/i32 = arange(start=0,',result.dsl)
+                self.assertNotIn('ve.exec',result.dsl)
+        negative = [dict(op,dim=op['dim']-4) for op in operations]
+        self.assertEqual(build_layout((1,256,20,20),'float32',negative).dsl,
+                         build_layout((1,256,20,20),'float32',operations).dsl)
+
+    def test_spatial_repeat_fast_path_keeps_neighboring_contracts_and_validation(self):
+        operations = [{'op':'repeat_interleave','dim':2,'repeats':2},
+                      {'op':'repeat_interleave','dim':3,'repeats':2}]
+        for shape,dtype,ops in (((1,8,20,20),'float32',operations),
+                                ((1,512,40,40),'float32',operations),
+                                ((1,256,20,20),'bfloat16',operations),
+                                ((1,256,20,20),'int32',operations),
+                                ((1,256,20,20),'float32',list(reversed(operations))),
+                                ((1,256,20,20),'float32',operations+[{'op':'clone'}])):
+            with self.subTest(shape=shape,dtype=dtype,ops=ops):
+                self.assertNotIn('spatial_indices:',build_layout(shape,dtype,ops).dsl)
+        for change in ({'dim':2.0},{'dim':True},{'repeats':2.0},{'extra':1}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                build_layout((1,256,20,20),'float32',[operations[0]|change,operations[1]])
+
     def test_tile_pads_repeat_dimensions_and_checks_allocation_before_compiling(self):
         program = build_layout((2, 4), 'float32', [{'op': 'tile', 'repeats': (3, 2, 5)}])
         self.assertEqual(program.output_shape, (3, 4, 20))
