@@ -7,7 +7,7 @@ import torch
 
 from tplmachine import execution_plan
 from tplmachine.edf_export import EDFExportError
-from tplmachine.split_retry import split_failed_nodes, _bounds
+from tplmachine.split_retry import lower_large_bf16_linears, split_failed_nodes, _bounds
 
 
 def exported(module, *inputs, decompose=True):
@@ -75,6 +75,28 @@ class SplitNodes(unittest.TestCase):
         x = torch.randn(1, 64, 32)
         layer = torch.nn.Linear(32, 48)
         self.check(layer, (x,), torch.ops.aten.linear.default, 2, 4, tol=1e-5, decompose=False)
+
+    def test_proactive_bf16_affine_keeps_full_reduction_bias_and_output_name(self):
+        layer = torch.nn.Linear(32, 64).bfloat16().eval().requires_grad_(False)
+        with torch.no_grad():
+            layer.weight.copy_(torch.arange(2048).reshape(64, 32).remainder(9).sub(4).bfloat16())
+            layer.bias.copy_(torch.arange(64).remainder(5).sub(2).bfloat16())
+        op = torch.ops.aten.linear.default
+        for token_count, limit, axis in ((16, 16_384, 1), (1, 1024, 2)):
+            with self.subTest(token_count=token_count):
+                x = torch.arange(token_count * 32).reshape(1, token_count, 32).remainder(7).bfloat16()
+                ep = torch.export.export(layer, (x,), strict=False)
+                original_name, = named(ep, op)
+                with mock.patch('tplmachine.split_retry.BF16_COMPILE_PRODUCTS', limit):
+                    record, = lower_large_bf16_linears(ep)
+                self.assertEqual(record['axis'], axis)
+                self.assertEqual(record['node'], original_name)
+                self.assertEqual(record['reduction'], 32)
+                self.assertLessEqual(record['max_tile_products'], limit)
+                self.assertEqual(len(named(ep, op)), 2)
+                self.assertIn(original_name, named(ep, torch.ops.aten.cat.default))
+                self.assertTrue(ep.module()(x).is_contiguous())
+                torch.testing.assert_close(ep.module()(x), layer(x), rtol=0, atol=0)
 
     def test_pool_cuts_channels(self):
         x = torch.randn(1, 64, 112, 112).bfloat16()

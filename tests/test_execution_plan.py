@@ -34,6 +34,106 @@ class Producer(unittest.TestCase):
    self.assertEqual([n['op'] for n in compile.call_args.args[0][3]['nodes']],['linear','relu','linear'])
    self.assertEqual(len([s for s in plan['tensors'].values() if s['kind']=='parameter']),4)
    self.assertEqual(result['contract_owner'],'TCLMachine')
+ def test_partial_fusion_and_rejection_preserve_public_outputs(self):
+  from tplmachine.edf_export import EDFExportError
+  from tplmachine.execution_plan import export_model
+
+  class Block(torch.nn.Module):
+   def forward(self, x, y, z):
+    return (x * y) + z, x - y
+
+  x = torch.ones(1, 8, dtype=torch.bfloat16)
+
+  for policy, reject in (('partial', False), ('pointwise', False), ('partial', True)):
+   with self.subTest(policy=policy, reject=reject), tempfile.TemporaryDirectory() as temp:
+    def compile_kernel(request):
+     if reject and request[0] == 'region':
+      raise EDFExportError('TCL_COMPILE_FAILED', 'fixture compiler rejection')
+     return self.compile(request)
+
+    path = Path(temp) / 'partial.fxb'
+    with patch('tplmachine.execution_plan._compile_kernel', side_effect=compile_kernel), \
+         patch('tplmachine.fxb_export.execution_fxb.export_execution_plan', return_value={}) as writer:
+     report = export_model(Block().eval(), (x, x, x), path, compile_workers=1, region_fusion=policy)
+    plan = writer.call_args.args[0]
+    entry = plan['entries']['forward']
+    self.assertEqual(len(entry['steps']), 3 if reject else 2)
+    self.assertEqual(entry['outputs'], ['add', 'sub'])
+    self.assertEqual('mul' in plan['tensors'], reject)
+    self.assertEqual(report['fusion']['applied'], not reject)
+    decisions = report['fusion']['partial']['compilation']
+    self.assertEqual(next(iter(decisions.values()))['status'],
+                     'rejected' if reject else 'compiled_not_runtime_validated')
+
+ def test_partial_fusion_retries_a_smaller_region_after_rejection(self):
+  from tplmachine.edf_export import EDFExportError
+  from tplmachine.execution_plan import export_model
+
+  class MLP(torch.nn.Module):
+   def __init__(self):
+    super().__init__()
+    self.up_proj = torch.nn.Linear(8, 12)
+    self.down_proj = torch.nn.Linear(12, 8, bias=False)
+
+   def forward(self, x, gate):
+    return self.down_proj(self.up_proj(x) * gate)
+
+  class Block(torch.nn.Module):
+   def __init__(self):
+    super().__init__()
+    self.mlp = MLP()
+
+   def forward(self, x, gate):
+    return x + self.mlp(x, gate)
+
+  triple = ['linear', 'mul', 'linear']
+  attempts = []
+
+  def compile_kernel(request):
+   if request[0] == 'region':
+    ops = [node['op'] for node in request[3]['nodes']]
+    attempts.append(ops)
+    if ops != triple:
+     raise EDFExportError('TCL_COMPILE_FAILED', 'fixture compiler rejection')
+   return self.compile(request)
+
+  inputs = (torch.ones(1, 4, 8, dtype=torch.bfloat16),
+            torch.ones(1, 4, 12, dtype=torch.bfloat16))
+  with tempfile.TemporaryDirectory() as temp, \
+       patch('tplmachine.execution_plan._compile_kernel', side_effect=compile_kernel), \
+       patch('tplmachine.fxb_export.execution_fxb.export_execution_plan', return_value={}) as writer:
+   result = export_model(Block().bfloat16().eval().requires_grad_(False), inputs,
+                         Path(temp) / 'partial.fxb', compile_workers=1, region_fusion='partial')
+  self.assertEqual(attempts[0], triple + ['add'])
+  self.assertIn(triple, attempts[1:])
+  self.assertEqual(result['fusion']['partial']['applied_region_sizes'], {3: 1})
+  self.assertEqual(len(writer.call_args.args[0]['entries']['forward']['steps']), 2)
+
+ def test_compile_size_splits_a_fusion_before_submitting_it(self):
+  from tplmachine.execution_plan import export_model
+
+  class Block(torch.nn.Module):
+   def __init__(self):
+    super().__init__()
+    self.up = torch.nn.Linear(8, 12)
+    self.down = torch.nn.Linear(12, 8)
+
+   def forward(self, x, gate):
+    return self.down(self.up(x) * gate)
+
+  model = Block().bfloat16().eval().requires_grad_(False)
+  inputs = (torch.ones(1, 4, 8, dtype=torch.bfloat16), torch.ones(1, 4, 12, dtype=torch.bfloat16))
+  for strict in (False, True):
+   with self.subTest(strict=strict), tempfile.TemporaryDirectory() as temp, \
+        patch('tplmachine.split_retry.BF16_COMPILE_PRODUCTS', 500), \
+        patch('tplmachine.execution_plan._compile_kernel', side_effect=self.compile) as compile, \
+        patch('tplmachine.fxb_export.execution_fxb.export_execution_plan', return_value={}):
+    result = export_model(model, inputs, Path(temp) / 'model.fxbx', compile_workers=1,
+                          region_fusion='partial', strict=strict)
+    regions = [call.args[0][3]['nodes'] for call in compile.call_args_list if call.args[0][0]=='region']
+    self.assertEqual(len(regions[0]), 3 if strict else 2)
+    self.assertEqual(result['fusion']['partial'].get('oversized_regions_split', 0), 0 if strict else 1)
+
  def test_state_outputs_remain_device_state_not_default_user_results(self):
   from tplmachine.execution_plan import export_model
   class Cell(torch.nn.Module):

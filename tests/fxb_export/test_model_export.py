@@ -60,10 +60,13 @@ class ModelExportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.dict(sys.modules,{'tclmachine':producer}):
             options={'validation_inputs':[(1,)],'atol':.02,'rtol':.02}
             with patch('tplmachine.fxb_export.model_export._official_build',side_effect=AssertionError('wrong route')):
-                result=build_model(object(),Path(d)/'test.fxb',example_inputs=(0,),verification=options)
+                result=build_model(object(),Path(d)/'test.fxb',example_inputs=(0,),verification=options,
+                                   region_fusion='pointwise',region_compile_limit=3)
             self.assertEqual(result['status'],'verified')
             self.assertEqual(result['route'],'tclmachine_verified_build')
             self.assertEqual(producer.build_verified_model.call_args.kwargs['validation_inputs'],[(1,)])
+            self.assertEqual(producer.build_verified_model.call_args.kwargs['region_fusion'],'pointwise')
+            self.assertEqual(producer.build_verified_model.call_args.kwargs['region_compile_limit'],3)
 
     def test_verification_never_silently_applies_to_official_or_legacy(self):
         with tempfile.TemporaryDirectory() as d:

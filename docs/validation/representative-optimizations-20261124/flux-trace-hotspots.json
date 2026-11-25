@@ -1,0 +1,214 @@
+[
+  {
+    "key": "7a8eaaa121270ad1982f404c",
+    "kind": "layout",
+    "calls": 20,
+    "npu_union_ms": 7252.816,
+    "sample_shapes": [
+      [
+        1,
+        1152,
+        9216
+      ]
+    ]
+  },
+  {
+    "key": "906290154c422b389361a1c2",
+    "kind": "fp32_contraction",
+    "calls": 4800,
+    "npu_union_ms": 156.227,
+    "sample_shapes": [
+      [
+        1,
+        1,
+        144,
+        1152
+      ],
+      [
+        1,
+        1,
+        1152,
+        128
+      ]
+    ]
+  },
+  {
+    "key": "4a48f4d376b0764c940b1628",
+    "kind": "fp32_contraction",
+    "calls": 4800,
+    "npu_union_ms": 152.301,
+    "sample_shapes": [
+      [
+        1,
+        1,
+        144,
+        128
+      ],
+      [
+        1,
+        1,
+        128,
+        1152
+      ]
+    ]
+  },
+  {
+    "key": "bbf1ffc9418d217fcf127391",
+    "kind": "softmax",
+    "calls": 4800,
+    "npu_union_ms": 40.082,
+    "sample_shapes": [
+      [
+        1,
+        1,
+        144,
+        1152
+      ]
+    ]
+  },
+  {
+    "key": "bee3fa5593b38324236fbbde",
+    "kind": "batch_linear",
+    "calls": 20,
+    "npu_union_ms": 19.081,
+    "sample_shapes": [
+      [
+        1,
+        1152,
+        3072
+      ],
+      [
+        27648,
+        3072
+      ]
+    ]
+  },
+  {
+    "key": "4fcb1e47b29677602c0495de",
+    "kind": "batch_linear",
+    "calls": 20,
+    "npu_union_ms": 9.578,
+    "sample_shapes": [
+      [
+        1,
+        1152,
+        12288
+      ],
+      [
+        3072,
+        12288
+      ]
+    ]
+  },
+  {
+    "key": "4ddfa999ce1713bf06c5df3a",
+    "kind": "pointwise",
+    "calls": 140,
+    "npu_union_ms": 6.027,
+    "sample_shapes": [
+      [
+        1,
+        1152,
+        24,
+        128
+      ]
+    ]
+  },
+  {
+    "key": "1222db0a326601fff785ee86",
+    "kind": "concat",
+    "calls": 600,
+    "npu_union_ms": 4.106,
+    "sample_shapes": [
+      [
+        1,
+        1,
+        144,
+        128
+      ],
+      [
+        1,
+        1,
+        144,
+        128
+      ],
+      [
+        1,
+        1,
+        144,
+        128
+      ],
+      [
+        1,
+        1,
+        144,
+        128
+      ],
+      [
+        1,
+        1,
+        144,
+        128
+      ],
+      [
+        1,
+        1,
+        144,
+        128
+      ],
+      [
+        1,
+        1,
+        144,
+        128
+      ],
+      [
+        1,
+        1,
+        144,
+        128
+      ]
+    ]
+  },
+  {
+    "key": "b3a4dd17b31b7875949a9a2c",
+    "kind": "pointwise",
+    "calls": 100,
+    "npu_union_ms": 3.755,
+    "sample_shapes": [
+      [
+        1,
+        1152,
+        24,
+        128
+      ],
+      [
+        1,
+        1152,
+        1,
+        128
+      ]
+    ]
+  },
+  {
+    "key": "b2619c31891bebad77e4175c",
+    "kind": "pointwise",
+    "calls": 90,
+    "npu_union_ms": 2.776,
+    "sample_shapes": [
+      [
+        1,
+        1152,
+        24,
+        128
+      ]
+    ]
+  },
+  {
+    "rotary_union_ms": {
+      "4768841ef7a655ac4515403a": 1.409,
+      "876b5f2e61f8401a00ab18e9": 0.725
+    },
+    "total_task_union_ms": 7740.812
+  }
+]

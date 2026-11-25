@@ -1,0 +1,42 @@
+{
+  "stages": {
+    "baseline": {
+      "wall_seconds": 34.21878964686766,
+      "denoiser_seconds": [
+        7.824226793833077,
+        7.844483740162104,
+        7.829688185360283,
+        7.80555129237473
+      ],
+      "image_pixels_sha256": "7bb0a016a01500c73dbc80b036347b55c7cc8d18bbb1b8e8dd02f1bd7669d740",
+      "size": [
+        512,
+        512
+      ]
+    },
+    "candidate": {
+      "wall_seconds": 4.844173185061663,
+      "denoiser_seconds": [
+        0.5669945902191103,
+        0.5655503822490573,
+        0.5654440051876009,
+        0.565652527846396
+      ],
+      "image_pixels_sha256": "7bb0a016a01500c73dbc80b036347b55c7cc8d18bbb1b8e8dd02f1bd7669d740",
+      "size": [
+        512,
+        512
+      ]
+    }
+  },
+  "initial_seed": 20261122,
+  "checkpoint": "e7b7dc27f91deacad38e78976d1f2b499d76a294",
+  "scope": "fixed prompt embeddings and seed; host scheduler and VAE; NPU denoiser",
+  "same_denoiser_outputs": [
+    true,
+    true,
+    true,
+    true
+  ],
+  "same_pixels": true
+}

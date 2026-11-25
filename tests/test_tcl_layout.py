@@ -33,6 +33,24 @@ class StaticLayout(unittest.TestCase):
         self.assertIn('A4=5184', program.dsl)
         self.assertIn('write.to([A3, A4]/f32)', program.dsl)
 
+    def test_packed_bf16_value_selection_uses_one_head_major_gather(self):
+        operations = [
+            {'op': 'slice', 'dim': 2, 'start': 6144, 'end': 9216, 'step': 1},
+            {'op': 'contiguous'},
+            {'op': 'view', 'shape': [1, 1152, 24, 128]},
+            {'op': 'permute', 'dims': (0, 2, 1, 3)},
+            {'op': 'contiguous'},
+        ]
+        program = build_layout((1, 1152, 9216), 'bf16', operations)
+        self.assertEqual(program.output_shape, (1, 24, 1152, 128))
+        self.assertEqual(program.output_stride, (3538944, 147456, 128, 1))
+        self.assertTrue(program.logical_contiguous)
+        self.assertIn('gather(rows, index, R)', program.dsl)
+        self.assertIn('arange(start=48, 72, step=1)', program.dsl)
+        operations[0] = {**operations[0], 'start': 3072, 'end': 6144}
+        original = build_layout((1, 1152, 9216), 'bf16', operations)
+        self.assertNotIn('gather(rows, index, R)', original.dsl)
+
     def test_window_permutation_uses_row_gather_with_the_original_axis_order(self):
         program = build_layout((1, 72, 72, 1024), 'float32', [
             {'op': 'reshape', 'shape': (1, 3, 24, 3, 24, 1024)},
