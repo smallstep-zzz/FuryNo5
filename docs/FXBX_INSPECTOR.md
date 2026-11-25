@@ -4,6 +4,8 @@ FXBX의 실행 계획, EDF가 대체한 원본 ATen 구간, 텐서 의존성, �
 
 전체 파악·최적화 검토·AI 토큰 사용을 고려한 별도 [UI 시안과 대화 설계](FXBX_INSPECTOR_UX.md)는 웹의 `/design`에서 확인합니다. 시안은 실제 데이터에 연결하며 기존 실행 화면과 분리했습니다.
 
+여러 서버를 선택·추가하고, 사용자가 지적한 부분을 고정하여 FHA의 정확한 조회 여부를 확인하는 방법은 [서버와 협업 API](FXBX_INSPECTOR_COLLABORATION.md)를 참고합니다. 사용자 컴퓨터에서는 `FuryNo5 inspect-hub`를 실행합니다. 등록된 3·5·9·19·25번 서버를 SSH로 연결하며 인증파일은 로컬에 보관합니다.
+
 ```bash
 FuryNo5 inspect-web --root /path/to/models --tcl-root /path/to/tclmachine/artifacts --port 8877
 # 설치하지 않은 소스에서는 python -m tplmachine inspect-web ...
@@ -96,14 +98,18 @@ API:
 | GET `/api/job?id=ID&file=result.json` | 실측 결과 |
 | GET `/api/job?id=ID&file=trace.json` | 공식 raw trace |
 
-## 3번 서버 설치
+## 설치와 접속
+
+현재 통합 화면은 사용자 컴퓨터의 `http://127.0.0.1:8877`입니다. 연결 관리자는 `.inspector-local`에 저장하고 NPU 서버의 `/root/dongjin/furyno5-inspector-agent`를 통해 각 모델 목록을 조회합니다. 여러 서버를 사용할 때 별도 `ssh -L 8877:...` 명령은 필요 없습니다. 연결된 NPU 서버의 FHA는 `http://127.0.0.1:8879/api/context.txt`에서 사용자가 마지막으로 보고 있는 서버/세션을 읽습니다. 서버 자체의 8877이나 context 파일은 해당 서버의 상태만 담으므로 다른 서버를 선택한 사용자의 최신 화면으로 간주하지 않습니다.
+
+### 최초 3번 서버 측정 설치 기록
 
 2026-11-26 작업 폴더: `/root/dongjin/furyno5-inspector-20261126`.
 실제 모델: `/root/.cache/fxbex/models`, TCL: `/root/.cache/tclmachine-artifacts`.
 실측·선택 상태: `/root/.cache/furyno5-inspector`.
 기존 SDK interpreter를 재사용하며 SDK·드라이버는 변경하지 않았습니다. 서버의 `launch.json`, `server.pid`, `server.log`로 실행 설정·프로세스·오류를 확인합니다.
 
-사용자 컴퓨터에서:
+단일 서버로만 접속할 경우 (통합 관리자가 이미 8877을 사용한다면 다른 로컬 포트 사용):
 
 ```bash
 ssh -N -o ExitOnForwardFailure=yes -L 8877:127.0.0.1:8877 furiosa-npu3

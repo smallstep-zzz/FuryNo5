@@ -58,7 +58,7 @@ def process_ticks(pid):
 
 
 class App:
-    def __init__(self, catalog, data, python=sys.executable, profiles=None, timeout=1800):
+    def __init__(self, catalog, data, python=sys.executable, profiles=None, timeout=1800, server_id=None):
         self.catalog = catalog
         self.data = Path(data).expanduser().resolve()
         self.data.mkdir(parents=True, exist_ok=True)
@@ -68,6 +68,10 @@ class App:
         self.guard = threading.Lock()
         self.active = None
         self.context_history = OrderedDict()
+        from .points import Points, identifier
+        from hashlib import sha256
+        self.server_id = identifier(server_id or 'host-'+sha256(os.uname().nodename.encode()).hexdigest()[:12])
+        self.points = Points(self)
 
     def select(self, payload):
         session = payload.get('session', 'shared')
@@ -75,7 +79,7 @@ class App:
             raise ValueError('Invalid session')
         model = self.catalog.inspect(payload['model'])
         value = context_text(model, payload['component'], payload['entry'], payload.get('step'), self.latest(model))
-        value.update(session=session, model_id=model['id'], updated_at=time.time(),
+        value.update(session=session, server_id=self.server_id, model_id=model['id'], updated_at=time.time(),
                      view=str(payload.get('view', 'mapping'))[:64],
                      visible_filter=str(payload.get('filter', ''))[:500],
                      visible_steps=payload.get('visible_steps', [])[:500])
@@ -226,6 +230,19 @@ def handler(app):
             try:
                 url = urlsplit(self.path)
                 q = {k: v[0] for k, v in parse_qs(url.query).items()}
+                if url.path == '/api/focus':
+                    return self.response(app.points.latest(q.get('session')))
+                if url.path == '/api/view/receipt':
+                    return self.response(app.points.receipt(session=q['session']))
+                if url.path.startswith('/api/points/'):
+                    ref = url.path.split('/')[3]
+                    if url.path.endswith('/receipt'):
+                        return self.response(app.points.receipt(ref=ref))
+                    offset, limit = int(q.get('offset', '0')), int(q.get('limit', '40'))
+                    if offset < 0 or not 1 <= limit <= 80:
+                        raise ValueError('offset >= 0; limit 1..80 required')
+                    return self.response(app.points.read(ref, kind=q.get('kind'), offset=offset,
+                                                        limit=limit, since=q.get('since')))
                 if url.path == '/api/models':
                     return self.response(app.catalog.listing())
                 if url.path == '/api/model':
@@ -269,10 +286,13 @@ def handler(app):
                         'details': '/api/context/detail?kind=overview|ops|tensors|tcl|neighbors|metrics|identity&rev=REV&offset=0&limit=40',
                         'scope': 'selected semantic state only; full graphs/TCL/traces are opt-in; 409 requires rereading context',
                         'evidence': 'hardware timing and NPU Task coverage do not establish numerical/model quality acceptance; device spans are from a separate profiled request',
-                        'sessions': 'add session=ID to read a specific collaborator; otherwise latest shared selection'})
+                        'sessions': 'add session=ID to read a specific collaborator; otherwise latest shared selection',
+                        'points': 'GET /api/focus returns the last user reference; GET /api/points/REF returns its immutable compact target; add kind/offset/limit only as needed',
+                        'receipt': 'POST /api/points/REF/ack or /api/view/ack with consumer, rev and target echo; confirms exact data retrieval, not LLM comprehension'})
                 if url.path == '/api/health':
                     return self.response({'status': 'ok', 'active_job': app.active,
-                                          'host': os.uname().nodename})
+                                          'host': os.uname().nodename, 'server_id': app.server_id,
+                                          'api_version': 3, 'pid': os.getpid(), 'models': len(app.catalog.paths)})
                 if url.path == '/api/telemetry':
                     return self.response(machine_sample())
                 if url.path == '/api/job':
@@ -293,10 +313,16 @@ def handler(app):
                          '/design.css': ('design.css', 'text/css; charset=utf-8'),
                          '/app.js': ('app.js', 'text/javascript; charset=utf-8'),
                          '/style.css': ('style.css', 'text/css; charset=utf-8')}
+                files.update({'/collab.js': ('collab.js', 'text/javascript; charset=utf-8'),
+                              '/collab.css': ('collab.css', 'text/css; charset=utf-8'),
+                              '/servers': ('servers.html', 'text/html; charset=utf-8'),
+                              '/servers.js': ('servers.js', 'text/javascript; charset=utf-8')})
                 if url.path in files:
                     name, mime = files[url.path]
                     return self.response((static/name).read_bytes(), mime=mime)
                 self.response({'error': 'Not found'}, 404)
+            except BlockingIOError as error:
+                self.response({'error': str(error)}, 409)
             except (KeyError, StopIteration, FileNotFoundError):
                 self.response({'error': 'Not found'}, 404)
             except (ValueError, OSError, TypeError, AttributeError, zip_error()) as error:
@@ -315,6 +341,14 @@ def handler(app):
                 if not 0 < length <= 65536:
                     raise ValueError('Request exceeds size limit')
                 payload = json.loads(self.rfile.read(length))
+                if not isinstance(payload, dict):
+                    raise ValueError('JSON object required')
+                if self.path == '/api/points':
+                    return self.response(app.points.create(payload), 201)
+                if self.path == '/api/view/ack':
+                    return self.response(app.points.acknowledge(payload))
+                if self.path.startswith('/api/points/') and self.path.endswith('/ack'):
+                    return self.response(app.points.acknowledge(payload, ref=self.path.split('/')[3]))
                 if self.path == '/api/select':
                     return self.response(app.select(payload))
                 if self.path == '/api/benchmark':
@@ -344,9 +378,10 @@ def main(argv=None):
     parser.add_argument('--profiles', help='Host-owned JSON mapping absolute package paths to benchmark profiles')
     parser.add_argument('--port', type=int, default=8877)
     parser.add_argument('--timeout', type=int, default=1800)
+    parser.add_argument('--server-id', help='Stable ID used by the multi-server hub')
     args = parser.parse_args(argv)
     app = App(Catalog(args.root, args.tcl_root), args.data, args.python,
-              read_json(Path(args.profiles)) if args.profiles else None, args.timeout)
+              read_json(Path(args.profiles)) if args.profiles else None, args.timeout, args.server_id)
     server = ThreadingHTTPServer(('127.0.0.1', args.port), handler(app))
     print(f'FuryNo5 FXBX Inspector: http://127.0.0.1:{args.port}', flush=True)
     server.serve_forever()

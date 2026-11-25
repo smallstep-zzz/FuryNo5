@@ -1,6 +1,7 @@
 """Bounded metadata inspection. No package code, weights or EDFs are executed."""
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -49,7 +50,16 @@ class Catalog:
     def refresh(self):
         self.paths = {}
         for root in self.roots:
-            for p in ([root] if root.is_file() else root.rglob('*.fxbx')):
+            def packages():
+                if root.is_file():
+                    yield root
+                    return
+                for directory, names, files in os.walk(root):
+                    names[:] = [n for n in names if n not in ('.git', '.venv', 'venv', 'node_modules', '__pycache__', 'site-packages')]
+                    for name in files:
+                        if name.endswith('.fxbx'):
+                            yield Path(directory)/name
+            for p in packages():
                 if p.is_symlink() or not p.resolve().is_relative_to(root if root.is_dir() else root.parent):
                     continue
                 self.paths[sha256(str(p).encode()).hexdigest()[:20]] = p

@@ -1,8 +1,12 @@
 # FuryNo5 maintenance
 
-For a user's current FXBX Inspector selection, read the serving host's
-`http://127.0.0.1:8877/api/context.txt` or use
-`python -m tplmachine.inspector.agent context`. It records the package identity,
+For a user's current FXBX Inspector selection, use
+`tplmachine.inspector.client.InspectorClient().current()` or
+`inspect_point("SERVER.p_REFERENCE")` for a user-pinned target. The client discovers
+the read-only cross-server gateway at `http://127.0.0.1:8879` on connected NPU
+hosts; the user's local controller is `http://127.0.0.1:8877`. A remote host's own
+8877 only describes that host. See `docs/FXBX_INSPECTOR_COLLABORATION.md`.
+The compact context records the package identity,
 component/entry/step, current tab, retained ATen/EDF/TCL mapping and measurement
 job IDs. Read `docs/FXBX_INSPECTOR.md`; do not guess missing mappings from images.
 The default context is compact. Retain `rev`, request `?since=REV` for changes,

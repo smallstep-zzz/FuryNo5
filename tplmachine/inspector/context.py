@@ -13,7 +13,8 @@ def compact(full, model):
                     if p.get('component') == full['component'] and p.get('entry') == full['entry']
                     and p.get('status') == 'measured']
     latest = measurements[0] if measurements else None
-    snapshot = {'schema': 'inspector.ctx.v2', 'model': {'id': model['id'], 'name': model['name'][:80],
+    snapshot = {'schema': 'inspector.ctx.v2', 'server': full.get('server_id', 'local'),
+                'model': {'id': model['id'], 'name': model['name'][:80],
                 'artifact': model['identity'][:16]}, 'component': full['component'][:160],
                 'entry': full['entry'][:48], 'view': full['view'][:64],
                 'graph': {'kind': component['kind'], 'steps': len(entry['steps']), 'kernels': len(component['kernels']),
