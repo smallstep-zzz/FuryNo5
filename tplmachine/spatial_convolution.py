@@ -239,6 +239,53 @@ def convolution_as_matmul(x,weight,bias,stride,padding,dilation,transposed,outpu
     return F.linear(packed,filters,bias).reshape(n,oh,ow,out).permute(0,3,1,2).contiguous()
 
 
+def lower_coarse_spatial_convolutions(exported, inputs, decompositions):
+    """Experimental embedding of FP32 spatial TCL, without per-op EDFs.
+
+    The caller still submits the complete graph to the SDK. Unsupported contracts
+    fail admission; native 1x1 convolutions and all other operators stay intact.
+    The three-Conv integration still fails SDK offset validation; not a default.
+    """
+    import operator
+    from hashlib import sha256
+    import torch
+    import furiosa.torch as sdk
+    from .tcl_conv2d import conv2d_request, conv2d_geometry, build_conv2d
+
+    module = exported.module()
+    changes = []
+    for node in list(module.graph.nodes):
+        if node.op != 'call_function' or node.target not in (
+                torch.ops.aten.convolution.default, torch.ops.aten.conv2d.default):
+            continue
+        operands, attrs = conv2d_request(node)
+        values = [arg.meta.get('val') for arg in operands]
+        if any(not isinstance(v, torch.Tensor) or v.dtype != torch.float32 for v in values):
+            continue
+        if tuple(values[1].shape[-2:]) == (1, 1):
+            continue
+        specs = [{'shape': list(v.shape), 'stride': list(v.stride()), 'dtype': 'float32'} for v in values]
+        dims, _ = conv2d_geometry(specs, attrs)
+        source = build_conv2d(dims, bias=len(operands) == 3, dtype='float32', coarse=True)
+        name = f'_fury_coarse_conv_{len(changes)}'
+        if hasattr(module, name):
+            raise ValueError('coarse TCL module name conflict')
+        module.add_module(name, sdk.TclModule(source))
+        with module.graph.inserting_before(node):
+            packed = module.graph.call_module(name, tuple(operands))
+            out = module.graph.call_function(operator.getitem, (packed, 0))
+            out.meta = dict(node.meta)
+        node.replace_all_uses_with(out)
+        module.graph.erase_node(node)
+        changes.append({'node': node.name, 'module': name, 'tcl_sha256': sha256(source.encode()).hexdigest(),
+                        'output_shape': [dims[k] for k in ('B', 'K', 'U', 'V')]})
+    if not changes:
+        return exported, changes
+    module.graph.lint()
+    module.recompile()
+    return torch.export.export(module, tuple(inputs), strict=False).run_decompositions(decompositions), changes
+
+
 def max_pool_values(x,kernel,stride,padding,dilation,ceil_mode):
     """Diagnostic candidate only: SDK 2026.4 rejects its nonzero padding."""
     import torch

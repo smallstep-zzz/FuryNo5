@@ -13,7 +13,11 @@ def main():
     parser.add_argument('--contract', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--dtype', choices=('float32', 'bfloat16'), default='float32')
+    parser.add_argument('--spatial-lowering', action='store_true')
+    parser.add_argument('--coarse-tcl', action='store_true')
     args = parser.parse_args()
+    if args.coarse_tcl and (args.spatial_lowering or args.dtype != 'float32'):
+        parser.error('--coarse-tcl requires the original FP32 contract and no spatial lowering')
     import torch
     import furiosa.torch as sdk
     from furiosa.torch.profiler import Profiler
@@ -52,7 +56,35 @@ def main():
         # Freeze the CPU oracle before the SDK can prepare/move shared weights.
         reference = [model(x).detach().clone() for x in inputs]
         try:
+            if args.coarse_tcl:
+                from tplmachine.tcl_conv2d import conv2d_geometry, build_conv2d
+                specs = [{'shape': list(t.shape), 'stride': list(t.stride()), 'dtype': 'float32'}
+                         for t in [inputs[0], conv.weight, *([conv.bias] if conv.bias is not None else [])]]
+                dims, _ = conv2d_geometry(specs, {k: spec[k] for k in ('stride', 'padding', 'groups')}
+                                         | {'dilation': [1, 1]})
+                source = build_conv2d(dims, bias=conv.bias is not None, dtype='float32', coarse=True)
+                (args.output/'coarse.tcl').write_text(source)
+                class Coarse(torch.nn.Module):
+                    def __init__(self):
+                        super().__init__()
+                        self.kernel = sdk.TclModule(source)
+                        self.weight, self.bias = conv.weight, conv.bias
+                    def forward(self, x):
+                        operands = (x, self.weight) if self.bias is None else (x, self.weight, self.bias)
+                        y = self.kernel(*operands)[0]
+                        return y * torch.sigmoid(y) if spec['activation'] else y
+                model = Coarse().eval().requires_grad_(False)
             graph = torch.export.export(model, (inputs[0],), strict=False)
+            if args.spatial_lowering:
+                from tplmachine.public_decompositions import inference_decompositions
+                from tplmachine.spatial_convolution import lower_spatial_convolutions
+                decompositions = inference_decompositions()
+                graph = graph.run_decompositions(decompositions)
+                graph, report['spatial_rewrites'] = lower_spatial_convolutions(graph, (inputs[0],), decompositions)
+                for x, expected in zip(inputs, reference, strict=True):
+                    torch.testing.assert_close(graph.module()(x), expected, atol=1e-4, rtol=1e-4)
+                report['prepared_cpu_reference'] = 'passed'
+                (args.output/'prepared.py').write_text(graph.graph_module.code)
             module = sdk.CompileModule.from_exported(graph, compiler_config=sdk.config.CompilerConfig(
                 implicit_type_casting=False, implicit_type_casting_all_activation=False))
         except Exception as error:

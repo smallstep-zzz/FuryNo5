@@ -221,8 +221,15 @@ def fp32_patch_steps(dims, image, weight, output, *, bias=None):
     return steps
 
 
-def _fp32_patch_source(dims, *, bias):
-    if not _fp32_tile_fits(dims, dims['U'], dims['V'], bias=bias):
+def _fp32_patch_source(dims, *, bias, coarse=False):
+    if coarse:
+        # One compiler graph still tiles internally. Bound its declared working
+        # tensors independently of the small-EDF launch-count policy.
+        working = 4 * (dims['C']*dims['S']*3 + dims['P']*dims['F']*2
+                       + dims['K']*dims['F'] + dims['K']*dims['P']*(dims['F']+3))
+        if working > 512 << 20 or dims['B'] != 1 or 'Groups' in dims:
+            raise ValueError('Coarse FP32 Conv2d exceeds its 512 MiB logical budget')
+    elif not _fp32_tile_fits(dims, dims['U'], dims['V'], bias=bias):
         raise ValueError('FP32 Conv2d needs bounded spatial tiles')
     sizes = {name: dims[name] for name in ('B', 'C', 'H', 'W', 'K', 'KH', 'KW', 'U', 'V', 'P', 'F')}
     complete = _complete_patches(dims)
@@ -384,11 +391,13 @@ def _fp32_depthwise_source(dims, *, bias):
             + checks + '\n'.join(lines) + '\n')
 
 
-def build_conv2d(dims, *, bias, dtype='bfloat16'):
+def build_conv2d(dims, *, bias, dtype='bfloat16', coarse=False):
+    if coarse and (dtype != 'float32' or 'Groups' in dims):
+        raise ValueError('Coarse Conv2d currently requires ordinary FP32 geometry')
     if dtype == 'float32':
         if 'Groups' in dims:
             return _fp32_depthwise_source(dims, bias=bias)
-        return _fp32_patch_source(dims, bias=bias)
+        return _fp32_patch_source(dims, bias=bias, coarse=coarse)
     depthwise = 'Groups' in dims
     sizes = {name: dims[name] for name in ('B', 'C', 'H', 'W', 'K', 'KH', 'KW', 'U', 'V', 'P', 'F')}
     parameters = ['    x: [B, C, H, W]/bf16', '    w: [K, C, KH, KW]/bf16']
