@@ -175,13 +175,14 @@ def compile_source(source, base_contract, *, artifact_root=None, edf_loader=None
                              'trusted source and ordered inputs/outputs/source_identity are required')
     ordered = base_contract['inputs']
     outputs = base_contract['outputs']
-    compiler_version = subprocess.check_output(
-        ['furiosa-tcc', '--version'], text=True, timeout=15).strip()
+    from .compiler_identity import compiler_version_text
+    sdk_versions = {package: version(package) for package in ('torch', 'furiosa-torch', 'furiosa-tcc')}
+    compiler_version = compiler_version_text(sdk_versions)
     identity = re.search(r'furiosa-compiler\s+(\S+)\s+\(([^)]+)\)', compiler_version)
     if not identity:
         raise EDFExportError('COMPILER_IDENTITY_UNKNOWN', compiler_version[:300])
     context = {
-        'compatibility': {package: version(package) for package in ('torch', 'furiosa-torch', 'furiosa-tcc')},
+        'compatibility': sdk_versions,
         'target_npu': 'renegade-8pe', 'compiler_config': None,
         'compiler_api': 'furiosa-tcc/public-TCL',
         'compiler_identity': {'version': identity[1], 'revision': identity[2]},

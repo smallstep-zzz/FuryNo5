@@ -6,7 +6,7 @@ from tplmachine.execution_plan import _compiler_source_identity
 
 class SourceDependencies(unittest.TestCase):
  def tree(self,root):
-  for name in ('edf_export.py','compile_job.py','tcl_compiler.py','pointwise_rules.py','tcl_layout.py','graph_capture.py','tcl_edf.py','aten.py','aten_kernels.py','research/tcl_linear.py','attention_mask.py','functional_updates.py','static_slices.py','exp_family.py','fp32_compensation.py'):
+  for name in ('edf_export.py','compile_job.py','tcl_compiler.py','compiler_identity.py','pointwise_rules.py','tcl_layout.py','graph_capture.py','tcl_edf.py','aten.py','aten_kernels.py','research/tcl_linear.py','attention_mask.py','functional_updates.py','static_slices.py','exp_family.py','fp32_compensation.py'):
    p=root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(name)
  def test_unrelated_kernel_and_export_metadata_do_not_rebuild_linear(self):
   with tempfile.TemporaryDirectory() as d:
@@ -23,6 +23,9 @@ class SourceDependencies(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d:
    root=Path(d);self.tree(root);before=_compiler_source_identity('pointwise',root)
    (root/'tcl_compiler.py').write_text('different compiler flags')
+   self.assertNotEqual(before,_compiler_source_identity('pointwise',root))
+   before=_compiler_source_identity('pointwise',root)
+   (root/'compiler_identity.py').write_text('different compiler identity policy')
    self.assertNotEqual(before,_compiler_source_identity('pointwise',root))
    before=_compiler_source_identity('pointwise',root)
    with patch.dict('tplmachine.execution_plan._SEMANTIC_COMPILERS',{'pointwise':('pointwise_rules','new_compile_function')}):

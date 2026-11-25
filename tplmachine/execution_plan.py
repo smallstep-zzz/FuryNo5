@@ -77,6 +77,7 @@ def _compile_kernel(request):
     """Compile metadata fixtures, never copy/checkpoint model weights to workers."""
     import fcntl,subprocess
     from importlib.metadata import version
+    from .compiler_identity import compiler_version_text
     import torch
     from .edf_export import export_edf
     kind,specs,root,*extra=request
@@ -89,9 +90,9 @@ def _compile_kernel(request):
         layout=build_layout(specs[0]['shape'],specs[0]['dtype'],extra[0]['operations'])
     elif extra and not value_kind:raise ValueError('unexpected region payload')
     root=Path(root);index=root/'kernel-index';index.mkdir(parents=True,exist_ok=True)
+    sdk_versions={p:version(p) for p in ('torch','furiosa-torch','furiosa-tcc')}
     scope={'kind':kind,'specs':specs,'sources':_compiler_source_identity(kind),
-           'sdk':{p:version(p) for p in ('torch','furiosa-torch','furiosa-tcc')},
-           'compiler':subprocess.check_output(['furiosa-tcc','--version'],text=True,timeout=15).strip()}
+           'sdk':sdk_versions,'compiler':compiler_version_text(sdk_versions)}
     if region is not None:scope['semantic_region']=region.semantic_digest
     if layout is not None:scope['layout_sha256']=sha256(layout.dsl.encode()).hexdigest()
     if value_kind:scope['attributes']=extra[0]

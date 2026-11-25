@@ -29,7 +29,7 @@ VALUE_KINDS=frozenset(SEMANTIC_COMPILERS)|{'partial_rope','iota','conv1d','conv2
 
 def compiler_sources(kind):
     """Only source files that can change this family's compiled artifact."""
-    files={'edf_export.py','tcl_compiler.py','compile_job.py'}
+    files={'edf_export.py','tcl_compiler.py','compile_job.py','compiler_identity.py'}
     entrypoint=SEMANTIC_COMPILERS.get(kind)
     if entrypoint:
         files.update((entrypoint[0]+'.py','tcl_layout.py'))
