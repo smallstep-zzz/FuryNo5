@@ -21,3 +21,9 @@ Unknown checks remain unknown; an unexplained or unsafe change must be exposed
 as an escalation. A stronger model receives the compact history and contract.
 Local check success is not whole-model acceptance. No full build is required
 for documentation/repair-tool changes; use their focused tests.
+
+For an explicit request to compile a model in large units, first read
+`docs/COARSE_GRAPH_COMPILATION.md`. Try the existing whole-graph route and the
+official SDK preprocessing before per-op lowering; split only actual rejected
+boundaries. The bounded eight-op region merger is not a substitute for this task.
+Report compiler submissions, outer runtime calls and internal NPU tasks separately.
