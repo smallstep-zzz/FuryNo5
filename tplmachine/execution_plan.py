@@ -1294,8 +1294,10 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         record=by_key[g['key']]
         if 'fragment' in record:
             from .ordered_norm_binding import append_resident_fragment
+            inspection_start=len(steps)
             append_resident_fragment(record['fragment'],[names[n] for n in g['operands']],g['outputs'],
                                      tensors,steps,kernels,g['scope'])
+            g['inspection_steps']=steps[inspection_start:]
             continue
         arguments=[names[g['operands'][s['user_index']]] for s in record['inputs']]
         steps.append({'kernel':g['key'],'inputs':arguments,'outputs':[g['output']]})
@@ -1345,6 +1347,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     write_json(work/'kernel-recipes.json', recipes)
     package_started=time.perf_counter()
     result=export_execution_plan(plan,output,extra_members=extra_members or None)
+    from .inspector.mapping import retain_mapping
+    retain_mapping(output,plan,ep,groups,names,by_key)
     report={'status':'built_not_runtime_validated','contract_owner':'TCLMachine','output':str(output),
             'plan':str(work/'execution-plan.json'),'preflight':str(work/'preflight.json'),
             'regions':len(groups),'unique_kernels':len(kernels),'execution_steps':len(steps),

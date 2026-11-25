@@ -1,5 +1,7 @@
 # FuryNo5
 
+[FXBX Inspector 웹 도구](docs/FXBX_INSPECTOR.md): `FuryNo5 inspect-web --root /path/models --tcl-root /path/artifacts`. EDF 원본 구간·실행 그래프·TCL·실제 NPU 성능과 FHA/Claude/Codex용 현재 선택 문맥을 함께 제공합니다.
+
 **0.5.1 소스:** [공통 native FXB 실행 계약](docs/NATIVE_EXECUTION_PLAN.md)과 [자동 영역 융합·layout 검증](docs/NATIVE_REGION_VALIDATION.md)을 제공합니다. 모델 이름별 예외 없이 FuryNo5이 그래프·EDF·상태 연결을 소유하고, fxbX가 검증·적재합니다. 전체 모델 지원 범위는 실제 NPU 증거와 구분합니다.
 
 [최신 공통 처리군·실제 FXB 재적재 결과](docs/COMMON_MECHANISM_REPAIR_20261110.md):

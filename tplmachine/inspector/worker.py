@@ -1,0 +1,199 @@
+"""Isolated SDK worker. The parent retains the device lease until this exits."""
+from hashlib import sha256
+import json
+import math
+import os
+from pathlib import Path
+import statistics
+import sys
+import time
+import traceback
+
+
+def union_us(events):
+    intervals = sorted((e['ts'], e['ts'] + e['dur']) for e in events
+                       if e.get('ph') == 'X' and isinstance(e.get('ts'), (int, float))
+                       and isinstance(e.get('dur'), (int, float)) and e['dur'] >= 0)
+    end, total = -math.inf, 0
+    for start, stop in intervals:
+        total += max(0, stop - max(start, end))
+        end = max(end, stop)
+    return total
+
+
+def trace_summary(events, steps=(), entry='forward'):
+    tasks = [e for e in events if '::Task' in e.get('name', '')]
+    cpu = [e for e in events if 'run_by_cpu' in e.get('name', '').lower()
+           or 'cpu_fallback' in e.get('name', '').lower()]
+    rows = []
+    for i, step in enumerate(steps):
+        marker = f"execution_plan::{entry}::{i}::{step['kernel']}"
+        matched = [e for e in tasks if e.get('name', '').endswith('::Task::' + marker)]
+        host = [e for e in events if e.get('name') == marker]
+        rows.append({'step': str(i), 'kernel': step['kernel'], 'npu_task_events': len(matched),
+                     'device_union_us': union_us(matched) if matched else None,
+                     'profiled_host_us': union_us(host) if host else None})
+    return {'tool': 'furiosa.torch.profiler.Profiler', 'npu_task_events': len(tasks),
+            'cpu_route_events': len(cpu), 'device_union_us': union_us(tasks),
+            'steps': rows, 'scope': 'separate profiled request; overlapping device intervals merged'}
+
+
+def save(path, value, *, compact=False):
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(value, ensure_ascii=False, allow_nan=False,
+                              indent=None if compact else 2, separators=(',', ':') if compact else None))
+    tmp.replace(path)
+
+
+def run(config, directory):
+    import torch
+    import furiosa.torch as sdk
+    from furiosa.torch import config as sdk_config
+    from furiosa.torch.profiler import Profiler
+    sdk_config.set_cpu_fallback(False)
+    sdk.set_fusion(8)
+    sdk.set_mesh_kind(sdk.MeshKind.Single())
+    torch.set_num_threads(config.get('threads', 4))
+    started = time.perf_counter()
+    profile = config.get('profile') or {}
+    package = config['package']
+    runtime = None
+    close = None
+    steps = []
+    entry = config.get('entry', 'forward')
+    try:
+        save(directory/'phase.json', {'phase': 'loading'})
+        if profile.get('kind', 'native') == 'native':
+            from fxbex.execution_fxb import ExecutionFXB, read_execution_plan
+            plan = read_execution_plan(package)
+            recipe = plan['entries'][entry]
+            steps = recipe['steps']
+            inputs = {}
+            for name in recipe['inputs']:
+                spec = plan['tensors'][name]
+                shape, stride = spec['shape'], spec['stride']
+                elements = 1 + sum((n - 1) * s for n, s in zip(shape, stride))
+                dtype = getattr(torch, spec['dtype'].removeprefix('torch.'))
+                if elements * torch.empty((), dtype=dtype).element_size() > 512 * 1024**2:
+                    raise ValueError('Synthetic input exceeds 512 MiB; supply a bounded host profile')
+                fill = profile.get('fills', {}).get(name, 0)
+                bounds = spec.get('value_range') or {}
+                fill = max(fill, bounds.get('min', fill))
+                inputs[name] = torch.empty_strided(shape, stride, dtype=dtype).fill_(fill)
+            runtime = ExecutionFXB(package, weights=profile.get('weights'))
+            runtime.__enter__()
+            close = lambda: runtime.__exit__(None, None, None)
+            call = lambda: runtime.run(entry, inputs, output_device='cpu')
+            reset = runtime.reset
+            input_scope = {'kind': 'synthetic constant tensors', 'fills': {k: profile.get('fills', {}).get(k, 0) for k in inputs},
+                           'shapes': {k: list(v.shape) for k, v in inputs.items()}}
+        elif profile.get('kind') == 'predict':
+            from fxbex.runtime import Session
+            runtime = Session(package, weights_dir=profile.get('weights_dir'), report_dir=directory/'runtime')
+            runtime.__enter__()
+            close = lambda: runtime.__exit__(None, None, None)
+            # Adapter-level call avoids the runtime's per-request profiler during timing.
+            request_number = 0
+            def call():
+                nonlocal request_number
+                request_number += 1
+                inputs = json.loads(json.dumps(profile['inputs']))
+                for key, value in inputs.items():
+                    if isinstance(value, str):
+                        inputs[key] = value.replace('{run_dir}', str(directory)).replace('{request}', str(request_number))
+                for key, member in profile.get('asset_inputs', {}).items():
+                    asset = (runtime.root/member).resolve()
+                    if not asset.is_relative_to(runtime.root.resolve()) or not asset.is_file():
+                        raise ValueError('Invalid host-configured package sample asset')
+                    inputs[key] = str(asset)
+                return runtime.adapter.predict(inputs)
+            reset = lambda: None
+            input_scope = {'kind': 'host configured predict input', 'inputs': profile['inputs'],
+                           'adapter_instrumentation': 'adapter may retain its own instrumentation'}
+        else:
+            raise ValueError('Unknown host benchmark profile kind')
+        load_s = time.perf_counter() - started
+        sync = lambda: sdk.current_stream(torch.device('furiosa:0')).synchronize()
+        def timed():
+            before = time.perf_counter_ns()
+            result = call()
+            sync()
+            elapsed = time.perf_counter_ns() - before
+            del result
+            return elapsed / 1e6
+        save(directory/'phase.json', {'phase': 'first'})
+        first_ms = timed()
+        samples = []
+        save(directory/'phase.json', {'phase': 'warm'})
+        for _ in range(config['repeats']):
+            if profile.get('reset_between_requests', True):
+                reset()
+                sync()
+            samples.append(timed())
+        save(directory/'timing.json', {'load_s': load_s, 'first_ms': first_ms, 'warm_ms': samples})
+        # SMI cannot observe a sub-millisecond request reliably. Keep its sustained
+        # workload separate from the individual latency samples above.
+        save(directory/'phase.json', {'phase': 'utilization'})
+        util_started = time.perf_counter()
+        util_calls = 0
+        while time.perf_counter() - util_started < 3:
+            if profile.get('reset_between_requests', True):
+                reset()
+            timed()
+            util_calls += 1
+        utilization = {'requests': util_calls, 'wall_s': time.perf_counter() - util_started,
+                       'scope': 'separate sustained request loop for SMI/CPU sampling, including reset; not latency samples'}
+        # Step tracing changes the replay path only for this attribution request.
+        os.environ['FXBX_TRACE_STEPS'] = '1'
+        save(directory/'phase.json', {'phase': 'trace'})
+        reset()
+        sync()
+        trace = directory/'trace.json'
+        with Profiler(str(trace)):
+            result = call()
+            sync()
+            del result
+        events = json.loads(trace.read_bytes()).get('traceEvents', [])
+        attribution = trace_summary(events, steps, entry)
+        compute = [row for row, step in zip(attribution['steps'], steps)
+                   if plan['kernels'][step['kernel']].get('execution_kind', 'npu_compute') == 'npu_compute'] if steps else []
+        confirmed = bool(compute) and all(r['npu_task_events'] > 0 for r in compute) and not attribution['cpu_route_events']
+        attribution['coverage'] = {'status': 'confirmed' if confirmed else 'not_established',
+                                   'expected_compute_steps': len(compute),
+                                   'confirmed_compute_steps': sum(r['npu_task_events'] > 0 for r in compute)}
+        from importlib.metadata import version
+        return {'status': 'measured', 'source': 'hardware', 'package': package,
+                'artifact_identity': config['artifact_identity'], 'component': config['component'], 'entry': entry,
+                'load_s': load_s, 'first_ms': first_ms, 'warm_ms': samples,
+                'warm_median_ms': statistics.median(samples),
+                'warm_p95_ms': sorted(samples)[max(0, math.ceil(len(samples) * .95) - 1)],
+                'warm_mean_ms': statistics.mean(samples),
+                'input_scope': input_scope, 'cpu_fallback_enabled': sdk_config.get_cpu_fallback(),
+                'timing_scope': ('whole package predict (includes adapter preprocessing/output)' if profile.get('kind') == 'predict' else 'selected native entry') + '; fresh SDK process; load separate; synchronized request including host/H2D/D2H; outer profiling off for first/warm',
+                'cold_scope': 'first request after load, OS/checkpoint caches not flushed',
+                'reset_between_requests': profile.get('reset_between_requests', True),
+                'utilization_workload': utilization,
+                'trace': attribution, 'trace_sha256': sha256(trace.read_bytes()).hexdigest(),
+                'versions': {p: version(p) for p in ('torch', 'furiosa-torch', 'furiosa-tcc')},
+                'numerical_acceptance': 'not evaluated by performance measurement'}
+    finally:
+        save(directory/'phase.json', {'phase': 'cleanup'})
+        if close:
+            close()
+
+
+def main():
+    directory = Path(sys.argv[1])
+    try:
+        value = run(json.loads((directory/'request.json').read_text()), directory)
+        code = 0
+    except BaseException as error:
+        (directory/'failure.txt').write_text(traceback.format_exc())
+        value = {'status': 'failed', 'error': str(error), 'error_type': type(error).__name__}
+        code = 1
+    save(directory/'result.json', value)
+    return code
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

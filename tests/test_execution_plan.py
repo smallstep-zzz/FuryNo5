@@ -34,6 +34,11 @@ class Producer(unittest.TestCase):
    self.assertEqual([n['op'] for n in compile.call_args.args[0][3]['nodes']],['linear','relu','linear'])
    self.assertEqual(len([s for s in plan['tensors'].values() if s['kind']=='parameter']),4)
    self.assertEqual(result['contract_owner'],'TCLMachine')
+   mapping=json.loads(Path(str(Path(d)/'m.fxb')+'.inspector.json').read_text())
+   self.assertEqual(len(mapping['regions']),1)
+   self.assertGreaterEqual(len(mapping['regions'][0]['original_nodes']),3)
+   from tplmachine.inspector.mapping import plan_identity
+   self.assertEqual(mapping['plan_identity'],plan_identity(plan))
  def test_state_outputs_remain_device_state_not_default_user_results(self):
   from tplmachine.execution_plan import export_model
   class Cell(torch.nn.Module):

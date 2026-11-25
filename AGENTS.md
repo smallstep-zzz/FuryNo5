@@ -1,5 +1,14 @@
 # FuryNo5 maintenance
 
+For a user's current FXBX Inspector selection, read the serving host's
+`http://127.0.0.1:8877/api/context.txt` or use
+`python -m tplmachine.inspector.agent context`. It records the package identity,
+component/entry/step, current tab, retained ATen/EDF/TCL mapping and measurement
+job IDs. Read `docs/FXBX_INSPECTOR.md`; do not guess missing mappings from images.
+The default context is compact. Retain `rev`, request `?since=REV` for changes,
+and fetch only required `/api/context/detail?kind=...&rev=REV` evidence. Never
+attach the full graph, all TCL or raw profiler samples by default.
+
 For ATen → TCL → compiler → EDF / execution-plan repairs, start with:
 
 ```bash
