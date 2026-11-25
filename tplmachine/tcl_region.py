@@ -10,7 +10,7 @@ from math import prod
 
 _REGION_GROUP_KINDS = frozenset({'mm', 'bmm', 'linear', 'batch_linear', 'linear_relu',
                                  'batch_linear_relu', 'add', 'relu'})
-_POINTWISE_OPS = frozenset({'add', 'sub', 'mul', 'relu'})
+_POINTWISE_OPS = frozenset({'add', 'sub', 'mul', 'relu', 'sigmoid'})
 
 
 def eligible_group(group, *, extended=True):
@@ -110,7 +110,7 @@ def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 2
 
     Input: {tensors:{id:{shape,dtype,stride}}, inputs:[id],
     nodes:[{op,inputs:[id],output:id}], outputs:[id]}. Allowed operations:
-    BF16 mm, bmm and linear (optional bias), and same-shape add, sub, mul and relu. Shapes are static;
+    BF16 mm, bmm and linear (optional bias), and same-shape pointwise arithmetic/activation. Shapes are static;
     layouts/mutation/dynamic scalar attributes belong to separate qualified rules.
     intermediate_bytes conservatively sums every produced tensor, including
     live-outs; it is a logical admission bound, not physical HBM measurement.
@@ -141,7 +141,7 @@ def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 2
         if not isinstance(node, dict) or set(node) != {'op', 'inputs', 'output'}:
             raise ValueError('node requires op, inputs and output only')
         op, args, out = node['op'], node['inputs'], node['output']
-        if op not in ('mm', 'bmm', 'linear', 'add', 'sub', 'mul', 'relu'):
+        if op not in ('mm', 'bmm', 'linear', *_POINTWISE_OPS):
             raise ValueError('unqualified region operation')
         if (not isinstance(args, (list, tuple)) or any(not isinstance(k, str) or k not in known for k in args)
                 or not isinstance(out, str) or out not in specs or out in known):
@@ -151,7 +151,7 @@ def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 2
         valid = False
         dtype = specs[out]['dtype']
         same_dtype = all(specs[k]['dtype'] == dtype for k in args)
-        if op == 'relu':
+        if op in ('relu', 'sigmoid'):
             valid = len(shapes) == 1 and shapes[0] == shape
         elif op in ('add', 'sub', 'mul'):
             valid = len(shapes) == 2 and shapes[0] == shapes[1] == shape
@@ -213,13 +213,18 @@ def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 2
     for i, key in enumerate(inputs):
         variables[key], axes[key] = f'p{i}', fresh(specs[key]['shape'])
     parameters = [f'    {variables[k]}: {typed(axes[k], k)}' for k in inputs]
-    flat = (all(node['op'] in _POINTWISE_OPS for node in normalized)
-            and all(spec['shape'] == specs[inputs[0]]['shape'] for spec in specs.values())
-            and len(specs[inputs[0]]['shape']) == 4)
+    pointwise = (all(node['op'] in _POINTWISE_OPS for node in normalized)
+                 and all(spec['shape'] == specs[inputs[0]]['shape'] for spec in specs.values()))
+    flat = pointwise and len(specs[inputs[0]]['shape']) == 4
+    # The shared-axis schedule helped the three-op chain but regressed the
+    # measured two-op gate. Keep that incumbent schedule for two operations.
+    share_axes = pointwise and len(normalized) >= 3 and any(n['op'] == 'sigmoid' for n in normalized)
+    pointwise_axes = (fresh([prod(specs[inputs[0]]['shape'])]) if flat
+                      else axes[inputs[0]]) if share_axes else None
     for i, node in enumerate(normalized):
         op, args, out = node['op'], node['inputs'], node['output']
         shape = specs[out]['shape']
-        target = fresh([prod(shape)] if flat else shape)
+        target = pointwise_axes if pointwise_axes is not None else fresh([prod(shape)] if flat else shape)
         axes[out], variables[out] = target, f'v{i}'
         if op in ('linear', 'mm', 'bmm'):
             reduction = fresh([specs[args[0]]['shape'][-1]])[0]
@@ -238,11 +243,19 @@ def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 2
         else:
             operands = [rename(k, target) for k in args]
             body = [f'        %{j} = read({value})' for j, value in enumerate(operands)]
-            expression = {
-                'add': '%0 + %1', 'sub': '%0 - %1', 'mul': '%0 * %1',
-                'relu': 'if %0 < f0.0 { f0.0 } else { %0 }',
-            }[op]
-            body.append(f'        %{len(args)} = ve.exec({expression})')
+            if op == 'sigmoid':
+                # Match the standalone sigmoid rule, including its dtype write
+                # before a following multiply; x/(1+exp(-x)) is not equivalent.
+                body += ['        %1 = ve.exec(neg_f %0)',
+                         '        %2 = ve.exec(exp %1)',
+                         '        %3 = ve.exec(%2 + f1.0)',
+                         '        %4 = ve.exec(f1.0 / %3)']
+            else:
+                expression = {
+                    'add': '%0 + %1', 'sub': '%0 - %1', 'mul': '%0 * %1',
+                    'relu': 'if %0 < f0.0 { f0.0 } else { %0 }',
+                }[op]
+                body.append(f'        %{len(args)} = ve.exec({expression})')
             kind = 'Interleaving' if op == 'add' and specs[out]['dtype'] == 'bfloat16' else 'Elementwise'
         body.append(f'        write.to({typed(target, out)})')
         lines.append(f'    v{i}: {typed(target, out)} = tk.{kind}(\n' + '\n'.join(body) + '\n    )')
