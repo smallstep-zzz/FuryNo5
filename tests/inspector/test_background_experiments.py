@@ -2,11 +2,23 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from tplmachine.inspector.experiments import snapshot
 
 
 class BackgroundTests(unittest.TestCase):
+    def test_deployment_stamp_ignores_macos_tar_metadata(self):
+        from tplmachine.inspector import source_stamp
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder); (root/'server.py').write_text('code')
+            with patch('tplmachine.inspector.__file__',str(root/'__init__.py')):
+                original=source_stamp()
+                (root/'._server.py').write_bytes(b'AppleDouble metadata')
+                self.assertEqual(source_stamp(),original)
+                (root/'server.py').write_text('changed')
+                self.assertNotEqual(source_stamp(),original)
+
     def test_compact_filter_and_revision(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder); (root/'experiments').mkdir()

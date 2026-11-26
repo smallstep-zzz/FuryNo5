@@ -87,8 +87,12 @@ python=sys.executable
 old=Path('/root/dongjin/furyno5-inspector-20261126/launch.json')
 env=dict(os.environ,PYTHONPATH=str(root))
 profiles=None
+timeout=1800
 if old.is_file():
  saved=json.loads(old.read_text());python=saved['argv'][0]
+ if '--timeout' in saved['argv']:
+  timeout=int(saved['argv'][saved['argv'].index('--timeout')+1])
+  if not 1<=timeout<=1800:raise ValueError('Host benchmark timeout must be 1..1800 seconds')
  extra=saved.get('pythonpath','').split(':')[1:]
  env['PYTHONPATH']=':'.join([str(root)]+extra)
  p=old.parent/'profiles.json'
@@ -107,7 +111,7 @@ cache=Path('/root/.cache/fxbex/models')
 roots=[cache] if cache.is_dir() and next(cache.rglob('*.fxbx'),None) else [Path('/root/dongjin')]
 samples=Path('/root/.cache/furyno5-inspector/samples')
 if samples.is_dir() and samples not in roots:roots.append(samples)
-args=[python,'-m','tplmachine','inspect-web','--server-id',request['id'],'--port','8877']
+args=[python,'-m','tplmachine','inspect-web','--server-id',request['id'],'--port','8877','--timeout',str(timeout)]
 for p in roots:args+=['--root',str(p)]
 for p in (Path('/root/.cache/tclmachine-artifacts'),Path('/root/.local/share/tclmachine/artifacts')):
  if p.is_dir():args+=['--tcl-root',str(p)]
