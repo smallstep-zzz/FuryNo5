@@ -221,12 +221,61 @@ def fp32_patch_steps(dims, image, weight, output, *, bias=None):
     return steps
 
 
+def _coarse_fp32_working_bytes(dims):
+    if 'Groups' in dims:
+        working = 4*(3*dims['C']*dims['S'] + 3*dims['C']*dims['G']
+                     + dims['C']*dims['R'] + 3*dims['C']*dims['P'])
+    else:
+        working = 4 * (dims['C']*dims['S']*3 + dims['P']*dims['F']*2
+                       + dims['K']*dims['F'] + dims['K']*dims['P']*(dims['F']+3))
+    if dims['PH'] or dims['PW']:
+        working += (24*dims['G'] + 8*(dims['U']*dims['KH']+dims['V']*dims['KW'])
+                    + 4*(dims['U']+dims['V']+dims['KH']+dims['KW']+dims['C']))
+    return working
+
+
+def dyadic_channel_blocks(channels):
+    """Cover output channels with descending power-of-two logical blocks."""
+    if type(channels) is not int or channels < 1:
+        raise ValueError('Dyadic channels require a positive static integer')
+    blocks, start = [], 0
+    while start < channels:
+        width = 1 << ((channels-start).bit_length()-1)
+        blocks.append((start, start+width))
+        start += width
+    return blocks
+
+
+def coarse_output_channel_tiles(dims):
+    """Split independent output channels without changing a filter's reduction."""
+    if dims['B'] != 1:
+        raise ValueError('Coarse channel tiles require batch-one geometry')
+    if 'Groups' in dims:
+        if _coarse_fp32_working_bytes(dims) > 512 << 20:
+            raise ValueError('Coarse depthwise convolution exceeds its 512 MiB logical budget')
+        return [(0, dims['K'])]
+    per_channel = 4*(dims['F'] + dims['P']*(dims['F']+3))
+    base = _coarse_fp32_working_bytes(dims | {'K': 1})
+    limit = 1+((512 << 20)-base)//per_channel
+    if limit < 1:
+        raise ValueError('Coarse convolution packing alone exceeds the logical budget')
+    width = 1 << (limit.bit_length()-1)
+    tiles = []
+    for start, end in dyadic_channel_blocks(dims['K']):
+        while start < end:
+            stop = min(start+width, end)
+            tiles.append((start, stop))
+            if len(tiles) > 8:
+                raise ValueError('Coarse convolution needs more than eight channel tiles')
+            start = stop
+    return tiles
+
+
 def _fp32_patch_source(dims, *, bias, coarse=False):
     if coarse:
         # One compiler graph still tiles internally. Bound its declared working
         # tensors independently of the small-EDF launch-count policy.
-        working = 4 * (dims['C']*dims['S']*3 + dims['P']*dims['F']*2
-                       + dims['K']*dims['F'] + dims['K']*dims['P']*(dims['F']+3))
+        working = _coarse_fp32_working_bytes(dims)
         if working > 512 << 20 or dims['B'] != 1 or 'Groups' in dims:
             raise ValueError('Coarse FP32 Conv2d exceeds its 512 MiB logical budget')
     elif not _fp32_tile_fits(dims, dims['U'], dims['V'], bias=bias):
@@ -236,7 +285,11 @@ def _fp32_patch_source(dims, *, bias, coarse=False):
     pack = ''
     if not complete:
         sizes.update({name: dims[name] for name in ('R', 'S', 'G')})
-        pack = '\n'.join(_indexed_patches(dims, sizes, 'f32')) + '\n'
+        if coarse and (dims['PH'] or dims['PW']):
+            from .coarse_padding import sentinel_patches
+            pack = '\n'.join(sentinel_patches(dims, sizes)) + '\n'
+        else:
+            pack = '\n'.join(_indexed_patches(dims, sizes, 'f32')) + '\n'
     extras = ', '.join(f'{name}: Axis' for name in sizes if name not in ('B', 'C', 'H', 'W', 'K', 'KH', 'KW'))
     axes = ', '.join(f'{name}={size}' for name, size in sizes.items())
     asserts = ''.join(f'    assert {name} == {size}\n' for name, size in sizes.items())
@@ -358,12 +411,18 @@ def _indexed_patches(dims, sizes, dtype='bf16'):
     return [line.replace('/bf16', '/'+dtype) for line in lines] if dtype != 'bf16' else lines
 
 
-def _fp32_depthwise_source(dims, *, bias):
-    if not _horizontal_depthwise(dims, bias=bias) and not _fp32_tile_fits(dims, dims['U'], dims['V'], bias=bias):
+def _fp32_depthwise_source(dims, *, bias, coarse=False):
+    if coarse and (dims['B'] != 1 or _coarse_fp32_working_bytes(dims) > 512 << 20):
+        raise ValueError('Coarse depthwise convolution exceeds its 512 MiB logical budget')
+    if not coarse and not _horizontal_depthwise(dims, bias=bias) and not _fp32_tile_fits(dims, dims['U'], dims['V'], bias=bias):
         raise ValueError('FP32 depthwise Conv2d needs bounded spatial tiles')
     sizes = {name: dims[name] for name in ('B', 'C', 'H', 'W', 'KH', 'KW', 'U', 'V', 'P', 'R', 'S', 'G')}
     sizes['One'] = 1
-    lines = _indexed_patches(dims, sizes, 'f32')
+    if coarse and (dims['PH'] or dims['PW']):
+        from .coarse_padding import sentinel_patches
+        lines = sentinel_patches(dims, sizes)
+    else:
+        lines = _indexed_patches(dims, sizes, 'f32')
     parameters = ['x: [B, C, H, W]/f32', 'w: [C, One, KH, KW]/f32']
     if bias:
         parameters.append('bias: [C]/f32')
@@ -392,11 +451,11 @@ def _fp32_depthwise_source(dims, *, bias):
 
 
 def build_conv2d(dims, *, bias, dtype='bfloat16', coarse=False):
-    if coarse and (dtype != 'float32' or 'Groups' in dims):
-        raise ValueError('Coarse Conv2d currently requires ordinary FP32 geometry')
+    if coarse and dtype != 'float32':
+        raise ValueError('Coarse Conv2d requires ordinary FP32 or multiplier-one depthwise geometry')
     if dtype == 'float32':
         if 'Groups' in dims:
-            return _fp32_depthwise_source(dims, bias=bias)
+            return _fp32_depthwise_source(dims, bias=bias, coarse=coarse)
         return _fp32_patch_source(dims, bias=bias, coarse=coarse)
     depthwise = 'Groups' in dims
     sizes = {name: dims[name] for name in ('B', 'C', 'H', 'W', 'K', 'KH', 'KW', 'U', 'V', 'P', 'F')}

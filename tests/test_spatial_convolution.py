@@ -6,6 +6,17 @@ from tplmachine.spatial_convolution import convolution_as_matmul,max_pool_values
 
 @unittest.skipIf(torch is None,'optional PyTorch')
 class SpatialConvolution(unittest.TestCase):
+ def test_coarse_specs_ignore_only_inert_singleton_strides(self):
+  from tplmachine.spatial_convolution import _coarse_dense_specs
+  parent=torch.randn(1,8,5,7)
+  for value in (parent[:,:4],parent[:,4:],torch.empty_strided((1,4,5,7),(9999,35,7,1))):
+   before=(value.shape,value.stride(),value.storage_offset())
+   spec=_coarse_dense_specs([value])[0]
+   self.assertEqual(spec['stride'],[140,35,7,1])
+   self.assertEqual(before,(value.shape,value.stride(),value.storage_offset()))
+  for value in (parent[:,:,::2],parent.transpose(2,3),parent[:,::2],parent.expand(2,-1,-1,-1),parent.to(memory_format=torch.channels_last)):
+   with self.subTest(stride=value.stride()),self.assertRaises(ValueError):_coarse_dense_specs([value])
+  with self.assertRaises(ValueError):_coarse_dense_specs([parent.requires_grad_()])
  def test_values_only_pool_keeps_padding_and_odd_shapes(self):
   for shape in ((1,3,17,19),(1,8,32,32)):
    x=torch.randn(*shape,dtype=torch.bfloat16)

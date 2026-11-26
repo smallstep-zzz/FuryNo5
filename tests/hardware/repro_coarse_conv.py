@@ -3,6 +3,7 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
+from statistics import median
 from time import perf_counter, sleep
 import traceback
 
@@ -15,9 +16,15 @@ def main():
     parser.add_argument('--dtype', choices=('float32', 'bfloat16'), default='float32')
     parser.add_argument('--spatial-lowering', action='store_true')
     parser.add_argument('--coarse-tcl', action='store_true')
+    parser.add_argument('--coarse-graph', action='store_true')
+    parser.add_argument('--repeats', type=int, default=20)
     args = parser.parse_args()
+    if not 3 <= args.repeats <= 1000:
+        parser.error('--repeats must be between 3 and 1000')
     if args.coarse_tcl and (args.spatial_lowering or args.dtype != 'float32'):
         parser.error('--coarse-tcl requires the original FP32 contract and no spatial lowering')
+    if args.coarse_graph and (args.coarse_tcl or args.spatial_lowering or args.dtype != 'float32'):
+        parser.error('--coarse-graph requires the original FP32 contract without other lowering modes')
     import torch
     import furiosa.torch as sdk
     from furiosa.torch.profiler import Profiler
@@ -75,6 +82,12 @@ def main():
                         return y * torch.sigmoid(y) if spec['activation'] else y
                 model = Coarse().eval().requires_grad_(False)
             graph = torch.export.export(model, (inputs[0],), strict=False)
+            if args.coarse_graph:
+                from tplmachine.public_decompositions import inference_decompositions
+                from tplmachine.spatial_convolution import lower_coarse_spatial_convolutions
+                decompositions = inference_decompositions()
+                graph = graph.run_decompositions(decompositions)
+                graph, report['coarse_graph'] = lower_coarse_spatial_convolutions(graph, (inputs[0],), decompositions)
             if args.spatial_lowering:
                 from tplmachine.public_decompositions import inference_decompositions
                 from tplmachine.spatial_convolution import lower_spatial_convolutions
@@ -96,26 +109,48 @@ def main():
         report['compile_seconds'] = perf_counter()-start
         tolerance = .02 if dtype == torch.bfloat16 else 1e-4
         checks = []
-        with npu_lock() as lease, delegate_npu_lock(lease):
-            module.to('furiosa:0')
-            for x, expected in zip(inputs, reference, strict=True):
-                actual = module(x.to('furiosa:0')).cpu()
-                torch.testing.assert_close(actual, expected, atol=tolerance, rtol=tolerance)
-                checks.append(float((actual.float()-expected.float()).abs().max()))
-            trace = args.output/'trace.json'
-            with Profiler(str(trace)):
-                sleep(.08)
-                module(inputs[0].to('furiosa:0')).cpu()
-                sdk.current_stream(torch.device('furiosa:0')).synchronize()
-                sleep(.03)
-            events = json.loads(trace.read_text())['traceEvents']
-            cov = coverage(events, 1)
-            cpu = sum(e.get('name') == 'run_by_cpu' for e in events)
-            assert cov['npu_tasks'] and not cov['unknown_graphs'] and cpu == 0
-            module = None
-            sdk.current_stream(torch.device('furiosa:0')).synchronize()
+        samples, resident = [], []
+        report['status'] = 'runtime_validation'
+        save()
+        try:
+            with npu_lock() as lease, delegate_npu_lock(lease):
+                try:
+                    module.to('furiosa:0')
+                    resident = [x.to('furiosa:0') for x in inputs]
+                    for x, expected in zip(resident, reference, strict=True):
+                        actual = module(x).cpu()
+                        torch.testing.assert_close(actual, expected, atol=tolerance, rtol=tolerance)
+                        checks.append(float((actual.float()-expected.float()).abs().max()))
+                    trace = args.output/'trace.json'
+                    with Profiler(str(trace)):
+                        sleep(.08)
+                        module(resident[0]).cpu()
+                        sdk.current_stream(torch.device('furiosa:0')).synchronize()
+                        sleep(.03)
+                    events = json.loads(trace.read_text())['traceEvents']
+                    cov = coverage(events, 1)
+                    cpu = sum(e.get('name') == 'run_by_cpu' for e in events)
+                    assert cov['npu_tasks'] and not cov['unknown_graphs'] and cpu == 0
+                    for i in range(3):
+                        module(resident[i % len(resident)]).cpu()
+                    for i in range(args.repeats):
+                        started = perf_counter()
+                        module(resident[i % len(resident)]).cpu()
+                        sdk.current_stream(torch.device('furiosa:0')).synchronize()
+                        samples.append(perf_counter()-started)
+                finally:
+                    resident.clear()
+                    x = None
+                    module = None
+                    sdk.current_stream(torch.device('furiosa:0')).synchronize()
+        except Exception as error:
+            report.update(status='runtime_failed', error_type=type(error).__name__, error=str(error)[-6000:])
+            (args.output/'traceback.log').write_text(traceback.format_exc())
+            save()
+            return 1
         report.update(status='passed', max_abs=checks, atol=tolerance, rtol=tolerance,
-                      trace=cov, cpu_fallback=cpu)
+                      trace=cov, cpu_fallback=cpu, timing={'median_s': median(samples), 'samples_s': samples,
+                      'scope': 'resident NPU input to completed CPU output; unprofiled; excludes load/compile/H2D'})
         save()
     return 0
 

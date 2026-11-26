@@ -1,6 +1,6 @@
-"""Experimental FP32 Conv/Sigmoid/Mul composition; integration is not qualified.
+"""Opt-in FP32 Conv/Sigmoid/Mul composition into one public TCL root.
 
-The retained three-Conv fixture still hits SDK tensor-group offset validation.
+Qualified for the retained three-Conv fixture, not universal model acceptance.
 This module is intentionally not wired into default model export or packaging.
 """
 import re
@@ -16,6 +16,8 @@ def emit_conv_chain(stages):
     axes, parameters, body = {}, [], []
     current, previous = 'x', None
     for index, (dims, bias, activation) in enumerate(stages):
+        if 'Groups' in dims:
+            raise ValueError('Single-root chain composition currently requires ordinary convolutions')
         source = build_conv2d(dims, bias=bias, dtype='float32', coarse=True)
         bindings = {name: int(size) for name, size in re.findall(r'(\w+)=(\d+)', source.split('>')[0])}
         rename = {name: f'L{index}{name}' for name in bindings}
@@ -74,6 +76,7 @@ def lower_conv_chain(exported, inputs, decompositions):
     import torch
     import furiosa.torch as sdk
     from .tcl_conv2d import conv2d_request, conv2d_geometry
+    from .spatial_convolution import _coarse_dense_specs
 
     module = exported.module()
     nodes = [n for n in module.graph.nodes if n.op == 'call_function']
@@ -89,7 +92,7 @@ def lower_conv_chain(exported, inputs, decompositions):
         values = [arg.meta.get('val') for arg in args]
         if any(not isinstance(v, torch.Tensor) or v.dtype != torch.float32 or v.requires_grad for v in values):
             raise ValueError('coarse chain requires frozen FP32 tensors')
-        specs = [{'shape': list(v.shape), 'stride': list(v.stride()), 'dtype': 'float32'} for v in values]
+        specs = _coarse_dense_specs(values)
         dims, _ = conv2d_geometry(specs, attrs)
         if current is None:
             operands.append(args[0])
