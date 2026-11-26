@@ -103,6 +103,27 @@ class CoarsePartitionTorchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             coarse_partition.partition_exported(exported,inputs,3,cut_after=[operations[2],operations[1]])
 
+    def test_noncontiguous_independent_branch_regions_preserve_dependencies(self):
+        torch=self.torch
+        class Fork(torch.nn.Module):
+            def forward(self,x):
+                first=x*2
+                second=x+1
+                return first.relu(),second
+        inputs=(torch.tensor([-1.,0.,2.]),)
+        original=torch.export.export(Fork(),inputs,strict=False)
+        names=[n.name for n in original.graph.nodes if n.op=='call_function']
+        groups=[[names[0],names[2]],[names[1]]]
+        root,_,_=coarse_partition.partition_exported(original,inputs,2,regions=groups)
+        torch.testing.assert_close(root(*inputs),original.module()(*inputs),atol=0,rtol=0)
+        self.assertEqual(root.meta['coarse_partition']['operation_counts'],[2,1])
+        for bad in ([[names[0]],names[1:2]],[[names[0],names[0]],names[1:]],
+                    [names,[]],[names,['missing']],names):
+            with self.subTest(regions=bad),self.assertRaises(ValueError):
+                coarse_partition.partition_exported(original,inputs,2,regions=bad)
+        with self.assertRaises(ValueError):
+            coarse_partition.partition_exported(original,inputs,2,cut_after=[names[0]],regions=groups)
+
     def test_rejects_mutation_grad_and_nested_inputs_before_capture(self):
         torch = self.torch
 

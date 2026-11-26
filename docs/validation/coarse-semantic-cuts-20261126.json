@@ -13,11 +13,8 @@
     "captured_ops": 369,
     "cut_after": "mul_36",
     "scope": "complete model/10 PSA output",
-    "partition_ops": [
-      182,
-      187
-    ],
-    "original_cpu_capture": "bitwise partition validation; final original ONNX CPU gates remain separate"
+    "original_cpu_capture": "bitwise partition validation; final original ONNX CPU gates remain separate",
+    "inventory_scope": "Unlifted exported.module() operations, matching the actual partitioner input"
   },
   "hardware_status": "compilation in progress; no NPU or speedup claim in this receipt",
   "evidence": "server3:/root/dongjin/yolo11-policy-20261126/semantic-two/"

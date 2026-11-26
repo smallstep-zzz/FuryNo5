@@ -1,7 +1,7 @@
 """CPU preparation of a few macro partitions; not artifact/NPU acceptance."""
 
 
-def partition_exported(exported, example_inputs, parts=2, *, cut_after=None):
+def partition_exported(exported, example_inputs, parts=2, *, cut_after=None, regions=None):
     """Return a dispatch-only FX root, ordered exports and actual CPU part args.
 
     Partitions balance operation counts unless explicit semantic cut IDs are given.
@@ -91,6 +91,18 @@ def partition_exported(exported, example_inputs, parts=2, *, cut_after=None):
         if len(operations) < parts:
             reject('Fewer graph operations than requested macro partitions')
         cuts = None
+        region_for = None
+        if regions is not None:
+            names = {node.name for node in operations}
+            if (cut_after is not None or not isinstance(regions, (list, tuple)) or len(regions) != parts
+                    or any(not isinstance(group, (list, tuple)) or not group for group in regions)):
+                reject('Semantic regions require one nonempty operation list per part, without cuts')
+            flattened = [name for group in regions for name in group]
+            if (any(not isinstance(name, str) for name in flattened) or len(flattened) != len(names)
+                    or len(set(flattened)) != len(flattened) or set(flattened) != names):
+                reject('Semantic regions must cover every original operation exactly once')
+            region_for = {name:index for index, group in enumerate(regions) for name in group}
+            metadata['region_operations'] = [list(group) for group in regions]
         if cut_after is not None:
             positions = {node.name: index for index, node in enumerate(operations)}
             if (not isinstance(cut_after, (tuple, list)) or len(cut_after) != parts-1
@@ -108,7 +120,8 @@ def partition_exported(exported, example_inputs, parts=2, *, cut_after=None):
         working = torch.fx.GraphModule(source, graph)
         copied_operations = [n for n in graph.nodes if n.op in ('call_function', 'call_method')]
         from bisect import bisect_left
-        assignment = {node: (index*parts//len(copied_operations) if cuts is None else bisect_left(cuts,index))
+        assignment = {node: (region_for[node.name] if region_for is not None else
+                            index*parts//len(copied_operations) if cuts is None else bisect_left(cuts,index))
                       for index, node in enumerate(copied_operations)}
         split_options = {}
         parameters = inspect.signature(split_module).parameters

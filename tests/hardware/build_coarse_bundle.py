@@ -239,11 +239,14 @@ def main():
     parser.add_argument('--parts', type=int, choices=(1, 2, 3, 4), default=4)
     parser.add_argument('--conv-chain', action='store_true')
     parser.add_argument('--cut-after', nargs='+', help='Original operation names delimiting complete semantic blocks')
+    parser.add_argument('--regions', type=Path, help='Host-owned JSON operation lists preserving complete branched regions')
     args = parser.parse_args()
     if args.conv_chain and args.parts != 1:
         parser.error('--conv-chain requires --parts 1')
     if args.cut_after and args.parts == 1:
         parser.error('--cut-after requires multiple parts')
+    if args.regions and (args.parts == 1 or args.cut_after):
+        parser.error('--regions requires multiple parts and cannot be combined with --cut-after')
     args.output.mkdir(parents=True, exist_ok=False)
     report = dict(status='preflight', scope='compiled NN stage bundle; NPU execution not tested',
                   npu_execution='not_run', units={})
@@ -278,7 +281,8 @@ def main():
                     raise ValueError('Original CPU capture differs bitwise')
             if args.parts > 1:
                 root, exports, cpu_args = partition_exported(original, samples[cases[0]], parts=args.parts,
-                                                          cut_after=args.cut_after)
+                                                          cut_after=args.cut_after,
+                                                          regions=json.loads(args.regions.read_text()) if args.regions else None)
                 for case in cases:
                     actual = flat_tensors(root(*samples[case]), torch)
                     if any(tensor_hash(a,torch) != tensor_hash(b,torch) for a,b in zip(actual,references[case],strict=True)):
