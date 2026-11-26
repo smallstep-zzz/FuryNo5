@@ -28,6 +28,18 @@ class DirectRuntimeTests(unittest.TestCase):
     with prepare_model(model,(torch.ones(16,4,dtype=dtype),),artifact_root=d,device='cpu',defer_device=True) as result:
      self.assertEqual(result.report['compiler_policy']['implicit_type_casting'],expected)
      self.assertFalse(result.report['compiler_policy']['implicit_type_casting_all_activation'])
+ def test_retained_export_does_not_reexport_or_change_parameter_policy(self):
+  from tplmachine.direct_runtime import prepare_model
+  try:import furiosa.torch as ft
+  except ImportError:self.skipTest('optional Furiosa SDK')
+  for dtype,expected in ((torch.bfloat16,True),(torch.float32,False)):
+   model=torch.nn.Linear(4,3,bias=False).to(dtype).eval().requires_grad_(False)
+   inputs=(torch.ones(16,4,dtype=dtype),)
+   exported=torch.export.export(model,inputs,strict=False)
+   with tempfile.TemporaryDirectory() as d,patch.object(torch.export,'export',side_effect=AssertionError('recapture')),patch.object(ft.compiler,'compile',return_value=SimpleNamespace(serialize=lambda:b'fixture')),patch.object(ft.config,'set_cpu_fallback'),patch.object(ft,'set_fusion'),patch.object(ft,'set_mesh_kind'),patch('tplmachine.direct_runtime._sdk_versions',return_value={'sdk':'test'}):
+    with prepare_model(exported,inputs,artifact_root=d,defer_device=True) as result:
+     self.assertEqual(result.report['compiler_policy']['implicit_type_casting'],expected)
+
  def test_inference_batch_norm_matches_public_reference(self):
   from tplmachine.public_decompositions import inference_batch_norm
   torch.manual_seed(9)

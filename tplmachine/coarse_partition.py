@@ -1,14 +1,16 @@
 """CPU preparation of a few macro partitions; not artifact/NPU acceptance."""
 
 
-def partition_exported(exported, example_inputs, parts=2):
+def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=False):
     """Return a dispatch-only FX root, ordered exports and actual CPU part args.
 
     Partitions balance topological operation counts, not memory or runtime cost.
     Tensor state is shared; no weights are deep-copied or numerically rewritten.
+    ``bind_static_state`` retains root get_attr tensors as exported state rather
+    than exposing them as ordinary runtime inputs to the compiler.
     Exceptions retain completed preparation evidence in ``partition_metadata``.
     """
-    metadata = dict(requested_parts=parts, phase='validation', operation_count=0,
+    metadata = dict(bind_static_state=bind_static_state, requested_parts=parts, phase='validation', operation_count=0,
                     call_order=[], partitions={}, completed_exports=[])
 
     def reject(message):
@@ -152,6 +154,54 @@ def partition_exported(exported, example_inputs, parts=2):
                     reject('CPU partition root differs bitwise from the original program')
             if len(captured) != parts:
                 reject('Not every macro partition was captured exactly once')
+            if bind_static_state:
+                # Preserve source get_attr roles instead of turning weights into runtime inputs.
+                calls = {str(node.target): node for node in root.graph.nodes
+                         if node.op == 'call_module'}
+
+                class Bound(torch.nn.Module):
+                    def __init__(self, inner, arguments, fixed):
+                        super().__init__()
+                        self.inner = inner
+                        self.arity = len(arguments)
+                        self.fixed = tuple(fixed)
+                        for index, value in fixed.items():
+                            if isinstance(value, torch.nn.Parameter):
+                                self.register_parameter(f'fixed_{index}', value)
+                            else:
+                                self.register_buffer(f'fixed_{index}', value)
+
+                    def forward(self, *values):
+                        incoming = iter(values)
+                        arguments = [getattr(self, f'fixed_{i}') if i in self.fixed
+                                     else next(incoming) for i in range(self.arity)]
+                        return self.inner(*arguments)
+
+                for name, arguments in list(captured.items()):
+                    call, fixed = calls[name], {}
+                    for index, node in enumerate(call.args):
+                        if not isinstance(node, torch.fx.Node) or node.op != 'get_attr':
+                            continue
+                        value = root
+                        for atom in str(node.target).split('.'):
+                            value = getattr(value, atom)
+                        if not frozen(value):
+                            reject(f'Non-frozen root state {node.target}')
+                        fixed[index] = value
+                    if fixed:
+                        root.set_submodule(name, Bound(root.get_submodule(name), arguments, fixed))
+                        call.args = tuple(node for index, node in enumerate(call.args) if index not in fixed)
+                        captured[name] = tuple(value for index, value in enumerate(arguments) if index not in fixed)
+                        metadata['partitions'][name]['bound_static_arguments'] = list(fixed)
+                        metadata['partitions'][name]['inputs'] = [tensor_metadata(value) for value in captured[name]]
+                root.graph.eliminate_dead_code()
+                root.graph.lint()
+                root.recompile()
+                restored = root(*tuple(example_inputs))
+                for lhs, rhs in zip(_pytree.tree_flatten(restored)[0], _pytree.tree_flatten(expected)[0], strict=True):
+                    if not torch.equal(lhs.contiguous().reshape(-1).view(torch.uint8), rhs.contiguous().reshape(-1).view(torch.uint8)):
+                        reject('Binding static root state changed CPU output bits')
+                metadata['static_binding_cpu_bitwise'] = 'passed'
             exports = OrderedDict()
             metadata['phase'] = 'export'
             for name, arguments in captured.items():

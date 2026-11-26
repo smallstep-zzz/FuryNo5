@@ -32,7 +32,16 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
     decompositions.update(get_decompositions([torch.ops.aten.linalg_vector_norm.default]))
     from .public_decompositions import inference_batch_norm
     decompositions[torch.ops.aten._native_batch_norm_legit_no_training.default] = inference_batch_norm
-    exported = torch.export.export(model.eval(), tuple(example_inputs), strict=False)
+    if isinstance(model, torch.export.ExportedProgram):
+        from torch.export.graph_signature import InputKind
+        exported = model
+        parameters = [exported.state_dict[spec.target] for spec in exported.graph_signature.input_specs
+                      if spec.kind == InputKind.PARAMETER]
+        if any(value.requires_grad for value in exported.state_dict.values()):
+            raise ValueError('Retained direct inference graphs require frozen state')
+    else:
+        parameters = list(model.parameters())
+        exported = torch.export.export(model.eval(), tuple(example_inputs), strict=False)
     folded, frequency_tables = fold_static_frequency_tables(exported)
     if frequency_tables:
         exported = torch.export.export(folded, tuple(example_inputs), strict=False)
@@ -47,7 +56,7 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
     export_s = time.perf_counter() - started
     started = time.perf_counter()
     # BF16 models use the official parameter-casting path; FP32 models stay strict.
-    allow_parameter_casts=any(v.dtype==torch.bfloat16 for v in model.parameters()) and not any(v.dtype==torch.float32 for v in model.parameters())
+    allow_parameter_casts=any(v.dtype==torch.bfloat16 for v in parameters) and not any(v.dtype==torch.float32 for v in parameters)
     if cast_all_activations and not allow_parameter_casts:raise ValueError('activation casting is explicit BF16-model qualification only')
     options = ft.config.CompilerConfig(implicit_type_casting=allow_parameter_casts, implicit_type_casting_all_activation=cast_all_activations)
     policy={'implicit_type_casting':allow_parameter_casts,'implicit_type_casting_all_activation':cast_all_activations}
