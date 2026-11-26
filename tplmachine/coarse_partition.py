@@ -1,10 +1,61 @@
 """CPU preparation of a few macro partitions; not artifact/NPU acceptance."""
 
 
-def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=False):
+def semantic_block_regions(exported, blocks_per_region=4):
+    """Group complete traced ModuleList blocks; gaps stay explicit ABI regions.
+
+    Missing or interleaved block scopes fail closed. Unscoped operations inside
+    a block's traced interval belong to that block, never a sampled constant.
+    """
+    import re
+    if type(blocks_per_region) is not int or blocks_per_region < 1:
+        raise ValueError('blocks_per_region must be a positive integer')
+    operations = [n for n in exported.graph.nodes if n.op in ('call_function', 'call_method')]
+    spans = {}
+    for index, node in enumerate(operations):
+        paths = [str(value[0]) for value in node.meta.get('nn_module_stack', {}).values()]
+        matches = [re.match(r'^(.*(?:^|\.)(?:layers|blocks)\.\d+)(?:\.|$)', path)
+                   for path in paths]
+        keys = [match.group(1) for match in matches if match]
+        if not keys:
+            continue
+        key = max(keys, key=len)
+        span = spans.setdefault(key, [index, index])
+        span[1] = index
+    if not spans:
+        raise ValueError('No complete traced layers/blocks scopes; provide explicit node regions')
+    intervals = sorted((lo, hi, key) for key, (lo, hi) in spans.items())
+    cursor, regions = 0, []
+    previous_family, previous_index, block_count = None, None, 0
+    for lo, hi, key in intervals:
+        if lo < cursor:
+            raise ValueError('Interleaved/nested block scopes need explicit semantic regions')
+        if lo > cursor:
+            regions.append(dict(blocks=[], node_ids=[n.name for n in operations[cursor:lo]]))
+            previous_family, previous_index, block_count = None, None, 0
+        family, ordinal = key.rsplit('.', 1)
+        ordinal = int(ordinal)
+        if (family == previous_family and ordinal == previous_index + 1
+                and block_count < blocks_per_region):
+            region = regions[-1]
+            block_count += 1
+        else:
+            region = dict(blocks=[], node_ids=[])
+            regions.append(region)
+            block_count = 1
+        region['blocks'].append(key)
+        region['node_ids'].extend(n.name for n in operations[lo:hi + 1])
+        previous_family, previous_index, cursor = family, ordinal, hi + 1
+    if cursor < len(operations):
+        regions.append(dict(blocks=[], node_ids=[n.name for n in operations[cursor:]]))
+    return regions
+
+
+def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=False, node_regions=None):
     """Return a dispatch-only FX root, ordered exports and actual CPU part args.
 
-    Partitions balance topological operation counts, not memory or runtime cost.
+    Without explicit node_regions, balance topological operation counts.
+    Explicit dense region IDs must cover every operation in topological order.
     Tensor state is shared; no weights are deep-copied or numerically rewritten.
     ``bind_static_state`` retains root get_attr tensors as exported state rather
     than exposing them as ordinary runtime inputs to the compiler.
@@ -18,7 +69,15 @@ def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=F
         error.partition_metadata = metadata
         raise error
 
-    if type(parts) is not int or not 2 <= parts <= 4:
+    if node_regions is not None:
+        if (not isinstance(node_regions, dict) or not node_regions
+                or any(not isinstance(k, str) or type(v) is not int for k, v in node_regions.items())):
+            reject('Explicit regions require node-name to integer-region bindings')
+        parts = len(set(node_regions.values()))
+        metadata['requested_parts'] = parts
+        if not 2 <= parts <= 256 or set(node_regions.values()) != set(range(parts)):
+            reject('Explicit regions need 2..256 dense, nonempty macro units')
+    elif type(parts) is not int or not 2 <= parts <= 4:
         reject('Coarse partitioning requires 2..4 macro units')
     import copy
     import inspect
@@ -89,6 +148,12 @@ def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=F
                 reject(f'Expected unlowered ATen graph, found {node.op}: {node.target}')
         operations = [n for n in source.graph.nodes if n.op in ('call_function', 'call_method')]
         metadata['operation_count'] = len(operations)
+        if node_regions is not None:
+            if set(node_regions) != {node.name for node in operations}:
+                reject('Explicit regions must cover every operation exactly once')
+            order = [node_regions[node.name] for node in operations]
+            if order != sorted(order):
+                reject('Explicit regions must follow topological order without reentry')
         if len(operations) < parts:
             reject('Fewer graph operations than requested macro partitions')
 
@@ -98,7 +163,9 @@ def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=F
             remap[node] = graph.node_copy(node, lambda argument: remap[argument])
         working = torch.fx.GraphModule(source, graph)
         copied_operations = [n for n in graph.nodes if n.op in ('call_function', 'call_method')]
-        assignment = {node: index*parts//len(copied_operations) for index, node in enumerate(copied_operations)}
+        assignment = {node: node_regions[node.name] if node_regions is not None
+                      else index*parts//len(copied_operations)
+                      for index, node in enumerate(copied_operations)}
         split_options = {}
         parameters = inspect.signature(split_module).parameters
         for option in ('keep_original_order', 'keep_original_node_name'):
