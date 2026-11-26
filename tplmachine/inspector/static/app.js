@@ -7,6 +7,17 @@ const json=x=>JSON.stringify(x,null,2);
 const short=(x,n=34)=>String(x??'').length>n?String(x).slice(0,n-1)+'…':String(x??'');
 const unit=(n,s='ms')=>typeof n==='number'?n.toFixed(2)+' '+s:'—';
 async function api(path,data){return window.InspectorConnection.request(path,data);}
+let experimentKey='',experimentRev='',experimentBusy=false;
+async function backgroundExperiments(){
+if(experimentBusy||!state.model)return;experimentBusy=true;
+const key=state.model.path,id=state.model.id;
+if(key!==experimentKey){experimentKey=key;experimentRev='';$('experiments').hidden=true;}
+try{const result=await api('/api/experiments?model='+encodeURIComponent(id)+'&since='+encodeURIComponent(experimentRev));
+if(state.model?.path!==key)return;
+if(!result.unchanged){experimentRev=result.rev;const rows=result.experiments||[];$('experiments').hidden=!rows.length;$('experiments').innerHTML=rows.map(row=>`<div><strong>${esc(row.label)}</strong> · ${esc(row.phase)}<br><span class="tiny">${esc(row.scope)}<br>${row.variants.map(v=>esc(v.units)+' units: '+esc(v.status)).join(' · ')}<br>기존 모델 유지 · 후보 채택은 검증 결과 확인 후 · 마감 ${esc(row.deadline_utc||'—')}${row.error?'<br>'+esc(row.error):''}</span></div>`).join('');}}
+catch(error){$('experiments').hidden=false;$('experiments').textContent='백그라운드 상태 연결 확인 필요: '+error.message;}
+finally{experimentBusy=false;}}
+setInterval(backgroundExperiments,5000);
 function notice(text){$('notice').textContent=text||'';}
 function component(){return state.model?.components.find(c=>c.id===state.component);}
 function entry(){return component()?.entries[state.entry];}
@@ -60,7 +71,7 @@ $('graph').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{state.tab=b.dataset.tab;renderDetail();saveContext();}));
 $('modelSearch').addEventListener('input',renderModels);$('refresh').onclick=()=>list(true);$('component').onchange=setComponent;$('entry').onchange=()=>{state.entry=$('entry').value;state.page=0;state.step=null;render();};$('filter').oninput=()=>{state.page=0;renderGraph();saveContext();};$('prev').onclick=()=>{state.page--;renderGraph();saveContext();};$('next').onclick=()=>{state.page++;renderGraph();saveContext();};$('view').onclick=()=>{state.table=!state.table;renderGraph();};$('benchmark').onclick=benchmark;
 $('copy').onclick=async()=>{await contextQueue;try{await navigator.clipboard.writeText(json(state.context));notice('선택 문맥을 복사했습니다.');}catch(e){state.tab='context';renderDetail();notice('문맥 탭의 텍스트 또는 TXT 링크를 사용하세요.');}};
-window.InspectorView={sync:async()=>{saveContext();await contextQueue;return state.context;},serverChanged:async()=>{restoreDeepLink=false;Object.assign(state,{models:[],model:null,component:null,entry:null,step:null,context:null,job:null,page:0});$('title').textContent='서버 모델을 선택하세요';$('subtitle').textContent='';$('graph').innerHTML='';$('detailBody').innerHTML='';$('component').innerHTML='';$('entry').innerHTML='';drawMetrics();await list();}};
+window.InspectorView={sync:async()=>{saveContext();await contextQueue;return state.context;},serverChanged:async()=>{restoreDeepLink=false;experimentKey='';experimentRev='';$('experiments').hidden=true;Object.assign(state,{models:[],model:null,component:null,entry:null,step:null,context:null,job:null,page:0});$('title').textContent='서버 모델을 선택하세요';$('subtitle').textContent='';$('graph').innerHTML='';$('detailBody').innerHTML='';$('component').innerHTML='';$('entry').innerHTML='';drawMetrics();await list();}};
 list();
 api('/api/health').then(h=>{$('host').textContent='● RNGD · '+h.host;if(h.active_job){state.job=h.active_job;poll();}}).catch(()=>{});
 

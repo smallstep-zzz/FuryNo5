@@ -268,6 +268,10 @@ def handler(app):
                                                         limit=limit, since=q.get('since')))
                 if url.path == '/api/models':
                     return self.response(app.catalog.listing())
+                if url.path == '/api/experiments':
+                    from .experiments import snapshot
+                    model_path = app.catalog.inspect(q['model'])['path'] if q.get('model') else None
+                    return self.response(snapshot(app.data, model_path, q.get('since')))
                 if url.path == '/api/model':
                     model = app.catalog.inspect(q['id'])
                     return self.response({**model, 'performance': app.latest(model),

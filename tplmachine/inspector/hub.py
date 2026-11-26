@@ -77,7 +77,7 @@ class Hub:
 
 def handler(hub, *, agent_only=False):
     static = Path(__file__).parent/'static'
-    read_routes = ('/api/context', '/api/points/', '/api/focus', '/api/agent-contract', '/api/job', '/api/view/receipt')
+    read_routes = ('/api/context', '/api/points/', '/api/focus', '/api/agent-contract', '/api/job', '/api/view/receipt', '/api/experiments')
     class Handler(BaseHTTPRequestHandler):
         def response(self, value, status=200, mime='application/json; charset=utf-8'):
             raw = value if isinstance(value, bytes) else json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode()
