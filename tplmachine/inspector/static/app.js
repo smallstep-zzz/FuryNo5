@@ -32,6 +32,7 @@ const o=state.model?.optimization;if(!o)return '';if(o.status!=='matched')return
 const r=o.record,v=r.verification,g=r.summary.granularity||{},fixed=v.numerical_mode==='fixed_reference_gates';
 const decision={prefer_candidate:'후보 선호',keep_baseline:'기존 유지',overlap_remeasure_or_keep_baseline:'변동 범위 겹침 · 기존 유지'}[r.review.decision]||r.review.decision;
 const rows=[['교차 A/B 요청 중앙값',`${unit(r.summary.latency?.baseline?.median_ms)} → ${unit(r.summary.latency?.candidate?.median_ms)}`],['NPU 프로그램',r.summary.npu_kernels_and_weights_unchanged?'변경 없음':(g.accepted_block||g.whole_model_review)?'큰 블록 재컴파일':'변경 · 근거 확인'],['독립 재로드 NPU 그래프',`${v.confirmed_graphs} / ${v.expected_graphs}`],[fixed?'기존 CPU 수치 기준 통과':'기준 출력·PNG 픽셀 일치',`${v.fixtures.length}개 입력`],['FHA 비교 판정',decision],['완료 요청 처리량 개선',unit(r.summary.throughput_gain_percent,'%')]];
+if(r.summary.latency?.candidate?.model_median_ms!=null)rows.splice(1,0,['교차 A/B 신경망 중앙값',`${unit(r.summary.latency.baseline.model_median_ms)} → ${unit(r.summary.latency.candidate.model_median_ms)}`]);
 if(r.summary.onnx_weights_unchanged)rows.push(['원본 ONNX 가중치','변경 없음']);
 if(g.accepted_block)rows.push(['큰 컴파일 단위',`${g.accepted_block.original_convs} Conv · ${g.accepted_block.submitted_ops} 연산 · ${g.accepted_block.compiler_submissions}회 제출`]);
 if(g.whole_model_review)rows.push(['전체 큰 구간 검토',`${g.whole_model_review.validated_regions}개 검증 · ${g.whole_model_review.pending_regions}개 미완료`],['원본 의미 연산',`${g.whole_model_review.total_model_ops}개`]);
