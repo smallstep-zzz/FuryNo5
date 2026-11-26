@@ -1,14 +1,46 @@
 """Opt-in frozen BF16 pointwise normalization; no runtime route selection."""
 
 
-def normalize_frozen_bf16_pointwise(source):
+from functools import lru_cache
+
+
+def _scalar_candidate(scalar):
+    # Signed zeros compare equal in Python; preserve their signs in cache keys.
+    key = scalar.hex() if type(scalar) is float else str(scalar)
+    return _prove_scalar(type(scalar).__name__, key)
+
+
+@lru_cache(maxsize=128)
+def _prove_scalar(kind, key):
+    """Prove wrapped-scalar semantics on every BF16 bit pattern on this Torch."""
+    import torch
+    scalar = float.fromhex(key) if kind == 'float' else int(key)
+    values = torch.arange(-32768, 32768, dtype=torch.int32).to(torch.int16).view(torch.bfloat16)
+    reference = torch.ops.aten.mul.Tensor(values, scalar)
+    reference_nan = torch.isnan(reference)
+    candidates = (('full', scalar),
+                  ('bf16', torch.tensor(scalar, dtype=torch.bfloat16).float().item()))
+    for kind, candidate in candidates:
+        actual = torch.ops.aten.mul.Tensor(values.float(), candidate).to(torch.bfloat16)
+        if (torch.equal(reference_nan, torch.isnan(actual))
+                and torch.equal(reference.view(torch.int16)[~reference_nan],
+                                actual.view(torch.int16)[~reference_nan])):
+            deviations = int(((reference.view(torch.int16) != actual.view(torch.int16)) & reference_nan).sum())
+            return candidate, kind, deviations
+    return None
+
+
+def normalize_frozen_bf16_pointwise(source, *, include_scalars=False):
     """Return a graph copy sharing state, and a rewrite/skip summary.
 
     Each accepted add/mul has two explicit FP32 casts and an immediate BF16
-    write. Tensor metadata (``meta['val']``) is required. Layouts that cannot
+    write. ``include_scalars`` additionally admits finite Python mul scalars
+    only after exhaustive BF16-domain proof on the installed CPU Torch.
+    Tensor metadata (``meta['val']``) is required. Layouts that cannot
     be proven identical are left unchanged. NaN payloads are not guaranteed.
     """
     import copy
+    import math
     import operator
     import torch
     from torch._subclasses.fake_tensor import FakeTensorMode
@@ -64,23 +96,36 @@ def normalize_frozen_bf16_pointwise(source):
             continue
         args = node.args
         reason = None
-        if (len(args) != 2 or not all(isinstance(a, Node) for a in args)
+        scalar_proof = None
+        scalar_case = (include_scalars and node.target == aten.mul.Tensor and len(args) == 2
+                       and sum(isinstance(a, Node) for a in args) == 1
+                       and all(isinstance(a, Node) or (type(a) in (int, float) and math.isfinite(a))
+                               for a in args) and not node.kwargs)
+        if (len(args) != 2 or (not scalar_case and not all(isinstance(a, Node) for a in args))
                 or set(node.kwargs) - {'alpha'}
                 or node.kwargs.get('alpha', 1) != 1
                 or (node.target == aten.mul.Tensor and node.kwargs)):
             reason = 'non-tensor operands or unsupported options'
-        values = [a.meta.get('val') for a in args] if reason is None else []
+        values = [a.meta.get('val') for a in args if isinstance(a, Node)] if reason is None else []
         expected = node.meta.get('val')
         if reason is None and not all(isinstance(v, torch.Tensor) and v.dtype == torch.bfloat16
                                       and v.layout == torch.strided for v in values + [expected]):
             reason = 'requires BF16 tensor operand/output metadata'
+        if reason is None and scalar_case:
+            scalar = next(a for a in args if not isinstance(a, Node))
+            scalar_proof = _scalar_candidate(scalar)
+            if scalar_proof is None:
+                reason = 'scalar has no exhaustive bit-exact FP32 candidate'
         if reason is None:
             # Probe only metadata: no real input/state execution or weight copies.
             try:
                 with FakeTensorMode(allow_non_fake_inputs=True) as mode:
                     inputs = [mode.from_tensor(v) for v in values]
                     promoted = [aten._to_copy.default(v, dtype=torch.float32) for v in inputs]
-                    computed = node.target(*promoted, **node.kwargs)
+                    promoted_args = iter(promoted)
+                    compute_args = [next(promoted_args) if isinstance(a, Node) else scalar_proof[0]
+                                    for a in args]
+                    computed = node.target(*compute_args, **node.kwargs)
                     written = aten._to_copy.default(computed, dtype=torch.bfloat16)
                 if (tuple(written.shape) != tuple(expected.shape)
                         or tuple(written.stride()) != tuple(expected.stride())
@@ -93,7 +138,12 @@ def normalize_frozen_bf16_pointwise(source):
             continue
         with graph.inserting_before(node):
             operands = []
-            for old, value in zip(args, promoted):
+            promoted_values = iter(promoted)
+            for old in args:
+                if not isinstance(old, Node):
+                    operands.append(scalar_proof[0])
+                    continue
+                value = next(promoted_values)
                 cast = graph.call_function(aten._to_copy.default, (old,), {'dtype': torch.float32})
                 cast.meta = dict(old.meta, val=value, tensor_meta=_extract_tensor_metadata(value))
                 operands.append(cast)
@@ -102,7 +152,11 @@ def normalize_frozen_bf16_pointwise(source):
             write = graph.call_function(aten._to_copy.default, (compute,), {'dtype': torch.bfloat16})
             write.meta = dict(node.meta)
         node.replace_all_uses_with(write)
-        summary['rewritten'].append({'node': node.name, 'operator': str(node.target)})
+        entry = {'node': node.name, 'operator': str(node.target)}
+        if scalar_proof is not None:
+            entry.update(scalar_candidate=scalar_proof[1], scalar_value=scalar_proof[0],
+                         exhaustive_bf16_patterns=65536, nan_payload_differences=scalar_proof[2])
+        summary['rewritten'].append(entry)
         graph.erase_node(node)
     graph.lint()
     result.recompile()

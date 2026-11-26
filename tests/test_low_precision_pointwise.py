@@ -76,6 +76,27 @@ class LowPrecisionPointwiseTest(unittest.TestCase):
         self.check(lambda a, b: torch.add(a, b, alpha=2), (x, x), 0)
         self.check(lambda a, b: a + 2, (x, x), 0)
 
+    def test_opt_in_scalar_exhaustive(self):
+        from tplmachine.low_precision_pointwise import _scalar_candidate
+        values = torch.arange(-32768, 32768, dtype=torch.int32).to(torch.int16).view(torch.bfloat16)
+        for scalar in (0.125, 0.08838834764831845, 2, -0.0, 0.0):
+            source = make_fx(lambda a: torch.ops.aten.mul.Tensor(a, scalar))(values)
+            unchanged, default = normalize_frozen_bf16_pointwise(source)
+            self.assertEqual(len(default['rewritten']), 0)
+            result, summary = normalize_frozen_bf16_pointwise(source, include_scalars=True)
+            self.assertEqual(len(summary['rewritten']), 1)
+            expected, actual = source(values), result(values)
+            mask = ~torch.isnan(expected)
+            self.assertTrue(torch.equal(torch.isnan(expected), torch.isnan(actual)))
+            self.assertTrue(torch.equal(expected.view(torch.int16)[mask], actual.view(torch.int16)[mask]))
+            self.assertEqual(summary['rewritten'][0]['exhaustive_bf16_patterns'], 65536)
+            print('Scalar exhaustive proof:', scalar, _scalar_candidate(scalar))
+        x = torch.zeros(8, dtype=torch.bfloat16)
+        for scalar in (True, float('inf'), float('nan')):
+            source = make_fx(lambda a: torch.ops.aten.mul.Tensor(a, scalar))(x)
+            _, summary = normalize_frozen_bf16_pointwise(source, include_scalars=True)
+            self.assertFalse(summary['rewritten'])
+
     def test_rejections_and_shared_state(self):
         x = torch.zeros(4, dtype=torch.bfloat16)
         for source in (make_fx(lambda a: a.add_(1))(x.clone()),
