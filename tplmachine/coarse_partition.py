@@ -1,6 +1,77 @@
 """CPU preparation of a few macro partitions; not artifact/NPU acceptance."""
 
 
+def dispatch_contract(root):
+    """Serialize only tensor-free dispatch after static state binding."""
+    import operator
+    from torch.fx import Node
+
+    def encode(value):
+        if isinstance(value, Node):
+            return {'ref': value.name}
+        if isinstance(value, (tuple, list)):
+            return {type(value).__name__: [encode(v) for v in value]}
+        raise ValueError('Dispatch arguments must be tensor references or containers')
+
+    rows, inputs = [], 0
+    for node in root.graph.nodes:
+        row = dict(name=node.name, op=node.op)
+        if node.op == 'placeholder':
+            row['index'] = inputs
+            inputs += 1
+        elif node.op == 'call_module' and not node.kwargs:
+            row.update(target=str(node.target), args=encode(node.args))
+        elif (node.op == 'call_function' and node.target is operator.getitem
+              and len(node.args) == 2 and type(node.args[1]) is int and not node.kwargs):
+            row.update(op='getitem', container=encode(node.args[0]), index=node.args[1])
+        elif node.op == 'output':
+            row['value'] = encode(node.args[0])
+        else:
+            raise ValueError('Unbound state or tensor computation in dispatch: ' + node.name)
+        rows.append(row)
+    return dict(schema='coarse-dispatch.v1', input_count=inputs, instructions=rows)
+
+
+def execute_dispatch(contract, inputs, modules):
+    """Execute a host-owned dispatch contract, never tensor math on the host."""
+    if contract.get('schema') != 'coarse-dispatch.v1' or len(inputs) != contract['input_count']:
+        raise ValueError('Dispatch input contract differs')
+    values = {}
+
+    def decode(value):
+        if not isinstance(value, dict) or len(value) != 1:
+            raise ValueError('Invalid dispatch reference')
+        if 'ref' in value:
+            return values[value['ref']]
+        if 'tuple' in value:
+            return tuple(decode(v) for v in value['tuple'])
+        if 'list' in value:
+            return [decode(v) for v in value['list']]
+        raise ValueError('Unknown dispatch argument')
+
+    for row in contract['instructions']:
+        name, op = row['name'], row['op']
+        if name in values:
+            raise ValueError('Duplicate dispatch name')
+        if op == 'placeholder':
+            values[name] = inputs[row['index']]
+        elif op == 'call_module':
+            args = decode(row['args'])
+            if not isinstance(args, tuple):
+                raise ValueError('Dispatch call needs tuple arguments')
+            values[name] = modules[row['target']](*args)
+        elif op == 'getitem':
+            container = decode(row['container'])
+            if not isinstance(container, (list, tuple)) or type(row['index']) is not int:
+                raise ValueError('Dispatch cannot index a Tensor')
+            values[name] = container[row['index']]
+        elif op == 'output':
+            return decode(row['value'])
+        else:
+            raise ValueError('Unknown dispatch operation')
+    raise ValueError('Missing dispatch output')
+
+
 def semantic_block_regions(exported, blocks_per_region=4):
     """Group complete traced ModuleList blocks; gaps stay explicit ABI regions.
 
