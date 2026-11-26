@@ -51,6 +51,7 @@ if(g.whole_model_outer_calls)rows.push(['전체 모델 Runnable 호출',`${g.who
 if(g.whole_model_npu_tasks)rows.push(['전체 모델 NPU Tasks',`${g.whole_model_npu_tasks.baseline} → ${g.whole_model_npu_tasks.candidate}`]);
 if(g.single_tcl_attempt)rows.push(['단일 TCL 통합 후보',g.single_tcl_attempt.status==='numerical_failed'?'수치 불일치 · 미채택':g.single_tcl_attempt.status]);
 if(r.summary.png_file_size_increase_percent!=null)rows.push(['PNG 파일 크기 증가',unit(r.summary.png_file_size_increase_percent,'%')]);
+if(r.summary.comparison_scope)rows.push(['교차 비교 조건',r.summary.comparison_scope]);
 return '<span class="badge">FHA · PACKAGE SHA-256 MATCHED</span>'+rows.map(([name,value])=>`<div class="perf-row"><span>${esc(name)}</span><strong>${esc(value)}</strong></div>`).join('')+(fixed?`<details><summary>고정된 CPU 검증 기준 보기</summary><pre class="wrap">${esc(json(v.numerical_contract))}</pre></details>`:'')+'<p class="tiny">별도 새 프로세스의 패키지 검증입니다. 아래 현재 trace의 구간 연결 범위와 구분합니다. '+(fixed?'기존 허용 오차를 유지한 CPU 기준 검사이며 비트·PNG 픽셀 동일성을 뜻하지 않습니다. ':'')+'전체 데이터셋 정확도 검사는 아닙니다. 컴파일 제출·TCL 진입점·Runnable 호출·NPU Task는 서로 다른 수입니다.</p>';
 }
 function renderDetail(){const s=step(),k=s?component().kernels[s.kernel]:null;$('regionTitle').textContent=s?`Step ${s.id} · ${short(s.outputs.join(', '),30)}`:'구간을 선택하세요';$('selectionLabel').textContent=s?`${state.entry} / step ${s.id} / ${short(s.kernel,24)}`:'구간을 선택하면 상세 정보를 보여줍니다.';document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===state.tab);b.setAttribute('aria-selected',b.dataset.tab===state.tab?'true':'false');});let html='';

@@ -76,13 +76,14 @@ if (h and h.get('api_version')==3 and h.get('server_id')==request['id']
     and h.get('source_stamp')==request['source_stamp']):
  print(json.dumps(h));sys.exit(0)
 if h and h.get('active_job'):raise RuntimeError('Inspector upgrade waits for the active benchmark to finish')
+old_pid=None
 if h:
  pid=h.get('pid')
  old=Path('/root/dongjin/furyno5-inspector-20261126/server.pid')
  if not pid and old.is_file():pid=int(old.read_text())
  if not pid or b'inspect-web' not in Path('/proc/%s/cmdline'%pid).read_bytes():
   raise RuntimeError('Port 8877 is owned by an unrecognized service')
- os.kill(pid,15);time.sleep(.5)
+ old_pid=pid
 python=sys.executable
 old=Path('/root/dongjin/furyno5-inspector-20261126/launch.json')
 env=dict(os.environ,PYTHONPATH=str(root))
@@ -121,6 +122,7 @@ for p in roots:args+=['--root',str(p)]
 for p in (Path('/root/.cache/tclmachine-artifacts'),Path('/root/.local/share/tclmachine/artifacts')):
  if p.is_dir():args+=['--tcl-root',str(p)]
 if profiles:args+=['--profiles',str(profiles)]
+if old_pid:os.kill(old_pid,15);time.sleep(.5)
 with (root/'server.log').open('a') as log:
  p=subprocess.Popen(args,env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=log,start_new_session=True)
 (root/'server.pid').write_text(str(p.pid))
