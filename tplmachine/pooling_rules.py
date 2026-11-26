@@ -261,3 +261,110 @@ def _official_pool_source(shape, kernel_size, stride, padding):
         return copy(result)
 
     return tcl.specialize_kernel(max_pool,dict(B=b,C=c,H=h,W=w,U=u,V=v)).dsl
+
+
+def build_coarse_fp32_pool(specs, attrs):
+    """Candidate FP32 value-only pool; IEEE edge domains need NPU qualification.
+
+    The 512 MiB bound counts declared logical tensors, not measured physical HBM.
+    Callers retain the frozen-inference contract; explicit training specs fail.
+    """
+    from .coarse_padding import sentinel_patches
+    from .tcl_conv2d import conv2d_geometry
+
+    options = _attributes(attrs)
+    if (len(specs) != 1 or specs[0].get('dtype') != 'float32'
+            or specs[0].get('requires_grad', False) is not False):
+        raise ValueError('Coarse MaxPool2d requires one frozen FP32 tensor')
+    shape, stride = specs[0].get('shape'), specs[0].get('stride')
+    if (not isinstance(shape, (tuple, list)) or len(shape) != 4
+            or any(type(n) is not int or n < 1 for n in shape)
+            or shape[0] != 1 or shape[1] < 2
+            or not isinstance(stride, (tuple, list))
+            or any(type(n) is not int for n in stride) or tuple(stride) != _strides(shape)):
+        raise ValueError('Coarse MaxPool2d requires positive static dense batch-one NCHW with C>=2')
+    kh, kw = options['kernel_size']
+    weight_shape = [shape[1], 1, kh, kw]
+    weight_spec = dict(shape=weight_shape, stride=list(_strides(weight_shape)), dtype='float32')
+    dims, output = conv2d_geometry([specs[0], weight_spec], dict(
+        stride=list(options['stride']), padding=list(options['padding']),
+        dilation=list(options['dilation']), groups=shape[1]))
+    c, t, p, g = dims['C'], dims['H']*dims['W'], dims['P'], dims['G']
+    working = 4*(3*c*t + c*(t+1) + 3*c*g + 4*c*p
+                 + 8*g + 2*dims['U']*kh + 2*dims['V']*kw)
+    if working > 512 << 20:
+        raise ValueError('Coarse MaxPool2d exceeds its 512 MiB logical budget')
+    sizes = {name: dims[name] for name in ('B', 'C', 'H', 'W', 'KH', 'KW', 'U', 'V', 'P', 'R', 'G')}
+    lines = sentinel_patches(dims, sizes)
+    lines += [
+        '    indices_by_patch: [P, R]/i32 = reshape(indices)',
+        '    padded: [C, B, P, R]/f32 = tk.Elementwise(\n'
+        '        %0 = read(packed)\n        %1 = read(indices_by_patch)\n'
+        f'        %2 = ve.exec(if %1 < i{t} {{ %0 }} else {{ f-inf }})\n'
+        '        write.to([C, B, P, R]/f32)\n    )',
+        '    reduced: [C, B, P]/f32 = tk.ReduceByVe(\n'
+        '        %0 = read(padded)\n        %1 = ve.exec(max_f t[R] %0)\n'
+        '        write.to([C, B, P]/f32)\n    )',
+        '    spatial: [C, B, U, V]/f32 = reshape(reduced)',
+        '    result: [B, C, U, V]/f32 = tk.TensorOperation(\n'
+        '        %0 = read(spatial)\n        write.to([B, C, U, V]/f32)\n    )',
+        '    return result',
+    ]
+    axes = ', '.join(f'{name}={size}' for name, size in sizes.items())
+    parameters = ['    x: [B, C, H, W]/f32']
+    parameters += [f'    {name}: Axis' for name in sizes if name not in ('B', 'C', 'H', 'W')]
+    assertions = [f'    assert {name} == {size}' for name, size in sizes.items()]
+    source = (f'def max_pool<{axes}>(\n'+',\n'.join(parameters)+'\n) -> [B, C, U, V]/f32:\n'
+              +'\n'.join(assertions+lines)+'\n')
+    return PoolingProgram(source, tuple(output), dtype='float32')
+
+
+def lower_coarse_fp32_pools(exported, inputs, decompositions):
+    """Embed value-only FP32 pooling; observed index outputs stay native."""
+    import operator
+    from hashlib import sha256
+    import torch
+    import furiosa.torch as sdk
+    from .spatial_convolution import _coarse_dense_specs
+    module = exported.module()
+    module.graph.eliminate_dead_code()
+    changes = []
+    for node in list(module.graph.nodes):
+        if node.target not in (torch.ops.aten.max_pool2d.default, torch.ops.aten.max_pool2d_with_indices.default):
+            continue
+        with_indices = node.target == torch.ops.aten.max_pool2d_with_indices.default
+        users = list(node.users)
+        if with_indices and any(u.target != operator.getitem or u.args != (node, 0) or u.kwargs for u in users):
+            continue
+        if not 2 <= len(node.args) <= 6:
+            continue
+        attrs = dict(zip(_OPTIONS, node.args[1:]))
+        if set(attrs) & set(node.kwargs):
+            raise ValueError('duplicate pooling attribute')
+        attrs.update(node.kwargs)
+        value = node.args[0].meta.get('val')
+        if not isinstance(value, torch.Tensor) or value.dtype != torch.float32:
+            continue
+        source = build_coarse_fp32_pool(_coarse_dense_specs([value]), attrs)
+        name = f'_fury_coarse_pool_{len(changes)}'
+        if hasattr(module, name):
+            raise ValueError('coarse pooling module name conflict')
+        module.add_module(name, sdk.TclModule(source.dsl))
+        with module.graph.inserting_before(node):
+            packed = module.graph.call_module(name, (node.args[0],))
+            output = module.graph.call_function(operator.getitem, (packed, 0))
+        if with_indices:
+            for user in users:
+                output.meta = dict(user.meta)
+                user.replace_all_uses_with(output)
+                module.graph.erase_node(user)
+        else:
+            output.meta = dict(node.meta)
+            node.replace_all_uses_with(output)
+        module.graph.erase_node(node)
+        changes.append({'node': node.name, 'module': name, 'tcl_sha256': sha256(source.dsl.encode()).hexdigest()})
+    if not changes:
+        return exported, changes
+    module.graph.lint()
+    module.recompile()
+    return torch.export.export(module, tuple(inputs), strict=False).run_decompositions(decompositions), changes

@@ -1,0 +1,59 @@
+{
+  "server": 5,
+  "sdk": "2026.4.0",
+  "torch": "2.10.0+cpu",
+  "scope": "Standalone dense BF16 linear layers. The small NPU trials used synthetic integer-valued fixtures with bias. The large CPU fixture used FLUX.3 Klein MLP projection dimensions with bias and synthetic values, seed 86. The large TCC trials submitted projections without bias.",
+  "rngd": {
+    "token_tiles": {
+      "input_shape": [1, 8, 8],
+      "weight_shape": [64, 8],
+      "token_tiles": [2, 2, 2, 2],
+      "products_limit_for_fixture": 1024,
+      "traced_steps": 9,
+      "expected_steps": 9,
+      "sdk_cpu_execution_count": 0,
+      "bitwise_equal_to_torch": true
+    },
+    "output_channel_tiles": {
+      "input_shape": [1, 1, 8],
+      "weight_shape": [64, 8],
+      "output_channel_tiles": [32, 32],
+      "products_limit_for_fixture": 256,
+      "traced_steps": 7,
+      "expected_steps": 7,
+      "sdk_cpu_execution_count": 0,
+      "bitwise_equal_to_torch": true
+    }
+  },
+  "flux3_projection_geometry": {
+    "input_shape": [1, 240, 2560],
+    "weight_shape": [9728, 2560],
+    "output_shape": [1, 240, 9728],
+    "output_channel_tiles": [1216, 1216, 1216, 1216, 1216, 1216, 1216, 1216],
+    "unique_linear_tile_signatures": 1,
+    "strict_linear_tiles": null,
+    "original_contraction_products": 5976883200,
+    "max_tile_contraction_products": 747110400,
+    "cpu_compared_elements": 2334720,
+    "cpu_unequal_elements": 0,
+    "cpu_max_absolute_difference": 0.0,
+    "output_abi_preserved": true,
+    "full_model_performance": "not_measured"
+  },
+  "large_tile_tcc_trials": [
+    {
+      "input_shape": [1, 240, 2560],
+      "weight_shape": [1216, 2560],
+      "status": "prelower_to_postlower_timeout",
+      "trial_limit_seconds": 72,
+      "elapsed_seconds": 72.77
+    },
+    {
+      "input_shape": [1, 32, 2560],
+      "weight_shape": [9728, 2560],
+      "status": "prelower_to_postlower_timeout",
+      "trial_limit_seconds": 72,
+      "elapsed_seconds": 72.53
+    }
+  ]
+}

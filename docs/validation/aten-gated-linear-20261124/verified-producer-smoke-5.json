@@ -1,0 +1,110 @@
+{
+  "kind": "synthetic BF16 gated linear producer smoke",
+  "server": 5,
+  "status": "verified",
+  "package_sha256": "98969e6c12d52a0eaf1a34aed69dc5aa373dc26a5abb54fe6617eb6785f91a56",
+  "runtime_versions": {
+    "torch": "2.10.0+cpu",
+    "fxbx": "0.9.5",
+    "furiosa-torch": "2026.4.0"
+  },
+  "compile_attempts": [],
+  "producer_imports": [],
+  "numerical_policy": {
+    "atol": 0.02,
+    "rtol": 0.02
+  },
+  "cases": [
+    {
+      "split_cpu_routes": 0,
+      "split_npu_steps": 3,
+      "merge": {
+        "groups": 1,
+        "npu_tasks": 2,
+        "cpu_routes": 0,
+        "trace_sha256": "5731a48397ddd032a3080e97755aefaab47ca277c462703e0cc9f573046e8cc6"
+      }
+    },
+    {
+      "split_cpu_routes": 0,
+      "split_npu_steps": 3,
+      "merge": {
+        "groups": 1,
+        "npu_tasks": 2,
+        "cpu_routes": 0,
+        "trace_sha256": "fd811af8e2967a3daee16326639d9381e288abcb0af8bb84b1d4fc195292f283"
+      }
+    },
+    {
+      "split_cpu_routes": 0,
+      "split_npu_steps": 3,
+      "merge": {
+        "groups": 1,
+        "npu_tasks": 2,
+        "cpu_routes": 0,
+        "trace_sha256": "376e71c738996883e4676cc1faaebdc98642ca6494db69f2c2f8b7f371e1ea51"
+      }
+    },
+    {
+      "split_cpu_routes": 0,
+      "split_npu_steps": 3,
+      "merge": {
+        "groups": 1,
+        "npu_tasks": 2,
+        "cpu_routes": 0,
+        "trace_sha256": "d2d40d572539a69644a678ece64138483c839e6ab34edf67b1118083281ed3d7"
+      }
+    }
+  ],
+  "package_build": {
+    "examined": 3,
+    "admitted": 3,
+    "truncated": false,
+    "distinct_recipes": 3,
+    "selected_occurrences": 1,
+    "estimated_launches_removed": 2,
+    "patterns": [
+      {
+        "ops": [
+          "linear",
+          "mul"
+        ],
+        "occurrences": 1
+      },
+      {
+        "ops": [
+          "mul",
+          "linear"
+        ],
+        "occurrences": 1
+      },
+      {
+        "ops": [
+          "linear",
+          "mul",
+          "linear"
+        ],
+        "occurrences": 1
+      }
+    ],
+    "repeated_recipes": [],
+    "compilation": {
+      "d4c20cb4d6c393b4b8bc4a88": {
+        "status": "compiled_not_runtime_validated",
+        "format": "sdk_runnable",
+        "compile_s": 0.25777999218553305,
+        "ops": [
+          "linear",
+          "mul",
+          "linear"
+        ],
+        "schedule": "gated_linear"
+      }
+    },
+    "applied_regions": 0,
+    "removed_steps": 0,
+    "applied_region_sizes": {},
+    "compile_budget_skipped": 0,
+    "sdk_merged_regions": 1
+  }
+}

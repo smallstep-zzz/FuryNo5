@@ -20,6 +20,39 @@ def residual():
 
 
 class TypedRegion(unittest.TestCase):
+    def test_sigmoid_gate_preserves_intermediate_dtype_and_liveout(self):
+        for dtype in ('bfloat16', 'float32'):
+            region = {'tensors': {k: dict(spec([1, 3, 5, 7]), dtype=dtype) for k in 'xsya'},
+                      'inputs': ['x'], 'outputs': ['s', 'a'], 'nodes': [
+                          {'op': 'sigmoid', 'inputs': ['x'], 'output': 's'},
+                          {'op': 'mul', 'inputs': ['x', 's'], 'output': 'y'},
+                          {'op': 'add', 'inputs': ['y', 'x'], 'output': 'a'}]}
+            source = emit_region(region).dsl
+            self.assertEqual(source.count('write.to('), 3)
+            self.assertIn('ve.exec(f1.0 / %3)', source)
+            self.assertIn('ve.exec(%0 * %1)', source)
+            self.assertIn('write.to([A4]/' + ('bf16' if dtype == 'bfloat16' else 'f32') + ')', source)
+            wrong = copy.deepcopy(region)
+            wrong['tensors']['s']['dtype'] = 'float32' if dtype == 'bfloat16' else 'bfloat16'
+            with self.assertRaises(ValueError):
+                emit_region(wrong)
+
+    def test_gated_linear_shares_the_token_axis_and_keeps_bf16_boundaries(self):
+        shapes = {'x': [1, 4, 8], 'up': [12, 8], 'gate': [1, 4, 12], 'down': [8, 12],
+                  'u': [1, 4, 12], 'p': [1, 4, 12], 'y': [1, 4, 8]}
+        region = {'tensors': {name: spec(shape) for name, shape in shapes.items()},
+                  'inputs': ['x', 'up', 'gate', 'down'], 'outputs': ['y'], 'nodes': [
+                      {'op': 'linear', 'inputs': ['x', 'up'], 'output': 'u'},
+                      {'op': 'mul', 'inputs': ['gate', 'u'], 'output': 'p'},
+                      {'op': 'linear', 'inputs': ['p', 'down'], 'output': 'y'},
+                  ]}
+        source = emit_region(region).dsl
+        self.assertIn('p0: [B,R,H]/bf16', source)
+        self.assertIn('gated: [B,R,I]/bf16 = tk.Interleaving(', source)
+        self.assertIn('%0 = read(p2)\n        %1 = read(projected)', source)
+        self.assertIn('result: [B,R,O]/bf16 = tk.EinsumByDpe(', source)
+        self.assertEqual(source.count('write.to('), 3)
+
     def test_residual_uses_distinct_axes_and_bf16_boundaries(self):
         program = emit_region(residual())
         self.assertEqual(program.input_ids, ('x', 'w', 'b'))
@@ -44,6 +77,20 @@ class TypedRegion(unittest.TestCase):
         changed = copy.deepcopy(region)
         changed['outputs'].reverse()
         self.assertNotEqual(program.semantic_digest, emit_region(changed).semantic_digest)
+
+    def test_rank_four_pointwise_keeps_public_shape_and_flattens_execution(self):
+        shape = [1, 3, 5, 7]
+        region = {'tensors': {k: dict(spec(shape), dtype='float32') for k in 'xyab'},
+                  'inputs': ['x', 'y'], 'nodes': [
+                      {'op': 'mul', 'inputs': ['x', 'y'], 'output': 'a'},
+                      {'op': 'sub', 'inputs': ['a', 'x'], 'output': 'b'},
+                  ], 'outputs': ['b']}
+        program = emit_region(region)
+        self.assertEqual(program.intermediate_bytes, 2 * 105 * 4)
+        self.assertIn('p0: [A0, A1, A2, A3]/f32', program.dsl)
+        self.assertEqual(program.dsl.count('write.to('), 2)
+        self.assertIn('write.to([A8]/f32)', program.dsl)
+        self.assertIn('reshape(v1)', program.dsl)
 
     def test_digest_reuses_semantics_without_fx_or_model_names(self):
         region = residual()

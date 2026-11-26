@@ -1,0 +1,35 @@
+{
+  "producer": {
+    "path": "/root/.cache/fury-triple-flux3-20261124/embed-pack/flux3-klein-text.fxbx",
+    "format": "FXB",
+    "kernel_entries": 94,
+    "gates": {
+      "archive": "passed",
+      "official_show": "passed",
+      "official_inspect": "passed",
+      "internal_metadata_reader": "passed",
+      "model_compatibility": "not_run",
+      "runtime_load": "not_run",
+      "npu_execution": "not_run",
+      "execution_plan": "passed"
+    },
+    "merged_regions": 32
+  },
+  "embedded_members": [
+    "merged/393306e09753c060cbdbec8f81a238fc76db8b20714bf717c7fdc5d59c0b8b9d.bin",
+    "merged/manifest.json"
+  ],
+  "sidecar_exists": false,
+  "merged_runtime": {
+    "merged_runnables": "used",
+    "groups": 32,
+    "launches": 4210,
+    "folded": 4
+  },
+  "embedding_bitwise_same_as_prior_sidecar": [
+    true,
+    true
+  ],
+  "image_bitwise_same_as_prior_sidecar": true,
+  "image_steps": 16
+}

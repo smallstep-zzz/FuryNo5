@@ -1,0 +1,7 @@
+tcc v2026.4.0 (b1baffa75), furiosa-compiler 2026.4.0 (ae27d44cd8)
+COMPILED yolo_sppf_single_pool 7.1733 {'aten.maximum': 8, 'aten.cat': 2, 'aten.max_pool2d': 0}
+COMPILED yolo_sppf_fused 10.3099 {'aten.maximum': 24, 'aten.cat': 7, 'aten.max_pool2d': 0}
+   0: at R#63: T770 := TuExec(T1572 (shared), T1573, T1632 (vrf_cache), T1572 (shared)) (#32) ctx=Main(1), stosfr=false
+   1: T770(64..640) is used without wait (cell=read(writers=[(#26@chip0_cluster0, UpperId(3))], readers=[32#1@T1573]))
+   0: at R#63: T770 := TuExec(T1572 (shared), T1573, T1632 (vrf_cache), T1572 (shared)) (#32) ctx=Main(1), stosfr=false
+   1: T770(64..640) is used without wait (cell=read(writers=[(#26@chip0_cluster0, UpperId(3))], readers=[32#1@T1573]))

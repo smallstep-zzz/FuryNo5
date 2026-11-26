@@ -9,6 +9,24 @@ def spec(shape, dtype='bfloat16'):
 
 
 class Conv2dGeometry(unittest.TestCase):
+    def test_coarse_fp32_keeps_whole_spatial_axis_and_small_edf_default(self):
+        attrs = {'stride': [2, 2], 'padding': [1, 1], 'dilation': [1, 1], 'groups': 1}
+        for image, weight in (([1, 3, 640, 640], [16, 3, 3, 3]),
+                              ([1, 16, 320, 320], [32, 16, 3, 3])):
+            dims, _ = conv2d_geometry([spec(image, 'float32'), spec(weight, 'float32')], attrs)
+            with self.assertRaisesRegex(ValueError, 'bounded spatial tiles'):
+                build_conv2d(dims, bias=True, dtype='float32')
+            source = build_conv2d(dims, bias=True, dtype='float32', coarse=True)
+            self.assertIn(f"P={dims['U'] * dims['V']}", source)
+            self.assertIn('tk.EinsumByVe(', source)
+            self.assertNotIn('/bf16', source)
+        excessive, _ = conv2d_geometry([spec([1, 32, 160, 160], 'float32'),
+                                       spec([64, 32, 3, 3], 'float32')], attrs | {'stride': [1, 1]})
+        with self.assertRaisesRegex(ValueError, '512 MiB'):
+            build_conv2d(excessive, bias=False, dtype='float32', coarse=True)
+        with self.assertRaisesRegex(ValueError, 'ordinary FP32'):
+            build_conv2d(dims, bias=False, coarse=True)
+
     def test_fp32_patch_uses_vector_contraction_without_casts(self):
         attrs = {'stride': [14, 14], 'padding': [0, 0], 'dilation': [1, 1], 'groups': 1}
         specs = [spec([1, 3, 112, 112], 'float32'), spec([1024, 3, 14, 14], 'float32')]

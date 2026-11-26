@@ -239,6 +239,123 @@ def convolution_as_matmul(x,weight,bias,stride,padding,dilation,transposed,outpu
     return F.linear(packed,filters,bias).reshape(n,oh,ow,out).permute(0,3,1,2).contiguous()
 
 
+def _coarse_dense_specs(values):
+    """Canonicalize only inert singleton strides for local TCL geometry checks.
+
+    Keep graph operands, captured metadata, storage offsets and external ABI
+    contracts untouched; the SDK remains responsible for internal layout binding.
+    """
+    import torch
+    from .tcl_layout import _dense, _strides
+    specs = []
+    for value in values:
+        if (not isinstance(value, torch.Tensor) or value.layout != torch.strided
+                or value.dtype != torch.float32 or value.device.type != 'cpu'
+                or value.requires_grad or value.is_conj() or value.is_neg()):
+            raise ValueError('Coarse TCL requires frozen dense CPU FP32 metadata')
+        shape, stride = tuple(value.shape), tuple(value.stride())
+        if (len(shape) != len(stride) or not shape
+                or any(type(n) is not int or n <= 0 for n in shape)
+                or any(type(s) is not int or s < 0 for s in stride)
+                or not _dense(shape, stride)):
+            raise ValueError('Coarse TCL requires explicit packing for non-dense operands')
+        specs.append({'shape': list(shape), 'stride': list(_strides(shape)), 'dtype': 'float32'})
+    return specs
+
+
+def lower_coarse_spatial_convolutions(exported, inputs, decompositions, *, native_pointwise=True):
+    """Experimental embedding of FP32 spatial TCL, without per-op EDFs.
+
+    The caller still submits the complete graph to the SDK. Unsupported contracts
+    fail admission; grouped/depthwise native 1x1 convolutions, ordinary native
+    1x1 convolutions with power-of-two output widths, and other operators stay intact.
+    Qualification is per geometry; this is not a default export path.
+    """
+    import operator
+    from hashlib import sha256
+    import torch
+    import furiosa.torch as sdk
+    from .tcl_conv2d import (conv2d_request, conv2d_geometry, build_conv2d,
+                             coarse_output_channel_tiles, dyadic_channel_blocks)
+
+    module = exported.module()
+    changes = []
+    for node in list(module.graph.nodes):
+        if node.op != 'call_function' or node.target not in (
+                torch.ops.aten.convolution.default, torch.ops.aten.conv2d.default):
+            continue
+        operands, attrs = conv2d_request(node)
+        values = [arg.meta.get('val') for arg in operands]
+        if any(not isinstance(v, torch.Tensor) or v.dtype != torch.float32 for v in values):
+            continue
+        if native_pointwise and tuple(values[1].shape[-2:]) == (1, 1):
+            channels = values[1].shape[0]
+            if attrs['groups'] != 1 or (type(channels) is int and channels > 0 and (channels & (channels-1)) == 0):
+                continue
+        try:
+            specs = _coarse_dense_specs(values)
+            dims, _ = conv2d_geometry(specs, attrs)
+            tiles = coarse_output_channel_tiles(dims)
+        except ValueError as error:
+            metadata = [{'shape': list(v.shape), 'stride': list(v.stride())} for v in values]
+            raise ValueError(f'{node.name}: {error}; operands={metadata}; attributes={attrs}') from error
+        blocks = [(0, dims['K'])] if 'Groups' in dims else dyadic_channel_blocks(dims['K'])
+        roots, outputs, bias_groups = [], [], []
+        with module.graph.inserting_before(node):
+            for block_start, block_end in blocks:
+                group_tiles = [(start, end) for start, end in tiles if block_start <= start and end <= block_end]
+                joined_bias = len(group_tiles) > 1 and len(operands) == 3
+                group_outputs = []
+                for start, end in group_tiles:
+                    source = build_conv2d(dims | {'K': end-start}, bias=len(operands) == 3 and not joined_bias,
+                                          dtype='float32', coarse=True)
+                    name = f'_fury_coarse_conv_{len(changes)}_{len(roots)}'
+                    if hasattr(module, name):
+                        raise ValueError('coarse TCL module name conflict')
+                    module.add_module(name, sdk.TclModule(source))
+                    args = list(operands[:2] if joined_bias else operands)
+                    if len(tiles) > 1:
+                        for i in range(1, len(args)):
+                            part = module.graph.call_function(torch.ops.aten.slice.Tensor, (args[i], 0, start, end))
+                            part.meta = dict(args[i].meta)
+                            part.meta['val'] = torch.ops.aten.slice.Tensor(args[i].meta['val'], 0, start, end)
+                            args[i] = part
+                    packed = module.graph.call_module(name, tuple(args))
+                    result = module.graph.call_function(operator.getitem, (packed, 0))
+                    group_outputs.append(result)
+                    roots.append({'module': name, 'tcl_sha256': sha256(source.encode()).hexdigest()})
+                group = (group_outputs[0] if len(group_outputs) == 1 else
+                         module.graph.call_function(torch.ops.aten.cat.default, (group_outputs, 1)))
+                if joined_bias:
+                    # Bias each logical block after its FP32 tile projections.
+                    bias = operands[2]
+                    if (block_start, block_end) != (0, dims['K']):
+                        bias = module.graph.call_function(torch.ops.aten.slice.Tensor, (bias, 0, block_start, block_end))
+                        bias.meta['val'] = torch.ops.aten.slice.Tensor(operands[2].meta['val'], 0, block_start, block_end)
+                    shape = [1, block_end-block_start, 1, 1]
+                    view = module.graph.call_function(torch.ops.aten.view.default, (bias, shape))
+                    view.meta['val'] = torch.ops.aten.view.default(bias.meta['val'], shape)
+                    group = module.graph.call_function(torch.ops.aten.add.Tensor, (group, view))
+                outputs.append(group)
+                bias_groups.append({'range': [block_start, block_end],
+                                    'placement': 'after_channel_concat' if joined_bias else ('inside_tcl' if len(operands) == 3 else 'none')})
+            out = (outputs[0] if len(outputs) == 1 else
+                   module.graph.call_function(torch.ops.aten.cat.default, (outputs, 1)))
+            out.meta = dict(node.meta)
+        node.replace_all_uses_with(out)
+        module.graph.erase_node(node)
+        changes.append({'node': node.name, 'route': 'experimental_coarse_fp32_tcl',
+                        'tcl_roots': roots, 'output_channel_tiles': tiles,
+                        'bias_groups': bias_groups,
+                        'bias_placement': bias_groups[0]['placement'] if len(bias_groups) == 1 else 'grouped',
+                        'output_shape': [dims[k] for k in ('B', 'K', 'U', 'V')]})
+    if not changes:
+        return exported, changes
+    module.graph.lint()
+    module.recompile()
+    return torch.export.export(module, tuple(inputs), strict=False).run_decompositions(decompositions), changes
+
+
 def max_pool_values(x,kernel,stride,padding,dilation,ceil_mode):
     """Diagnostic candidate only: SDK 2026.4 rejects its nonzero padding."""
     import torch

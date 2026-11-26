@@ -8,6 +8,7 @@ import subprocess
 import sys
 import traceback
 from unittest.mock import patch
+from zipfile import ZipFile
 
 
 def file_sha(path):
@@ -61,10 +62,16 @@ def replay(spec_path):
         import torch
         import fxbx
         import furiosa.torch.compiler as compiler
-        from furiosa.torch.profiler import Profiler
+        from furiosa.torch.profiler import Profiler, RecordFunction
         from safetensors.torch import load_file
         from fxbex.execution_fxb import read_execution_plan
         plan = read_execution_plan(root / spec['fxb'])
+        with ZipFile(root / spec['fxb']) as archive:
+            merged_manifest = {}
+            if 'merged/manifest.json' in archive.namelist():
+                from fxbex.merged import embedded_manifest
+                merged_manifest = embedded_manifest(archive)
+        merged_count = len(merged_manifest.get('entries', {}).get('forward', []))
         import importlib.metadata
         report['runtime_versions'] = {n: importlib.metadata.version(n) for n in ('torch', 'fxbx', 'furiosa-torch')}
         report['runtime_source_sha256'] = file_sha(Path(__file__))
@@ -76,7 +83,10 @@ def replay(spec_path):
             report['stage'] = 'reload'
             weight_index = 'weights/model.safetensors.index.json'
             weights = fxbx.SafeTensorWeights(root / 'weights') if weight_index in spec['files'] else None
-            with fxbx.GraphFXB(root / spec['fxb'], weights=weights) as runtime:
+            runtime_cls = fxbx.ExecutionFXB if merged_count else fxbx.GraphFXB
+            with runtime_cls(root / spec['fxb'], weights=weights) as runtime:
+                if merged_count and runtime.merged_status.get('forward', {}).get('groups') != merged_count:
+                    raise ValueError('Independent replay did not load all merged Runnables')
                 for i, call in enumerate(spec['calls']):
                     report['stage'] = f'call:{i}'
                     if call['reset']:
@@ -98,6 +108,22 @@ def replay(spec_path):
                     evidence = trace_evidence(events, 'forward', plan['entries']['forward'])
                     evidence['trace_sha256'] = file_sha(trace)
                     evidence['trace'] = trace.name
+                    if merged_count:
+                        merged_trace = root / f'merged-trace-{i:04d}.json'
+                        with patch.dict(os.environ, {'FXBX_TRACE_STEPS': '0'}), Profiler(str(merged_trace)):
+                            with RecordFunction('verified_merged_sequence', propagate=True):
+                                merged = runtime.predict(inputs)
+                        for left, right, name in zip(merged, actual, call['expected'], strict=True):
+                            assert_output_close(left, right, atol=spec['atol'], rtol=spec['rtol'])
+                            assert_output_close(left, tensor(name), atol=spec['atol'], rtol=spec['rtol'])
+                        merged_events = json.loads(merged_trace.read_text())['traceEvents']
+                        tasks = sum(event.get('name', '').endswith('::Task::verified_merged_sequence')
+                                    for event in merged_events)
+                        cpu = sum('run_by_cpu' in event.get('name', '') for event in merged_events)
+                        if not tasks or cpu:
+                            raise ValueError('Merged sequence lacks strict NPU execution evidence')
+                        evidence['merged'] = {'groups': merged_count, 'npu_tasks': tasks,
+                                              'cpu_routes': cpu, 'trace_sha256': file_sha(merged_trace)}
                     report['calls'].append(evidence)
         if blocker.attempts or report['compile_attempts']:
             raise ValueError('Independent replay attempted producer import or compilation')

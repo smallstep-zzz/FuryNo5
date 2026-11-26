@@ -16,7 +16,7 @@ class Tensor:
         self.dtype='torch.float32';self.requires_grad=False
     def stride(self):return (2,1)
     def detach(self):return self
-    def to(self,device):return Tensor(self.value,device)
+    def to(self,device,*,non_blocking=False):return Tensor(self.value,device)
     def cpu(self):return self.to('cpu')
     def clone(self):return Tensor(self.value,self.device.type)
     def item(self):return self.value
@@ -262,7 +262,8 @@ class ExecutionPlanTests(unittest.TestCase):
         self.plan['tensors'].update(p1=spec,p2=dict(spec));self.plan['entries']['forward']['outputs']=['y','p1','p2']
         self.export();modules,calls=self.backend();uploads=[]
         class Counted(Tensor):
-            def to(self,device):uploads.append(device);return super().to(device)
+            def to(self,device,*,non_blocking=False):
+                uploads.append(device);return super().to(device,non_blocking=non_blocking)
         with patch.dict(sys.modules,modules),patch('importlib.metadata.version',return_value='test'),patch('fxbex.settings.npu_lock',return_value=nullcontext()):
             with ExecutionFXB(self.output,weights={'weight':Counted(3)}) as model:
                 self.assertEqual(uploads,['furiosa:0']);self.assertIs(model.resident['p1'],model.resident['p2'])

@@ -1,0 +1,114 @@
+# 큰 그래프 컴파일: 경로와 YOLO26 실측
+
+11월 26일 후속 구현에서 stem 9연산의 단일 TCL 컴파일·NPU 검증과
+패딩·depthwise·pool·scalar 경계 수정을 진행했습니다.
+[최신 후속 결과](YOLO26_COARSE_FOLLOWUP_20261126.md)를 함께 확인하세요.
+아래 표는 11월 25일 기준의 실패를 보존한 기록입니다.
+
+기준 소스는 main `ff83effda39ab2467126bf55534c393557754212`, SDK는
+Furiosa 2026.4.0입니다. PR #26·#34는 main에 병합했습니다.
+9번의 로컬 CPU 회귀 검사는 863개 통과·3개 건너뜀, FXB 검사는 102개 통과입니다.
+GitHub CI는 결제·지출 한도로 시작되지 못해 사용자 지시에 따라 로컬 검증 후
+병합했습니다. Rust 도구가 없어 별도 Rust 검사는 실행하지 않았습니다.
+
+## 경로를 구분하기
+
+- `execution_plan.export_model`: 연산을 지원 규칙으로 낮춘 뒤 EDF 실행 계획을
+  만듭니다. `region_fusion="whole"`도 `tcl_region.emit_region`의 최대 8연산
+  제한을 받으므로 큰 YOLO 전체를 컴파일러에 제공했다는 뜻이 아닙니다.
+- `tclmachine.prepare_model_direct` / `direct_runtime.prepare_model`: export된
+  그래프 전체를 `compiler.compile`에 제출합니다. `spatial_convolutions=True`는
+  공간 합성곱을 패킹·행렬곱으로 표현합니다. 개별 EDF 실행 계획을 만들지 않습니다.
+- 공식 `CompileModule.from_exported`는 제출 전에 SDK 전처리도 수행합니다.
+  기존 직접 경로의 낮은 수준 `compiler.compile` 호출과 같지 않습니다.
+  아래 실험은 두 경로를 모두 실제로 호출했습니다.
+
+큰 단위 요청에서는 먼저 전체를 제출하고 실제 거부 경계만 나눕니다. 작은 부분
+융합으로 대체하거나 `max_ops`만 무작정 높이지 않습니다. SDK가 받는 큰 그래프,
+작성된 TCL 함수, 외부에서 호출하는 Runnable, 내부 NPU Task는 서로 다른 수입니다.
+하나의 SDK 그래프가 하나의 작성 TCL 파일이라는 주장도 피합니다.
+
+## 원본 FP32 YOLO26n 결과
+
+고정된 공식 ONNX 체크포인트와 640×640 실제 이미지 두 장을 사용했습니다.
+모델 dtype을 바꾸거나 CPU 모델 폴백을 켜지 않았습니다. 모든 행은 실제 컴파일
+호출 결과이며 dry-run이 아닙니다.
+
+| 제출 단위 | 제출된 연산 | 결과 |
+|---|---:|---|
+| 전체, 직접 경로 | 447 | `upsample_nearest2d.vec`를 DFG로 읽지 못함 |
+| 전체, SDK 전처리 포함 | 480 | `remainder`가 primitive 단계까지 남아 검증 거부 |
+| 백본·넥·디코드 전체 | 446 | `Concrete(4)` / `Concrete(3)` 라벨 충돌 |
+| stem 전체 | 9 | `TensorOperation must not have non-tile operations` |
+| 나머지 백본 | 168 | 같은 TensorOperation 오류 |
+| 넥 전체 | 187 | 같은 TensorOperation 오류 |
+| 디코드 전체 | 76 | 같은 concrete 라벨 충돌 |
+| 순위 헤드 전체 | 40 | 같은 remainder 검증 거부 |
+
+각 행은 컴파일러에 한 그래프로 제출했습니다. 5개 구간도 완성되지 않았으므로
+이 모델이 5개 Runnable로 실행된다는 뜻은 아닙니다. 전체 모델 산출물과 추론
+속도는 아직 없습니다. 이전 7,189단계 패키지의 속도를 이번 결과로 재사용하지 않습니다.
+
+stem에 공개 Vision 정책을 적용해도 TensorOperation 오류는 같았습니다.
+기존 공간 합성곱 분해 옵션에서는 세 Conv의 CPU 결과가 원본 오차 기준을 통과했고,
+137연산을 한 그래프로 제출했습니다. 실제 컴파일 78.43초 뒤
+`Inconsistent tensor group offsets for T2181 and T2080`에서 거부됐습니다.
+작업의 peak cgroup 메모리는 71,716,302,848 bytes였습니다. 메모리 감시·시간 제한이
+중단한 작업이 아니며, 실패한 작업이 NPU에서 실행됐다고 기록하지 않습니다.
+
+`Concrete(4)`와 `Concrete(3)`은 오류 문자열입니다. 실제 입력 크기가 4와 3으로
+잘못 연결됐다는 원인은 아직 입증하지 못했습니다. 후기 텐서 ID도 원본 ATen
+노드와의 대응을 확인하기 전에는 임의로 특정 노드에 붙이지 않습니다.
+
+## 전체 모델 없이 첫 실패 재현
+
+실제 첫 Conv를 활성화 없이 단독 제출해도 같은 TensorOperation 오류가 납니다.
+
+- 입력: FP32 `[1,3,640,640]`
+- 가중치: FP32 `[16,3,3,3]`, bias `[16]`
+- stride `[2,2]`, padding `[1,1]`, dilation `[1,1]`, groups `1`
+- 출력: FP32 `[1,16,320,320]`
+- fixture SHA256: `d769b154e73c45f4753b76250666eca36b303e387c9f9ca5797398e5bad88de5`
+
+9번에서 검증한 SDK Python과 런타임 경로를 사용합니다. 입력·가중치는 서버 캐시에
+있으며 저장소에 포함하지 않습니다. ONNX, 변환기, 전체 YOLO 가중치를 다시
+로드할 필요가 없습니다. 실패를 재현하면 명령은 비정상 종료합니다.
+
+```bash
+SDK=/root/miniconda3/envs/furiosa02/bin/python
+CASE=/root/.cache/fury-coarse-conv-repro-20261125
+export PYTHONPATH="$PWD:/root/.cache/fury-dual-flux3-20261124/runtime-099"
+RAYON_NUM_THREADS=16 OMP_NUM_THREADS=2 "$SDK" tests/hardware/repro_coarse_conv.py \
+  --fixture "$CASE/conv-fixture.safetensors" --contract "$CASE/result.json" \
+  --output "$CASE/new-fp32-repro"
+```
+
+대조군인 FP32 `[32,32,1,1]` Conv→Sigmoid→Mul은 단일 Runnable로 NPU 실행과
+독립 재현을 통과했습니다. 두 입력의 최대 절대오차는 각각 1.526e-5, 2.289e-5,
+허용오차는 `1e-4 + 1e-4×|CPU|`입니다. 공식 추적은 한 호출·NPU Task 2개,
+미확인 그래프 0개·CPU 폴백 0건입니다. 이것은 전체 YOLO 실행 검증이 아닙니다.
+
+## 보완할 경계
+
+1. **SDK 전처리 연결:** 큰 그래프의 전처리와 실제 컴파일 ABI·가중치 바인딩·캐시
+   계약을 함께 연결해야 합니다. 공식 전처리는 resize/repeat를 통과시켰으므로
+   이 문제만을 위해 별도 수학 구현을 중복 추가하지 않았습니다.
+2. **FP32 공간 합성곱과 패킹:** 기존 검증된 No5 경로가 있다는 이유로 개별 EDF를
+   수천 번 호출하지 말고, 그 패킹·수축 규칙을 큰 컴파일 단위 안에 연결할 방법을
+   검증해야 합니다. 단순 패킹·행렬곱 대체도 후기 offset 오류가 나므로 소유 버퍼,
+   strided view·별칭 경계가 다음 점검 대상입니다. `.contiguous()` 호출만으로
+   소유권이 증명되지는 않습니다. offset 검사를 무시해서는 안 됩니다.
+3. **순위 인덱스 remainder:** 현재 실패는 TopK 인덱스의 나머지 연산입니다.
+   음수가 아닌 범위·양의 제수·곱셈 비오버플로를 증명한 계약에서는
+   `i - trunc(i / d) * d`를 후보로 검토할 수 있습니다. 아직 구현·NPU 검증을
+   완료한 규칙이 아니며, 임의 int64를 int32나 부동소수로 바꾸는 해법이 아닙니다.
+
+이 결과만으로 NPU가 FP32 공간 합성곱을 원천적으로 지원하지 못한다고 판단하지
+않습니다. 현재 SDK 경로·컴파일 정책에서의 거부와 No5 통합 보완을 구분합니다.
+정밀도 완화나 작은 시험 성공으로 전체 모델 성공을 대신하지 않습니다.
+
+[기계 판독 기록](validation/yolo26-coarse-graph-20261125.json)에 소스 커밋,
+구간별 결과·오류·fixture 해시와 원본 경로를 보존했습니다. 19번의 원본 실행
+폴더는 `/root/.cache/fury-yolo26-coarse-main-20261125/`입니다. 각 `result.json`,
+`graph-1.py`, `graph-1.json`, `traceback.log`를 이용하면 전체 모델을 훑지 않고
+해당 구간부터 확인할 수 있습니다. 성공한 대조군만 공식 추적과 NPU 검증 기록이 있습니다.

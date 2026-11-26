@@ -35,7 +35,8 @@ as an escalation. A stronger model receives the compact history and contract.
 Local check success is not whole-model acceptance. No full build is required
 for documentation/repair-tool changes; use their focused tests.
 
-For model optimization, large complete units are the default. Try the whole graph with official
+For model optimization, large complete units are the default. Read
+`docs/COARSE_GRAPH_COMPILATION.md`. Try the whole graph with official
 SDK preprocessing first, reusing retained exact failures. Split only rejected
 boundaries and keep complete branched blocks. The bounded eight-op merger is
 not a substitute. Report compiler submissions, callable TCL roots, outer

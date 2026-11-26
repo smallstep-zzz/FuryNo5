@@ -1,23 +1,34 @@
-"""Split graph nodes whose single kernel the compiler rejects.
+"""Split graph nodes along output axes that retain the original reduction.
 
-export_model first compiles every node as one kernel. When furiosa-tcc
-deterministically rejects one (e.g. "Inconsistent tensor group offsets"), only
-that node is re-planned as smaller exact pieces and compiled again: level 1
-splits it in halves, level 2 in quarters, level 3 in eighths. Kernels that
-compiled stay whole and come from the kernel cache on the retry.
+Large BF16 linear nodes can be tiled before compilation. When furiosa-tcc
+deterministically rejects a kernel (e.g. "Inconsistent tensor group offsets"),
+only that node is re-planned: level 1 splits it in halves, level 2 in quarters,
+level 3 in eighths. Other compiled kernels come from the cache on the retry.
 
 Pieces are exact: a multi-axis constant pad becomes one pad per axis, and other
 supported nodes are cut along an axis whose output rows are independent
 (channels of a pad or pool, rows of a matmul), then concatenated.
 """
+from math import prod
+
 import torch
 
 MAX_LEVEL = 3
 ORIGIN = 'furyno5_split_origin'
+# A scheduling heuristic for large dense contractions, measured in scalar
+# products. The compiler's own time and memory budgets handle smaller outliers.
+BF16_COMPILE_PRODUCTS = 1 << 30
 
 
 def origin(node):
     return node.meta.get(ORIGIN, node.name)
+
+
+def region_contraction_products(region):
+    """Sum the independent products in a validated fusion candidate."""
+    tensors = region['tensors']
+    return sum(prod(tensors[node['output']]['shape']) * tensors[node['inputs'][0]]['shape'][-1]
+               for node in region['nodes'] if node['op'] in ('linear', 'mm', 'bmm'))
 
 
 def _pad_attrs(node):
@@ -65,25 +76,28 @@ def _bounds(size, parts):
     return list(zip(edges[:-1], edges[1:]))
 
 
-def _emit(graph, node, target, args, val):
+def _emit(graph, node, target, args, val, *, track_origin=True):
     new = graph.call_function(target, args)
     new.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
     new.meta['val'] = val
-    new.meta[ORIGIN] = origin(node)
+    if track_origin:
+        new.meta[ORIGIN] = origin(node)
     return new
 
 
-def _cut(graph, node, parts):
+def _cut(graph, node, parts, *, geometry=None, track_origin=True):
     """Replace node by `parts` independent pieces concatenated; return the result node or None."""
     aten = torch.ops.aten
-    plan = _independent(node)
+    plan = geometry or _independent(node)
     if plan is None:
         return None
     axes, out_axis = plan
     out = node.meta['val']
+    bounds = _bounds(out.shape[out_axis], parts)
+    if len(bounds) < 2 or not any(isinstance(a, torch.fx.Node) for a in node.args):
+        return None
     pieces, vals = [], []
-    tensor_args = [a for a in node.args if isinstance(a, torch.fx.Node)]
-    for begin, end in _bounds(out.shape[out_axis], parts):
+    for begin, end in bounds:
         args, sliced = list(node.args), list(node.args)
         k = 0
         for i, a in enumerate(node.args):
@@ -95,19 +109,93 @@ def _cut(graph, node, parts):
                 sliced[i] = a.meta['val']
                 continue
             val = aten.slice.Tensor(a.meta['val'], axis, begin, end)
-            args[i] = _emit(graph, node, aten.slice.Tensor, (a, axis, begin, end), val)
+            args[i] = _emit(graph, node, aten.slice.Tensor, (a, axis, begin, end), val,
+                            track_origin=track_origin)
             sliced[i] = val
         val = node.target(*sliced, **node.kwargs)
         piece = graph.call_function(node.target, tuple(args), dict(node.kwargs))
         piece.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
-        piece.meta.update({'val': val, ORIGIN: origin(node)})
+        piece.meta['val'] = val
+        if track_origin:
+            piece.meta[ORIGIN] = origin(node)
         pieces.append(piece)
         vals.append(val)
-    if len(pieces) < 2 or not tensor_args:
-        for p in reversed(pieces):
-            graph.erase_node(p)
-        return None
-    return _emit(graph, node, aten.cat.default, (pieces, out_axis), aten.cat.default(vals, out_axis))
+    return _emit(graph, node, aten.cat.default, (pieces, out_axis), aten.cat.default(vals, out_axis),
+                 track_origin=track_origin)
+
+
+def lower_large_bf16_linears(exported, *, skip=()):
+    """Plan independent token/channel tiles before submitting a wide BF16 linear to TCC."""
+    from .concat_rules import build_concat
+    from .tcl_layout import _strides
+
+    graph, changes = exported.graph, []
+    for node in list(graph.nodes):
+        if (node.op != 'call_function' or node.target != torch.ops.aten.linear.default
+                or node.name in skip or node.kwargs or len(node.args) not in (2, 3)):
+            continue
+        vals = [getattr(arg, 'meta', {}).get('val') for arg in node.args[:2]]
+        if len(node.args) == 3 and node.args[2] is not None:
+            vals.append(getattr(node.args[2], 'meta', {}).get('val'))
+        vals.append(node.meta.get('val'))
+        if not all(isinstance(val, torch.Tensor) and val.dtype == torch.bfloat16
+                   and val.device.type == 'cpu' and val.layout == torch.strided and val.is_contiguous()
+                   and not (val.requires_grad or val.is_conj() or val.is_neg())
+                   and all(type(size) is int and size > 0 for size in val.shape) for val in vals):
+            continue
+        source, weight, *rest = vals
+        output = rest[-1]
+        if (source.ndim not in (2, 3) or weight.ndim != 2 or source.shape[-1] != weight.shape[-1]
+                or output.shape != (*source.shape[:-1], weight.shape[0])
+                or len(rest) == 2 and rest[0].shape != weight.shape[:1]):
+            continue
+        products = prod(output.shape) * source.shape[-1]
+        if products <= BF16_COMPILE_PRODUCTS:
+            continue
+
+        token_axis, channel_axis = output.ndim - 2, output.ndim - 1
+        candidates = [([token_axis, None, None], token_axis), ([None, 0, 0], channel_axis)]
+        # Cutting rows of a wide weight lowers the size of each compile input.
+        if weight.numel() >= 1 << 24:
+            candidates.reverse()
+        plan = None
+        for parts in (2, 4, 8):
+            for axes, axis in candidates:
+                bounds = _bounds(output.shape[axis], parts)
+                if len(bounds) < 2:
+                    continue
+                sizes = [end - start for start, end in bounds]
+                peak = products // output.shape[axis] * max(sizes)
+                if peak > BF16_COMPILE_PRODUCTS:
+                    continue
+                specs = []
+                for size in sizes:
+                    shape = list(output.shape)
+                    shape[axis] = size
+                    specs.append({'shape': shape, 'stride': _strides(shape), 'dtype': 'bfloat16'})
+                try:
+                    build_concat(specs, {'dim': axis})
+                except ValueError:
+                    continue
+                plan = parts, axes, axis, sizes, peak
+                break
+            if plan is not None:
+                break
+        if plan is None:
+            continue
+
+        parts, axes, axis, sizes, peak = plan
+        with graph.inserting_before(node):
+            joined = _cut(graph, node, parts, geometry=(axes, axis), track_origin=False)
+        # Retain the public result name and retry a failing tile by its own name.
+        node.target, node.args, node.kwargs = joined.target, joined.args, joined.kwargs
+        graph.erase_node(joined)
+        changes.append({'node': node.name, 'shape': list(output.shape), 'reduction': source.shape[-1],
+                        'axis': axis, 'tiles': sizes, 'products': products, 'max_tile_products': peak})
+    if changes:
+        graph.lint()
+        exported.graph_module.recompile()
+    return changes
 
 
 def _split_pad_sides(graph, node):

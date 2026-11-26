@@ -1,0 +1,112 @@
+{
+  "reference_cases": 4,
+  "package_sha256": {
+    "baseline": "b351b58aec7a93c17e15ab66cb62b6837c8c59f5bd3bbc2819a38633e18a0148",
+    "candidate": "0ec01116894330950aee3626a971eb87a3396f170d7ba4280962731455fdc54d"
+  },
+  "trace": {
+    "baseline": {
+      "expected_compute_graphs": 24384,
+      "npu_confirmed_graphs": 24383,
+      "unknown_graphs": 1,
+      "npu_compute_status": "not_established",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage",
+      "task_events": 48766,
+      "run_by_cpu": 0,
+      "sha256": "0d67da6798b7eca26077190b022e0d3060112e6e6e9ee305b54383ef44c39f1f"
+    },
+    "candidate": {
+      "expected_compute_graphs": 24334,
+      "npu_confirmed_graphs": 24329,
+      "unknown_graphs": 5,
+      "npu_compute_status": "not_established",
+      "numerical_acceptance": "separate_gate",
+      "cpu_fallback": "not_established_by_compute_coverage",
+      "task_events": 48658,
+      "run_by_cpu": 0,
+      "sha256": "cee6203a45cc4c637760d5333559e5ae6c60cb48d7ee23fa1d7f153d8c931f6e"
+    }
+  },
+  "timing": {
+    "baseline": {
+      "load_s": [
+        9.606645793654025,
+        9.140850228723139
+      ],
+      "steps": 24385,
+      "relative_l2_vs_cpu_pipeline": [
+        0.012487726286053658,
+        0.02256668172776699,
+        0.019646307453513145,
+        0.012674306519329548
+      ],
+      "p50_ms": 7836.592146000001,
+      "p95_ms": 7863.283458749999,
+      "samples_ms": [
+        7832.692961,
+        7824.163598,
+        7834.121081,
+        7827.964076,
+        7822.761809,
+        7841.985633,
+        7831.784573,
+        7834.957387,
+        7845.941764,
+        7832.0486,
+        7900.232457,
+        7838.226905,
+        7841.206059,
+        7850.967126,
+        7838.425778,
+        7850.964795
+      ]
+    },
+    "candidate": {
+      "load_s": [
+        9.360336462967098,
+        9.427149869967252
+      ],
+      "steps": 24335,
+      "relative_l2_vs_cpu_pipeline": [
+        0.012487726286053658,
+        0.02256668172776699,
+        0.019646307453513145,
+        0.012674306519329548
+      ],
+      "p50_ms": 7835.6586019999995,
+      "p95_ms": 7849.80708625,
+      "samples_ms": [
+        7826.70581,
+        7831.61183,
+        7836.031721,
+        7813.8651,
+        7823.613562,
+        7836.362809,
+        7845.186199,
+        7857.812311,
+        7844.806627,
+        7838.644245,
+        7833.499559,
+        7835.285483,
+        7827.707767,
+        7847.138678,
+        7832.795541,
+        7840.334759
+      ]
+    }
+  },
+  "cpu_fallback_enabled": false,
+  "bitwise_equal": [
+    true,
+    true,
+    true,
+    true
+  ],
+  "max_abs_variant_difference": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ]
+}

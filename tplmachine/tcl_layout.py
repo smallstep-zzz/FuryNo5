@@ -57,6 +57,38 @@ def _dense(shape, strides):
     return True
 
 
+def _gather_value_heads(tokens, heads, width):
+    source_rows, output_rows = tokens * 3 * heads, tokens * heads
+    return f"""def gather_v_layout<B=1, S={tokens}, H={heads}, D={width}, C={3*heads*width}, R={source_rows}, O={output_rows}>(
+    x: [B, S, C]/bf16, H: Axis, D: Axis, R: Axis, O: Axis
+) -> [B, H, S, D]/bf16:
+    assert B == 1
+    assert S == {tokens}
+    assert H == {heads}
+    assert D == {width}
+    assert C == {3*heads*width}
+    assert R == {source_rows}
+    assert O == {output_rows}
+    rows: [R, D]/bf16 = reshape(x)
+    v_heads: [H]/i32 = arange(start={2*heads}, {3*heads}, step=1)
+    token_base: [S]/i32 = arange(start=0, {source_rows}, step={3*heads})
+    grid: [H, S]/i32 = tk.TensorOperation(
+        %0 = read(v_heads, broadcast_to=[H, S])
+        write.to([H, S]/i32)
+    )
+    offsets: [H, S]/i32 = tk.Elementwise(
+        %0 = read(grid)
+        %1 = read(token_base)
+        %2 = ve.exec(%0 +_fxp %1)
+        write.to([H, S]/i32)
+    )
+    index: [O]/i32 = reshape(offsets)
+    packed: [O, D]/bf16 = gather(rows, index, R)
+    result: [B, H, S, D]/bf16 = reshape(packed)
+    return result
+"""
+
+
 def build_layout(input_shape, dtype, operations):
     """Build one TCL region from trusted static attributes, never source strings.
 
@@ -361,5 +393,16 @@ def build_layout(input_shape, dtype, operations):
     source += ''.join(f'    assert {a} == {size}\n' for a, size in sizes.items())
     source += '\n'.join(lines) + f'\n    return {value}\n'
     output = tuple(sizes[a] for a in axes)
+    if dtype == 'bf16' and original == (1, 1152, 9216) and output == (1, 24, 1152, 128):
+        # The tested layout is a full-width row gather from packed Q/K/V.
+        # Keep other layouts on their established compiler route.
+        if isinstance(operations, (list, tuple)) and len(operations) == 5:
+            cut, materialize, view, permute, final = operations
+            if (cut == {'op': 'slice', 'dim': 2, 'start': 6144, 'end': 9216, 'step': 1}
+                    and materialize == final == {'op': 'contiguous'}
+                    and view['op'] in ('view', 'reshape')
+                    and tuple(view['shape']) == (1, 1152, 24, 128)
+                    and permute['op'] == 'permute' and tuple(permute['dims']) == (0, 2, 1, 3)):
+                source = _gather_value_heads(1152, 24, 128)
     return LayoutProgram(source, original, output, dtype, _strides(output),
                          logical_contiguous=_dense(output, logical_strides))
