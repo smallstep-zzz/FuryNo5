@@ -56,3 +56,11 @@ cgroup OOM/oom_kill 이벤트는0이며 worker도 종료됐다. 새 구간/Runna
 진입점을 차단했다. Torch backend 발견 과정의 SDK 모듈 import 자체는 실행 증거로
 판정하지 않는다. 경계안과 CPU 영수증은 같은 validation 폴더에 보존하며,
 컴파일·NPU·성능은 미검증이다. 이 준비를 새 최적화 산출물이나 개선으로 표시하지 않는다.
+
+컴파일과 CPU 검사 종료 후 FuryFast의 실제 측정 버튼으로 기존 파일을 다시
+측정했다. 첫12.012381ms는 제외하고 후속30회의 중앙값8.680220ms,
+p9512.001130ms다. 별도3초 연속 요청 구간의 NPU 평균61.61%, 프로세스
+CPU344.21%(1코어100%)를 관측했다. 별도 diagnostic trace에서1956/1956 compute
+단계를 연결하고 CPU경로0을 확인했다. 소형 영수증은
+[baseline-final-ui-summary.json](validation/julia-semantic-partition-20261126/baseline-final-ui-summary.json).
+이는 기존 산출물의 기준 재측정이며 최적화 개선 비교가 아니다.
