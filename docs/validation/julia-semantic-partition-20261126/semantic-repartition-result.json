@@ -144,11 +144,13 @@
       75
     ],
     "cpu_fixtures_bitwise_passed": 3,
-    "compiler_called": false,
-    "extra_attempt_decision": "requested"
+    "compiler_called": true,
+    "extra_attempt_decision": "approved_one_extra",
+    "followup_result": "authorized-extra-result.json"
   },
   "incumbent_retained": true,
   "optimization_complete": false,
   "new_latency_comparison": "not_run_no_complete_candidate",
-  "fha_policy_pr": "https://github.com/smallstep-zzz/Furiosa-Hug-Anything/pull/29"
+  "fha_policy_pr": "https://github.com/smallstep-zzz/Furiosa-Hug-Anything/pull/29",
+  "latest_result": "authorized-extra-result.json"
 }

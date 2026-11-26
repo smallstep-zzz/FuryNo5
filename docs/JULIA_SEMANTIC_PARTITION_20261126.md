@@ -109,3 +109,28 @@ peak73,262,784,512bytes로 host guard 아래에서 발생했다. 이 숫자는 �
 FHA routing/optimization 검사28개와 skill 검증, 소스536개/Python문법334개 검사도
 통과했다. [소형 결과 영수증](validation/julia-semantic-partition-20261126/semantic-repartition-result.json)에
 시도별 상태를 보존했다. 전체 새 모델·독립 소비자·성능 개선은 아직 승인하지 않았다.
+
+## 사용자 승인 추가1회: 11월27일 KST
+
+사용자는 인코더1개 단위로 추가1회 검증을 승인했다. 3번의 SDK·원본 해시와
+현재 FHA 지문을 확인하고, 같은77GB guard/컴파일 스레드4/수치 기준을 유지했다.
+24개 구간은 준비105, 첫 인코더52, 나머지21개 인코더53씩, 전체 헤드75연산이다.
+준비 구간은 정확한 replay1·fresh compiler0으로 재사용했다.
+
+첫 인코더에서389.204초 뒤 `UnsupportedOpError`로 종료됐다. 원인은
+`memory explosion ([294, 291, 291], [83, 291, 293] -> [294, 291, 83, 293])`다.
+최대66,776,416,256bytes이며 guard 종료가 아니고 OOM/oom_kill은0이다.
+내부 label을 실제 tensor 차원으로 해석하지 않는다. 전체 인코더 하나를 담은
+52연산 그래프 안에서도 compiler planning 거부가 재현됐지만, 특정 원본 연산이나
+layout 조합이 원인인지는 아직 확정하지 못했다. 뒤의22개 구간은 제출하지 않았다.
+
+기존3회 journal을 유지하고, 사용자 승인 추가1회의 argv·소스 해시·실제 영수증과
+named-check 결과를 연결된 extension으로 기록했다. 추가 승인1회는 사용 완료이며
+새로운3회 예산으로 초기화하지 않았다. CPU regression은 통과, compile_abi는 실패,
+전체 NPU는 pending이다. 전체 패키지·NPU·새 성능 비교는 없으며 기존 파일을 유지한다.
+[추가1회 결과](validation/julia-semantic-partition-20261126/authorized-extra-result.json)를 참조한다.
+
+후속 원인 분리안은 Attention/잔차와 MLP/norm/잔차를 완전한 구간으로 나눈다.
+준비105 +첫 인코더42/10 +나머지 인코더43/10씩 +전체 헤드75로 총46개 구간이다.
+원본1345연산의 배타적 전체 포함과 CPU 세 입력의 bitwise 일치를 확인했다.
+이 안은 컴파일하지 않았으며 성능 개선이나 NPU 실행을 주장하지 않는다.
