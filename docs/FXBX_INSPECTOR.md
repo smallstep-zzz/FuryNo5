@@ -20,6 +20,15 @@ FuryNo5 inspect-web --root /path/to/models --tcl-root /path/to/tclmachine/artifa
 - TCL 탭은 동일 EDF SHA-256에 연결된 공개 소스만 보여 줍니다. EDF 역분석은 하지 않습니다.
 - 성능 탭은 실제 측정 결과와 구간별 공식 Task 시간, 원본 JSON·trace 링크를 제공합니다. 과거 결과를 새 아티팩트의 결과로 재사용하지 않습니다.
 
+큰 블록 컴파일의 실제 YOLO11 비교와 실패한 단일 TCL 후보는
+[YOLO11 큰 단위 검증](YOLO11_COARSE_20261126.md)에 기록합니다. 성능 탭의 FHA
+영수증은 컴파일 제출·전체 Runnable 호출·내부 Task를 구분하며, 기존 CPU 수치
+기준 통과와 비트·PNG 픽셀 동일성도 구분합니다. 고정 수치 기준 모드는 기준
+소스 해시·기준 계약 지문·입력/참조/출력 해시를 같은 A/B 계약에 묶습니다.
+호스트 소유 검증 기록이며 데이터셋 정확도 승인이나 독립된 원격 증명은 아닙니다.
+TCL이 일부 공개 입력 조각만 보존된 경우 `SOURCE SCOPE`와 상세 API에 해당
+범위를 명시합니다. 전체 컴파일 결과의 소스라고 추정하지 않습니다.
+
 FuryNo5 `export_model`과 `export_program`은 새 패키지 옆에 `model.fxbx.inspector.json`을 보존합니다. 실행 아카이브는 바꾸지 않습니다. Sidecar는 실행 계획의 커널 SHA·진입점·source identity에 바인딩되며, 불일치하면 원본 매핑에 사용하지 않습니다. 함께 이동해야 합니다. 원본 노드는 **producer rewrite 후의 prepared ATen 그래프**입니다. 한 원본 영역을 여러 EDF로 분해한 경우 각 EDF가 그 영역의 fragment임을 기록합니다. 이는 고수준 모델 소스의 모든 연산에 대한 자동 역매핑을 뜻하지 않습니다.
 
 기존 native 패키지는 입출력 텐서·scope까지만 남아 있을 수 있습니다. 기존 SDK 리플레이 패키지는 각 컴파일 요청의 정확한 ATen 노드를 표시하지만, 고유 요청 목록만 있는 경우 요청 간 실행 순서·간선은 만들어 내지 않습니다. 과거 TCL은 원래의 contract cache를 `--tcl-root`로 연결합니다. 여러 단계의 번들 FXBX도 조사합니다. 중첩 파일당 1GiB, 전체 2GiB의 조사 한도를 넘으면 명시적으로 표시합니다.

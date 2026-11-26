@@ -1,6 +1,7 @@
 """Read bounded, package-hash-bound FHA experiment receipts; never execute code."""
 from hashlib import sha256
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -51,9 +52,34 @@ def read_optimization(package, *, receipt=None):
         if type(expected) is not int or type(confirmed) is not int or not 0 < expected == confirmed:
             raise ValueError('FHA NPU graph coverage is incomplete')
         fixtures = verification['fixtures']
-        if not isinstance(fixtures,list) or not fixtures or any(
-                row.get('output_equal') is not True or row.get('pixels_equal') is not True for row in fixtures):
+        if not isinstance(fixtures,list) or not fixtures:
             raise ValueError('FHA output comparison is incomplete')
+        mode = verification.get('numerical_mode','exact_outputs_and_pixels')
+        if mode == 'exact_outputs_and_pixels':
+            if any(row.get('output_equal') is not True or row.get('pixels_equal') is not True for row in fixtures):
+                raise ValueError('FHA output comparison is incomplete')
+        elif mode == 'fixed_reference_gates':
+            contract = verification['numerical_contract']
+            outputs = contract['outputs']
+            if (contract['policy'] != 'unchanged pre-existing baseline gates'
+                    or not isinstance(contract['reference'],str) or not contract['reference'].strip()
+                    or not re.fullmatch('[a-f0-9]{64}',contract['source_sha256'])
+                    or not isinstance(outputs,dict) or not 0 < len(outputs) <= 16):
+                raise ValueError('FHA fixed reference contract is incomplete')
+            for gate in outputs.values():
+                if (not isinstance(gate,dict) or set(gate) != {'atol','rtol'}
+                        or any(type(v) not in (int,float) or not math.isfinite(v) or v < 0 for v in gate.values())):
+                    raise ValueError('Invalid fixed reference tolerance')
+            gate_id = digest(contract)
+            if (summary.get('numerical_contract') != contract
+                    or review.get('profile',{}).get('numerical_contract_sha256') != gate_id
+                    or any(row.get('reference_passed') is not True or row.get('gate_sha256') != gate_id
+                           or any(not re.fullmatch('[a-f0-9]{64}',row.get(key) or '')
+                                  for key in ('input_sha256','reference_sha256','candidate_output_sha256'))
+                           for row in fixtures)):
+                raise ValueError('FHA fixed reference bindings differ')
+        else:
+            raise ValueError('Unknown FHA numerical comparison mode')
         if review['decision'] not in ('prefer_candidate','keep_baseline','overlap_remeasure_or_keep_baseline'):
             raise ValueError('Unknown or unverified comparison decision')
         if review['baseline'].get('verified') is not True or review['candidate'].get('verified') is not True:

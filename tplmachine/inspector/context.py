@@ -51,6 +51,14 @@ def compact(full, model):
             record = optimization['record']
             snapshot['optimization'].update(id=optimization['id'], decision=record['review']['decision'],
                 npu_graphs=record['verification']['confirmed_graphs'], fixtures=len(record['verification']['fixtures']))
+            mode = record['verification'].get('numerical_mode')
+            if mode:
+                snapshot['optimization']['numerical_mode'] = mode
+            granularity = record['summary'].get('granularity',{})
+            counts = granularity.get('whole_model_outer_calls',{}) if isinstance(granularity,dict) else {}
+            calls = counts.get('candidate') if isinstance(counts,dict) else None
+            if type(calls) is int and 0 < calls < 1_000_000:
+                snapshot['optimization']['runtime_calls'] = calls
     # A byte budget is deterministic; it is not an exact model tokenizer count.
     def size():
         return len(json.dumps(snapshot, ensure_ascii=False, separators=(',', ':')).encode())
@@ -142,6 +150,7 @@ def detail(full, model, kind, *, offset=0, limit=40):
         source = full.get('kernel', {}).get('tcl') or {}
         lines = (source.get('text') or '').splitlines()
         return {'status': source.get('status'), 'sha256': source.get('sha256'),
+                'source_scope': source.get('source_scope'),
                 'total_lines': len(lines), 'offset': offset,
                 'lines': lines[offset:offset + limit], 'next_offset': offset + limit if offset + limit < len(lines) else None}
     if kind == 'neighbors':

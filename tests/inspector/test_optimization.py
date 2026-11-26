@@ -4,11 +4,13 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import zipfile
 
 from test_inspector import fixture
 from tplmachine.inspector.catalog import Catalog, context_text
 from tplmachine.inspector.context import compact, detail
 from tplmachine.inspector.optimization import read_optimization, write_optimization
+from tplmachine.inspector.mapping import digest
 
 
 class OptimizationReceiptTests(unittest.TestCase):
@@ -52,6 +54,47 @@ class OptimizationReceiptTests(unittest.TestCase):
                           ('cpu_model_ops',False),('trace_sha256',None)):
             record=deepcopy(self.record);record['verification'][key]=value;self.write(record)
             self.assertEqual(read_optimization(self.package)['status'],'invalid')
+
+    def test_fixed_reference_mode_binds_the_same_contract_without_claiming_bitwise_outputs(self):
+        record=deepcopy(self.record)
+        contract={'reference':'independent CPU FP32','source_sha256':'d'*64,
+            'policy':'unchanged pre-existing baseline gates','outputs':{'output':{'atol':1e-4,'rtol':1e-4}}}
+        gate=digest(contract)
+        record['verification'].update(numerical_mode='fixed_reference_gates',numerical_contract=contract,
+            fixtures=[{'reference_passed':True,'gate_sha256':gate,'input_sha256':'1'*64,
+                'reference_sha256':'2'*64,'candidate_output_sha256':'3'*64,
+                'output_equal':False,'pixels_equal':False}])
+        record['summary']['numerical_contract']=deepcopy(contract)
+        record['review']['profile']={'numerical_contract_sha256':gate}
+        self.write(record)
+        self.assertEqual(read_optimization(self.package)['status'],'matched')
+        for mutate in (
+                lambda r:r['verification']['numerical_contract']['outputs']['output'].update(atol=1),
+                lambda r:r['verification']['fixtures'][0].update(reference_passed=False),
+                lambda r:r['verification']['fixtures'][0].update(gate_sha256='0'*64),
+                lambda r:r['verification'].update(numerical_mode='unknown')):
+            bad=deepcopy(record);mutate(bad);self.write(bad)
+            self.assertEqual(read_optimization(self.package)['status'],'invalid')
+
+    def test_compiler_scope_labels_require_both_the_receipt_and_exact_request_key(self):
+        key='b'*64
+        with zipfile.ZipFile(self.package,'w') as archive:
+            archive.writestr('manifest.json','{}')
+            archive.writestr('execution_plan.json',json.dumps({'format':'sdk-runnable','steps':[
+                {'key':key,'path':'edfs/test.runnable','sha256':'e'*64,'args':{'nodes':[]}}]}))
+        artifact=sha256(self.package.read_bytes()).hexdigest();record=deepcopy(self.record)
+        record['artifact_sha256']=record['verification']['artifact']=artifact
+        record['review']['candidate']['artifact']=record['review']['selected']['artifact']=artifact
+        record['summary'].update(candidate_sha256=artifact,compiler_regions=[{'request_key':key,'scope':'branched block'}])
+        def scope():
+            catalog=Catalog([self.root]);model=catalog.inspect(next(iter(catalog.paths)))
+            return model['components'][0]['entries']['compile requests']['steps'][0]['scope']
+        self.write(record);self.assertEqual(scope(),'branched block')
+        record['summary']['compiler_regions'][0]['request_key']='c'*64
+        self.write(record);self.assertEqual(scope(),'')
+        record['summary']['compiler_regions'][0]['request_key']=key
+        record['verification']['numerical_pass']=False
+        self.write(record);self.assertEqual(scope(),'')
 
     def test_sidecar_change_invalidates_metadata_cache_and_contradicting_selection_is_rejected(self):
         catalog=Catalog([self.root]);model_id=next(iter(catalog.paths))

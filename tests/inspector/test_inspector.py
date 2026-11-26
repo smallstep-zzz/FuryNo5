@@ -68,10 +68,12 @@ class InspectorTests(unittest.TestCase):
     def test_tcl_links_only_matching_edf_hash(self):
         cache = self.root/'cache'
         cache.mkdir()
-        (cache/'contract.json').write_text(json.dumps({'edf_sha256': 'e'*64, 'graph_metadata': 'public TCL'}))
+        (cache/'contract.json').write_text(json.dumps({'edf_sha256': 'e'*64, 'graph_metadata': 'public TCL',
+            'source_scope':'input fragments; native operations not included'}))
         catalog = Catalog([self.path], [cache])
         c = catalog.inspect(next(iter(catalog.paths)))['components'][0]
         self.assertEqual(c['kernels']['k']['tcl']['text'], 'public TCL')
+        self.assertEqual(c['kernels']['k']['tcl']['source_scope'],'input fragments; native operations not included')
         self.assertEqual(catalog._tcl('wrong')['status'], 'unavailable')
 
     def test_replay_nodes_are_exact_and_no_invented_intergraph_edges(self):

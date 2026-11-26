@@ -34,3 +34,12 @@ Unknown checks remain unknown; an unexplained or unsafe change must be exposed
 as an escalation. A stronger model receives the compact history and contract.
 Local check success is not whole-model acceptance. No full build is required
 for documentation/repair-tool changes; use their focused tests.
+
+For explicit large-unit compilation requests, try the whole graph with official
+SDK preprocessing first, reusing retained exact failures. Split only rejected
+boundaries and keep complete branched blocks. The bounded eight-op merger is
+not a substitute. Report compiler submissions, callable TCL roots, outer
+Runnable calls and internal NPU Tasks separately. Read
+`docs/YOLO11_COARSE_20261126.md` before continuing the retained YOLO11 trial.
+`coarse_compensated.py` is unqualified research code: its two-stage single-root
+probe failed numerical validation and is not a default compiler route.

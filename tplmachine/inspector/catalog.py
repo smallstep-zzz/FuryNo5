@@ -107,6 +107,21 @@ class Catalog:
         optimization = read_optimization(path)
         if optimization:
             result['optimization'] = optimization
+            if optimization['status'] == 'matched':
+                regions = optimization['record']['summary'].get('compiler_regions',[])
+                for region in regions[:16] if isinstance(regions,list) else []:
+                    if not isinstance(region,dict):
+                        continue
+                    scope = region.get('scope')
+                    if not isinstance(scope,str) or not 0 < len(scope) <= 140:
+                        continue
+                    for component in components:
+                        if component['kind'] != 'sdk-replay':
+                            continue
+                        for entry in component['entries'].values():
+                            for step in entry['steps']:
+                                if step['kernel'] == region.get('request_key'):
+                                    step.update(scope=scope,scope_origin='package-hash-bound FHA compiler receipt')
         self.cache[model_id] = stamp, result
         return result
 
@@ -183,7 +198,8 @@ class Catalog:
         source = contract.get('graph_metadata')
         if isinstance(source, str) and source.strip():
             return {'status': 'available', 'text': source, 'sha256': sha256(source.encode()).hexdigest(),
-                    'contract': str(path), 'rule': contract.get('tcl_rule')}
+                    'contract': str(path), 'rule': contract.get('tcl_rule'),
+                    'source_scope': contract.get('source_scope','retained public source')}
         return {'status': 'unavailable', 'reason': 'Contract has no public TCL source', 'contract': str(path)}
 
     def _native(self, plan, component, mapping):
