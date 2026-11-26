@@ -166,8 +166,17 @@ class Catalog:
                               'original_nodes': original, 'mapping_status': 'exact recorded SDK compile request'})
                 kernels[key] = {'member': item.get('path'), 'edf_sha256': item.get('sha256'),
                                 'execution_kind': 'sdk_runnable', 'tcl': self._tcl(item.get('sha256'))}
+            from .macros import recorded_macros
+            entries={'compile requests': {'steps': steps, 'edges': [],'note':'Unique SDK compile requests; runtime order is not retained for this entry.'}}
+            try:
+                macro=recorded_macros(archive,plan,steps,document) if not prefix else None
+                if macro:
+                    for key,tcl in macro.pop('kernel_tcl').items():kernels[key]['tcl']=tcl
+                    entries={'forward':macro,**entries}
+            except (ValueError,KeyError,TypeError) as error:
+                entries['compile requests']['note']+=' Macro mapping rejected: '+str(error)[:160]
             components.append({'id': prefix or 'model', 'kind': 'sdk-replay', 'identity': digest(plan),
-                               'entries': {'compile requests': {'steps': steps, 'edges': []}},
+                               'entries': entries,
                                'kernels': kernels, 'tensors': {},
                                'missing': 'Recorded compile requests are unique graph templates; inter-request runtime order is not retained.'})
         for name in members:

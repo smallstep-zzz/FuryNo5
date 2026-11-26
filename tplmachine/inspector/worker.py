@@ -21,6 +21,14 @@ def union_us(events):
     return total
 
 
+def predict_trace_plan(component, entry):
+    steps = component['entries'][entry]['steps']
+    if not steps or any(s.get('mapping_kind') != 'recorded_macro_dispatch' for s in steps):
+        return {'steps': [], 'kernels': {}}
+    return {'steps': [{k: s[k] for k in ('kernel', 'mapping_kind', 'trace_marker')} for s in steps],
+            'kernels': {s['kernel']: {'execution_kind': 'npu_compute'} for s in steps}}
+
+
 def trace_summary(events, steps=(), entry='forward'):
     tasks = [e for e in events if '::Task' in e.get('name', '')]
     cpu = [e for e in events if 'run_by_cpu' in e.get('name', '').lower()
@@ -28,8 +36,10 @@ def trace_summary(events, steps=(), entry='forward'):
     rows = []
     for i, step in enumerate(steps):
         marker = f"execution_plan::{entry}::{i}::{step['kernel']}"
-        matched = [e for e in tasks if e.get('name', '').endswith('::Task::' + marker)]
-        host = [e for e in events if e.get('name') == marker]
+        alias=step.get('trace_marker') if step.get('mapping_kind')=='recorded_macro_dispatch' else None
+        matched = [e for e in tasks if (alias and '::Task::' in e.get('name','') and
+                   e['name'].split('::Task::',1)[1].startswith(alias)) or e.get('name', '').endswith('::Task::' + marker)]
+        host = [e for e in events if (alias and e.get('name','').startswith(alias)) or e.get('name') == marker]
         rows.append({'step': str(i), 'kernel': step['kernel'], 'npu_task_events': len(matched),
                      'device_union_us': union_us(matched) if matched else None,
                      'profiled_host_us': union_us(host) if host else None})
@@ -59,7 +69,8 @@ def run(config, directory):
     package = config['package']
     runtime = None
     close = None
-    steps = []
+    plan = config.get('trace_plan') or {'steps': [], 'kernels': {}}
+    steps = plan['steps']
     entry = config.get('entry', 'forward')
     try:
         save(directory/'phase.json', {'phase': 'loading'})
@@ -156,7 +167,8 @@ def run(config, directory):
         events = json.loads(trace.read_bytes()).get('traceEvents', [])
         attribution = trace_summary(events, steps, entry)
         compute = [row for row, step in zip(attribution['steps'], steps)
-                   if plan['kernels'][step['kernel']].get('execution_kind', 'npu_compute') == 'npu_compute'] if steps else []
+                   if plan['kernels'][step['kernel']].get('execution_kind', 'npu_compute') == 'npu_compute'
+                   or step.get('mapping_kind')=='recorded_macro_dispatch'] if steps else []
         confirmed = bool(compute) and all(r['npu_task_events'] > 0 for r in compute) and not attribution['cpu_route_events']
         attribution['coverage'] = {'status': 'confirmed' if confirmed else 'not_established',
                                    'expected_compute_steps': len(compute),

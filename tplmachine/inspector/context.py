@@ -17,8 +17,8 @@ def compact(full, model):
                 'model': {'id': model['id'], 'name': model['name'][:80],
                 'artifact': model['identity'][:16]}, 'component': full['component'][:160],
                 'entry': full['entry'][:48], 'view': full['view'][:64],
-                'graph': {'kind': component['kind'], 'steps': len(entry['steps']), 'kernels': len(component['kernels']),
-                          'count_scope': 'unique_compile_requests' if component['kind'] == 'sdk-replay' else 'execution_entry_steps'},
+                'graph': {'kind': component['kind'], 'steps': len(entry['steps']), 'kernels': len({s['kernel'] for s in entry['steps']}),
+                          'count_scope': entry.get('count_scope') or ('unique_compile_requests' if component['kind'] == 'sdk-replay' else 'execution_entry_steps')},
                 'selection': None, 'detail': '/api/context/detail'}
     if full.get('visible_filter'):
         snapshot['filter'] = full['visible_filter'][:100]
@@ -27,13 +27,14 @@ def compact(full, model):
         snapshot['viewport'] = {'count': len(visible), 'first': visible[0], 'last': visible[-1]}
     if selected:
         kernel = component['kernels'][selected['kernel']]
-        ops = list(dict.fromkeys(n['target'] for n in selected.get('original_nodes', []) if n.get('op') == 'call_function'))
+        original_ops=[n for n in selected.get('original_nodes',[]) if n.get('op') in ('call_function','call_method','call_module')]
+        ops = list(dict.fromkeys(n['target'] for n in original_ops))
         output = selected.get('outputs') or []
         spec = component['tensors'].get(output[0], {}) if output and isinstance(output[0], str) else {}
         snapshot['selection'] = {'id': selected['id'], 'kernel': selected['kernel'],
             'scope': selected.get('scope', '')[:140], 'original_ops': ops[:4],
-            'original_op_count': len(ops),
-            'calls_in_entry': None if component['kind'] == 'sdk-replay' else sum(s['kernel'] == selected['kernel'] for s in entry['steps']),
+            'original_op_count': len(original_ops),
+            'calls_in_entry': None if component['kind'] == 'sdk-replay' and entry.get('count_scope')!='recorded_macro_dispatch' else sum(s['kernel'] == selected['kernel'] for s in entry['steps']),
             'tcl': kernel.get('tcl', {}).get('status', 'unavailable'),
             'mapping': 'retained' if ops else 'boundary_only'}
         if spec.get('shape'):
@@ -120,11 +121,11 @@ def detail(full, model, kind, *, offset=0, limit=40):
         for step in entry['steps']:
             scope = step.get('scope') or 'unscoped'
             match = re.match(r'^(.*?\.layers?\.\d+)', scope)
-            scope = match[1] if match else '.'.join(scope.split('.')[:2])
+            scope = scope if entry.get('count_scope')=='recorded_macro_dispatch' else match[1] if match else '.'.join(scope.split('.')[:2])
             group = groups.setdefault(scope, {'steps': 0, 'kernels': set()})
             group['steps'] += 1
             group['kernels'].add(step['kernel'])
-        return {'kind': component['kind'], 'count_scope': 'unique_compile_requests' if component['kind'] == 'sdk-replay' else 'execution_entry_steps',
+        return {'kind': component['kind'], 'count_scope': entry.get('count_scope') or ('unique_compile_requests' if component['kind'] == 'sdk-replay' else 'execution_entry_steps'),
                 'modules_total': len(groups), 'offset': offset,
                 'modules': [{'scope': name, 'steps': group['steps'], 'kernels': len(group['kernels'])}
                             for name, group in list(groups.items())[offset:offset + limit]],

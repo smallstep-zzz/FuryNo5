@@ -19,6 +19,20 @@ from .worker import save
 from .context import compact, delta, detail
 
 
+def worker_runtime(default_python, profile):
+    """Only the host's immutable profile selects an already installed SDK."""
+    runtime=(profile or {}).get('runtime') or {}
+    if not runtime:return default_python,None
+    python=Path(runtime['python'])
+    paths=runtime.get('pythonpath')
+    if not python.is_absolute() or not python.is_file() or not os.access(python,os.X_OK):
+        raise ValueError('Host runtime interpreter is not an executable absolute path')
+    if paths is not None and (not isinstance(paths,list) or not paths
+            or any(not isinstance(p,str) or not Path(p).is_absolute() or not Path(p).is_dir() for p in paths)):
+        raise ValueError('Host runtime pythonpath requires existing absolute directories')
+    return str(python),os.pathsep.join(paths) if paths is not None else None
+
+
 def smi(command):
     return subprocess.check_output(['furiosa-smi', *command], text=True, timeout=10)
 
@@ -64,6 +78,8 @@ class App:
         self.data.mkdir(parents=True, exist_ok=True)
         self.python = str(Path(python).resolve())
         self.profiles = profiles or {}
+        from . import source_stamp
+        self.source_stamp=source_stamp()
         self.timeout = timeout
         self.guard = threading.Lock()
         self.active = None
@@ -136,6 +152,11 @@ class App:
                 request = {'package': model['path'], 'artifact_identity': model['identity'],
                            'component': component['id'], 'entry': entry, 'repeats': repeats,
                            'profile': profile, 'threads': 4}
+                # Predict adapters do not open ExecutionFXB's native plan. Pass
+                # only catalog-verified macro markers, never browser-supplied ones.
+                if profile and profile.get('kind') == 'predict':
+                    from .worker import predict_trace_plan
+                    request['trace_plan'] = predict_trace_plan(component, entry)
                 save(directory/'request.json', request)
                 save(directory/'status.json', {'id': job, 'status': 'running', 'started_at': time.time()})
                 self.active = job
@@ -155,8 +176,10 @@ class App:
         try:
             env = dict(os.environ, FXBEX_NPU_LOCK_FD=str(lock.fileno()), FXBX_TRACE_STEPS='0',
                        OMP_NUM_THREADS='4', MKL_NUM_THREADS='4')
+            python,pythonpath=worker_runtime(self.python,request.get('profile'))
+            if pythonpath is not None:env['PYTHONPATH']=pythonpath
             with (directory/'worker.log').open('w') as log:
-                process = subprocess.Popen([self.python, '-m', 'tplmachine.inspector.worker', str(directory)],
+                process = subprocess.Popen([python, '-m', 'tplmachine.inspector.worker', str(directory)],
                     env=env, stdout=log, stderr=log, pass_fds=(lock.fileno(),), start_new_session=True)
                 previous = None
                 while process.poll() is None:
@@ -294,7 +317,8 @@ def handler(app):
                     return self.response({'status': 'ok', 'active_job': app.active,
                                           'host': os.uname().nodename, 'server_id': app.server_id,
                                           'worker_python': app.python,
-                                          'api_version': 3, 'pid': os.getpid(), 'models': len(app.catalog.paths)})
+                                          'api_version': 3, 'source_stamp':app.source_stamp,
+                                          'pid': os.getpid(), 'models': len(app.catalog.paths)})
                 if url.path == '/api/telemetry':
                     return self.response(machine_sample())
                 if url.path == '/api/job':

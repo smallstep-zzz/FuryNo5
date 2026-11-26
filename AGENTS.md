@@ -35,11 +35,14 @@ as an escalation. A stronger model receives the compact history and contract.
 Local check success is not whole-model acceptance. No full build is required
 for documentation/repair-tool changes; use their focused tests.
 
-For explicit large-unit compilation requests, try the whole graph with official
+For model optimization, large complete units are the default. Try the whole graph with official
 SDK preprocessing first, reusing retained exact failures. Split only rejected
 boundaries and keep complete branched blocks. The bounded eight-op merger is
 not a substitute. Report compiler submissions, callable TCL roots, outer
 Runnable calls and internal NPU Tasks separately. Read
-`docs/YOLO11_COARSE_20261126.md` before continuing the retained YOLO11 trial.
+`docs/YOLO11_WHOLE_COARSE_20261126.md` for the completed four-unit YOLO11 follow-up;
+the older `docs/YOLO11_COARSE_20261126.md` is a partial historical trial.
+Use current FHA source preflight and its exhaustive whole-model review ledger.
+One faster block with unreviewed regions cannot complete whole-model optimization.
 `coarse_compensated.py` is unqualified research code: its two-stage single-root
 probe failed numerical validation and is not a default compiler route.

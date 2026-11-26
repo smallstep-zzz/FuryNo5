@@ -72,7 +72,8 @@ opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
 try:
  h=json.load(opener.open('http://127.0.0.1:8877/api/health',timeout=2))
 except Exception:h=None
-if h and h.get('api_version')==3 and h.get('server_id')==request['id']:
+if (h and h.get('api_version')==3 and h.get('server_id')==request['id']
+    and h.get('source_stamp')==request['source_stamp']):
  print(json.dumps(h));sys.exit(0)
 if h and h.get('active_job'):raise RuntimeError('Inspector upgrade waits for the active benchmark to finish')
 if h:
@@ -305,6 +306,8 @@ class Connections:
         return stream.getvalue()
 
     def connect(self, server_id):
+        from . import source_stamp
+        expected_source=source_stamp()
         if server_id not in self.records:
             raise KeyError(server_id)
         with self.guard:
@@ -314,7 +317,10 @@ class Connections:
             if current.get('process') is not None and current['process'].poll() is None:
                 try:
                     health = json.load(self.opener.open(current['url']+'/api/health', timeout=3))
-                    return {'server': self.public(server_id), 'health': health}
+                    if health.get('source_stamp')==expected_source or health.get('active_job'):
+                        return {'server': self.public(server_id), 'health': health,
+                                'update_pending':health.get('source_stamp')!=expected_source}
+                    self.close(server_id)
                 except Exception:
                     self.close(server_id)
             row = self.records[server_id]
@@ -331,11 +337,14 @@ class Connections:
                     if error.returncode == 255 or classify_error(text) != 'connection_failed':
                         raise
                     health = None
-                if not health or health.get('api_version') != 3 or health.get('server_id') != server_id:
+                if (not health or health.get('api_version') != 3 or health.get('server_id') != server_id
+                        or health.get('source_stamp')!=expected_source):
+                    if health and health.get('active_job'):
+                        raise BlockingIOError('Inspector update deferred until the active measurement completes')
                     self.remote(row, 'mkdir -p '+REMOTE_ROOT+' && tar -xzf - -C '+REMOTE_ROOT,
                                 data=self.archive())
                     health = json.loads(self.remote(row, 'python3 -c '+shlex.quote(BOOT),
-                                                    data=json.dumps({'id': server_id}).encode(), timeout=90))
+                                                    data=json.dumps({'id': server_id,'source_stamp':expected_source}).encode(), timeout=90))
                 with socket.socket() as socket_:
                     socket_.bind(('127.0.0.1', 0))
                     local_port = socket_.getsockname()[1]
