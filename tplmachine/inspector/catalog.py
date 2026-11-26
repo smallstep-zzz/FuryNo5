@@ -235,7 +235,9 @@ class Catalog:
                     if tensor in producers:
                         edges.append({'source': str(producers[tensor]), 'target': str(i), 'tensor': tensor})
                 producers.update({tensor: i for tensor in step['outputs']})
-            entries[name] = {**entry, 'steps': steps, 'edges': edges}
+            entries[name] = {**entry, 'steps': steps, 'edges': edges,
+                             'count_scope': 'logical_execution_plan',
+                             'note': '보존된 논리 실행 계획입니다. 준비된 replay/merge 경로의 실제 호출 수와 다를 수 있으며, 구간 trace는 별도 진단 실행입니다.'}
         return {'id': component, 'kind': 'execution-plan', 'identity': identity,
                 'source_identity': plan.get('source_identity'), 'entries': entries,
                 'kernels': kernels, 'tensors': plan.get('tensors', {}),

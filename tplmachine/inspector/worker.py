@@ -21,8 +21,27 @@ def union_us(events):
     return total
 
 
+def check_runtime_requirements(compatibility, version=None):
+    from importlib import metadata
+    version = version or metadata.version
+    expected = (compatibility or {}).get('packages') or {}
+    actual = {}
+    for name, required in expected.items():
+        try:
+            actual[name] = version(name)
+        except metadata.PackageNotFoundError:
+            actual[name] = None
+        if actual[name] != required:
+            raise ValueError(f'Runtime dependency mismatch before model load: {name} requires {required}, installed {actual[name]}')
+    return {'status': 'matched' if expected else 'not_declared', 'actual': actual}
+
+
 def predict_trace_plan(component, entry):
     steps = component['entries'][entry]['steps']
+    if component['kind'] == 'execution-plan':
+        return {'steps': [{'kernel': s['kernel']} for s in steps],
+                'kernels': {s['kernel']: {'execution_kind': component['kernels'][s['kernel']].get('execution_kind', 'npu_compute')}
+                            for s in steps}}
     if not steps or any(s.get('mapping_kind') != 'recorded_macro_dispatch' for s in steps):
         return {'steps': [], 'kernels': {}}
     return {'steps': [{k: s[k] for k in ('kernel', 'mapping_kind', 'trace_marker')} for s in steps],
@@ -45,7 +64,7 @@ def trace_summary(events, steps=(), entry='forward'):
                      'profiled_host_us': union_us(host) if host else None})
     return {'tool': 'furiosa.torch.profiler.Profiler', 'npu_task_events': len(tasks),
             'cpu_route_events': len(cpu), 'device_union_us': union_us(tasks),
-            'steps': rows, 'scope': 'separate profiled request; overlapping device intervals merged'}
+            'steps': rows, 'scope': 'separate profiled request; overlapping device intervals merged; native step tracing may differ from prepared replay/merge'}
 
 
 def save(path, value, *, compact=False):
@@ -56,6 +75,7 @@ def save(path, value, *, compact=False):
 
 
 def run(config, directory):
+    dependencies = check_runtime_requirements(config.get('compatibility'))
     import torch
     import furiosa.torch as sdk
     from furiosa.torch import config as sdk_config
@@ -181,6 +201,7 @@ def run(config, directory):
                 'warm_p95_ms': sorted(samples)[max(0, math.ceil(len(samples) * .95) - 1)],
                 'warm_mean_ms': statistics.mean(samples),
                 'input_scope': input_scope, 'cpu_fallback_enabled': sdk_config.get_cpu_fallback(),
+                'runtime_dependencies': dependencies,
                 'timing_scope': ('whole package predict (includes adapter preprocessing/output)' if profile.get('kind') == 'predict' else 'selected native entry') + '; fresh SDK process; load separate; synchronized request including host/H2D/D2H; outer profiling off for first/warm',
                 'cold_scope': 'first request after load, OS/checkpoint caches not flushed',
                 'reset_between_requests': profile.get('reset_between_requests', True),

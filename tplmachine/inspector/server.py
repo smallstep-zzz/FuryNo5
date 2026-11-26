@@ -151,7 +151,7 @@ class App:
                 directory.mkdir(parents=True)
                 request = {'package': model['path'], 'artifact_identity': model['identity'],
                            'component': component['id'], 'entry': entry, 'repeats': repeats,
-                           'profile': profile, 'threads': 4}
+                           'profile': profile, 'threads': 4, 'compatibility': model.get('compatibility')}
                 # Predict adapters do not open ExecutionFXB's native plan. Pass
                 # only catalog-verified macro markers, never browser-supplied ones.
                 if profile and profile.get('kind') == 'predict':

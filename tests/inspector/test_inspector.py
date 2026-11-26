@@ -121,6 +121,8 @@ class InspectorTests(unittest.TestCase):
         full.update(view='tcl', visible_filter='', visible_steps=['0', '1'])
         full['kernel']['tcl'] = {'status': 'available', 'text': 'very large source\n' * 10000}
         first = compact(full, model)
+        self.assertEqual(first['graph']['count_scope'], 'logical_execution_plan')
+        self.assertIsNone(first['selection']['calls_in_entry'])
         encoded = json.dumps(first, ensure_ascii=False, separators=(',', ':')).encode()
         self.assertLessEqual(len(encoded), 1400)
         self.assertNotIn(b'very large source', encoded)

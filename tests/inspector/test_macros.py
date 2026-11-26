@@ -9,7 +9,7 @@ import sys
 
 from tplmachine.inspector.catalog import Catalog,context_text
 from tplmachine.inspector.context import compact
-from tplmachine.inspector.worker import trace_summary, predict_trace_plan
+from tplmachine.inspector.worker import trace_summary, predict_trace_plan, check_runtime_requirements
 from tplmachine.inspector.server import worker_runtime
 
 
@@ -53,6 +53,21 @@ def fixture(path,mutate=None,source_text=None):
 
 
 class MacroTests(unittest.TestCase):
+    def test_adapter_versions_are_checked_before_sdk_and_model_load(self):
+        with self.assertRaisesRegex(ValueError,'transformers requires 5.20.2, installed 4.40.2'):
+            check_runtime_requirements({'packages':{'transformers':'5.20.2'}},lambda name:'4.40.2')
+        self.assertEqual(check_runtime_requirements({'packages':{'transformers':'5.20.2'}},lambda name:'5.20.2')['status'],'matched')
+        self.assertEqual(check_runtime_requirements(None)['status'],'not_declared')
+
+    def test_native_predict_plan_attributes_embedded_logical_steps(self):
+        component={'kind':'execution-plan','entries':{'forward':{'steps':[{'kernel':'a'},{'kernel':'b'}]}},
+                   'kernels':{'a':{},'b':{'execution_kind':'static_prepare'}}}
+        plan=predict_trace_plan(component,'forward')
+        self.assertEqual(len(plan['steps']),2)
+        events=[dict(name='npu0::Task::execution_plan::forward::0::a',ph='X',ts=0,dur=10)]
+        self.assertEqual(trace_summary(events,plan['steps'])['steps'][0]['npu_task_events'],1)
+        self.assertEqual(plan['kernels']['b']['execution_kind'],'static_prepare')
+
     def test_only_host_profiles_pin_a_valid_existing_sdk_runtime(self):
         self.assertEqual(worker_runtime(sys.executable,None),(sys.executable,None))
         with tempfile.TemporaryDirectory() as directory:

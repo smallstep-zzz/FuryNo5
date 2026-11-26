@@ -34,7 +34,7 @@ def compact(full, model):
         snapshot['selection'] = {'id': selected['id'], 'kernel': selected['kernel'],
             'scope': selected.get('scope', '')[:140], 'original_ops': ops[:4],
             'original_op_count': len(original_ops),
-            'calls_in_entry': None if component['kind'] == 'sdk-replay' and entry.get('count_scope')!='recorded_macro_dispatch' else sum(s['kernel'] == selected['kernel'] for s in entry['steps']),
+            'calls_in_entry': None if entry.get('count_scope') == 'logical_execution_plan' or (component['kind'] == 'sdk-replay' and entry.get('count_scope')!='recorded_macro_dispatch') else sum(s['kernel'] == selected['kernel'] for s in entry['steps']),
             'tcl': kernel.get('tcl', {}).get('status', 'unavailable'),
             'mapping': 'retained' if ops else 'boundary_only'}
         if spec.get('shape'):
