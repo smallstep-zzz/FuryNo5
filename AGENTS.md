@@ -22,8 +22,11 @@ as an escalation. A stronger model receives the compact history and contract.
 Local check success is not whole-model acceptance. No full build is required
 for documentation/repair-tool changes; use their focused tests.
 
-For an explicit request to compile a model in large units, first read
+For model optimization, large complete units are the default. First read
 `docs/COARSE_GRAPH_COMPILATION.md`. Try the existing whole-graph route and the
 official SDK preprocessing before per-op lowering; split only actual rejected
 boundaries. The bounded eight-op region merger is not a substitute for this task.
 Report compiler submissions, outer runtime calls and internal NPU tasks separately.
+Use the current FHA policy preflight and whole-model review ledger; a faster block
+with unreviewed regions cannot complete a whole-model optimization request.
+See `docs/YOLO11_WHOLE_COARSE_20261126.md` for the completed four-unit follow-up.
