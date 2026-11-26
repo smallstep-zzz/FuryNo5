@@ -89,6 +89,20 @@ class CoarsePartitionTorchTests(unittest.TestCase):
         self.assertIsInstance(root(*inputs), torch.Tensor)
         torch.testing.assert_close(root(*inputs), exported.module()(*inputs), atol=0, rtol=0)
 
+    def test_explicit_semantic_cuts_preserve_branches_and_reject_invalid_boundaries(self):
+        exported,inputs=self.fixture()
+        operations=[n.name for n in exported.graph.nodes if n.op=='call_function']
+        root,parts,_=coarse_partition.partition_exported(exported,inputs,2,cut_after=[operations[1]])
+        self.assertEqual(len(parts),2)
+        self.assertEqual(root.meta['coarse_partition']['operation_counts'],[2,len(operations)-2])
+        self.assertEqual(root.meta['coarse_partition']['cut_after'],[operations[1]])
+        self.torch.testing.assert_close(root(*inputs),exported.module()(*inputs),atol=0,rtol=0)
+        for cuts in ([],['missing'],[operations[-1]],[operations[1],operations[1]]):
+            with self.subTest(cuts=cuts),self.assertRaises(ValueError):
+                coarse_partition.partition_exported(exported,inputs,2,cut_after=cuts)
+        with self.assertRaises(ValueError):
+            coarse_partition.partition_exported(exported,inputs,3,cut_after=[operations[2],operations[1]])
+
     def test_rejects_mutation_grad_and_nested_inputs_before_capture(self):
         torch = self.torch
 

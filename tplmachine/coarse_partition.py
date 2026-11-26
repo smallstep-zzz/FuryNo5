@@ -1,10 +1,11 @@
 """CPU preparation of a few macro partitions; not artifact/NPU acceptance."""
 
 
-def partition_exported(exported, example_inputs, parts=2):
+def partition_exported(exported, example_inputs, parts=2, *, cut_after=None):
     """Return a dispatch-only FX root, ordered exports and actual CPU part args.
 
-    Partitions balance topological operation counts, not memory or runtime cost.
+    Partitions balance operation counts unless explicit semantic cut IDs are given.
+    Cuts are original operation names, not model-name rules or runtime estimates.
     Tensor state is shared; no weights are deep-copied or numerically rewritten.
     Exceptions retain completed preparation evidence in ``partition_metadata``.
     """
@@ -89,6 +90,16 @@ def partition_exported(exported, example_inputs, parts=2):
         metadata['operation_count'] = len(operations)
         if len(operations) < parts:
             reject('Fewer graph operations than requested macro partitions')
+        cuts = None
+        if cut_after is not None:
+            positions = {node.name: index for index, node in enumerate(operations)}
+            if (not isinstance(cut_after, (tuple, list)) or len(cut_after) != parts-1
+                    or any(not isinstance(name, str) or name not in positions for name in cut_after)):
+                reject('Semantic cuts require parts-1 existing operation names')
+            cuts = [positions[name] for name in cut_after]
+            if cuts != sorted(set(cuts)) or cuts[-1] == len(operations)-1:
+                reject('Semantic cuts must be ordered and leave nonempty partitions')
+            metadata['cut_after'] = list(cut_after)
 
         # split_module annotates nodes. Copy only graph structure, sharing state.
         graph, remap = torch.fx.Graph(), {}
@@ -96,7 +107,9 @@ def partition_exported(exported, example_inputs, parts=2):
             remap[node] = graph.node_copy(node, lambda argument: remap[argument])
         working = torch.fx.GraphModule(source, graph)
         copied_operations = [n for n in graph.nodes if n.op in ('call_function', 'call_method')]
-        assignment = {node: index*parts//len(copied_operations) for index, node in enumerate(copied_operations)}
+        from bisect import bisect_left
+        assignment = {node: (index*parts//len(copied_operations) if cuts is None else bisect_left(cuts,index))
+                      for index, node in enumerate(copied_operations)}
         split_options = {}
         parameters = inspect.signature(split_module).parameters
         for option in ('keep_original_order', 'keep_original_node_name'):

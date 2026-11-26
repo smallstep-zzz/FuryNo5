@@ -238,9 +238,12 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--parts', type=int, choices=(1, 2, 3, 4), default=4)
     parser.add_argument('--conv-chain', action='store_true')
+    parser.add_argument('--cut-after', nargs='+', help='Original operation names delimiting complete semantic blocks')
     args = parser.parse_args()
     if args.conv_chain and args.parts != 1:
         parser.error('--conv-chain requires --parts 1')
+    if args.cut_after and args.parts == 1:
+        parser.error('--cut-after requires multiple parts')
     args.output.mkdir(parents=True, exist_ok=False)
     report = dict(status='preflight', scope='compiled NN stage bundle; NPU execution not tested',
                   npu_execution='not_run', units={})
@@ -274,7 +277,8 @@ def main():
                 if any(tensor_hash(a,torch) != tensor_hash(b,torch) for a,b in zip(actual,references[case],strict=True)):
                     raise ValueError('Original CPU capture differs bitwise')
             if args.parts > 1:
-                root, exports, cpu_args = partition_exported(original, samples[cases[0]], parts=args.parts)
+                root, exports, cpu_args = partition_exported(original, samples[cases[0]], parts=args.parts,
+                                                          cut_after=args.cut_after)
                 for case in cases:
                     actual = flat_tensors(root(*samples[case]), torch)
                     if any(tensor_hash(a,torch) != tensor_hash(b,torch) for a,b in zip(actual,references[case],strict=True)):

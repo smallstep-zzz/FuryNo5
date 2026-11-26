@@ -1,0 +1,24 @@
+{
+  "schema": "furyno5.semantic-cuts.v1",
+  "server": 3,
+  "date": "2026-11-26",
+  "change": "Allow explicit original operation cut IDs in the existing macro partitioner; preserve the balanced default and shared tensor state.",
+  "cpu_tests": {
+    "passed": 6,
+    "torch_oracle": true,
+    "scope": "branch/live-out equality, source graph/state preservation, invalid/missing/duplicate/empty/unordered cut rejection"
+  },
+  "real_graph_preparation": {
+    "model": "YOLO11n 640 FP32",
+    "captured_ops": 369,
+    "cut_after": "mul_36",
+    "scope": "complete model/10 PSA output",
+    "partition_ops": [
+      182,
+      187
+    ],
+    "original_cpu_capture": "bitwise partition validation; final original ONNX CPU gates remain separate"
+  },
+  "hardware_status": "compilation in progress; no NPU or speedup claim in this receipt",
+  "evidence": "server3:/root/dongjin/yolo11-policy-20261126/semantic-two/"
+}
