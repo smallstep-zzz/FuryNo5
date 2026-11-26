@@ -96,6 +96,21 @@ class OptimizationReceiptTests(unittest.TestCase):
         record['verification']['numerical_pass']=False
         self.write(record);self.assertEqual(scope(),'')
 
+    def test_relative_l2_contract_stays_bound_and_rejects_invalid_limits(self):
+        record=deepcopy(self.record)
+        contract={'reference':'frozen CPU logits','source_sha256':'d'*64,
+            'policy':'unchanged pre-existing baseline gates','outputs':{'logits':{'relative_l2':.02}}}
+        gate=digest(contract)
+        record['verification'].update(numerical_mode='fixed_reference_gates',numerical_contract=contract,
+            fixtures=[{'reference_passed':True,'gate_sha256':gate,'input_sha256':'1'*64,
+                'reference_sha256':'2'*64,'candidate_output_sha256':'3'*64}])
+        record['summary']['numerical_contract']=deepcopy(contract)
+        record['review']['profile']={'numerical_contract_sha256':gate}
+        self.write(record);self.assertEqual(read_optimization(self.package)['status'],'matched')
+        for value in (-.01,True,float('inf')):
+            bad=deepcopy(record);bad['verification']['numerical_contract']['outputs']['logits']['relative_l2']=value
+            self.write(bad);self.assertEqual(read_optimization(self.package)['status'],'invalid')
+
     def test_sidecar_change_invalidates_metadata_cache_and_contradicting_selection_is_rejected(self):
         catalog=Catalog([self.root]);model_id=next(iter(catalog.paths))
         self.assertNotIn('optimization',catalog.inspect(model_id))

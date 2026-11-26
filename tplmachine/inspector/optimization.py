@@ -67,7 +67,7 @@ def read_optimization(package, *, receipt=None):
                     or not isinstance(outputs,dict) or not 0 < len(outputs) <= 16):
                 raise ValueError('FHA fixed reference contract is incomplete')
             for gate in outputs.values():
-                if (not isinstance(gate,dict) or set(gate) != {'atol','rtol'}
+                if (not isinstance(gate,dict) or set(gate) not in ({'atol','rtol'},{'relative_l2'})
                         or any(type(v) not in (int,float) or not math.isfinite(v) or v < 0 for v in gate.values())):
                     raise ValueError('Invalid fixed reference tolerance')
             gate_id = digest(contract)

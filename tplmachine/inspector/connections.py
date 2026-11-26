@@ -97,16 +97,21 @@ if old.is_file():
  env['PYTHONPATH']=':'.join([str(root)]+extra)
  p=old.parent/'profiles.json'
  if p.is_file():profiles=p
-else:
- candidates=[Path('/root/miniconda3/envs/furiosa/bin/python'),Path('/root/miniconda3/bin/python3')]
- settings=Path('/root/.config/fxbex/config.json')
- if settings.is_file():
-  candidate=json.loads(settings.read_text()).get('runtime_python')
-  if candidate:candidates.insert(0,Path(candidate))
- for candidate in candidates:
-  if not candidate.is_file():continue
-  probe=subprocess.run([str(candidate),'-c','import fxbex,furiosa.torch'],capture_output=True,timeout=20)
-  if probe.returncode==0:python=str(candidate);break
+candidates=[Path(python)]
+settings=Path('/root/.config/fxbex/config.json')
+if settings.is_file():
+ candidate=json.loads(settings.read_text()).get('runtime_python')
+ if candidate:candidates.append(Path(candidate))
+if profiles:
+ for profile in json.loads(profiles.read_text()).values():
+  candidate=profile.get('runtime',{}).get('python')
+  if candidate:candidates.append(Path(candidate))
+candidates += [Path('/root/miniconda3/envs/furiosa/bin/python'),Path('/root/miniconda3/bin/python3')]
+for candidate in dict.fromkeys(candidates):
+ if not candidate.is_absolute() or not candidate.is_file():continue
+ probe=subprocess.run([str(candidate),'-c','import fxbex.settings,furiosa.torch'],env=env,capture_output=True,timeout=20)
+ if probe.returncode==0:python=str(candidate);break
+else:raise RuntimeError('No host SDK interpreter with fxbex.settings and furiosa.torch; configure runtime_python or a host profile')
 cache=Path('/root/.cache/fxbex/models')
 roots=[cache] if cache.is_dir() and next(cache.rglob('*.fxbx'),None) else [Path('/root/dongjin')]
 samples=Path('/root/.cache/furyno5-inspector/samples')
