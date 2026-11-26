@@ -36,3 +36,5 @@ On a compiler host-memory guard/OOM or resource timeout, follow FHA's
 Split the failed region at complete semantic boundaries before repeating it with
 more RAM/time. Preserve completed requests through exact source/ABI/SDK replay;
 a prototype's four-part limit is not policy. Runtime HBM planning is separate.
+An SDK `UnsupportedOpError` wrapping `memory explosion` follows the same bounded
+route as a compiler-planning rejection; its index labels are not tensor shapes.

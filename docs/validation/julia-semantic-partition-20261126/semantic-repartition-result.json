@@ -1,0 +1,154 @@
+{
+  "schema": "furyno5.julia-semantic-repartition.v1",
+  "server": "3",
+  "source_export_sha256": "7d75d16d82f1f0da5955c85c06cc94b8c6b28f0d57a671e6df81881f3d28c042",
+  "source_operations": 1345,
+  "compiler_threads": 4,
+  "guard_limit_bytes": 77000000000,
+  "compiler_policy": {
+    "implicit_type_casting": true,
+    "implicit_type_casting_all_activation": false,
+    "fusion": 8,
+    "mesh": "Single",
+    "cpu_fallback": false
+  },
+  "attempts": [
+    {
+      "run": "rebalance-four",
+      "proposed_operation_counts": [
+        105,
+        423,
+        424,
+        393
+      ],
+      "completed_units": [
+        "submod_0"
+      ],
+      "failed_unit": "submod_1",
+      "guard": {
+        "state": "memory_guard",
+        "returncode": -15,
+        "peak_memory_bytes": 77000642560,
+        "elapsed_seconds": 645.2916395110078,
+        "finished_at": "2026-11-26T14:04:12.544519+00:00"
+      },
+      "whole_model_compiled": false,
+      "whole_model_npu_verified": false
+    },
+    {
+      "run": "rebalance-five",
+      "proposed_operation_counts": [
+        105,
+        211,
+        212,
+        424,
+        393
+      ],
+      "completed_units": [
+        "submod_0"
+      ],
+      "failed_unit": "submod_1",
+      "guard": {
+        "state": "memory_guard",
+        "returncode": -15,
+        "peak_memory_bytes": 77167464448,
+        "elapsed_seconds": 580.3312406120822,
+        "finished_at": "2026-11-26T14:21:46.249456+00:00"
+      },
+      "whole_model_compiled": false,
+      "whole_model_npu_verified": false
+    },
+    {
+      "run": "rebalance-twelve",
+      "proposed_operation_counts": [
+        105,
+        105,
+        106,
+        106,
+        106,
+        106,
+        106,
+        106,
+        106,
+        106,
+        106,
+        181
+      ],
+      "completed_units": [
+        "submod_0"
+      ],
+      "failed_unit": "submod_1",
+      "guard": {
+        "state": "finished",
+        "returncode": 1,
+        "peak_memory_bytes": 73262784512,
+        "elapsed_seconds": 468.6826022383757,
+        "finished_at": "2026-11-26T14:31:30.117004+00:00"
+      },
+      "whole_model_compiled": false,
+      "whole_model_npu_verified": false,
+      "compiler_error_type": "UnsupportedOpError",
+      "compiler_cause": "memory explosion ([83, 199, 533], [83, 199, 150] -> [83, 533, 83, 150])",
+      "classification": "compiler_memory_planning_not_host_oom"
+    }
+  ],
+  "completed_preparation": {
+    "operations": 105,
+    "compile_s": 11.446124,
+    "reload_compile_calls": 0,
+    "replay_hits": 1,
+    "npu_tasks": 2,
+    "cpu_route_events": 0,
+    "scope": "one preparation unit; float diagnostics only, not whole-model acceptance"
+  },
+  "repair_review": {
+    "attempts": 3,
+    "status": "escalate",
+    "reason": "attempt_budget_exhausted",
+    "passed_checks": [
+      "regression"
+    ],
+    "failed_checks": [
+      "compile_abi"
+    ],
+    "pending_checks": [
+      "npu"
+    ]
+  },
+  "next_proposal": {
+    "units": 24,
+    "operation_counts": [
+      105,
+      52,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      53,
+      75
+    ],
+    "cpu_fixtures_bitwise_passed": 3,
+    "compiler_called": false,
+    "extra_attempt_decision": "requested"
+  },
+  "incumbent_retained": true,
+  "optimization_complete": false,
+  "new_latency_comparison": "not_run_no_complete_candidate",
+  "fha_policy_pr": "https://github.com/smallstep-zzz/Furiosa-Hug-Anything/pull/29"
+}

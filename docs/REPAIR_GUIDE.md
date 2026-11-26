@@ -89,6 +89,9 @@ python -m tplmachine.compile_recipe model.fxbx.plan/compile-requests.json \
   성공한 구간은 소스·ABI·SDK·정확한 replay key 검증으로 재사용합니다.
   고정된 네 구간 제한이나 1연산별 TCL로 대체하지 않습니다. 자세한 순서는 FHA의
   `optimization-workflow.md#compiler-memory-and-repartitioning`을 따릅니다.
+- SDK `UnsupportedOpError` 안의 `memory explosion`은 guard 아래에서도 발생할
+  수 있는 compiler planning 거부다. 이를 OOM/수학 연산 미지원으로 바꾸거나
+  내부 index label을 실제 모델 차원으로 해석하지 않는다. 같은 수정 예산을 유지한다.
 - ABI 불일치: `edf_export.py`의 실제 입출력 ABI와 비교합니다. manifest만 바꾸지 않습니다.
 
 작은 참조: `tests/test_compile_job.py`, `tests/test_compile_dispatch.py`,

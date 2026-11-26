@@ -88,5 +88,24 @@ child의 원본 노드 ID를 저장하고 전체 배타적 포함을 확인하�
 세 CPU 입력의 bitwise 일치를 확인했다. 준비 구간은 fresh compile0·replay1로
 재사용했지만 첫4개 인코더도580.331초에 peak77,167,464,448bytes로 보호 종료됐다.
 OOM/oom_kill은0이다. 이 두 결과는 컴파일 자원 실패이며 NPU 연산 미지원 판정이
-아니다. 두 인코더를 묶은12개 의미 구간은 CPU 세 입력을 통과해 후속 검증 중이다.
-전체 새 모델·독립 소비자·성능 개선은 아직 승인하지 않았다.
+아니다.
+
+두 인코더를 묶은12개 의미 구간도 CPU 세 입력을 통과했다. 실제 컴파일은
+468.683초 뒤 `UnsupportedOpError`로 끝났으며, 실제 원인은 compiler의
+`memory explosion ([83, 199, 533], [83, 199, 150] -> [83, 533, 83, 150])`다.
+peak73,262,784,512bytes로 host guard 아래에서 발생했다. 이 숫자는 컴파일러의
+내부 index label이며 입력 tensor shape라고 단정하지 않는다. FHA의 진단기는
+이 사례를 일반 연산 미지원/host OOM과 분리해 compiler-memory-planning으로
+연결한다. 점별 독립 원소의 alignment 조언을 attention/norm 축에 확대하지 않는다.
+
+의미 경계를 바꾼8→4→2개 인코더3회는 기존 FHA journal에 실제 영수증 점검으로
+기록했다. CPU regression은 통과, compile_abi는 실패, 전체 NPU는 pending이다.
+3회 예산의 `attempt_budget_exhausted` 판정에 따라 추가 실행 결정을 요청했다.
+다음 인코더1개 단위안은 준비105 +22개 인코더(첫52, 나머지53씩) +전체 헤드75의
+24개 구간이다. 원본1345연산과 CPU 세 입력의 bitwise 일치를 확인했으며 아직
+컴파일하지 않았다. 임의 연산별 TCL 분할이나 dtype/허용오차 완화는 포함하지 않는다.
+
+공통 분할 CPU 검사11개, metadata/reuse 검사4개가 SDK 환경에서 통과했다.
+FHA routing/optimization 검사28개와 skill 검증, 소스536개/Python문법334개 검사도
+통과했다. [소형 결과 영수증](validation/julia-semantic-partition-20261126/semantic-repartition-result.json)에
+시도별 상태를 보존했다. 전체 새 모델·독립 소비자·성능 개선은 아직 승인하지 않았다.
