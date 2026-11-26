@@ -1,0 +1,188 @@
+{
+  "schema": "fha.additional-budget-result.v1",
+  "server": "3",
+  "authorized_additional_compile_attempts": 1,
+  "used_additional_compile_attempts": 1,
+  "guard_limit_bytes": 77000000000,
+  "status": "resource_guard_terminated",
+  "phase": "compile:submod_0",
+  "compiled_new_regions": 0,
+  "candidate_npu_execution": "not_run",
+  "new_package": "not_generated",
+  "paired_latency_comparison": "not_run",
+  "incumbent_retained": true,
+  "worker_still_alive": false,
+  "memory_events": "low 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\n",
+  "records": [
+    {
+      "path": "/root/dongjin/julia-furyfast-20261126/additional-budget.json",
+      "sha256": "b1832f007baf0ac90723928a0671c113c43da36581b9f5d1cc747e4031d86875",
+      "result": {
+        "authorized_by": "user",
+        "authorization": "77GB 보호 한도로 1회 더 검증",
+        "server": "3",
+        "max_additional_compile_attempts": 1,
+        "memory_ceiling_bytes": 77000000000,
+        "container_memory_max_bytes": 85899345920,
+        "compiler_threads": 4,
+        "compiler_policy": "same existing BF16 parameter policy; all activation casting False",
+        "semantic_regions": [
+          528,
+          424,
+          319,
+          74
+        ],
+        "numerical_acceptance_unchanged": true
+      }
+    },
+    {
+      "path": "/root/dongjin/julia-furyfast-20261126/four-bf16-77gb-launcher.json",
+      "sha256": "5cea238158c3c8b55ec7b0b6a2c1055a9b4faf2bfb4ee6f75a163cd17c9f8afd",
+      "result": {
+        "pid": 855775,
+        "argv": [
+          "python3",
+          "/root/dongjin/julia-furyfast-20261126/porting_job_guard_77gb.py",
+          "--output",
+          "/root/dongjin/julia-furyfast-20261126/four-bf16-77gb-guard",
+          "--until",
+          "2026-11-26T13:03:34.493423+00:00",
+          "--compiler-threads",
+          "4",
+          "/root/dongjin/lora-web-20261124/.dark-venv/bin/python",
+          "/root/dongjin/julia-furyfast-20261126/FuryNo5/tests/hardware/build_coarse_bundle.py",
+          "--captured",
+          "/root/dongjin/julia-furyfast-20261126/captured",
+          "--output",
+          "/root/dongjin/julia-furyfast-20261126/four-bf16-77gb",
+          "--parts",
+          "4",
+          "--regions",
+          "/root/dongjin/julia-furyfast-20261126/four-regions-loaded.json",
+          "--bf16-parameter-casts"
+        ],
+        "source_sha256": {
+          "porting_job_guard_77gb.py": "eb54799ef9978d6ca1335a7a4e25f95af79ad18025e26b27041e956c0c809be4",
+          "FuryNo5/tests/hardware/build_coarse_bundle.py": "4d546dbe0696e30f71a860712067f5470c332875e798b8df8e15b867d7e2c7f3",
+          "FuryNo5/tplmachine/coarse_partition.py": "ae2f65bff81da2785bd4c88ebe055a58455917df565306c18153edc4592e5da0",
+          "four-regions-loaded.json": "35798eb948d084fbac9b774ec8f71f035d9fa47f5076889217695883e832e4ab",
+          "captured/contract.json": "204155692cd6161dc292caed7a40d1cd4a6ce6df8a9cd3a1205ed3d64c90f4f1"
+        },
+        "authorization": "additional-budget.json"
+      }
+    },
+    {
+      "path": "/root/dongjin/julia-furyfast-20261126/four-bf16-77gb-guard/started.json",
+      "sha256": "5073688f76b649847ceff5ce47f8e73bdf5f6ee366086dfa472a198e05cfc97a",
+      "result": {
+        "pid": 855776,
+        "argv": [
+          "/root/dongjin/lora-web-20261124/.dark-venv/bin/python",
+          "/root/dongjin/julia-furyfast-20261126/FuryNo5/tests/hardware/build_coarse_bundle.py",
+          "--captured",
+          "/root/dongjin/julia-furyfast-20261126/captured",
+          "--output",
+          "/root/dongjin/julia-furyfast-20261126/four-bf16-77gb",
+          "--parts",
+          "4",
+          "--regions",
+          "/root/dongjin/julia-furyfast-20261126/four-regions-loaded.json",
+          "--bf16-parameter-casts"
+        ],
+        "initial_memory_bytes": 56951717888,
+        "limit_bytes": 77000000000,
+        "until": "2026-11-26T13:03:34.493423+00:00",
+        "compiler_threads": 4,
+        "cpu_threads": 2
+      }
+    },
+    {
+      "path": "/root/dongjin/julia-furyfast-20261126/four-bf16-77gb-guard/result.json",
+      "sha256": "f2f1ac3ba3f3377e939615f24b06240a3b962e90ef08263917c725f1a42f3dc9",
+      "result": {
+        "state": "memory_guard",
+        "returncode": -15,
+        "peak_memory_bytes": 77002297344,
+        "elapsed_seconds": 699.594902517274,
+        "finished_at": "2026-11-26T12:30:14.128921+00:00"
+      }
+    },
+    {
+      "path": "/root/dongjin/julia-furyfast-20261126/four-bf16-77gb/result.json",
+      "sha256": "98bcf8d417ae09a1d5075b8ca7c94569c275df1d544a84df5dda5be8bacf51bd",
+      "result": {
+        "status": "compile:submod_0",
+        "scope": "compiled NN stage bundle; NPU execution not tested",
+        "npu_execution": "not_run",
+        "units": {
+          "submod_0": {
+            "status": "compiling",
+            "rewrites": {
+              "convolutions": [],
+              "pools": [],
+              "scalars": [],
+              "boolean_casts": 18,
+              "attention_masks": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/root/dongjin/julia-furyfast-20261126/baseline-frozen-validation/result.json",
+      "sha256": "0591115176d3ee78ad9b368f2dc8bdbe914676870287b3410eb2f6f2589fbbac",
+      "result": {
+        "status": "passed",
+        "scope": "existing package, frozen choice40 numerical checks; no timing verdict",
+        "fixtures": [
+          {
+            "fixture": "billing",
+            "passed": true,
+            "relative_l2": 0.011473429389297962,
+            "limit": 0.02,
+            "logits": [
+              [
+                -5.34375,
+                -7.1875,
+                -11.0
+              ]
+            ],
+            "output_sha256": "2d98811ec1c4d8a50ad312733cfe627e6597a45975de11d93f5562f18e3aa684"
+          },
+          {
+            "fixture": "shipping",
+            "passed": true,
+            "relative_l2": 0.01068623922765255,
+            "limit": 0.02,
+            "logits": [
+              [
+                -10.0,
+                4.0625,
+                -9.8125
+              ]
+            ],
+            "output_sha256": "755219e74000bf744d3fab629656c2a1484334aff07c6a54ef864b36a25f05a1"
+          },
+          {
+            "fixture": "access",
+            "passed": true,
+            "relative_l2": 0.006081717554479837,
+            "limit": 0.02,
+            "logits": [
+              [
+                -8.9375,
+                -10.75,
+                6.6875
+              ]
+            ],
+            "output_sha256": "8ac9c7372964619fbc9fa4821422ad380f1fb11e68eb00bd54f49a5c33caecd2"
+          }
+        ],
+        "artifact_sha256": "769747c36fbcccb01fbeac2666ae00b351aa9304385200a48555c13a92d8a996",
+        "compiler_calls": 0,
+        "sdk_cpu_fallback": false,
+        "source_contract_sha256": "204155692cd6161dc292caed7a40d1cd4a6ce6df8a9cd3a1205ed3d64c90f4f1"
+      }
+    }
+  ]
+}

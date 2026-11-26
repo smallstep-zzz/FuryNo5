@@ -35,3 +35,24 @@ CPU 회귀 10개 통과. FHA의 기존 named-check journal로 최초 실패 재�
 compiler 정책에서의 Add/BitAnd 거부와, 표준 BF16 정책에서의 메모리 보호 종료는
 구분한다. 보호 종료는 실제 OOM이나 연산 미지원 판정이 아니다. 검증되지 않은
 literal/mask TCL 실험은 공통 경로에서 제외하고 별도 연구 자료로만 보존했다.
+
+## 승인된 추가77GB 시도 결과
+
+사용자가 같은3번 서버에서77GB 보호 한도로1회 추가 검증을 승인했다. 같은
+528/424/319/74 구간, compiler threads4, BF16 policy와 고정 수치 기준을 유지했다.
+첫 구간에서699.595초 뒤 peak77,002,297,344bytes에 도달해 보호 종료됐다.
+cgroup OOM/oom_kill 이벤트는0이며 worker도 종료됐다. 새 구간/Runnable/패키지는
+완성되지 않았고 후보 NPU 실행 및 ABBA 성능 비교는 수행하지 않았다. 추가 시도를
+소비했으며 자동 재시도하지 않는다. 실제 승인·argv·소스 해시·결과는
+[additional-budget-result.json](validation/julia-semantic-partition-20261126/additional-budget-result.json)에 있다.
+
+기존 패키지는 frozen FP32 세 입력을 모두 통과했다. 결정이 일치하고 relativeL2는
+.0114734/.0106862/.0060817(고정 기준.02)이다. 기존 실행 파일을 유지한다.
+
+추가 컴파일 없이 다음 의미 경계의 CPU 검사만 수행했다. 임베딩·공통 attention
+준비 / encoder0..7 / encoder8..15 / encoder16..21·최종 norm·전체 scoring head의
+105/423/424/393연산으로 여전히 네 큰 구간이다. 원본1345연산을 배타적으로 모두
+포함하고 세 입력 모두 원본 BF16 CPU 결과와 bitwise 일치했다. SDK compiler
+진입점을 차단했다. Torch backend 발견 과정의 SDK 모듈 import 자체는 실행 증거로
+판정하지 않는다. 경계안과 CPU 영수증은 같은 validation 폴더에 보존하며,
+컴파일·NPU·성능은 미검증이다. 이 준비를 새 최적화 산출물이나 개선으로 표시하지 않는다.

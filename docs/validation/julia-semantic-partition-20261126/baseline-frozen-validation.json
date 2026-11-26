@@ -1,0 +1,52 @@
+{
+  "status": "passed",
+  "scope": "existing package, frozen choice40 numerical checks; no timing verdict",
+  "fixtures": [
+    {
+      "fixture": "billing",
+      "passed": true,
+      "relative_l2": 0.011473429389297962,
+      "limit": 0.02,
+      "logits": [
+        [
+          -5.34375,
+          -7.1875,
+          -11.0
+        ]
+      ],
+      "output_sha256": "2d98811ec1c4d8a50ad312733cfe627e6597a45975de11d93f5562f18e3aa684"
+    },
+    {
+      "fixture": "shipping",
+      "passed": true,
+      "relative_l2": 0.01068623922765255,
+      "limit": 0.02,
+      "logits": [
+        [
+          -10.0,
+          4.0625,
+          -9.8125
+        ]
+      ],
+      "output_sha256": "755219e74000bf744d3fab629656c2a1484334aff07c6a54ef864b36a25f05a1"
+    },
+    {
+      "fixture": "access",
+      "passed": true,
+      "relative_l2": 0.006081717554479837,
+      "limit": 0.02,
+      "logits": [
+        [
+          -8.9375,
+          -10.75,
+          6.6875
+        ]
+      ],
+      "output_sha256": "8ac9c7372964619fbc9fa4821422ad380f1fb11e68eb00bd54f49a5c33caecd2"
+    }
+  ],
+  "artifact_sha256": "769747c36fbcccb01fbeac2666ae00b351aa9304385200a48555c13a92d8a996",
+  "compiler_calls": 0,
+  "sdk_cpu_fallback": false,
+  "source_contract_sha256": "204155692cd6161dc292caed7a40d1cd4a6ce6df8a9cd3a1205ed3d64c90f4f1"
+}
