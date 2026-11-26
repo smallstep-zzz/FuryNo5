@@ -1,0 +1,99 @@
+{
+  "schema": "furyno5.coarse-scalar-div-repair.v1",
+  "date": "2026-11-26",
+  "server": 3,
+  "base_commit": "e9c125e",
+  "cause": "Whole-graph SDK compile rejected native div_2 singleton FP32 broadcast, no populated tactics.",
+  "change": "Reuse existing FP32 pointwise division TCL inside the coarse graph; keep dynamic scalar and operand order; retain original mul-only entry points.",
+  "source_sha256": {
+    "tplmachine/coarse_scalars.py": "9a0173c9c736d1d8b614f1d915250da69b9df516234fb88f2afa41f82f89f9bf",
+    "tests/hardware/build_coarse_bundle.py": "155f328d3b778e4f1936fba276ceef2d9685494288a359cb163141bba9821a34",
+    "tests/hardware/repro_coarse_scalar_pointwise.py": "4093746ecb08de32b0d52bb03ffe6edbed0e4565587ffb79aa1ccc47658b3e68"
+  },
+  "cpu_regression": {
+    "tests": 10,
+    "passed": 10,
+    "torch_oracle": true,
+    "host": "server3 SDK Python3.11",
+    "scope": "source template identity, mul compatibility, div order/dynamic values/signed zero, dtype/geometry rejects"
+  },
+  "hardware": {
+    "status": "passed",
+    "operation": "div",
+    "first_excluded": true,
+    "compile_s": 0.1268589743413031,
+    "compiler_calls": 1,
+    "changes": [
+      {
+        "node": "div",
+        "module": "_fury_scale_0",
+        "operation": "div",
+        "scalar_first": false,
+        "original_scalar_shape": [
+          1,
+          1,
+          1
+        ],
+        "output_shape": [
+          1,
+          2,
+          8400
+        ],
+        "tcl_sha256": "d71423730ce6a9abcd48bffe735c4f8ca718949979aa185b7ecfdc616be0ce3e"
+      }
+    ],
+    "replay_hits": 1,
+    "max_abs": {
+      "2.0": 0.0,
+      "-2.0": 0.0,
+      "0.125": 0.0,
+      "0.0": 0.0
+    },
+    "coverage": {
+      "method": "exclusive single-artifact invocation count vs SDK task uid groups",
+      "expected_invocations": 1,
+      "observed_task_uid_groups": 1,
+      "npu_tasks": 2,
+      "unknown_graphs": 0,
+      "uid_metadata_missing": 0,
+      "event_uids": [
+        "0"
+      ],
+      "per_operator_mapping": "unavailable; graph-only evidence"
+    },
+    "cpu_fallback": 0,
+    "consumer_compile_calls": 0
+  },
+  "repair_review": {
+    "schema": "furyno5.repair-review.v1",
+    "case_id": "coarse-fp32-scalar-div",
+    "status": "ready_for_review",
+    "attempt": 1,
+    "phase": "compile",
+    "passed_checks": [
+      "regression",
+      "compile_abi",
+      "npu"
+    ],
+    "failed_checks": [],
+    "pending_checks": [],
+    "unconfirmed_declarations": [],
+    "escalation_reasons": [],
+    "requested_action": "Review evidence for this contract only.",
+    "production_approved": false,
+    "scope": "Command exits and log presence are observed; declarations require review. No automatic NPU/full-model certification, merge or LLM escalation."
+  },
+  "retained": {
+    "root": "server3:/root/dongjin/yolo11-policy-20261126/",
+    "history": "scalar-repair-case/history.json",
+    "probe": "scalar-div-journal/result.json",
+    "trace": "scalar-div-journal/trace.json",
+    "compiler_capture": "scalar-div-journal/capture/execution_plan.json"
+  },
+  "limits": [
+    "Only tensor[1,2,8400] / scalar[1,1,1] and the recorded dynamic values have fresh hardware evidence.",
+    "This small repair is not whole-model acceptance or a speedup claim.",
+    "Initial probe output unpacking failed in the harness; preserved in scalar-div-probe/result.json.",
+    "Local macOS Torch oracle aborted on duplicate OpenMP initialization; no unsafe bypass was applied; the complete tests passed in the server SDK environment."
+  ]
+}

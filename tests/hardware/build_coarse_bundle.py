@@ -255,7 +255,7 @@ def main():
         from tplmachine.coarse_convolution import lower_conv_chain
         from tplmachine.spatial_convolution import lower_coarse_spatial_convolutions
         from tplmachine.pooling_rules import lower_coarse_fp32_pools
-        from tplmachine.coarse_scalars import lower_coarse_scalar_muls
+        from tplmachine.coarse_scalars import lower_coarse_scalar_pointwise
         from tplmachine.export import normalize_metadata_assertions
         from tplmachine.public_decompositions import inference_decompositions
         from tplmachine.fxb_export.capture import capture
@@ -363,7 +363,7 @@ def main():
                 else:
                     graph, convs = lower_coarse_spatial_convolutions(graph,inputs,decompositions)
                     graph, pools = lower_coarse_fp32_pools(graph,inputs,decompositions)
-                    graph, scalars = lower_coarse_scalar_muls(graph,inputs,decompositions)
+                    graph, scalars = lower_coarse_scalar_pointwise(graph,inputs,decompositions)
                     rewrites = dict(convolutions=convs,pools=pools,scalars=scalars)
                 normalize_metadata_assertions(graph)
                 torch.export.save(graph,unit/'prepared.pt2')
