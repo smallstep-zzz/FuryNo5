@@ -44,6 +44,13 @@ def compact(full, model):
         for key, value in snapshot['measurement'].items():
             if isinstance(value, float):
                 snapshot['measurement'][key] = round(value, 3)
+    optimization = full.get('optimization') or {}
+    if optimization:
+        snapshot['optimization'] = {'status':optimization['status']}
+        if optimization['status'] == 'matched':
+            record = optimization['record']
+            snapshot['optimization'].update(id=optimization['id'], decision=record['review']['decision'],
+                npu_graphs=record['verification']['confirmed_graphs'], fixtures=len(record['verification']['fixtures']))
     # A byte budget is deterministic; it is not an exact model tokenizer count.
     def size():
         return len(json.dumps(snapshot, ensure_ascii=False, separators=(',', ':')).encode())
@@ -120,6 +127,8 @@ def detail(full, model, kind, *, offset=0, limit=40):
     if kind == 'metrics':
         measurements = full.get('performance', [])
         return {'total': len(measurements), 'measurements': measurements[offset:offset + limit]}
+    if kind == 'optimization':
+        return full.get('optimization', {'status':'unavailable'})
     if not selected:
         return {'selection': None}
     if kind == 'ops':
@@ -141,4 +150,4 @@ def detail(full, model, kind, *, offset=0, limit=40):
         nodes = [{k: s.get(k) for k in ('id', 'kernel', 'scope', 'inputs', 'outputs')}
                  for s in entry['steps'] if s['id'] in ids]
         return {'total_neighbors': len(nodes), 'nodes': nodes[:limit], 'edges': edges[:limit]}
-    raise ValueError('kind must be overview, identity, metrics, ops, tensors, tcl or neighbors')
+    raise ValueError('kind must be overview, identity, metrics, optimization, ops, tensors, tcl or neighbors')

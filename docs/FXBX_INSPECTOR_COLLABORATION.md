@@ -75,6 +75,38 @@ FHA 소스에서는 `from forge_fxbex.inspector import inspector_client, inspect
 
 REST의 `target`은 snapshot에서 `{server,model:model.id,artifact:model.artifact,component,entry,step:selection.id,kernel:selection.kernel}`로 구성합니다. 존재하지 않는 필드는 `null`입니다. Python 클라이언트는 이를 자동 처리합니다. 여러 브라우저를 구별할 때 명시적인 session을 사용하고, 특정 지적사항은 불변 참조로 전달합니다.
 
+## FHA 최적화 실험의 검증 영수증
+
+FHA의 호스트 측 `forge_fxbex.inspector.attach_optimization(package, verification=..., review=..., summary=...)`는
+기존 검증·비교 결과를 `PACKAGE.optimization.json`으로 연결합니다. 전체 패키지 SHA,
+기준·후보 아티팩트, 수치 검사, 공식 trace와 그래프 커버리지, 비교 결정을 확인한 뒤
+원자적으로 기록하며 기존 영수증을 덮어쓰지 않습니다. 별도 웹 쓰기 API는 추가하지 않습니다.
+
+화면의 성능 탭과 텍스트 문맥에 연결 상태가 나타납니다. 기본 문맥의 `optimization`에는
+짧은 ID·결정·그래프 수·입력 수만 담고, `kind=optimization`을 명시하면 최대32KiB의
+상세 영수증을 읽습니다. SDK 요청별 trace 연결 범위와 별도의 전체 패키지 검증을 구분합니다.
+호스트가 작성한 검증 영수증이며 전자서명이나 자동 배포 승인은 아닙니다.
+
+YOLO11 실제 실험에서는 교차 A/B 중앙값64.55→56.79ms, 처리량+14.65%를 확인했습니다.
+변경은 무손실 RGB PNG 출력에 한정하며 NPU 프로그램·가중치는 같습니다. 3개 입력의
+원시 출력·탐지·픽셀 일치와 독립 재로드의89/89 공식 그래프를 확인했습니다. 파일은7.83%
+커졌으며 전체 데이터셋 정확도·네트워크 지연은 미측정입니다. FHA
+`docs/validation/yolo11-inspector-fha-20261126/README.md`에 범위·원본 근거를 보존했습니다.
+
+`GET /api/health`의 `worker_python`은 실제 측정 자식 프로세스의 interpreter입니다.
+FHA 실험은 컨트롤러의 가상환경을 추측하지 않고 이 값을 사용합니다.
+
 ## 검증 기록
+
+### 최적화 도구와의 연결 상태
+
+FHA의 `tools.optimization_packet`·`tools.optimization_review`·`tools.forge_tune`과
+FuryNo5의 `profile_hotspots.rank_hotspots`·`kernel_tuning.screen`은 기존 도구입니다.
+현재 Inspector가 이들을 호출해 최적화 계획이나 후보 실행을 시작하는 기능은 없습니다.
+정적 `audit-tcl`도 별도 `feat/tcl-performance-audit` 브랜치에 있으며 현재 Inspector
+소스와 3번 서버 배치에는 포함되지 않았습니다. FHA `docs/TPLMACHINE.md`의
+“TCL generation → measurement → optimization planning” 절에 실제 진입점·제약과
+연결부 개선안을 정리했습니다. 수치 검증 없는 성능 결과를 합격 증거로 바꾸지 않고,
+단위·입력 계약·아티팩트·SDK·측정 경계를 명시적으로 연결해야 합니다.
 
 2026-11-26: 3/5/9/19/25번 서버에서 각각 15/9/36/2/12개 패키지 목록을 조회했습니다. 브라우저에서 3→9→3 전환, 3번 MiniLM Step 23 고정 및 실제 FHA 함수 호출 후 `FHA 조회 확인`·`FHA 대상 일치 확인`을 확인했습니다. 3번 서버에서 실행한 클라이언트로 9번 서버의 사용자 화면과 고정 참조를 읽는 경로도 확인했습니다. 문맥 최초 응답은 앞의 예제에서 881바이트였고 변경 없음 응답은 46바이트였습니다. Inspector 테스트 17개가 통과했습니다. 서버 연결 검증은 모델 실행 검증과 별개이며 이번 연결 확인에서 NPU 성능을 재측정하지 않았습니다. 상세 범위는 [검증 기록](validation/fxbx-inspector-20261126/collaboration.json)에 남깁니다.

@@ -8,6 +8,7 @@ import tempfile
 import zipfile
 
 from .mapping import digest, plan_identity
+from .optimization import read_optimization
 
 JSON_LIMIT = 64 * 1024**2
 NESTED_LIMIT = 1024**3
@@ -86,7 +87,9 @@ class Catalog:
 
     def inspect(self, model_id):
         path = self.paths[model_id]
-        stamp = (path.stat().st_mtime_ns, path.stat().st_size)
+        receipt = Path(str(path)+'.optimization.json')
+        receipt_stamp = (receipt.lstat().st_mtime_ns,receipt.lstat().st_size) if receipt.exists() or receipt.is_symlink() else None
+        stamp = (path.stat().st_mtime_ns, path.stat().st_size, receipt_stamp)
         if model_id in self.cache and self.cache[model_id][0] == stamp:
             return self.cache[model_id][1]
         sidecar = Path(str(path) + '.inspector.json')
@@ -101,6 +104,9 @@ class Catalog:
                   'compatibility': manifest.get('compatibility', manifest.get('versions', {})),
                   'components': components,
                   'inspection': 'metadata only; runtime archive integrity is verified by fxbX before execution'}
+        optimization = read_optimization(path)
+        if optimization:
+            result['optimization'] = optimization
         self.cache[model_id] = stamp, result
         return result
 
@@ -231,6 +237,8 @@ def context_text(model, component, entry, step, performance=None):
              'component': component, 'entry': entry, 'view': 'execution graph',
              'selection': selected, 'performance': measurements,
              'graph_scope': c.get('missing') or c.get('graph_stage')}
+    if model.get('optimization'):
+        value['optimization'] = model['optimization']
     if selected:
         value['kernel'] = c['kernels'][selected['kernel']]
         value['tensors'] = {n: c['tensors'].get(n) for n in selected['inputs'] + selected['outputs'] if isinstance(n, str)}

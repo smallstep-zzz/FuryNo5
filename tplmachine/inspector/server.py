@@ -283,15 +283,17 @@ def handler(app):
                         'start': 'GET /api/context; retain rev',
                         'update': 'GET /api/context?since=REV; apply JSON merge patch; reset means replace snapshot',
                         'unchanged': 'changed:false means no new context',
-                        'details': '/api/context/detail?kind=overview|ops|tensors|tcl|neighbors|metrics|identity&rev=REV&offset=0&limit=40',
+                        'details': '/api/context/detail?kind=overview|ops|tensors|tcl|neighbors|metrics|identity|optimization&rev=REV&offset=0&limit=40',
                         'scope': 'selected semantic state only; full graphs/TCL/traces are opt-in; 409 requires rereading context',
                         'evidence': 'hardware timing and NPU Task coverage do not establish numerical/model quality acceptance; device spans are from a separate profiled request',
                         'sessions': 'add session=ID to read a specific collaborator; otherwise latest shared selection',
                         'points': 'GET /api/focus returns the last user reference; GET /api/points/REF returns its immutable compact target; add kind/offset/limit only as needed',
+                        'execution': 'GET /api/health?server=ID exposes the trusted worker_python; use that interpreter for an experiment, not a possibly different controller virtualenv',
                         'receipt': 'POST /api/points/REF/ack or /api/view/ack with consumer, rev and target echo; confirms exact data retrieval, not LLM comprehension'})
                 if url.path == '/api/health':
                     return self.response({'status': 'ok', 'active_job': app.active,
                                           'host': os.uname().nodename, 'server_id': app.server_id,
+                                          'worker_python': app.python,
                                           'api_version': 3, 'pid': os.getpid(), 'models': len(app.catalog.paths)})
                 if url.path == '/api/telemetry':
                     return self.response(machine_sample())
