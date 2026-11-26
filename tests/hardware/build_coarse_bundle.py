@@ -238,9 +238,15 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--parts', type=int, choices=(1, 2, 3, 4), default=4)
     parser.add_argument('--conv-chain', action='store_true')
+    parser.add_argument('--official-sdk', action='store_true',
+                        help='Submit original semantic units through official SDK preprocessing only')
+    parser.add_argument('--bf16-parameter-casts', action='store_true',
+                        help='Use the existing BF16 parameter policy; floating parameters must already be BF16')
     parser.add_argument('--cut-after', nargs='+', help='Original operation names delimiting complete semantic blocks')
     parser.add_argument('--regions', type=Path, help='Host-owned JSON operation lists preserving complete branched regions')
     args = parser.parse_args()
+    if args.official_sdk and args.conv_chain:
+        parser.error('--official-sdk cannot be combined with --conv-chain rewriting')
     if args.conv_chain and args.parts != 1:
         parser.error('--conv-chain requires --parts 1')
     if args.cut_after and args.parts == 1:
@@ -263,7 +269,7 @@ def main():
         from tplmachine.pooling_rules import lower_coarse_fp32_pools
         from tplmachine.coarse_scalars import lower_coarse_scalar_pointwise
         from tplmachine.export import normalize_metadata_assertions
-        from tplmachine.public_decompositions import inference_decompositions
+        from tplmachine.public_decompositions import inference_decompositions, lower_boolean_casts
         from tplmachine.fxb_export.capture import capture
 
         torch.set_num_threads(2)
@@ -273,6 +279,11 @@ def main():
         contract, samples, references = capture_data(args.captured, torch)
         cases = contract['cases']
         original = torch.export.load(args.captured/'stage.pt2')
+        if args.bf16_parameter_casts:
+            parameters = [original.state_dict[s.target] for s in original.graph_signature.input_specs
+                          if s.kind.name == 'PARAMETER' and original.state_dict[s.target].is_floating_point()]
+            if not parameters or any(p.dtype != torch.bfloat16 for p in parameters):
+                raise ValueError('Parameter casting requires existing BF16 floating parameters; no FP32 parameter conversion')
         with torch.no_grad():
             for case in cases:
                 actual = flat_tensors(original.module()(*samples[case]), torch)
@@ -353,18 +364,24 @@ def main():
                 dispatch='dispatch.json', fixed='fixed.safetensors', fixed_metadata=state_specs,
                 fixed_metadata_sha256=sha256(json.dumps(state_specs,sort_keys=True).encode()).hexdigest(),
                 sdk=sdk_identity(sdk,torch), units={}, files={}, npu_execution='not_run',
-                compiler_policy=dict(implicit_type_casting=False, implicit_type_casting_all_activation=False,
+                compiler_policy=dict(implicit_type_casting=args.bf16_parameter_casts, implicit_type_casting_all_activation=False,
                                      fusion=8,mesh='Single',cpu_fallback=False))
+            manifest['compiler_policy']['preparation'] = 'official_sdk_only' if args.official_sdk else 'public_decompositions_and_coarse_rules'
             files = ['dispatch.json','fixed.safetensors']
             decompositions = inference_decompositions()
-            config = sdk.config.CompilerConfig(implicit_type_casting=False, implicit_type_casting_all_activation=False)
+            config = sdk.config.CompilerConfig(implicit_type_casting=args.bf16_parameter_casts, implicit_type_casting_all_activation=False)
             for name, exported in exports.items():
                 phase = 'prepare:'+name
                 unit = args.output/'units'/name
                 unit.mkdir(parents=True,exist_ok=False)
                 inputs = cpu_args[name]
-                graph = exported.run_decompositions(decompositions)
-                if args.conv_chain:
+                if args.official_sdk:
+                    graph = exported
+                else:
+                    graph = exported.run_decompositions(decompositions)
+                if args.official_sdk:
+                    rewrites = dict(convolutions=[],pools=[],scalars=[])
+                elif args.conv_chain:
                     graph, rewrites, source = lower_conv_chain(graph,inputs,decompositions)
                     (unit/'chain.tcl').write_text(source)
                     files.append(str((unit/'chain.tcl').relative_to(args.output)))
@@ -373,6 +390,8 @@ def main():
                     graph, pools = lower_coarse_fp32_pools(graph,inputs,decompositions)
                     graph, scalars = lower_coarse_scalar_pointwise(graph,inputs,decompositions)
                     rewrites = dict(convolutions=convs,pools=pools,scalars=scalars)
+                if not args.official_sdk:
+                    rewrites['boolean_casts'] = lower_boolean_casts(graph)
                 normalize_metadata_assertions(graph)
                 torch.export.save(graph,unit/'prepared.pt2')
                 (unit/'prepared.py').write_text(graph.graph_module.code)

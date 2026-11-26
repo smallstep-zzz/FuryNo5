@@ -89,6 +89,40 @@ class CoarsePartitionTorchTests(unittest.TestCase):
         self.assertIsInstance(root(*inputs), torch.Tensor)
         torch.testing.assert_close(root(*inputs), exported.module()(*inputs), atol=0, rtol=0)
 
+    def test_eval_dropout_is_partitionable_without_consuming_rng(self):
+        torch=self.torch
+        class Block(torch.nn.Module):
+            def __init__(self, training):
+                super().__init__();self.active=training
+            def forward(self,x):
+                return torch.nn.functional.dropout(x,.3,training=self.active).relu()+1
+        x=torch.arange(8,dtype=torch.float32)
+        ep=torch.export.export(Block(False),(x,),strict=False)
+        before=torch.get_rng_state().clone()
+        root,_,_=coarse_partition.partition_exported(ep,(x,),2)
+        torch.testing.assert_close(root(x),ep.module()(x),atol=0,rtol=0)
+        self.assertTrue(torch.equal(before,torch.get_rng_state()))
+        active=torch.export.export(Block(True),(x,),strict=False)
+        with self.assertRaisesRegex(ValueError,'RNG state'):
+            coarse_partition.partition_exported(active,(x,),2)
+
+    def test_zero_dropout_attention_preserves_values_and_rng(self):
+        torch=self.torch
+        class Attention(torch.nn.Module):
+            def __init__(self, probability):
+                super().__init__();self.probability=probability
+            def forward(self,q,k,v):
+                return torch.nn.functional.scaled_dot_product_attention(q,k,v,dropout_p=self.probability).relu()+1
+        inputs=tuple(torch.randn(1,2,4,8) for _ in range(3))
+        ep=torch.export.export(Attention(0.),inputs,strict=False)
+        before=torch.get_rng_state().clone()
+        root,_,_=coarse_partition.partition_exported(ep,inputs,2)
+        torch.testing.assert_close(root(*inputs),ep.module()(*inputs),atol=0,rtol=0)
+        self.assertTrue(torch.equal(before,torch.get_rng_state()))
+        active=torch.export.export(Attention(.25),inputs,strict=False)
+        with self.assertRaisesRegex(ValueError,'RNG state'):
+            coarse_partition.partition_exported(active,inputs,2)
+
     def test_explicit_semantic_cuts_preserve_branches_and_reject_invalid_boundaries(self):
         exported,inputs=self.fixture()
         operations=[n.name for n in exported.graph.nodes if n.op=='call_function']
@@ -123,6 +157,22 @@ class CoarsePartitionTorchTests(unittest.TestCase):
                 coarse_partition.partition_exported(original,inputs,2,regions=bad)
         with self.assertRaises(ValueError):
             coarse_partition.partition_exported(original,inputs,2,cut_after=[names[0]],regions=groups)
+
+    def test_region_calls_follow_dependencies_when_a_late_region_starts_early(self):
+        torch=self.torch
+        class Branch(torch.nn.Module):
+            def forward(self,x):
+                mask=x>0
+                first=(x+1).relu()
+                return first*mask.float()
+        inputs=(torch.tensor([-2.,-1.,0.,1.,2.]),)
+        ep=torch.export.export(Branch(),inputs,strict=False)
+        operations=[n for n in ep.module().graph.nodes if n.op=='call_function']
+        groups=[[n.name for n in operations if n.target in (torch.ops.aten.add.Tensor,torch.ops.aten.relu.default)],
+                [n.name for n in operations if n.target not in (torch.ops.aten.add.Tensor,torch.ops.aten.relu.default)]]
+        root,_,_=coarse_partition.partition_exported(ep,inputs,2,regions=groups)
+        torch.testing.assert_close(root(*inputs),ep.module()(*inputs),atol=0,rtol=0)
+        self.assertEqual(root.meta['coarse_partition']['call_order'],['submod_0','submod_1'])
 
     def test_rejects_mutation_grad_and_nested_inputs_before_capture(self):
         torch = self.torch

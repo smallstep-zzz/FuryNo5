@@ -76,7 +76,14 @@ def partition_exported(exported, example_inputs, parts=2, *, cut_after=None, reg
                 if schema is None and node.target is not operator.getitem:
                     reject(f'Unknown non-ATen operation {node.name}: {node.target}')
                 rng_tag = getattr(getattr(torch, 'Tag', None), 'nondeterministic_seeded', None)
-                if rng_tag is not None and rng_tag in getattr(node.target, 'tags', ()):
+                eval_dropout = (node.target is torch.ops.aten.dropout.default
+                                and ((len(node.args) == 3 and node.args[2] is False and not node.kwargs)
+                                     or len(node.args) == 2 and node.kwargs == {'train': False}))
+                probability = node.args[4] if len(node.args) >= 5 else node.kwargs.get('dropout_p', 0.0)
+                deterministic_attention = (node.target is torch.ops.aten.scaled_dot_product_attention.default
+                                           and type(probability) in (int, float) and probability == 0)
+                if (rng_tag is not None and rng_tag in getattr(node.target, 'tags', ())
+                        and not (eval_dropout or deterministic_attention)):
                     reject(f'RNG state operation {node.name} is unsupported')
             elif node.op == 'call_method':
                 method = str(node.target)
@@ -127,7 +134,9 @@ def partition_exported(exported, example_inputs, parts=2, *, cut_after=None, reg
         parameters = inspect.signature(split_module).parameters
         for option in ('keep_original_order', 'keep_original_node_name'):
             if option in parameters:
-                split_options[option] = True
+                # A late region can contain an independent early mask/cast.
+                # Its call still needs all live inputs from earlier regions.
+                split_options[option] = not (option == 'keep_original_order' and regions is not None)
         metadata.update(phase='split', split_options=split_options,
                         operation_counts=[sum(part == i for part in assignment.values()) for i in range(parts)])
         root = split_module(working, working, lambda node: assignment[node], **split_options)
