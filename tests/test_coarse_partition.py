@@ -11,10 +11,12 @@ class CoarsePartitionImportTests(unittest.TestCase):
     def test_lazy_torch_dependency_and_bounded_part_count(self):
         with patch.dict(sys.modules, {'torch': None}):
             importlib.reload(coarse_partition)
-            for parts in (1, 5, True, 2.0):
-                with self.subTest(parts=parts), self.assertRaisesRegex(ValueError, '2..4') as caught:
+            for parts in (1, True, 2.0):
+                with self.subTest(parts=parts), self.assertRaisesRegex(ValueError, 'at least2') as caught:
                     coarse_partition.partition_exported(None, (), parts)
                 self.assertEqual(caught.exception.partition_metadata['phase'], 'validation')
+            with self.assertRaisesRegex(ValueError, 'explicit semantic'):
+                coarse_partition.partition_exported(None, (), 5)
 
 
 @unittest.skipUnless(os.environ.get('FURY_TEST_TORCH') == '1', 'explicit Torch oracle opt-in')
@@ -88,6 +90,15 @@ class CoarsePartitionTorchTests(unittest.TestCase):
         root, _, _ = coarse_partition.partition_exported(exported, inputs)
         self.assertIsInstance(root(*inputs), torch.Tensor)
         torch.testing.assert_close(root(*inputs), exported.module()(*inputs), atol=0, rtol=0)
+
+    def test_more_than_four_explicit_units_preserve_every_branch_and_value(self):
+        exported, inputs = self.fixture()
+        names = [n.name for n in exported.module().graph.nodes if n.op in ('call_function','call_method')]
+        groups = [names[i*len(names)//5:(i+1)*len(names)//5] for i in range(5)]
+        root, parts, _ = coarse_partition.partition_exported(exported, inputs, 5, regions=groups)
+        self.assertEqual(len(parts),5)
+        self.assertEqual(sum(root.meta['coarse_partition']['operation_counts']),len(names))
+        self.torch.testing.assert_close(root(*inputs),exported.module()(*inputs),atol=0,rtol=0)
 
     def test_eval_dropout_is_partitionable_without_consuming_rng(self):
         torch=self.torch

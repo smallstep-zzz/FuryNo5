@@ -17,8 +17,10 @@ def partition_exported(exported, example_inputs, parts=2, *, cut_after=None, reg
         error.partition_metadata = metadata
         raise error
 
-    if type(parts) is not int or not 2 <= parts <= 4:
-        reject('Coarse partitioning requires 2..4 macro units')
+    if type(parts) is not int or parts < 2:
+        reject('Coarse partitioning requires at least2 macro units')
+    if parts > 4 and regions is None and cut_after is None:
+        reject('More than4 units requires explicit semantic regions or cuts')
     import copy
     import inspect
     import operator
@@ -160,7 +162,10 @@ def partition_exported(exported, example_inputs, parts=2, *, cut_after=None, reg
                 if target in captured or kwargs or not all(frozen(value) for value in args):
                     reject(f'Partition {target} needs one invocation with flat frozen Tensor args')
                 metadata['call_order'].append(target)
-                metadata['partitions'][target] = dict(inputs=[tensor_metadata(value) for value in args])
+                child_graph = getattr(root.get_submodule(target), 'graph', None)
+                metadata['partitions'][target] = dict(inputs=[tensor_metadata(value) for value in args],
+                    original_nodes=[node.name for node in child_graph.nodes
+                                    if node.op in ('call_function','call_method')] if child_graph is not None else [])
                 captured[target] = tuple(args)
                 value = super().call_module(target, args, kwargs)
                 tensors = outputs(value, f'Partition {target}')
@@ -187,6 +192,9 @@ def partition_exported(exported, example_inputs, parts=2, *, cut_after=None, reg
                     reject('CPU partition root differs bitwise from the original program')
             if len(captured) != parts:
                 reject('Not every macro partition was captured exactly once')
+            retained = [name for part in metadata['partitions'].values() for name in part['original_nodes']]
+            if len(retained) != len(set(retained)) or set(retained) != {node.name for node in operations}:
+                reject('Partition source operation identities were not retained exactly')
             exports = OrderedDict()
             metadata['phase'] = 'export'
             for name, arguments in captured.items():

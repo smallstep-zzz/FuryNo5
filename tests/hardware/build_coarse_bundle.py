@@ -236,7 +236,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--captured', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--parts', type=int, choices=(1, 2, 3, 4), default=4)
+    parser.add_argument('--parts', type=int, default=4,
+                        help='Few complete units; more than4 requires explicit regions/cuts')
     parser.add_argument('--conv-chain', action='store_true')
     parser.add_argument('--official-sdk', action='store_true',
                         help='Submit original semantic units through official SDK preprocessing only')
@@ -245,6 +246,8 @@ def main():
     parser.add_argument('--cut-after', nargs='+', help='Original operation names delimiting complete semantic blocks')
     parser.add_argument('--regions', type=Path, help='Host-owned JSON operation lists preserving complete branched regions')
     args = parser.parse_args()
+    if args.parts < 1 or (args.parts > 4 and not (args.regions or args.cut_after)):
+        parser.error('Use positive parts; more than4 requires explicit semantic regions or cuts')
     if args.official_sdk and args.conv_chain:
         parser.error('--official-sdk cannot be combined with --conv-chain rewriting')
     if args.conv_chain and args.parts != 1:
@@ -367,6 +370,9 @@ def main():
                 compiler_policy=dict(implicit_type_casting=args.bf16_parameter_casts, implicit_type_casting_all_activation=False,
                                      fusion=8,mesh='Single',cpu_fallback=False))
             manifest['compiler_policy']['preparation'] = 'official_sdk_only' if args.official_sdk else 'public_decompositions_and_coarse_rules'
+            manifest['source_regions'] = ({name: part['original_nodes']
+                for name,part in root.meta['coarse_partition']['partitions'].items()} if root is not None
+                else {'unit0':[n.name for n in original.module().graph.nodes if n.op in ('call_function','call_method')]})
             files = ['dispatch.json','fixed.safetensors']
             decompositions = inference_decompositions()
             config = sdk.config.CompilerConfig(implicit_type_casting=args.bf16_parameter_casts, implicit_type_casting_all_activation=False)
@@ -422,6 +428,9 @@ def main():
                 report['units'][name] = dict(status='compiled_not_executed',**descriptor)
                 compiled = graph = exported = inputs = None
                 gc.collect()
+                # A later failed region must not discard successful independent requests.
+                manifest['files'] = {name:digest(args.output/name) for name in files}
+                write_json(args.output/'stage.partial.json',manifest)
                 write_json(args.output/'result.json',report)
             manifest['files'] = {name:digest(args.output/name) for name in files}
             write_json(args.output/'stage.json',manifest)
