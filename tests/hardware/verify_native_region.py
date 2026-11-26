@@ -6,6 +6,7 @@ from unittest.mock import patch
 import torch
 from torch.utils import _pytree
 from tplmachine.execution_plan import export_model
+from tplmachine.evidence import execution_plan_coverage
 from fxbex.graph_fxb import GraphFXB
 from fxbex.settings import npu_lock, delegate_npu_lock
 
@@ -44,8 +45,9 @@ try:
       metrics.append(dict(max_abs=float(delta.max()),outside_tolerance=int((~torch.isclose(got,want,atol=.05,rtol=.02)).sum())))
      events=json.loads((a.output/f'trace-{i}.json').read_text())['traceEvents']
      tasks=sum('::Task' in e.get('name','') for e in events);cpu=sum(e.get('name')=='run_by_cpu' for e in events)
-     report['calls'].append(dict(case=i,errors=metrics,npu_tasks=tasks,cpu_routes=cpu));save()
-     if not tasks or cpu or any(m['outside_tolerance'] for m in metrics):raise ValueError('Native numerical/trace gate failed')
+     coverage=execution_plan_coverage(model.plan,events)
+     report['calls'].append(dict(case=i,errors=metrics,npu_tasks=tasks,cpu_routes=cpu,coverage=coverage));save()
+     if not tasks or cpu or coverage['unknown_graphs'] or coverage['npu_compute_status']!='confirmed' or any(m['outside_tolerance'] for m in metrics):raise ValueError('Native numerical/trace gate failed')
   report['state']='native_region_validated';report['consumer_compile_calls']=0
 except BaseException as error:
  report.update(state='failed',error_type=type(error).__name__,error=str(error));save();raise
