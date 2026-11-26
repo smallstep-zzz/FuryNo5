@@ -76,7 +76,7 @@ class App:
         self.catalog = catalog
         self.data = Path(data).expanduser().resolve()
         self.data.mkdir(parents=True, exist_ok=True)
-        self.python = str(Path(python).resolve())
+        self.python = str(Path(python).absolute())  # Preserve the virtualenv executable identity.
         self.profiles = profiles or {}
         from . import source_stamp
         self.source_stamp=source_stamp()

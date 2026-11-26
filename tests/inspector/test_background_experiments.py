@@ -2,12 +2,22 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import sys
 from unittest.mock import patch
 
 from tplmachine.inspector.experiments import snapshot
 
 
 class BackgroundTests(unittest.TestCase):
+    def test_default_worker_preserves_virtualenv_python_symlink(self):
+        from tplmachine.inspector.server import App
+        from tplmachine.inspector.catalog import Catalog
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);python=root/'venv/bin/python';python.parent.mkdir(parents=True)
+            python.symlink_to(sys.executable)
+            app=App(Catalog([]),root/'data',python=str(python))
+            self.assertEqual(app.python,str(python))
+
     def test_deployment_stamp_ignores_macos_tar_metadata(self):
         from tplmachine.inspector import source_stamp
         with tempfile.TemporaryDirectory() as folder:
