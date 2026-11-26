@@ -64,3 +64,29 @@ CPU344.21%(1코어100%)를 관측했다. 별도 diagnostic trace에서1956/1956 
 단계를 연결하고 CPU경로0을 확인했다. 소형 영수증은
 [baseline-final-ui-summary.json](validation/julia-semantic-partition-20261126/baseline-final-ui-summary.json).
 이는 기존 산출물의 기준 재측정이며 최적화 개선 비교가 아니다.
+
+## 컴파일 RAM 실패의 의미 경계 재분할
+
+후속 사용자 요청으로 실패한 컴파일의 재분할을 진행했다. 최신 FHA를 읽었으나
+기존 지침은 전체 그래프 시도/실패 경계 분할과 runtime HBM 안내에 흩어져 있었다.
+host compiler RAM 보호 종료를 즉시 재분할로 연결하는 안내가 부족했고, 네 구간
+상한도 실험 도구의 제한이었다. FHA PR #29와 이 저장소의 AGENTS/수정 가이드는
+host RAM/OOM/resource timeout을 구별하고 의미 경계 분할을 우선하도록 연결한다.
+
+실험 도구는 네 구간을 초과할 때 명시적 의미 구간/cut을 요구한다. 실제 split
+child의 원본 노드 ID를 저장하고 전체 배타적 포함을 확인하며, 완료한 요청을
+`stage.partial.json`에 남긴다. `--reuse`는 원본·SDK·compiler policy·파일 해시,
+원본 구간·입력 ABI·rewrite가 일치할 때만 정확한 SDK replay hit 하나로 재사용한다.
+파일/소스/정책 불일치는 거부한다. dtype/허용오차/CPU fallback 정책은 바꾸지 않았다.
+
+105/423/424/393안에서 준비 구간은11.446초에 컴파일됐다. 독립 NPU 검사에서
+재컴파일0·replay1·공식 NPU Task2·CPU경로0을 확인했다. 세 입력의 bool 출력은
+정확히 일치했다. BF16 출력 차이는 진단값이며 최종 FP32 모델 기준을 대신하지
+않는다. 뒤의8개 인코더 구간은645.292초에77GB 보호 종료됐다.
+
+실패한8개 인코더를4개씩 나눈105/211/212/424/393안도 원본1345연산 전체와
+세 CPU 입력의 bitwise 일치를 확인했다. 준비 구간은 fresh compile0·replay1로
+재사용했지만 첫4개 인코더도580.331초에 peak77,167,464,448bytes로 보호 종료됐다.
+OOM/oom_kill은0이다. 이 두 결과는 컴파일 자원 실패이며 NPU 연산 미지원 판정이
+아니다. 두 인코더를 묶은12개 의미 구간은 CPU 세 입력을 통과해 후속 검증 중이다.
+전체 새 모델·독립 소비자·성능 개선은 아직 승인하지 않았다.

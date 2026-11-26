@@ -7,6 +7,7 @@ import gc
 from hashlib import sha256
 import importlib.metadata
 import json
+import shutil
 from math import prod
 from pathlib import Path
 import sys
@@ -84,6 +85,17 @@ def checked_path(root, relative):
     if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
         raise ValueError('Bundle path escapes its root')
     return path
+
+
+def load_reusable_bundle(root, manifest):
+    path = root/('stage.json' if (root/'stage.json').is_file() else 'stage.partial.json')
+    previous = json.loads(path.read_text())
+    if any(previous.get(key) != manifest[key] for key in ('schema','source_contract','sdk','compiler_policy')):
+        raise ValueError('Reusable bundle source, SDK or compiler policy differs')
+    for relative, expected in previous['files'].items():
+        if digest(checked_path(root,relative)) != expected:
+            raise ValueError('Reusable bundle payload changed: '+relative)
+    return path, previous
 
 
 
@@ -245,6 +257,7 @@ def main():
                         help='Use the existing BF16 parameter policy; floating parameters must already be BF16')
     parser.add_argument('--cut-after', nargs='+', help='Original operation names delimiting complete semantic blocks')
     parser.add_argument('--regions', type=Path, help='Host-owned JSON operation lists preserving complete branched regions')
+    parser.add_argument('--reuse', type=Path, help='Retained complete/partial bundle; unchanged regions require exact SDK replay hits')
     args = parser.parse_args()
     if args.parts < 1 or (args.parts > 4 and not (args.regions or args.cut_after)):
         parser.error('Use positive parts; more than4 requires explicit semantic regions or cuts')
@@ -373,6 +386,9 @@ def main():
             manifest['source_regions'] = ({name: part['original_nodes']
                 for name,part in root.meta['coarse_partition']['partitions'].items()} if root is not None
                 else {'unit0':[n.name for n in original.module().graph.nodes if n.op in ('call_function','call_method')]})
+            previous = None
+            if args.reuse:
+                previous_path, previous = load_reusable_bundle(args.reuse, manifest)
             files = ['dispatch.json','fixed.safetensors']
             decompositions = inference_decompositions()
             config = sdk.config.CompilerConfig(implicit_type_casting=args.bf16_parameter_casts, implicit_type_casting_all_activation=False)
@@ -402,15 +418,43 @@ def main():
                 torch.export.save(graph,unit/'prepared.pt2')
                 (unit/'prepared.py').write_text(graph.graph_module.code)
                 files.extend(str((unit/file).relative_to(args.output)) for file in ('prepared.pt2','prepared.py'))
-                phase = 'compile:'+name
+                input_metadata = [tensor_spec(value) for value in inputs]
+                matches = [(old_name,old) for old_name,old in (previous or {}).get('units',{}).items()
+                           if previous['source_regions'][old_name] == manifest['source_regions'][name]
+                           and old['input_metadata'] == input_metadata and old['rewrites'] == rewrites]
+                if len(matches)>1:
+                    raise ValueError('Ambiguous reusable source region')
+                phase = ('reuse:' if matches else 'compile:')+name
                 report.update(status=phase)
-                report['units'][name] = dict(status='compiling',rewrites=rewrites)
+                report['units'][name] = dict(status='replaying' if matches else 'compiling',rewrites=rewrites)
                 write_json(args.output/'result.json',report)
                 started = perf_counter()
-                with capture(unit/'capture') as stats:
-                    compiled = sdk.CompileModule.from_exported(graph,compiler_config=config)
-                if stats.compile_calls != 1:
-                    raise ValueError('One dispatch unit must produce one captured compiler request')
+                reused = None
+                if matches:
+                    from fxbex.replay import replay
+                    old_name,old = matches[0]
+                    old_capture = checked_path(args.reuse,old['capture'])
+                    with replay(old_capture,guard_native=True) as replay_stats:
+                        compiled = sdk.CompileModule.from_exported(graph,compiler_config=config)
+                    if replay_stats.replay_hits != 1 or replay_stats.compile_calls:
+                        raise ValueError('Unchanged region did not produce one exact replay hit')
+                    old_plan = json.loads((old_capture/'execution_plan.json').read_text())
+                    for relative in ['execution_plan.json']+[step['path'] for step in old_plan['steps']]:
+                        source_path = checked_path(old_capture,relative)
+                        if str(source_path.relative_to(args.reuse.resolve())) not in previous['files']:
+                            raise ValueError('Reusable capture payload is not bound by the manifest')
+                        destination = checked_path(unit/'capture',relative)
+                        destination.parent.mkdir(parents=True,exist_ok=True)
+                        shutil.copyfile(source_path,destination)
+                    fresh_calls = 0
+                    reused = dict(source_bundle=str(args.reuse),manifest_sha256=digest(previous_path),
+                                  unit=old_name,replay_hits=replay_stats.replay_hits)
+                else:
+                    with capture(unit/'capture') as stats:
+                        compiled = sdk.CompileModule.from_exported(graph,compiler_config=config)
+                    fresh_calls = stats.compile_calls
+                    if fresh_calls != 1:
+                        raise ValueError('One dispatch unit must produce one captured compiler request')
                 plan = json.loads((unit/'capture/execution_plan.json').read_text())
                 if len(plan['steps']) != 1:
                     raise ValueError('One dispatch unit must retain one Runnable')
@@ -422,8 +466,8 @@ def main():
                     files.append(str(payload.relative_to(args.output)))
                 descriptor = dict(prepared=str((unit/'prepared.pt2').relative_to(args.output)),
                     capture=str((unit/'capture').relative_to(args.output)),
-                    input_metadata=[tensor_spec(value) for value in inputs],rewrites=rewrites,
-                    compile_seconds=perf_counter()-started,compiler_requests=stats.compile_calls)
+                    input_metadata=input_metadata,rewrites=rewrites,
+                    compile_seconds=perf_counter()-started,compiler_requests=1,fresh_compiler_calls=fresh_calls,reused=reused)
                 manifest['units'][name] = descriptor
                 report['units'][name] = dict(status='compiled_not_executed',**descriptor)
                 compiled = graph = exported = inputs = None

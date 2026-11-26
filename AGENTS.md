@@ -30,3 +30,9 @@ Report compiler submissions, outer runtime calls and internal NPU tasks separate
 Use the current FHA policy preflight and whole-model review ledger; a faster block
 with unreviewed regions cannot complete a whole-model optimization request.
 See `docs/YOLO11_WHOLE_COARSE_20261126.md` for the completed four-unit follow-up.
+
+On a compiler host-memory guard/OOM or resource timeout, follow FHA's
+`optimization-workflow.md#compiler-memory-and-repartitioning` immediately.
+Split the failed region at complete semantic boundaries before repeating it with
+more RAM/time. Preserve completed requests through exact source/ABI/SDK replay;
+a prototype's four-part limit is not policy. Runtime HBM planning is separate.
