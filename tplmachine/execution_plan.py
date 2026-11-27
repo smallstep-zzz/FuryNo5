@@ -606,7 +606,9 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     mask_records,mask_consumed=collect_attention_masks(ep.graph)
     consumed.update(mask_consumed)
     from .structured_matrix import TARGETS as STRUCTURED,structured_request,build_structured,numeric_masked_fill_request
-    from .row_gather import exclusive_int32_index_source,row_gather_request,row_gather_index_range
+    from .row_gather import (checked_index_spec, element_gather_request,
+                             exclusive_int32_index_source, row_gather_request)
+    checked_int64 = getattr(ExecutionFXB, 'supports_checked_int64_indices', False)
     confidence_records,confidence_consumed={},set()
     if confidence_features:
         from .graph_confidence import collect_confidence_features
@@ -615,7 +617,6 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     row_gathers={}
     lookup_indices={}
     proposal_indices={}
-    internal_gathers={}
     if stable_topk and getattr(ExecutionFXB,'supports_zero_input_kernels',False):
         from .proposal_selection import collect_proposal_indices
         proposal_indices,internal_gathers,internal_nodes=collect_proposal_indices(ep.graph)
@@ -634,14 +635,21 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                     lookup_indices[node] = source
                     consumed.add(index)
         if node.op=='call_function' and str(node.target)=='aten.gather.default':
-            try:
-                operands,attrs,index_nodes=row_gather_request(node)
-                index=tensors[names[operands[1].name]]
-                limits=row_gather_index_range(index,operands[0].meta['val'].shape[-2],**attrs)
-            except (ValueError,KeyError):continue
-            index['value_range']=limits
-            row_gathers[node]=(operands,attrs)
-            consumed.update(index_nodes)
+            for request in (row_gather_request, element_gather_request):
+                try:
+                    operands,attrs,index_nodes=request(node)
+                    index = operands[1]
+                    name = names[index.name]
+                    rows = operands[0].meta['val'].shape[attrs.get('dim', -2)]
+                    spec = checked_index_spec(index, tensors[name], index_nodes | {node}, rows,
+                                              clamp_zero=attrs.get('clamp_zero', False),
+                                              supports_int64=checked_int64)
+                except (ValueError,KeyError):
+                    continue
+                tensors[name] = spec
+                row_gathers[node]=(operands,attrs)
+                consumed.update(index_nodes)
+                break
             continue
         if node.op!='call_function' or str(node.target) not in STRUCTURED:continue
         try:operands,attrs,static_nodes=structured_request(node)
@@ -780,8 +788,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                 continue
             if node in row_gathers:
                 operands,attrs=row_gathers[node]
-                bound=([tensors[names[v.name]] for v in operands] if node in internal_gathers
-                       else [_tensor(v.meta['val'],v.name) for v in operands])
+                bound=[tensors[names[v.name]] for v in operands]
                 specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in bound]
                 result=_tensor(node.meta['val'],node.name)
                 signature={'kind':'row_gather','specs':specs,'attrs':attrs}
@@ -1073,6 +1080,27 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                     'output':last.name,'output_spec':result,'layout':{'operations':layout['operations']}})
                 consumed.update(layout['consumed']);tensors[last.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[last.name]=last.name
                 continue
+            if target=='aten.cumsum.default':
+                from .prefix_scan import build_int32_prefix_scan
+                if (len(node.args)!=2 or set(node.kwargs)-{'dtype'}
+                        or node.kwargs.get('dtype') != torch.int32):
+                    raise ValueError('only explicit int32 cumsum is qualified for dynamic inputs')
+                operand,dim=node.args
+                specs=[bound_layout_spec(operand)]
+                attrs={'dim':dim}
+                program=build_int32_prefix_scan(specs,attrs)
+                result=_tensor(node.meta['val'],node.name)
+                if (tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype
+                        or tuple(result['stride'])!=_strides(program.shape)):
+                    raise ValueError('int32 cumsum output contract differs')
+                kind='int32_prefix_scan'
+                signature={'kind':kind,'specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':kind,kind:attrs,'operands':[operand.name],
+                    'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                names[node.name]=node.name
+                continue
             from .reduction_rules import TARGETS as REDUCTIONS,attributes as reduction_attributes,build_reduction
             if target in REDUCTIONS:
                 from .tcl_layout import _strides
@@ -1201,19 +1229,21 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
             if not operands or any(not isinstance(v,torch.fx.Node) for v in operands):raise ValueError('only tensor operands are supported')
             specs=[_tensor(v.meta['val'],v.name) for v in operands];result=_tensor(last.meta['val'],last.name)
             if kind=='embedding':
+                index = operands[1]
+                index_name = names[index.name]
                 if operands[1] in prepared:
-                    specs[1]=dict(tensors[names[operands[1].name]],name=operands[1].name)
+                    index_tensor = tensors[index_name]
+                    value=prepared[index]['value']
+                    if value.numel() and (value.min().item()<0 or value.max().item()>=specs[0]['shape'][0]):raise ValueError('prepared embedding indices outside table range')
+                else:
+                    index_tensor = checked_index_spec(index, tensors[index_name], {node}, specs[0]['shape'][0],
+                                                      supports_int64=checked_int64)
+                specs[1]=dict(index_tensor,name=index.name)
                 weight,indices=specs
                 if (len(weight['shape'])!=2 or weight['dtype'] not in ('bfloat16','float32') or indices['dtype']!='int32'
                         or len(indices['shape']) not in (1,2) or result['dtype']!=weight['dtype']
                         or result['shape']!=indices['shape']+[weight['shape'][1]]):raise ValueError('embedding requires a BF16/FP32 table and 1D/2D int32 indices')
-                index_tensor=tensors[names[operands[1].name]]
-                if operands[1] in prepared:
-                    value=prepared[operands[1]]['value']
-                    if value.numel() and (value.min().item()<0 or value.max().item()>=weight['shape'][0]):raise ValueError('prepared embedding indices outside table range')
-                else:
-                    if index_tensor['kind'] not in ('user_input','parameter','buffer'):raise ValueError('embedding indices require an externally checked value range')
-                    index_tensor['value_range']=row_gather_index_range(index_tensor,weight['shape'][0])
+                tensors[index_name] = index_tensor
             elif any(s['dtype']!='bfloat16' for s in [*specs,result]) or len(specs[0]['shape']) not in (2,3) or len(result['shape'])!=len(specs[0]['shape']):
                 raise ValueError('qualified region requires BF16 tensors and 2D/3D activations')
             if kind=='add' and (len(specs)!=2 or specs[0]['shape']!=specs[1]['shape']):raise ValueError('broadcast add is not qualified')
@@ -1463,7 +1493,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     updates={state:outputs[i] for state,i in state_updates.items()}
     for state,target in updates.items():
         if any(states[state][k]!=tensors[target][k] for k in ('shape','dtype','stride')):raise ValueError('state update metadata differs')
-    plan={'schema':'tclmachine.execution-plan.v2' if buffer_guards else 'tclmachine.execution-plan.v1','source_metadata':metadata,
+    schema = 3 if any('index_input_dtype' in spec for spec in tensors.values()) else 2 if buffer_guards else 1
+    plan={'schema':f'tclmachine.execution-plan.v{schema}','source_metadata':metadata,
           'source_identity':binding.contract['source_identity'],'compatibility':first['compatibility'],
           'compiler_identity':first['compiler_identity'],'device_config':{'fusion':8,'mesh':'single'},
           'tensors':tensors,'kernels':kernels,'entries':{'forward':{'inputs':[s['name'] for i,s in enumerate(user) if i not in state_inputs],

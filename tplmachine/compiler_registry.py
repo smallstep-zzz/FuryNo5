@@ -23,6 +23,7 @@ SEMANTIC_COMPILERS={
     'exp_family':('exp_family','compile_exp_family'),
     'max_pool2d':('pooling_rules','compile_max_pool2d'),
     'row_gather':('row_gather','compile_row_gather'),
+    'int32_prefix_scan':('prefix_scan','compile_int32_prefix_scan'),
     'confidence_features':('confidence_features','compile_confidence_features'),
 }
 VALUE_KINDS=frozenset(SEMANTIC_COMPILERS)|{'partial_rope','iota','conv1d','conv2d'}

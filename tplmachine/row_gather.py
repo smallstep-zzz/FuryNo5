@@ -1,6 +1,7 @@
 """Exact row gathers with checked external int32 indices and public TCL gather."""
 
 from dataclasses import dataclass
+from math import prod
 
 from .static_slices import normalize_slice
 from .tcl_layout import _dense, _dim, _shape, _strides
@@ -48,6 +49,50 @@ def row_gather_index_range(spec, rows, *, clamp_zero=False):
     return {'min': low, 'max_exclusive': high}
 
 
+def checked_index_spec(source, spec, owned_users, rows, *, clamp_zero=False, supports_int64=False):
+    """Use an i32 device input only when every original i64 use is owned by a lookup."""
+    if spec['dtype'] == 'int64':
+        if (not supports_int64 or spec['kind'] != 'user_input' or source.op != 'placeholder'
+                or not set(source.users) <= owned_users
+                or tuple(spec['stride']) != _strides(spec['shape'])):
+            raise ValueError('external int64 indices require an exclusive dense input and a compatible consumer')
+        spec = dict(spec, dtype='int32', index_input_dtype='int64')
+    return spec | {'value_range': row_gather_index_range(spec, rows, clamp_zero=clamp_zero)}
+
+
+def _spec(value):
+    return {'shape': tuple(value.shape), 'stride': value.stride(),
+            'dtype': str(value.dtype).removeprefix('torch.')}
+
+
+def _gather_arguments(node):
+    import torch
+    if (node.target != torch.ops.aten.gather.default or len(node.args) != 3
+            or set(node.kwargs) - {'sparse_grad'} or node.kwargs.get('sparse_grad', False) is not False):
+        raise ValueError('gather expects the static dense inference overload')
+    table, dim, indices = node.args
+    if any(not isinstance(v, torch.fx.Node) or not isinstance(v.meta.get('val'), torch.Tensor)
+           or v.meta['val'].layout != torch.strided or v.meta['val'].requires_grad
+           for v in (table, indices)):
+        raise ValueError('gather requires static strided inference tensors')
+    return table, _dim(dim, table.meta['val'].ndim), indices
+
+
+def element_gather_request(node):
+    table, dim, indices = _gather_arguments(node)
+    source = exclusive_int32_index_source(indices, node)
+    consumed = {indices} if source is not None else set()
+    indices = indices if source is None else source
+    index_spec = _spec(indices.meta['val'])
+    if index_spec['dtype'] == 'int64':
+        index_spec['dtype'] = 'int32'  # checked_index_spec proves this at the plan boundary
+    attrs = {'dim': dim}
+    program = build_row_gather([_spec(table.meta['val']), index_spec], attrs)
+    if _spec(node.meta['val']) != {'shape': program.shape, 'stride': program.output_stride, 'dtype': program.dtype}:
+        raise ValueError('gather result differs from the original ABI')
+    return [table, indices], attrs, consumed
+
+
 def row_gather_request(node):
     """Prove an exclusive trailing-channel broadcast of one index per output row."""
     import torch
@@ -61,10 +106,7 @@ def row_gather_request(node):
         return meta
 
     aten = torch.ops.aten
-    if (node.target != aten.gather.default or len(node.args) != 3
-            or set(node.kwargs) - {'sparse_grad'} or node.kwargs.get('sparse_grad', False) is not False):
-        raise ValueError('row gather expects the static dense aten.gather overload')
-    table, dim, expanded = node.args
+    table, dim, expanded = _gather_arguments(node)
     table_value = tensor(table)
     rank = table_value.ndim
     if rank not in (2, 3) or _dim(dim, rank) != rank - 2:
@@ -132,20 +174,22 @@ def row_gather_request(node):
                 indices, index_value = source, source_value
                 attrs = {'clamp_zero': True}
 
-    def spec(value):
-        return {'shape': tuple(value.shape), 'stride': value.stride(),
-                'dtype': str(value.dtype).removeprefix('torch.')}
-
-    program = build_row_gather([spec(table_value), spec(index_value)], attrs)
-    if spec(tensor(node)) != {'shape': program.shape, 'stride': program.output_stride, 'dtype': program.dtype}:
+    index_spec = _spec(index_value)
+    if index_spec['dtype'] == 'int64' and indices.op == 'placeholder':
+        index_spec['dtype'] = 'int32'
+    program = build_row_gather([_spec(table_value), index_spec], attrs)
+    if _spec(tensor(node)) != {'shape': program.shape, 'stride': program.output_stride, 'dtype': program.dtype}:
         raise ValueError('row gather result differs from the original gather ABI')
     return [table, indices], attrs, consumed
 
 
 def build_row_gather(specs, attrs):
-    if (len(specs) != 2 or not isinstance(attrs, dict) or set(attrs) - {'clamp_zero'}
+    if (len(specs) != 2 or not isinstance(attrs, dict)
+            or set(attrs) not in (set(), {'clamp_zero'}, {'dim'})
             or type(attrs.get('clamp_zero', False)) is not bool):
         raise ValueError('row gather needs a table and checked int32 indices')
+    if 'dim' in attrs:
+        return _element_gather(specs, attrs['dim'])
     table, indices = specs
     shape, index_shape = (_shape(spec['shape']) for spec in specs)
     if ((len(shape), len(index_shape)) not in ((2, 1), (3, 2))
@@ -194,17 +238,76 @@ def build_row_gather(specs, attrs):
     return RowGatherProgram(dsl, output, dtype, _strides(output))
 
 
+def _element_gather(specs, dim):
+    table, indices = specs
+    shape, output = (_shape(spec['shape']) for spec in specs)
+    dtype = table['dtype']
+    if dtype not in ('float32', 'bfloat16') or indices['dtype'] != 'int32':
+        raise ValueError('element gather needs a BF16/FP32 table and int32 device indices')
+    if not 1 <= len(shape) == len(output) <= 5:
+        raise ValueError('element gather requires equal static operand rank in 1..5')
+    dim = _dim(dim, len(shape))
+    if any(n > shape[i] for i, n in enumerate(output) if i != dim):
+        raise ValueError('element gather exceeds a non-indexed input axis')
+    if any(len(spec['stride']) != len(s) or not _dense(s, spec['stride'])
+           for s, spec in zip((shape, output), specs)):
+        raise ValueError('element gather requires dense operands')
+    count, selected = prod(shape), prod(output)
+    # SDK gather needs a payload axis. Replicate bitwise words into a 16-byte row.
+    if 16 * (count + selected) > 64 << 20:
+        raise ValueError('element gather row buffers exceed 64 MiB')
+    element, raw, lanes = ('f32', 'i32', 4) if dtype == 'float32' else ('bf16', 'i16', 8)
+    inputs = [f'T{i}' for i in range(len(shape))]
+    outputs = [f'J{i}' for i in range(len(output))]
+    sizes = dict(zip(inputs + outputs, shape + output)) | {'V': count, 'O': selected, 'P': lanes, 'K': 1}
+    geometry = lambda axes, typ: f'[{", ".join(axes)}]/{typ}'
+    table_type, result_type = geometry(inputs, element), geometry(outputs, element)
+    indices_type = geometry(outputs, 'i32')
+    binds = ', '.join(f'{a}={n}' for a, n in sizes.items())
+    source = f'def element_gather<{binds}>(table: {table_type}, indices: {indices_type}, V: Axis, O: Axis, P: Axis, K: Axis) -> {result_type}:\n'
+    lines = [source.rstrip(), *(f'    assert {a} == {n}' for a, n in sizes.items())]
+    strides = _strides(shape)
+    def emit(name, values, expression):
+        lines.append(f'    {name}: {indices_type} = tk.Elementwise(')
+        lines.extend(f'        %{i} = read({v})' for i, v in enumerate(values))
+        lines.extend([f'        %{len(values)} = ve.exec({expression})', f'        write.to({indices_type})', '    )'])
+        return name
+
+    # The static table bound proves the scaled offsets fit signed i32.
+    offsets = 'indices'
+    if strides[dim] != 1:
+        offsets = emit('scaled', [offsets], f'%0 *_i i{strides[dim]}')
+    for i, (axis, n, stride) in enumerate(zip(outputs, output, strides)):
+        if i == dim or n == 1:
+            continue
+        lines.append(f'    base{i}: [{axis}]/i32 = arange(start=0, {n*stride}, step={stride})')
+        offsets = emit(f'offsets{i}', [offsets, f'base{i}'], '%0 +_fxp %1')
+    lines += [f'    linear: [O]/i32 = reshape({offsets})',
+              f'    flat: [V]/{element} = reshape(table)',
+              f'    words: [V]/{raw} = transmute(flat)',
+              f'    padded: [V, P]/{raw} = tk.TensorOperation(',
+              '        %0 = read(words, broadcast_to=[V, P])', f'        write.to([V, P]/{raw})', '    )',
+              f'    selected: [O, P]/{raw} = gather(padded, linear, V)',
+              f'    first: [O, K]/{raw} = slice(selected, P, 0)',
+              f'    dense: [O, K]/{raw} = tk.TensorOperation(',
+              '        %0 = read(first)', f'        write.to([O, K]/{raw})', '    )',
+              f'    packed: {geometry(outputs, raw)} = reshape(dense)',
+              f'    y: {result_type} = transmute(packed)', '    return y']
+    return RowGatherProgram('\n'.join(lines) + '\n', output, dtype, _strides(output))
+
+
 def compile_row_gather(specs, attrs, *, artifact_root=None):
     from .tcl_compiler import compile_source
 
     program = build_row_gather(specs, attrs)
+    maximum = specs[0]['shape'][attrs.get('dim', -2)]
     base = {
         'inputs': [dict(spec, name=f'p{i}', kind='user_input', user_index=i) for i, spec in enumerate(specs)],
         'outputs': [{'name': 'y', 'shape': list(program.shape), 'dtype': program.dtype,
                      'stride': list(program.output_stride)}],
         'input_constraints': [{'input': 'p1', 'kind': 'integer_range',
                                'minimum': -(2**31) if attrs.get('clamp_zero', False) else 0,
-                               'maximum_exclusive': specs[0]['shape'][-2]}],
+                               'maximum_exclusive': maximum}],
         'source_identity': {'kind': 'public-broadcast-row-gather'},
         'tcl_rule': 'broadcast_row_gather_i32_v1',
     }

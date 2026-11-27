@@ -21,7 +21,10 @@ def run_cases(cases,out,*,repeats=5,compile_workers=4):
    variants=case.get('variants',[tuple(x+i*.03125 for x in args) for i in range(repeats)])
    assert len(variants)>=repeats
    # No CPU oracle operations inside the actual runtime trace scope.
-   with torch.no_grad():expected=[model(*v) for v in variants]
+   with torch.no_grad():
+    expected=[model(*v) for v in variants]
+    bit_reference=case.get('bit_reference')
+    expected_words=[bit_reference(*v) for v in variants] if bit_reference else None
    r['phase']='load';start=time.perf_counter();maximum=0.;times=[]
    weights=dict(model.named_parameters(remove_duplicate=False))|dict(model.named_buffers(remove_duplicate=False))
    with GraphFXB(root/'model.fxb',weights=weights) as run:
@@ -34,6 +37,9 @@ def run_cases(cases,out,*,repeats=5,compile_workers=4):
       assert len(actual)==len(target)
       for a,b in zip(actual,target):
        torch.testing.assert_close(a,b,**case['tolerance'],equal_nan=True)
+       if expected_words is not None:
+        word = {torch.float32: torch.int32, torch.bfloat16: torch.int16}[b.dtype]
+        assert torch.equal(a.contiguous().view(word), expected_words[len(times)-1]), 'Payload bits differ'
        error=(a.float()-b.float()).abs();finite=error[torch.isfinite(error)]
        if finite.numel():maximum=max(maximum,finite.max().item())
     if 'invalid_inputs' in case:
@@ -43,6 +49,14 @@ def run_cases(cases,out,*,repeats=5,compile_workers=4):
       except ExecutionPlanError as error:assert 'value_range' in str(error), str(error)
       else:raise AssertionError('lookup accepted an out-of-range index')
      r['out_of_range_rejected']=len(case['invalid_inputs'])
+    if case.get('normal_replay'):
+     try:
+      os.environ.pop('FXBX_TRACE_STEPS',None)
+      actual=run.predict(variants[-1])
+      target=expected[-1] if isinstance(expected[-1],(tuple,list)) else (expected[-1],)
+      torch.testing.assert_close(actual,target,**case['tolerance'],equal_nan=True)
+     finally:
+      os.environ['FXBX_TRACE_STEPS']='1'
    r['phase']='audit';events=json.loads((root/'trace.json').read_text())['traceEvents']
    coverage=execution_plan_coverage(json.loads(Path(built['plan']).read_text()),events)
    cpu_routes=sum(e.get('name')=='run_by_cpu' for e in events)

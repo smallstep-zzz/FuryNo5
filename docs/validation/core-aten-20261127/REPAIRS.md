@@ -1,5 +1,8 @@
 # Core ATen shared repairs on RNGD
 
+See [the follow-up](FOLLOW_UP.md) for checked int64 input, elementwise gather and
+integer prefix scans.
+
 The 136 initially blocked overloads are listed in [the triage table](ATEN_TRIAGE.md).
 Priority uses distinct model count and then node count from the seven retained Core ATen
 inventories. One family may contain several different failure codes. Shapes passing

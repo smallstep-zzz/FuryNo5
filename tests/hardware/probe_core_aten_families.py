@@ -38,6 +38,23 @@ class Lookup(torch.nn.Module):
             return torch.ops.aten.embedding.default(self.table, indices)
         return torch.index_select(self.table, 0, indices)
 
+class Gather(torch.nn.Module):
+    def __init__(self, dim, row=False):
+        super().__init__()
+        self.dim = dim
+        self.row = row
+
+    def forward(self, table, ids):
+        indices = ids.to(torch.int64)
+        if self.row:
+            indices = indices.unsqueeze(-1).expand(-1, -1, table.shape[-1])
+        return table.gather(self.dim, indices)
+
+    def bit_reference(self, table, ids):
+        word = torch.int32 if table.dtype == torch.float32 else torch.int16
+        # Torch's BF16 gather can canonicalize NaNs; integer gather checks the source bits.
+        return self(table.view(word).int(), ids).to(word)
+
 class EvalBatchNorm(torch.nn.Module):
     def __init__(self, legacy):
         super().__init__()
@@ -52,6 +69,14 @@ class EvalBatchNorm(torch.nn.Module):
 class EvalDropout(torch.nn.Module):
     def forward(self, x):
         return torch.ops.aten.native_dropout.default(x, .75, False)[0].relu()
+
+class Int32Scan(torch.nn.Module):
+    def __init__(self, dim):
+        super().__init__()
+        self.dim = dim
+
+    def forward(self, x):
+        return x.cumsum(self.dim, dtype=torch.int32)
 
 
 def cases(family):
@@ -76,6 +101,62 @@ def cases(family):
                        'variants': [((ids + i) % 16,) for i in range(5)],
                        'invalid_inputs': [(torch.full_like(ids, value),) for value in (-1, 16, 2**31 - 1)],
                        'export_options': {'region_fusion': 'off'}}
+        return
+    if family == 'external-lookup':
+        for op in ('embedding', 'index_select'):
+            for dtype in (torch.float32, torch.bfloat16):
+                ids = torch.tensor([0, 7, 15, 0], dtype=torch.int64)
+                if op == 'embedding':
+                    ids = ids.unsqueeze(0)
+                yield {'name': f'{op}-{dtype}'.replace('torch.', ''), 'model': Lookup(op, dtype),
+                       'inputs': (ids,), 'tolerance': tol,
+                       'variants': [((ids + i) % 16,) for i in range(5)],
+                       'invalid_inputs': [(torch.full_like(ids, value),) for value in
+                                          (-1, 16, 2**32 + 1, -2**63, 2**63 - 1)],
+                       'normal_replay': True,
+                       'export_options': {'region_fusion': 'off'}}
+        return
+    if family == 'gather':
+        for name, shape, size, axis, dtype, index_dtype, row in (
+            ('vector', (32,), (8,), 0, torch.float32, torch.int32, False),
+            ('columns', (4, 16), (3, 8), -1, torch.float32, torch.int64, False),
+            ('spatial', (2, 8, 4), (2, 3, 3), -2, torch.bfloat16, torch.int64, False),
+            ('leading', (8, 5), (3, 4), 0, torch.float32, torch.int32, False),
+            ('rank4', (2, 4, 3, 5), (2, 2, 3, 3), -3, torch.float32, torch.int64, False),
+            ('rank5', (2, 2, 3, 2, 4), (2, 2, 2, 1, 3), 2, torch.bfloat16, torch.int64, False),
+            ('row', (1, 8, 16), (1, 4), 1, torch.float32, torch.int64, True),
+        ):
+            table = torch.randn(shape, dtype=dtype)
+            table.flatten()[:5] = torch.tensor([-0., 0., float('inf'), -float('inf'), float('nan')], dtype=dtype)
+            if dtype == torch.float32:
+                table.view(torch.int32).flatten()[4] = 0x7fc01234
+            else:
+                table.view(torch.int16).flatten()[4] = 0x7fc5
+            dim_size = shape[axis]
+            ids = torch.arange(torch.Size(size).numel(), dtype=index_dtype).reshape(size) % dim_size
+            variants = [(table, (ids + i) % dim_size) for i in range(5)]
+            invalid = (-1, dim_size, 2**32 + 1) if index_dtype == torch.int64 else (-1, dim_size)
+            model = Gather(axis, row)
+            yield {'name': name, 'model': model, 'inputs': variants[0], 'variants': variants,
+                   'invalid_inputs': [(table, torch.full_like(ids, value)) for value in invalid],
+                   'tolerance': tol, 'bit_reference': model.bit_reference, 'normal_replay': True,
+                   'export_options': {'region_fusion': 'off'}}
+        return
+    if family == 'cumsum':
+        x = torch.tensor([
+            [2**31 - 1, 1, 2**31 - 1, 1, -1, -2**31, -1, 7],
+            [-2**31, -1, -2**31, -1, 1, 2**31 - 1, 1, -7],
+            [65535, 65535, -65536, -65537, 5, 0, -7, 9],
+            [-1, 2, -3, 4, -5, 6, -7, 8],
+        ], dtype=torch.int32)
+        for name, dim, values in (
+            ('last', -1, x), ('first', 0, x.T.contiguous()), ('vector', 0, x[0].clone()),
+            ('cross_tile', -1, x[:2].repeat(1, 17)[:, :129].contiguous()),
+        ):
+            axis = dim % values.ndim
+            variants = [(values.roll(i, axis),) for i in range(5)]
+            yield {'name': name, 'model': Int32Scan(dim), 'inputs': variants[0], 'variants': variants,
+                   'tolerance': tol, 'export_options': {'region_fusion': 'off'}}
         return
     if family == 'norm':
         for rank in (2, 3, 4):
@@ -106,11 +187,16 @@ def cases(family):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--family', choices=('layout', 'mask', 'lookup', 'norm', 'dropout'), required=True)
+    parser.add_argument('--family', choices=('layout', 'mask', 'lookup', 'external-lookup',
+                                             'gather', 'cumsum', 'norm', 'dropout'), required=True)
+    parser.add_argument('--case')
     parser.add_argument('--out', required=True)
     args = parser.parse_args()
     torch.manual_seed(47)
-    rows = run_cases(list(cases(args.family)), args.out, compile_workers=1)
+    selected = [case for case in cases(args.family) if not args.case or case['name'] == args.case]
+    if not selected:
+        parser.error('unknown case for this family')
+    rows = run_cases(selected, args.out, compile_workers=2)
     return 0 if all(row['status'] == 'passed' for row in rows) else 1
 
 

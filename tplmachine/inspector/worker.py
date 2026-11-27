@@ -124,7 +124,7 @@ def run(config, directory):
                 spec = plan['tensors'][name]
                 shape, stride = spec['shape'], spec['stride']
                 elements = 1 + sum((n - 1) * s for n, s in zip(shape, stride))
-                dtype = getattr(torch, spec['dtype'].removeprefix('torch.'))
+                dtype = getattr(torch, spec.get('index_input_dtype', spec['dtype']).removeprefix('torch.'))
                 if elements * torch.empty((), dtype=dtype).element_size() > 512 * 1024**2:
                     raise ValueError('Synthetic input exceeds 512 MiB; supply a bounded host profile')
                 fill = profile.get('fills', {}).get(name, 0)

@@ -1,6 +1,6 @@
 import unittest
 
-from tplmachine.prefix_scan import build_prefix_scan
+from tplmachine.prefix_scan import build_int32_prefix_scan, build_prefix_scan
 
 
 def spec(shape=(1, 16, 1, 64)):
@@ -9,6 +9,15 @@ def spec(shape=(1, 16, 1, 64)):
 
 
 class PrefixScanTests(unittest.TestCase):
+    def test_modular_int32_scan_keeps_each_limb_in_signed_range(self):
+        value = spec((2, 32768)) | {'dtype': 'int32'}
+        scan = build_int32_prefix_scan([value], {'dim': -1})
+        self.assertEqual((scan.shape, scan.dtype, scan.dim), ((2, 32768), 'int32', 1))
+        self.assertEqual(scan.dsl.count('cumsum t[A1]'), 2)
+        for incompatible in (spec(), spec((1, 32769)) | {'dtype': 'int32'}):
+            with self.assertRaises(ValueError):
+                build_int32_prefix_scan([incompatible], {'dim': -1})
+
     def test_factory_keeps_axis_and_precision_hypotheses_explicit(self):
         native = build_prefix_scan(spec(), {'dim': -1})
         wide = build_prefix_scan(spec(), {'dim': 3, 'strategy': 'wide'})

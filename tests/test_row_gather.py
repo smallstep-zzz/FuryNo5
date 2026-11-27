@@ -5,7 +5,10 @@ import torch
 
 from tplmachine.graph_capture import capture_for_export
 from tplmachine.public_decompositions import checked_int32_token_ids
-from tplmachine.row_gather import build_row_gather, compile_row_gather, row_gather_index_range, row_gather_request
+from tplmachine.row_gather import (
+    build_row_gather, checked_index_spec, compile_row_gather, element_gather_request,
+    row_gather_index_range, row_gather_request,
+)
 
 
 def get_request(model, table, indices, *, decompose=False):
@@ -39,6 +42,19 @@ class RowGatherTest(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, 'exclusive index expand'):
             get_request(Gather(), torch.ones(1, 6, 4), torch.zeros(1, 3, 4, dtype=torch.int64))
+        ep = capture_for_export(Gather(), (torch.ones(1, 6, 4), torch.zeros(1, 3, 4, dtype=torch.int64)))
+        node = next(n for n in ep.graph.nodes if n.target == torch.ops.aten.gather.default)
+        (_, ids), attrs, consumed = element_gather_request(node)
+        self.assertEqual(attrs, {'dim': 1})
+        self.assertEqual(consumed, set())
+        original = {'kind': 'user_input', 'shape': [1, 3, 4], 'stride': [12, 4, 1], 'dtype': 'int64'}
+        with self.assertRaisesRegex(ValueError, 'compatible consumer'):
+            checked_index_spec(ids, original, {node}, 6)
+        with self.assertRaisesRegex(ValueError, 'exclusive'):
+            checked_index_spec(ids, original, set(), 6, supports_int64=True)
+        self.assertEqual(checked_index_spec(ids, original, {node}, 6, supports_int64=True),
+                         original | {'dtype': 'int32', 'index_input_dtype': 'int64',
+                                     'value_range': {'min': 0, 'max_exclusive': 6}})
 
     def test_clamps_negative_external_indices_before_lookup(self):
         class Gather(torch.nn.Module):
