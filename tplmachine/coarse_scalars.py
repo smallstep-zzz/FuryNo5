@@ -60,13 +60,13 @@ def normalize_singleton_pointwise_scalars(exported):
     return changed
 
 
-def build_coarse_scalar_mul(specs, *, scalar_first=False):
+def build_coarse_scalar_pointwise(operation, specs, *, scalar_first=False):
     """Reuse public pointwise TCL; specs are ordered [tensor, scalar]."""
     from math import prod
     from .pointwise_rules import build_pointwise
     from .tcl_layout import _dense
 
-    if type(scalar_first) is not bool or len(specs) != 2:
+    if operation not in ('mul', 'div') or type(scalar_first) is not bool or len(specs) != 2:
         raise ValueError('Coarse scalar mul requires tensor/scalar specs and an operand order')
     for spec in specs:
         shape, stride = spec.get('shape'), spec.get('stride')
@@ -81,11 +81,15 @@ def build_coarse_scalar_mul(specs, *, scalar_first=False):
         raise ValueError('Coarse scalar mul requires rank1..4 non-scalar input and no rank expansion')
     scalar_spec = dict(shape=[1], stride=[1], dtype='float32')
     ordered = [scalar_spec, specs[0]] if scalar_first else [specs[0], scalar_spec]
-    return build_pointwise('mul', ordered).dsl
+    return build_pointwise(operation, ordered).dsl
 
 
-def lower_coarse_scalar_muls(exported, inputs, decompositions):
-    """Embed bounded scalar-mul TCL candidates without specializing scalar values."""
+def build_coarse_scalar_mul(specs, *, scalar_first=False):
+    return build_coarse_scalar_pointwise('mul', specs, scalar_first=scalar_first)
+
+
+def lower_coarse_scalar_pointwise(exported, inputs, decompositions, *, operations=('mul', 'div')):
+    """Embed FP32 scalar operations, retaining division and operand order exactly."""
     from hashlib import sha256
     import operator
     import torch
@@ -101,9 +105,12 @@ def lower_coarse_scalar_muls(exported, inputs, decompositions):
                 and all(type(s) is int and s >= 0 for s in value.stride())
                 and _dense(value.shape, value.stride()))
 
+    if not operations or any(op not in ('mul', 'div') for op in operations):
+        raise ValueError('Coarse scalar operations must be mul/div')
+    targets = {getattr(torch.ops.aten, op).Tensor: op for op in operations}
     module, candidates = exported.module(), []
     for node in list(module.graph.nodes):
-        if (node.op != 'call_function' or node.target != torch.ops.aten.mul.Tensor
+        if (node.op != 'call_function' or node.target not in targets
                 or len(node.args) != 2 or node.kwargs
                 or not all(isinstance(arg, torch.fx.Node) for arg in node.args)):
             continue
@@ -122,24 +129,25 @@ def lower_coarse_scalar_muls(exported, inputs, decompositions):
         specs = [dict(shape=list(value.shape), stride=list(value.stride()), dtype='float32')
                  for value in (other, scalar)]
         try:
-            source = build_coarse_scalar_mul(specs, scalar_first=index == 0)
+            operation = targets[node.target]
+            source = build_coarse_scalar_pointwise(operation, specs, scalar_first=index == 0)
             with scalar.fake_mode:
                 viewed = torch.ops.aten.view.default(scalar, [1])
                 scalar0 = torch.ops.aten.view.default(viewed, [])
-                candidate = (torch.ops.aten.mul.Tensor(scalar0, other) if index == 0
-                             else torch.ops.aten.mul.Tensor(other, scalar0))
+                candidate = (node.target(scalar0, other) if index == 0
+                             else node.target(other, scalar0))
         except (RuntimeError, TypeError, ValueError):
             continue
         if (tuple(candidate.shape) != tuple(output.shape) or candidate.dtype != output.dtype
                 or tuple(candidate.stride()) != tuple(output.stride())):
             continue
-        candidates.append((node, index, viewed, source))
+        candidates.append((node, index, viewed, source, operation))
     if not candidates:
         return exported, []
     import furiosa.torch as sdk
 
     changes = []
-    for node, index, viewed, source in candidates:
+    for node, index, viewed, source, operation in candidates:
         name = f'_fury_scale_{len(changes)}'
         if hasattr(module, name):
             raise ValueError('Coarse scalar TCL module name conflict')
@@ -153,7 +161,7 @@ def lower_coarse_scalar_muls(exported, inputs, decompositions):
             packed = module.graph.call_module(name, arguments)
             result = module.graph.call_function(operator.getitem, (packed, 0))
             result.meta = dict(node.meta)
-        changes.append(dict(node=node.name, module=name, scalar_first=index == 0,
+        changes.append(dict(node=node.name, module=name, operation=operation, scalar_first=index == 0,
                             original_scalar_shape=list(scalar_arg.meta['val'].shape),
                             output_shape=list(node.meta['val'].shape),
                             tcl_sha256=sha256(source.encode()).hexdigest()))
@@ -163,3 +171,8 @@ def lower_coarse_scalar_muls(exported, inputs, decompositions):
     module.recompile()
     graph = torch.export.export(module, tuple(inputs), strict=False).run_decompositions(decompositions)
     return graph, changes
+
+
+def lower_coarse_scalar_muls(exported, inputs, decompositions):
+    """Compatibility entry point: existing mul-only behavior and generated TCL."""
+    return lower_coarse_scalar_pointwise(exported, inputs, decompositions, operations=('mul',))

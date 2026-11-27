@@ -12,6 +12,38 @@ class PortProvenanceTests(unittest.TestCase):
     def setUpClass(cls):
         torch.set_num_threads(2)
 
+    def test_all_boundary_forms_preserve_bound_state_and_ordered_ports(self):
+        class Model(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.register_buffer('weight', torch.tensor([2., 3., 4.]))
+
+            def forward(self, x):
+                return (x*self.weight).relu()+1
+
+        inputs = (torch.tensor([-1., 0., 2.]),)
+        ep = torch.export.export(Model(), inputs, strict=False)
+        names = [n.name for n in ep.module().graph.nodes if n.op == 'call_function']
+        groups = [names[:1], names[1:]]
+        bindings = {name: index for index, group in enumerate(groups) for name in group}
+        contracts = []
+        for options in (dict(node_regions=bindings), dict(regions=groups), dict(cut_after=[names[0]])):
+            root, parts, arguments = partition_exported(ep, inputs, bind_static_state=True, **options)
+            torch.testing.assert_close(root(*inputs), ep.module()(*inputs), atol=0, rtol=0)
+            rows = root.meta['coarse_partition']['partitions']
+            self.assertEqual([n for row in rows.values() for n in row['original_nodes']], names)
+            self.assertTrue(any(row.get('bound_static_arguments') for row in rows.values()))
+            for name, part in parts.items():
+                self.assertEqual(len(rows[name]['input_sources']), len(arguments[name]))
+                torch.testing.assert_close(part.module()(*arguments[name]),
+                                           root.get_submodule(name)(*arguments[name]), atol=0, rtol=0)
+            contracts.append([(row['input_sources'], row['output_sources']) for row in rows.values()])
+        self.assertEqual(contracts[0], contracts[1])
+        self.assertEqual(contracts[0], contracts[2])
+        for options in (dict(regions=groups), dict(cut_after=[names[0]])):
+            with self.subTest(options=options), self.assertRaisesRegex(ValueError, 'only one'):
+                partition_exported(ep, inputs, node_regions=bindings, **options)
+
     def test_refinement_preserves_ordered_logical_ports_and_source(self):
         class Branch(torch.nn.Module):
             def __init__(self):
@@ -68,15 +100,16 @@ class PortProvenanceTests(unittest.TestCase):
 
         inputs = (torch.tensor([1., 4.]),)
         ep = torch.export.export(Model(), inputs, strict=False)
+        original_names = [n.name for n in ep.module().graph.nodes if n.op == 'call_function']
         parent = torch.nn.Module()
         leaf = torch.fx.Graph()
         x = leaf.placeholder('x')
-        add = leaf.call_function(torch.ops.aten.add.Tensor, (x, 1))
+        add = leaf.create_node('call_function', torch.ops.aten.add.Tensor, (x, 1), name=original_names[0])
         leaf.output((add, x))
         parent.first = torch.fx.GraphModule({}, leaf)
         leaf = torch.fx.Graph()
         add = leaf.placeholder('add')
-        mul = leaf.call_function(torch.ops.aten.mul.Tensor, (add, 2))
+        mul = leaf.create_node('call_function', torch.ops.aten.mul.Tensor, (add, 2), name=original_names[1])
         leaf.output(mul)
         parent.second = torch.fx.GraphModule({}, leaf)
         graph = torch.fx.Graph()
@@ -90,9 +123,9 @@ class PortProvenanceTests(unittest.TestCase):
         with patch('torch.fx.passes.split_module.split_module', return_value=root):
             result, _, _ = partition_exported(ep, inputs)
         rows = result.meta['coarse_partition']['partitions']
-        self.assertEqual(rows['first']['output_sources'], ['add_tensor', 'x'])
-        self.assertEqual(rows['second']['input_sources'], ['add_tensor'])
-        self.assertEqual(rows['second']['output_sources'], ['mul_tensor'])
+        self.assertEqual(rows['first']['output_sources'], [original_names[0], 'x'])
+        self.assertEqual(rows['second']['input_sources'], [original_names[0]])
+        self.assertEqual(rows['second']['output_sources'], [original_names[1]])
         torch.testing.assert_close(result(*inputs), ep.module()(*inputs), atol=0, rtol=0)
 
 

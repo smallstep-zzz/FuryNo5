@@ -1,0 +1,130 @@
+[
+  {
+    "attempt": 1,
+    "hypothesis": "Seeded operator tags also cover deterministic inference calls; preserving lexical order incorrectly schedules an early independent mask in its later consuming region.",
+    "action": "Admit only literal deterministic dropout cases and use dependency ordering for explicit complete semantic regions, preserving original node IDs and exact root dispatch checks.",
+    "result": {
+      "schema": "fha.improvement-validation.v1",
+      "status": "passed",
+      "checks": [
+        {
+          "argv": [
+            "/root/dongjin/lora-web-20261124/.dark-venv/bin/python",
+            "-m",
+            "unittest",
+            "-q",
+            "test_coarse_partition.CoarsePartitionTorchTests.test_eval_dropout_is_partitionable_without_consuming_rng",
+            "test_coarse_partition.CoarsePartitionTorchTests.test_zero_dropout_attention_preserves_values_and_rng",
+            "test_coarse_partition.CoarsePartitionTorchTests.test_region_calls_follow_dependencies_when_a_late_region_starts_early"
+          ],
+          "returncode": 0,
+          "timed_out": false,
+          "elapsed_s": 5.381091110873967,
+          "log": "/root/dongjin/julia-furyfast-20261126/partition-repair-case/attempt-1/check-0.log"
+        },
+        {
+          "argv": [
+            "/root/dongjin/lora-web-20261124/.dark-venv/bin/python",
+            "-m",
+            "unittest",
+            "-q",
+            "test_coarse_partition.CoarsePartitionTorchTests.test_balanced_macro_exports_preserve_source_state_and_root_values",
+            "test_coarse_partition.CoarsePartitionTorchTests.test_explicit_semantic_cuts_preserve_branches_and_reject_invalid_boundaries"
+          ],
+          "returncode": 0,
+          "timed_out": false,
+          "elapsed_s": 5.431585502810776,
+          "log": "/root/dongjin/julia-furyfast-20261126/partition-repair-case/attempt-1/check-1.log"
+        },
+        {
+          "argv": [
+            "/root/dongjin/lora-web-20261124/.dark-venv/bin/python",
+            "-m",
+            "unittest",
+            "-q",
+            "test_coarse_partition.CoarsePartitionTorchTests.test_rejects_mutation_grad_and_nested_inputs_before_capture",
+            "test_coarse_partition.CoarsePartitionTorchTests.test_tensor_indexing_in_root_is_rejected_with_partial_metadata"
+          ],
+          "returncode": 0,
+          "timed_out": false,
+          "elapsed_s": 5.228731404989958,
+          "log": "/root/dongjin/julia-furyfast-20261126/partition-repair-case/attempt-1/check-2.log"
+        }
+      ],
+      "scope": "specified reproducer/tests only; full model acceptance is separate"
+    },
+    "repair_plan": {
+      "schema": "furyno5.repair-plan.v1",
+      "case_id": "deterministic-semantic-partition",
+      "phase": "capture",
+      "kind": "coarse_graph",
+      "base_commit": "1818b5f",
+      "contract": "Frozen CPU ExportedProgram; eval dropout training=False or SDPA dropout_p=0 only. No state mutation. Noncontiguous complete regions must be scheduled after all live dependencies. CPU outputs bitwise equal; RNG unchanged; active dropout/mutation/root tensor math remain rejected.",
+      "hypothesis": "Seeded operator tags also cover deterministic inference calls; preserving lexical order incorrectly schedules an early independent mask in its later consuming region.",
+      "action": "Admit only literal deterministic dropout cases and use dependency ordering for explicit complete semantic regions, preserving original node IDs and exact root dispatch checks.",
+      "declarations": {
+        "cause_understood": true,
+        "shared_rule_only": true,
+        "semantics_preserved": true,
+        "acceptance_unchanged": true,
+        "integrity_preserved": true,
+        "scope_bounded": true
+      },
+      "checks": [
+        {
+          "gate": "regression",
+          "argv": [
+            "/root/dongjin/lora-web-20261124/.dark-venv/bin/python",
+            "-m",
+            "unittest",
+            "-q",
+            "test_coarse_partition.CoarsePartitionTorchTests.test_eval_dropout_is_partitionable_without_consuming_rng",
+            "test_coarse_partition.CoarsePartitionTorchTests.test_zero_dropout_attention_preserves_values_and_rng",
+            "test_coarse_partition.CoarsePartitionTorchTests.test_region_calls_follow_dependencies_when_a_late_region_starts_early"
+          ]
+        },
+        {
+          "gate": "cpu_semantics",
+          "argv": [
+            "/root/dongjin/lora-web-20261124/.dark-venv/bin/python",
+            "-m",
+            "unittest",
+            "-q",
+            "test_coarse_partition.CoarsePartitionTorchTests.test_balanced_macro_exports_preserve_source_state_and_root_values",
+            "test_coarse_partition.CoarsePartitionTorchTests.test_explicit_semantic_cuts_preserve_branches_and_reject_invalid_boundaries"
+          ]
+        },
+        {
+          "gate": "neighbors",
+          "argv": [
+            "/root/dongjin/lora-web-20261124/.dark-venv/bin/python",
+            "-m",
+            "unittest",
+            "-q",
+            "test_coarse_partition.CoarsePartitionTorchTests.test_rejects_mutation_grad_and_nested_inputs_before_capture",
+            "test_coarse_partition.CoarsePartitionTorchTests.test_tensor_indexing_in_root_is_rejected_with_partial_metadata"
+          ]
+        }
+      ]
+    },
+    "repair_review": {
+      "schema": "furyno5.repair-review.v1",
+      "case_id": "deterministic-semantic-partition",
+      "status": "ready_for_review",
+      "attempt": 1,
+      "phase": "capture",
+      "passed_checks": [
+        "regression",
+        "cpu_semantics",
+        "neighbors"
+      ],
+      "failed_checks": [],
+      "pending_checks": [],
+      "unconfirmed_declarations": [],
+      "escalation_reasons": [],
+      "requested_action": "Review evidence for this contract only.",
+      "production_approved": false,
+      "scope": "Command exits and log presence are observed; declarations require review. No automatic NPU/full-model certification, merge or LLM escalation."
+    }
+  }
+]

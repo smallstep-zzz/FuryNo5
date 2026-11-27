@@ -122,11 +122,14 @@ def semantic_block_regions(exported, blocks_per_region=4):
     return regions
 
 
-def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=False, node_regions=None):
+def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=False,
+                       node_regions=None, cut_after=None, regions=None):
     """Return a dispatch-only FX root, ordered exports and actual CPU part args.
 
     Without explicit node_regions, balance topological operation counts.
-    Explicit dense region IDs must cover every operation in topological order.
+    Explicit dense node_regions cover operations in topological order.
+    Alternatively, regions lists or cut_after names preserve semantic boundaries.
+    Select exactly one explicit boundary representation.
     Tensor state is shared; no weights are deep-copied or numerically rewritten.
     ``bind_static_state`` retains root get_attr tensors as exported state rather
     than exposing them as ordinary runtime inputs to the compiler.
@@ -140,6 +143,8 @@ def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=F
         error.partition_metadata = metadata
         raise error
 
+    if node_regions is not None and (regions is not None or cut_after is not None):
+        reject('Choose only one of node_regions, regions or cut_after')
     if node_regions is not None:
         if (not isinstance(node_regions, dict) or not node_regions
                 or any(not isinstance(k, str) or type(v) is not int for k, v in node_regions.items())):
@@ -148,8 +153,11 @@ def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=F
         metadata['requested_parts'] = parts
         if not 2 <= parts <= 256 or set(node_regions.values()) != set(range(parts)):
             reject('Explicit regions need 2..256 dense, nonempty macro units')
-    elif type(parts) is not int or not 2 <= parts <= 4:
-        reject('Coarse partitioning requires 2..4 macro units')
+    else:
+        if type(parts) is not int or parts < 2:
+            reject('Coarse partitioning requires at least2 macro units')
+        if parts > 4 and regions is None and cut_after is None:
+            reject('More than4 units requires explicit semantic regions or cuts')
     import copy
     import inspect
     import operator
@@ -207,7 +215,14 @@ def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=F
                 if schema is None and node.target is not operator.getitem:
                     reject(f'Unknown non-ATen operation {node.name}: {node.target}')
                 rng_tag = getattr(getattr(torch, 'Tag', None), 'nondeterministic_seeded', None)
-                if rng_tag is not None and rng_tag in getattr(node.target, 'tags', ()):
+                eval_dropout = (node.target is torch.ops.aten.dropout.default
+                                and ((len(node.args) == 3 and node.args[2] is False and not node.kwargs)
+                                     or len(node.args) == 2 and node.kwargs == {'train': False}))
+                probability = node.args[4] if len(node.args) >= 5 else node.kwargs.get('dropout_p', 0.0)
+                deterministic_attention = (node.target is torch.ops.aten.scaled_dot_product_attention.default
+                                           and type(probability) in (int, float) and probability == 0)
+                if (rng_tag is not None and rng_tag in getattr(node.target, 'tags', ())
+                        and not (eval_dropout or deterministic_attention)):
                     reject(f'RNG state operation {node.name} is unsupported')
             elif node.op == 'call_method':
                 method = str(node.target)
@@ -227,6 +242,28 @@ def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=F
                 reject('Explicit regions must follow topological order without reentry')
         if len(operations) < parts:
             reject('Fewer graph operations than requested macro partitions')
+        cuts = None
+        region_for = None
+        if regions is not None:
+            names = {node.name for node in operations}
+            if (cut_after is not None or not isinstance(regions, (list, tuple)) or len(regions) != parts
+                    or any(not isinstance(group, (list, tuple)) or not group for group in regions)):
+                reject('Semantic regions require one nonempty operation list per part, without cuts')
+            flattened = [name for group in regions for name in group]
+            if (any(not isinstance(name, str) for name in flattened) or len(flattened) != len(names)
+                    or len(set(flattened)) != len(flattened) or set(flattened) != names):
+                reject('Semantic regions must cover every original operation exactly once')
+            region_for = {name:index for index, group in enumerate(regions) for name in group}
+            metadata['region_operations'] = [list(group) for group in regions]
+        if cut_after is not None:
+            positions = {node.name: index for index, node in enumerate(operations)}
+            if (not isinstance(cut_after, (tuple, list)) or len(cut_after) != parts-1
+                    or any(not isinstance(name, str) or name not in positions for name in cut_after)):
+                reject('Semantic cuts require parts-1 existing operation names')
+            cuts = [positions[name] for name in cut_after]
+            if cuts != sorted(set(cuts)) or cuts[-1] == len(operations)-1:
+                reject('Semantic cuts must be ordered and leave nonempty partitions')
+            metadata['cut_after'] = list(cut_after)
 
         # split_module annotates nodes. Copy only graph structure, sharing state.
         graph, remap = torch.fx.Graph(), {}
@@ -234,14 +271,18 @@ def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=F
             remap[node] = graph.node_copy(node, lambda argument: remap[argument])
         working = torch.fx.GraphModule(source, graph)
         copied_operations = [n for n in graph.nodes if n.op in ('call_function', 'call_method')]
-        assignment = {node: node_regions[node.name] if node_regions is not None
-                      else index*parts//len(copied_operations)
+        from bisect import bisect_left
+        assignment = {node: (node_regions[node.name] if node_regions is not None else
+                             region_for[node.name] if region_for is not None else
+                             index*parts//len(copied_operations) if cuts is None else bisect_left(cuts,index))
                       for index, node in enumerate(copied_operations)}
         split_options = {}
         parameters = inspect.signature(split_module).parameters
         for option in ('keep_original_order', 'keep_original_node_name'):
             if option in parameters:
-                split_options[option] = True
+                # A late region can contain an independent early mask/cast.
+                # Its call still needs all live inputs from earlier regions.
+                split_options[option] = not (option == 'keep_original_order' and regions is not None)
         metadata.update(phase='split', split_options=split_options,
                         operation_counts=[sum(part == i for part in assignment.values()) for i in range(parts)])
         root = split_module(working, working, lambda node: assignment[node], **split_options)
@@ -265,7 +306,10 @@ def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=F
                 if target in captured or kwargs or not all(frozen(value) for value in args):
                     reject(f'Partition {target} needs one invocation with flat frozen Tensor args')
                 metadata['call_order'].append(target)
-                metadata['partitions'][target] = dict(inputs=[tensor_metadata(value) for value in args])
+                child_graph = getattr(root.get_submodule(target), 'graph', None)
+                metadata['partitions'][target] = dict(inputs=[tensor_metadata(value) for value in args],
+                    original_nodes=[node.name for node in child_graph.nodes
+                                    if node.op in ('call_function','call_method')] if child_graph is not None else [])
                 captured[target] = tuple(args)
                 value = super().call_module(target, args, kwargs)
                 tensors = outputs(value, f'Partition {target}')
@@ -377,6 +421,9 @@ def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=F
                     if not torch.equal(lhs.contiguous().reshape(-1).view(torch.uint8), rhs.contiguous().reshape(-1).view(torch.uint8)):
                         reject('Binding static root state changed CPU output bits')
                 metadata['static_binding_cpu_bitwise'] = 'passed'
+            retained = [name for part in metadata['partitions'].values() for name in part['original_nodes']]
+            if len(retained) != len(set(retained)) or set(retained) != {node.name for node in operations}:
+                reject('Partition source operation identities were not retained exactly')
             exports = OrderedDict()
             metadata['phase'] = 'export'
             for name, arguments in captured.items():

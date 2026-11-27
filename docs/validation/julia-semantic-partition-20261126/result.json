@@ -1,0 +1,50 @@
+{
+  "schema": "fha.improvement-validation.v1",
+  "status": "passed",
+  "checks": [
+    {
+      "argv": [
+        "/root/dongjin/lora-web-20261124/.dark-venv/bin/python",
+        "-m",
+        "unittest",
+        "-q",
+        "test_coarse_partition.CoarsePartitionTorchTests.test_eval_dropout_is_partitionable_without_consuming_rng",
+        "test_coarse_partition.CoarsePartitionTorchTests.test_zero_dropout_attention_preserves_values_and_rng",
+        "test_coarse_partition.CoarsePartitionTorchTests.test_region_calls_follow_dependencies_when_a_late_region_starts_early"
+      ],
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_s": 5.381091110873967,
+      "log": "/root/dongjin/julia-furyfast-20261126/partition-repair-case/attempt-1/check-0.log"
+    },
+    {
+      "argv": [
+        "/root/dongjin/lora-web-20261124/.dark-venv/bin/python",
+        "-m",
+        "unittest",
+        "-q",
+        "test_coarse_partition.CoarsePartitionTorchTests.test_balanced_macro_exports_preserve_source_state_and_root_values",
+        "test_coarse_partition.CoarsePartitionTorchTests.test_explicit_semantic_cuts_preserve_branches_and_reject_invalid_boundaries"
+      ],
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_s": 5.431585502810776,
+      "log": "/root/dongjin/julia-furyfast-20261126/partition-repair-case/attempt-1/check-1.log"
+    },
+    {
+      "argv": [
+        "/root/dongjin/lora-web-20261124/.dark-venv/bin/python",
+        "-m",
+        "unittest",
+        "-q",
+        "test_coarse_partition.CoarsePartitionTorchTests.test_rejects_mutation_grad_and_nested_inputs_before_capture",
+        "test_coarse_partition.CoarsePartitionTorchTests.test_tensor_indexing_in_root_is_rejected_with_partial_metadata"
+      ],
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_s": 5.228731404989958,
+      "log": "/root/dongjin/julia-furyfast-20261126/partition-repair-case/attempt-1/check-2.log"
+    }
+  ],
+  "scope": "specified reproducer/tests only; full model acceptance is separate"
+}

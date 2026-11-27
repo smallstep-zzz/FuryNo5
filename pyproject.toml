@@ -23,3 +23,6 @@ tclmachine = "tplmachine.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["tplmachine*", "tclmachine*"]
+
+[tool.setuptools.package-data]
+"tplmachine.inspector" = ["static/*"]

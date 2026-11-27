@@ -11,9 +11,18 @@ from . import __version__
 
 
 def main(argv=None):
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if arguments and arguments[0] == 'inspect-web':
+        from .inspector.server import main as inspect_web
+        return inspect_web(arguments[1:])
+    if arguments and arguments[0] == 'inspect-hub':
+        from .inspector.hub import main as inspect_hub
+        return inspect_hub(arguments[1:])
     parser = argparse.ArgumentParser(prog=Path(sys.argv[0]).name if Path(sys.argv[0]).name in ("FuryNo5", "furyNo5") else "tplmachine", description="Performance hypotheses and explicit optional hardware tuning; not safety certification")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser('inspect-web', help='FXBX graph, original ATen regions, TCL and real NPU performance web app')
+    sub.add_parser('inspect-hub', help='Local multi-server SSH controller and agent data gateway')
     for command in ("validate", "simulate", "tune"):
         p = sub.add_parser(command)
         p.add_argument("program")

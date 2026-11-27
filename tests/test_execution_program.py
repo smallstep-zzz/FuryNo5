@@ -32,6 +32,10 @@ class ExecutionProgramTests(unittest.TestCase):
             self.assertEqual(result['shared_state_slots'],1);self.assertEqual(len(plan['kernels']),1)
             self.assertEqual(list(plan['entries']['prefill']['state_updates']),['state:slot'])
             self.assertNotEqual(plan['entries']['prefill']['inputs'],plan['entries']['decode']['inputs'])
+            mapping=json.loads(Path(str(Path(d)/'p.fxb')+'.inspector.json').read_text())
+            self.assertTrue(any(n['name'].startswith('prefill:') for n in mapping['nodes']))
+            self.assertTrue(any(n['name'].startswith('decode:') for n in mapping['nodes']))
+            self.assertEqual({r['kernel'] for r in mapping['regions']},set(plan['kernels']))
     def test_incompatible_state_shape_is_not_silently_reallocated(self):
         with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compiler),patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}):
             out=Path(d)/'p.fxb'

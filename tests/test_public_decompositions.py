@@ -34,6 +34,40 @@ except ImportError:torch=None
 from tplmachine.public_decompositions import checked_int32_token_ids,embedding_as_index_select,stable_log1p,inference_mean,inference_layer_norm,lower_boolean_casts
 @unittest.skipIf(torch is None,'PyTorch optional')
 class EmbeddingTests(unittest.TestCase):
+ def test_boolean_or_preserves_truth_table_broadcast_and_integer_bits(self):
+  class Or(torch.nn.Module):
+   def forward(self,a,b):return a|b
+  cases=[(torch.tensor([[False],[True]]),torch.tensor([[False,True]])),
+         (torch.tensor(True),torch.tensor([False,True])),
+         (torch.tensor([[False,True],[True,False]]).t(),torch.tensor([[False,True],[False,True]]).t())]
+  for a,b in cases:
+   ep=torch.export.export(Or(),(a,b),strict=False).run_decompositions({})
+   expected=ep.module()(a,b)
+   self.assertEqual(lower_boolean_casts(ep),1)
+   actual=ep.module()(a,b)
+   self.assertTrue(torch.equal(actual,expected));self.assertEqual(actual.stride(),expected.stride())
+   self.assertFalse(any(n.target in (torch.ops.aten.bitwise_or.Tensor,torch.ops.aten.__or__.Tensor) for n in ep.graph.nodes))
+  a=torch.tensor([3,5],dtype=torch.int32);b=torch.tensor([6,3],dtype=torch.int32)
+  ep=torch.export.export(Or(),(a,b),strict=False).run_decompositions({})
+  self.assertEqual(lower_boolean_casts(ep),0);self.assertTrue(torch.equal(ep.module()(a,b),a|b))
+
+ def test_boolean_and_uses_selection_but_integer_bits_are_preserved(self):
+  class And(torch.nn.Module):
+   def forward(self,a,b):return a&b
+  cases=[(torch.tensor(True),torch.tensor([[[[True],[False]]]])),
+         (torch.tensor([[True],[False]]),torch.tensor([[False,True,True]])),
+         (torch.tensor([[True,False],[False,True]]).t(),torch.tensor([[True,True],[False,False]]).t())]
+  for a,b in cases:
+   ep=torch.export.export(And(),(a,b),strict=False).run_decompositions({})
+   expected=ep.module()(a,b)
+   self.assertEqual(lower_boolean_casts(ep),1)
+   actual=ep.module()(a,b)
+   self.assertTrue(torch.equal(actual,expected));self.assertEqual(actual.stride(),expected.stride())
+   self.assertFalse(any(n.target in (torch.ops.aten.bitwise_and.Tensor,torch.ops.aten.__and__.Tensor) for n in ep.graph.nodes))
+  a=torch.tensor([3,5],dtype=torch.int32);b=torch.tensor([6,3],dtype=torch.int32)
+  ep=torch.export.export(And(),(a,b),strict=False).run_decompositions({})
+  self.assertEqual(lower_boolean_casts(ep),0);self.assertTrue(torch.equal(ep.module()(a,b),a&b))
+
  def test_inverted_numeric_mask_uses_one_comparison(self):
   from tplmachine.export import normalize_metadata_assertions
   class Mask(torch.nn.Module):

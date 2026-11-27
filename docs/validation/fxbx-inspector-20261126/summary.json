@@ -1,0 +1,58 @@
+{
+  "schema": "furyno5.inspector-validation.v1",
+  "server": "hancom-furi-agent-3",
+  "date_kst": "2026-11-26",
+  "focused_tests": 28,
+  "metadata_models": 15,
+  "context_sizes_utf8_bytes": {
+    "full_internal_context": 4132,
+    "snapshot": 835,
+    "selection_delta": 190,
+    "unchanged": 46
+  },
+  "delta": {
+    "base": "1c73afbcfc8a1707cd69",
+    "rev": "76da4523563e710abe45",
+    "patch": {
+      "selection": {
+        "id": "308",
+        "scope": "net.encoder.layer.5.attention.self.value"
+      },
+      "measurement": {
+        "selected_device_us": 16.786
+      }
+    }
+  },
+  "measurements": [
+    {
+      "name": "all-MiniLM-L6-v2",
+      "job_id": "20261125T213439Z-8172e4fc",
+      "first_ms": 1.505807,
+      "warm_median_ms": 1.0507,
+      "warm_p95_ms": 1.071241,
+      "npu_task_events": 720,
+      "coverage": {
+        "status": "confirmed",
+        "expected_compute_steps": 358,
+        "confirmed_compute_steps": 358
+      },
+      "trace_sha256": "79549ef1d32099b857eeaad40e4cf48336e7ba2836e8474bb02d70cb22bccda8",
+      "input_scope": "synthetic constant tensors"
+    },
+    {
+      "name": "yolo11-onnx",
+      "job_id": "20261125T213516Z-2588f277",
+      "first_ms": 23473.713735,
+      "warm_median_ms": 89.105836,
+      "warm_p95_ms": 93.682759,
+      "npu_task_events": 258,
+      "coverage": {
+        "status": "not_established",
+        "expected_compute_steps": 0,
+        "confirmed_compute_steps": 0
+      },
+      "trace_sha256": "758e2fd193d2d6a3863844e09ba67fc09a1d51e715aa974b94d043cb22f0e072",
+      "input_scope": "host configured predict input"
+    }
+  ]
+}

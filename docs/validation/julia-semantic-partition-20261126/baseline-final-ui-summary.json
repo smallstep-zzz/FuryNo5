@@ -1,0 +1,33 @@
+{
+  "status": "measured",
+  "artifact_sha256": "769747c36fbcccb01fbeac2666ae00b351aa9304385200a48555c13a92d8a996",
+  "job_id": "20261126T123914Z-23d1f00e",
+  "concurrent_compiler": false,
+  "first_ms": 12.012381,
+  "first_excluded": true,
+  "warm_samples": 30,
+  "warm_median_ms": 8.68022,
+  "warm_p95_ms": 12.00113,
+  "timing_scope": "whole package predict (includes adapter preprocessing/output); fresh SDK process; load separate; synchronized request including host/H2D/D2H; outer profiling off for first/warm",
+  "npu_utilization_percent": 61.60854175089287,
+  "process_cpu_percent": 344.21251010231066,
+  "utilization_scope": "separate3s continuous request loop; one CPU core=100%; not the30-latency-sample window",
+  "trace_coverage": {
+    "status": "confirmed",
+    "expected_compute_steps": 1956,
+    "confirmed_compute_steps": 1956
+  },
+  "cpu_route_events": 0,
+  "trace_sha256": "4f3dd04e04cfd485c2585c3a0704195222ef6a55d426537659dd76e7c9763bbe",
+  "runtime_dependencies": {
+    "status": "matched",
+    "actual": {
+      "furiosa-tcc": "2026.4.0",
+      "furiosa-torch": "2026.4.0",
+      "torch": "2.10.0+cpu",
+      "transformers": "5.20.2"
+    }
+  },
+  "raw_result_sha256": "b57d5757dcea0586e1329b34aae9d39cddb5dc4b228f914b5573cc656b1daff0",
+  "optimization_gain": "not measured: no new candidate executable"
+}
