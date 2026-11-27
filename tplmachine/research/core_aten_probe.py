@@ -42,7 +42,7 @@ def _tensor_contract(tensor):
     return {'shape': list(tensor.shape), 'dtype': str(tensor.dtype), 'stride': list(tensor.stride())}
 
 
-def _case(torch, op, args, kwargs, temporary):
+def _case(torch, op, args, kwargs, temporary, output_layout):
     from ..edf_export import EDFExportError
     from ..execution_plan import export_model
     from torch.utils._pytree import tree_flatten, tree_unflatten
@@ -71,6 +71,7 @@ def _case(torch, op, args, kwargs, temporary):
     output = Path(temporary) / 'probe.fxbx'
     try:
         result = export_model(exported, inputs, output, preflight_only=True, region_fusion='off',
+                              output_layout=output_layout,
                               source_metadata={'architecture': 'core_aten_single_overload_probe'})
     except EDFExportError as exc:
         report_path = output.with_name('probe.fxbx.plan') / 'preflight.json'
@@ -84,7 +85,7 @@ def _case(torch, op, args, kwargs, temporary):
     return case | {'status': 'metadata_admitted', 'planned_kernels': result['unique_kernels']}
 
 
-def _sample_results(torch, op, dtype, entries, trials):
+def _sample_results(torch, op, dtype, entries, trials, output_layout):
     from torch.utils._pytree import tree_flatten
 
     seen = set()
@@ -124,7 +125,7 @@ def _sample_results(torch, op, dtype, entries, trials):
     eligible.sort(key=lambda sample: sample[0])
     for _, source, args, kwargs in eligible[:trials]:
         with tempfile.TemporaryDirectory(prefix='furyno5-aten-') as directory:
-            case = _case(torch, op, args, kwargs, directory)
+            case = _case(torch, op, args, kwargs, directory, output_layout)
         cases.append({'dtype': str(dtype).removeprefix('torch.'), 'fixture': source} | case)
     return cases, attempts[:2]
 
@@ -146,7 +147,7 @@ def _status(cases):
     return 'capture_rewritten'
 
 
-def probe(baseline, *, dtypes, trials=1, selected=()):
+def probe(baseline, *, dtypes, trials=1, selected=(), output_layout='preserve'):
     import torch
     from fxbx import ExecutionFXB
     from torch._dynamo import reset
@@ -181,7 +182,7 @@ def probe(baseline, *, dtypes, trials=1, selected=()):
             cases, skipped = [], {}
             for dtype in dtypes:
                 entries = index.get(packet, ()) if inference_scope(op_name) == 'inference' else ()
-                checks, errors = _sample_results(torch, op, getattr(torch, dtype), entries, trials)
+                checks, errors = _sample_results(torch, op, getattr(torch, dtype), entries, trials, output_layout)
                 cases.extend(checks)
                 if not checks:
                     skipped[dtype] = errors or ['no matching CPU fixture']
@@ -195,6 +196,7 @@ def probe(baseline, *, dtypes, trials=1, selected=()):
             'fxbx_version': consumer_version, 'baseline_sha256': baseline['operators_sha256'],
             'inventory': 'all_aten' if baseline['schema'] == 'tclmachine.aten-registry.v1' else 'core_aten',
             'dtypes': list(dtypes), 'max_cases_per_dtype': trials, 'selected_overloads': len(rows),
+            'output_layout': output_layout,
             'compilation': 'not_run', 'npu_execution': 'not_run',
             'status_counts': dict(Counter(row['status'] for row in results)), 'operators': results}
 

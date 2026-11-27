@@ -235,8 +235,13 @@ def main():
     check.add_argument('--operator', action='append', default=[], help='test an exact overload; repeat as needed')
     check.add_argument('--dtype', choices=('float32', 'bfloat16', 'int64', 'bool'), action='append')
     check.add_argument('--cases-per-dtype', type=int, choices=range(1, 5), default=1)
+    check.add_argument('--output-layout', choices=('preserve', 'contiguous'), default='preserve')
     check.add_argument('--require-admitted', action='store_true',
                        help='fail if an eligible overload lacks admission or a tested case fails')
+    prioritize = sub.add_parser('triage', help='group probe blockers by shared rules and rank by observed model frequency')
+    prioritize.add_argument('--probe', type=Path, required=True)
+    prioritize.add_argument('--coverage', type=Path, required=True)
+    prioritize.add_argument('--out', type=Path, required=True)
     rep = sub.add_parser('report', help='aggregate existing model metadata and feature evidence only')
     rep.add_argument('--baseline', type=Path, required=True)
     rep.add_argument('--campaign', type=Path, action='append', required=True)
@@ -256,7 +261,7 @@ def main():
         try:
             value = probe(snapshot(include_noncore=a.all),
                           dtypes=tuple(dict.fromkeys(a.dtype or ('float32', 'bfloat16', 'int64', 'bool'))),
-                          trials=a.cases_per_dtype, selected=a.operator)
+                          trials=a.cases_per_dtype, selected=a.operator, output_layout=a.output_layout)
         except (ValueError, ImportError, RuntimeError) as exc:
             p.error(str(exc))
         write_reports(a.out, value)
@@ -265,6 +270,15 @@ def main():
                 ('metadata_admitted', 'excluded_training_only', 'requires_training_attributes')
                 for row in value['operators']):
             raise SystemExit(1)
+        return
+    if a.command == 'triage':
+        from .core_aten_triage import triage, markdown as triage_markdown
+        value = triage(read_json(a.probe), read_json(a.coverage))
+        a.out.mkdir(parents=True, exist_ok=False)
+        write_json(a.out / 'triage.json', value)
+        (a.out / 'ATEN_TRIAGE.md').write_text(triage_markdown(value), encoding='utf-8')
+        print(json.dumps({'blocked_overloads': value['blocked_overloads'],
+                          'families': len(value['groups']), 'reports': str(a.out)}))
         return
     if not 1 <= a.limit <= 30:
         p.error('limit must be 1..30')

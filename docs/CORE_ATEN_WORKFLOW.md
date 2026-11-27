@@ -67,6 +67,11 @@ python -m tplmachine.research.core_aten probe --all --out all-aten-probe
 # 특정 오버로드의 대표 입력을 늘려 다시 확인
 python -m tplmachine.research.core_aten probe \
   --operator aten.add.Tensor --dtype float32 --cases-per-dtype 3 --out add-probe
+
+# 차단을 공통 가족으로 묶어서 실제 모델 등장 빈도 순으로 정렬
+python -m tplmachine.research.core_aten triage \
+  --probe core-aten-probe/probe.json \
+  --coverage docs/validation/core-aten-20261110/coverage.json --out core-aten-triage
 ```
 
 `probe`는 정확한 ATen 오버로드를 CPU에서 먼저 호출한다. OpInfo와 작은 보완
@@ -85,6 +90,9 @@ CPU가 입력을 수락했는지, 캡처가 원래 연산을 보존했는지, Fu
 CPU 대비 NPU 수치 비교를 하지 않는다. 일부 통과를 전체 dtype·shape나
 실제 NPU 지원으로 해석하지 않는다. `--require-admitted`는 검사 대상 전체의
 사전검사 근거가 필요할 때 추가한다. 결과 파일은 실패 시에도 생성된다.
+`--output-layout contiguous`는 연산 결과의 값을 유지하면서 지원되는 뷰 출력을
+밀집 배치로 복사하는 명시적 선택이다. 기본 `preserve`에서는 원래 stride가
+달라지는 출력을 계속 거부한다.
 
 ### 실제 모델 및 NPU 증거 집계
 
