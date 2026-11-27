@@ -28,6 +28,29 @@ GitHub CI는 결제·지출 한도로 시작되지 못해 사용자 지시에 �
 작성된 TCL 함수, 외부에서 호출하는 Runnable, 내부 NPU Task는 서로 다른 수입니다.
 하나의 SDK 그래프가 하나의 작성 TCL 파일이라는 주장도 피합니다.
 
+## Adaptive whole-graph compilation
+
+`tests/hardware/build_coarse_bundle.py --captured CAPTURE --output RUN`은
+분할 수를 지정하지 않으면 전체 **1구간**으로 시작합니다. 실제 SDK 컴파일 거부나
+컴파일 중 cgroup 보호 종료가 확인되면, 실패한 구간 하나만 완결된 모듈 경계에서
+절반 가까운 두 자식으로 교체합니다. 따라서 전체 수는 1→2→3…으로 증가하며,
+이미 성공한 구간은 원본 연산·SDK·입력 ABI와 payload hash가 같은 exact replay로
+재사용합니다. 매번 모델 전체를 2개·3개로 다시 균등 분할하지 않습니다.
+
+`RUN/history.json`은 전체 원본 hash, 부모 실패 근거, 두 자식의 원본 연산과
+경계 선택 근거를 보존합니다. `RUN/result.json`의 `final_bundle`이 완성한
+실행 묶음 경로입니다. 명시한 분할 예산 소진, 의미 경계 부족, 수치·준비·replay
+실패는 별도 pending/repair 상태로 멈추며, 최종 최소 분할이나 NPU 검증 완료로
+표시하지 않습니다. 기본 cgroup 보호 한도는 77GB이고 clock cutoff는 없습니다.
+자동 분할 수에는 고정 상한을 두지 않습니다. `--split-budget`은 운영자가
+별도로 한도를 정할 때만 씁니다. 이 제어기는 SDK/수식/코드를 자동 수정하거나
+유료 LLM을 호출하지 않으며, 공통 규칙의 코드 수정에는 기존 bounded journal을 유지합니다.
+큰 작업은 SSH 종료에 영향받지 않도록 기존 detached 실행 방식을 사용합니다.
+
+`--parts N`은 기존 고정 분할 실험을 재현하는 **명시적 진단 경로**로 남깁니다.
+그 경로의 결과는 `partition_policy=explicit_fixed_diagnostic`이며 전체부터의
+이분할 이력을 대신하지 않습니다. 자동 경로에서 기본 4구간은 제거했습니다.
+
 ## Fragmentation review
 
 컴파일/패키징 반환값과 `preflight.json`/`result.json`의 `fragmentation_review`는

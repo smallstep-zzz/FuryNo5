@@ -102,6 +102,29 @@ class CompileDeadlineDefaults(unittest.TestCase):
 
 
 class CompileMemoryBudget(unittest.TestCase):
+    def test_host_guard_stops_only_the_owned_worker_without_reboot(self):
+        from unittest.mock import Mock
+        from tplmachine.compile_job import MEMORY_EXCEEDED
+        child=Mock(pid=123456)
+        child.wait.side_effect=[subprocess.TimeoutExpired('worker',1),-9]
+        with tempfile.TemporaryFile() as log, \
+                patch('tplmachine.compile_job._cgroup_memory',side_effect=[(10,100),(80,100)]), \
+                patch('tplmachine.compile_job.subprocess.Popen',return_value=child), \
+                patch('tplmachine.compile_job.os.killpg') as kill:
+            result=run_compiler(['worker'],log=log,env={},timeout=None,memory_limit=0,
+                                split_seconds=0,cgroup_memory_limit=77)
+            log.seek(0);self.assertIn(MEMORY_EXCEEDED,log.read().decode())
+        self.assertEqual(result,1)
+        kill.assert_called_once_with(child.pid,__import__('signal').SIGKILL)
+
+    def test_host_admission_failure_never_starts_or_attributes_a_compiler(self):
+        with tempfile.TemporaryFile() as log, \
+                patch('tplmachine.compile_job._cgroup_memory',return_value=(80,100)), \
+                patch('tplmachine.compile_job.subprocess.Popen') as spawn:
+            result=run_compiler(['worker'],log=log,env={},timeout=None,cgroup_memory_limit=77)
+            log.seek(0);self.assertIn('admission denied',log.read().decode())
+        self.assertEqual(result,1);spawn.assert_not_called()
+
     @unittest.skipUnless(os.path.isdir('/proc/self'), 'needs Linux /proc')
     def test_compiler_over_its_memory_budget_is_stopped_and_reported(self):
         import io, sys

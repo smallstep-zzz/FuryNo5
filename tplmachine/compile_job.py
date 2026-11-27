@@ -70,11 +70,28 @@ def _die_with_parent():
         pass
 
 
-def run_compiler(command, *, log, env, timeout, memory_limit=None, split_seconds=None):
+def _cgroup_memory():
+    root = Path('/sys/fs/cgroup')
+    used = int((root/'memory.current').read_text())
+    maximum = (root/'memory.max').read_text().strip()
+    return used, None if maximum == 'max' else int(maximum)
+
+
+def run_compiler(command, *, log, env, timeout, memory_limit=None, split_seconds=None,
+                 cgroup_memory_limit=None):
     """Own one process group so a timeout or memory/time budget also stops compiler children."""
     import time
     limit = compile_memory_limit() if memory_limit is None else memory_limit
     budget = compile_split_seconds() if split_seconds is None else split_seconds
+    if cgroup_memory_limit is not None:
+        used, maximum = _cgroup_memory()
+        if (type(cgroup_memory_limit) is not int or cgroup_memory_limit <= 0
+                or maximum is not None and cgroup_memory_limit >= maximum):
+            raise ValueError('Host memory guard must be positive and below the cgroup maximum')
+        if used >= cgroup_memory_limit:
+            log.write(b'Host memory admission denied; compiler not started\n')
+            log.flush()
+            return 1
     started = time.monotonic()
     process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT,
                                env=env, start_new_session=True, preexec_fn=_die_with_parent)
@@ -82,7 +99,7 @@ def run_compiler(command, *, log, env, timeout, memory_limit=None, split_seconds
     try:
         while True:
             try:
-                return process.wait(timeout=1)
+                return process.wait(timeout=.2 if cgroup_memory_limit is not None else 1)
             except subprocess.TimeoutExpired:
                 pass
             if deadline is not None and time.monotonic() > deadline:
@@ -94,6 +111,14 @@ def run_compiler(command, *, log, env, timeout, memory_limit=None, split_seconds
                 log.write(f'\n{TIME_EXCEEDED} ({int(elapsed)} > {int(budget)} s)\n'.encode())
                 log.flush()
                 return 1
+            if cgroup_memory_limit is not None:
+                used, _ = _cgroup_memory()
+                if used >= cgroup_memory_limit:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.wait()
+                    log.write(f'\n{MEMORY_EXCEEDED} (cgroup {used} >= {cgroup_memory_limit} bytes)\n'.encode())
+                    log.flush()
+                    return 1
             used = _group_rss(process.pid) if limit > 0 else 0
             if limit > 0 and used > limit:
                 os.killpg(process.pid, signal.SIGKILL)
