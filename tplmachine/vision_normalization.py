@@ -16,9 +16,10 @@ def _dense_tensor(node, torch, rank, channels_last=False):
     return value
 
 
-def _eligible_batch_norm(node, torch, native):
+def _eligible_batch_norm(node, torch, native, *, eval_flag=False):
     args = node.args
-    if node.kwargs or len(args) != (7 if native else 9):
+    positional_count = 7 + int(eval_flag) if native else 9
+    if node.kwargs or len(args) != positional_count:
         return False
     if native:
         if not node.users or any(user.op != 'call_function' or user.target is not getitem
@@ -26,7 +27,9 @@ def _eligible_batch_norm(node, torch, native):
                 or type(user.args[1]) is not int or user.args[1] not in (0, 1, 2)
                 or (user.args[1] != 0 and user.users) for user in node.users):
             return False
-        momentum, eps = args[5:7]
+        if eval_flag and args[5] is not False:
+            return False
+        momentum, eps = args[-2:]
     else:
         if args[5] is not False or type(args[8]) is not bool:
             return False
@@ -36,7 +39,11 @@ def _eligible_batch_norm(node, torch, native):
             or type(eps) not in (int, float) or not limits.tiny <= eps <= limits.max):
         return False
     # Per-channel affine arithmetic keeps its meaning in channels-last storage.
-    image = _dense_tensor(args[0], torch, 4, channels_last=True)
+    metadata = args[0].meta.get('val') if isinstance(args[0], torch.fx.Node) else None
+    rank = metadata.ndim if isinstance(metadata, torch.Tensor) else 0
+    if rank not in (2, 3, 4):
+        return False
+    image = _dense_tensor(args[0], torch, rank, channels_last=rank == 4)
     if image is None:
         return False
     vectors = [_dense_tensor(value, torch, 1) for value in args[1:5] if value is not None]
@@ -55,7 +62,7 @@ def _eval_batch_norm(x, weight, bias, mean, variance, momentum, eps):
         alpha = alpha * weight.float()
     intercept = torch.zeros_like(alpha) if bias is None else bias.float()
     beta = intercept - mean.float() * alpha
-    channel_shape = (1, x.shape[1], 1, 1)
+    channel_shape = (1, x.shape[1]) + (1,) * (x.ndim - 2)
     output = x.float() * alpha.reshape(channel_shape) + beta.reshape(channel_shape)
     return output.to(x.dtype), x.new_empty((0,)), x.new_empty((0,))
 
@@ -66,6 +73,25 @@ def _eval_batch_norm_output(x, weight, bias, mean, variance, training, momentum,
 
 def _global_average(x, output_size):
     return x.mean((-2, -1), keepdim=True)
+
+
+def normalize_eval_batch_norm_schema(exported):
+    """Remove schema-only mutations before functionalization for proved eval calls."""
+    import torch
+    from torch.export.graph_signature import OutputKind
+
+    if any(spec.kind != OutputKind.USER_OUTPUT for spec in exported.graph_signature.output_specs):
+        return
+    aten = torch.ops.aten
+    replacements = [node for node in exported.graph.nodes
+                    if node.target == aten._native_batch_norm_legit.default
+                    and _eligible_batch_norm(node, torch, True, eval_flag=True)]
+    for node in replacements:
+        node.target = aten._native_batch_norm_legit_no_training.default
+        node.args = node.args[:5] + node.args[6:]
+    if replacements:
+        exported.graph.lint()
+        exported.graph_module.recompile()
 
 
 def normalize_vision_inference(exported):

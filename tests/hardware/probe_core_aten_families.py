@@ -38,6 +38,21 @@ class Lookup(torch.nn.Module):
             return torch.ops.aten.embedding.default(self.table, indices)
         return torch.index_select(self.table, 0, indices)
 
+class EvalBatchNorm(torch.nn.Module):
+    def __init__(self, legacy):
+        super().__init__()
+        self.legacy = legacy
+
+    def forward(self, x, weight, bias, mean, variance):
+        args = (x, weight, bias, mean, variance)
+        if self.legacy:
+            return torch.ops.aten._native_batch_norm_legit.default(*args, False, .1, 1e-5)[0]
+        return torch.ops.aten._native_batch_norm_legit_no_training.default(*args, .1, 1e-5)[0]
+
+class EvalDropout(torch.nn.Module):
+    def forward(self, x):
+        return torch.ops.aten.native_dropout.default(x, .75, False)[0].relu()
+
 
 def cases(family):
     tol = {'atol': 0, 'rtol': 0}
@@ -62,6 +77,25 @@ def cases(family):
                        'invalid_inputs': [(torch.full_like(ids, value),) for value in (-1, 16, 2**31 - 1)],
                        'export_options': {'region_fusion': 'off'}}
         return
+    if family == 'norm':
+        for rank in (2, 3, 4):
+            dtype = torch.float32 if rank % 2 == 0 else torch.bfloat16
+            x = torch.randn((2, 4, *([4] * (rank - 2))), dtype=dtype)
+            vectors = tuple(torch.tensor(v, dtype=dtype) for v in (
+                [.625, -1.25, 2., .75], [.5, -.125, 1., .25],
+                [.5, -.25, 1., .125], [.5, 2., 1.25, 3.],
+            ))
+            yield {'name': f'eval-rank-{rank}', 'model': EvalBatchNorm(rank in (2, 4)),
+                   'inputs': (x, *vectors), 'variants': [(x + i * .125, *vectors) for i in range(5)],
+                   'tolerance': {'atol': 2e-6, 'rtol': 1 / 128 if dtype == torch.bfloat16 else 2e-6},
+                   'export_options': {'region_fusion': 'off'}}
+        return
+    if family == 'dropout':
+        for dtype in (torch.float32, torch.bfloat16):
+            x = torch.randn((2, 4, 8), dtype=dtype)
+            yield {'name': str(dtype).removeprefix('torch.'), 'model': EvalDropout(), 'inputs': (x,),
+                   'tolerance': tol, 'export_options': {'region_fusion': 'off'}}
+        return
     for dtype in (torch.float32, torch.bfloat16):
         values = torch.arange(40, dtype=dtype).reshape(5, 8)
         left = torch.tensor([float('nan'), -float('inf'), -0., 2., float('inf')], dtype=dtype).reshape(5, 1)
@@ -72,7 +106,7 @@ def cases(family):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--family', choices=('layout', 'mask', 'lookup'), required=True)
+    parser.add_argument('--family', choices=('layout', 'mask', 'lookup', 'norm', 'dropout'), required=True)
     parser.add_argument('--out', required=True)
     args = parser.parse_args()
     torch.manual_seed(47)

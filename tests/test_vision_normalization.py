@@ -54,6 +54,27 @@ class VisionNormalizationTests(unittest.TestCase):
         self.assertFalse(any('batch_norm' in str(node.target) for node in lowered.graph.nodes))
         torch.testing.assert_close(lowered.module()(value), model(value), atol=2e-6, rtol=2e-6)
 
+    def test_eval_flag_removes_schema_only_mutation_before_functionalization(self):
+        from tplmachine.graph_capture import capture_for_export
+        from torch.export.graph_signature import OutputKind
+
+        class Eval(torch.nn.Module):
+            def forward(self, x, running_mean, running_var):
+                return torch.ops.aten._native_batch_norm_legit.default(
+                    x, None, None, running_mean, running_var, False, .1, 1e-5)[0]
+
+        model = Eval()
+        for shape in ((2, 3), (2, 3, 6), (2, 3, 4, 6)):
+            with self.subTest(shape=shape):
+                x, mean, variance = torch.randn(shape), torch.zeros(3), torch.ones(3)
+                exported = capture_for_export(model, (x, mean, variance))
+                self.assertTrue(all(spec.kind == OutputKind.USER_OUTPUT for spec in exported.graph_signature.output_specs))
+                torch.testing.assert_close(exported.module()(x, mean, variance), model(x, mean, variance), atol=0, rtol=0)
+                lowered = normalize_vision_inference(exported)
+                self.assertIn('aten.rsqrt.default', {str(node.target) for node in lowered.graph.nodes})
+                self.assertTrue(torch.equal(mean, torch.zeros(3)))
+                self.assertTrue(torch.equal(variance, torch.ones(3)))
+
     def test_tiny_epsilon_keeps_the_original_operation(self):
         model = torch.nn.BatchNorm2d(4, eps=1e-45)
         value = torch.ones(1, 4, 7, 9)

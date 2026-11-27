@@ -64,16 +64,37 @@ def prune_unused_lifted_constants(exported):
 def _eval_dropout(exported):
     """Eliminate only statically proven eval dropout through the public exporter."""
     import torch
-    nodes=[n for n in exported.graph.nodes if n.op=='call_function' and n.target==torch.ops.aten.dropout.default]
-    if not nodes:return exported
-    for n in nodes:
-        if n.kwargs or len(n.args)!=3 or n.args[2] is not False or type(n.args[1]) not in (int,float) or not 0<=n.args[1]<=1:
-            return exported
+    from operator import getitem
+
     def identity(input,p,train):
         if train is not False:raise ValueError('eval dropout requires static train=False')
         return input
+
+    def native_identity(input, p, train):
+        if train is not False:
+            raise ValueError('eval dropout requires static train=False')
+        return input.clone(), torch.ones_like(input, dtype=torch.bool)
+
+    def eligible(node):
+        return (not node.kwargs and len(node.args) == 3 and node.args[2] is False
+                and type(node.args[1]) in (int, float) and 0 <= node.args[1] <= 1)
+
+    def values_only(node):
+        return all(user.op == 'call_function' and user.target is getitem and len(user.args) == 2
+                   and user.args[0] is node and type(user.args[1]) is int
+                   and (user.args[1] == 0 or user.args[1] == 1 and not user.users)
+                   for user in node.users)
+
+    replacements = {}
+    aten = torch.ops.aten
+    for target, replacement in ((aten.dropout.default, identity), (aten.native_dropout.default, native_identity)):
+        nodes = [n for n in exported.graph.nodes if n.op == 'call_function' and n.target == target]
+        if nodes and all(eligible(node) and (target == aten.dropout.default or values_only(node)) for node in nodes):
+            replacements[target] = replacement
+    if not replacements:
+        return exported
     # ExportedProgram updates both graph and output signatures, including aliases.
-    normalized=exported.run_decompositions({torch.ops.aten.dropout.default:identity})
+    normalized=exported.run_decompositions(replacements)
     from .export import normalize_metadata_assertions
     normalize_metadata_assertions(normalized)
     normalize_integer_identities(normalized)
@@ -114,6 +135,8 @@ def normalize_exported(exported, *, preserve_layer_norm=False):
     normalize_tensor_casts(exported)
     normalize_static_splits(exported)
     if not preserve_layer_norm:exported=normalize_layer_norm(exported)
+    from .vision_normalization import normalize_eval_batch_norm_schema
+    normalize_eval_batch_norm_schema(exported)
     attrs=[n for n in exported.graph.nodes if n.op=='get_attr']
     mutable=any(n.op=='call_function' and getattr(getattr(n.target,'_schema',None),'is_mutable',False)
                 for n in exported.graph.nodes)
