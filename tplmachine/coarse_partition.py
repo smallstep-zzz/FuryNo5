@@ -1,15 +1,141 @@
 """CPU preparation of a few macro partitions; not artifact/NPU acceptance."""
 
 
-def partition_exported(exported, example_inputs, parts=2, *, cut_after=None, regions=None):
+def dispatch_contract(root):
+    """Serialize only tensor-free dispatch after static state binding."""
+    import operator
+    from torch.fx import Node
+
+    def encode(value):
+        if isinstance(value, Node):
+            return {'ref': value.name}
+        if isinstance(value, (tuple, list)):
+            return {type(value).__name__: [encode(v) for v in value]}
+        raise ValueError('Dispatch arguments must be tensor references or containers')
+
+    rows, inputs = [], 0
+    for node in root.graph.nodes:
+        row = dict(name=node.name, op=node.op)
+        if node.op == 'placeholder':
+            row['index'] = inputs
+            inputs += 1
+        elif node.op == 'call_module' and not node.kwargs:
+            row.update(target=str(node.target), args=encode(node.args))
+        elif (node.op == 'call_function' and node.target is operator.getitem
+              and len(node.args) == 2 and type(node.args[1]) is int and not node.kwargs):
+            row.update(op='getitem', container=encode(node.args[0]), index=node.args[1])
+        elif node.op == 'output':
+            row['value'] = encode(node.args[0])
+        else:
+            raise ValueError('Unbound state or tensor computation in dispatch: ' + node.name)
+        rows.append(row)
+    return dict(schema='coarse-dispatch.v1', input_count=inputs, instructions=rows)
+
+
+def execute_dispatch(contract, inputs, modules):
+    """Execute a host-owned dispatch contract, never tensor math on the host."""
+    if contract.get('schema') != 'coarse-dispatch.v1' or len(inputs) != contract['input_count']:
+        raise ValueError('Dispatch input contract differs')
+    values = {}
+
+    def decode(value):
+        if not isinstance(value, dict) or len(value) != 1:
+            raise ValueError('Invalid dispatch reference')
+        if 'ref' in value:
+            return values[value['ref']]
+        if 'tuple' in value:
+            return tuple(decode(v) for v in value['tuple'])
+        if 'list' in value:
+            return [decode(v) for v in value['list']]
+        raise ValueError('Unknown dispatch argument')
+
+    for row in contract['instructions']:
+        name, op = row['name'], row['op']
+        if name in values:
+            raise ValueError('Duplicate dispatch name')
+        if op == 'placeholder':
+            values[name] = inputs[row['index']]
+        elif op == 'call_module':
+            args = decode(row['args'])
+            if not isinstance(args, tuple):
+                raise ValueError('Dispatch call needs tuple arguments')
+            values[name] = modules[row['target']](*args)
+        elif op == 'getitem':
+            container = decode(row['container'])
+            if not isinstance(container, (list, tuple)) or type(row['index']) is not int:
+                raise ValueError('Dispatch cannot index a Tensor')
+            values[name] = container[row['index']]
+        elif op == 'output':
+            return decode(row['value'])
+        else:
+            raise ValueError('Unknown dispatch operation')
+    raise ValueError('Missing dispatch output')
+
+
+def semantic_block_regions(exported, blocks_per_region=4):
+    """Group complete traced ModuleList blocks; gaps stay explicit ABI regions.
+
+    Missing or interleaved block scopes fail closed. Unscoped operations inside
+    a block's traced interval belong to that block, never a sampled constant.
+    """
+    import re
+    if type(blocks_per_region) is not int or blocks_per_region < 1:
+        raise ValueError('blocks_per_region must be a positive integer')
+    operations = [n for n in exported.graph.nodes if n.op in ('call_function', 'call_method')]
+    spans = {}
+    for index, node in enumerate(operations):
+        paths = [str(value[0]) for value in node.meta.get('nn_module_stack', {}).values()]
+        matches = [re.match(r'^(.*(?:^|\.)(?:layers|blocks)\.\d+)(?:\.|$)', path)
+                   for path in paths]
+        keys = [match.group(1) for match in matches if match]
+        if not keys:
+            continue
+        key = max(keys, key=len)
+        span = spans.setdefault(key, [index, index])
+        span[1] = index
+    if not spans:
+        raise ValueError('No complete traced layers/blocks scopes; provide explicit node regions')
+    intervals = sorted((lo, hi, key) for key, (lo, hi) in spans.items())
+    cursor, regions = 0, []
+    previous_family, previous_index, block_count = None, None, 0
+    for lo, hi, key in intervals:
+        if lo < cursor:
+            raise ValueError('Interleaved/nested block scopes need explicit semantic regions')
+        if lo > cursor:
+            regions.append(dict(blocks=[], node_ids=[n.name for n in operations[cursor:lo]]))
+            previous_family, previous_index, block_count = None, None, 0
+        family, ordinal = key.rsplit('.', 1)
+        ordinal = int(ordinal)
+        if (family == previous_family and ordinal == previous_index + 1
+                and block_count < blocks_per_region):
+            region = regions[-1]
+            block_count += 1
+        else:
+            region = dict(blocks=[], node_ids=[])
+            regions.append(region)
+            block_count = 1
+        region['blocks'].append(key)
+        region['node_ids'].extend(n.name for n in operations[lo:hi + 1])
+        previous_family, previous_index, cursor = family, ordinal, hi + 1
+    if cursor < len(operations):
+        regions.append(dict(blocks=[], node_ids=[n.name for n in operations[cursor:]]))
+    return regions
+
+
+def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=False,
+                       node_regions=None, cut_after=None, regions=None):
     """Return a dispatch-only FX root, ordered exports and actual CPU part args.
 
-    Partitions balance operation counts unless explicit semantic cut IDs are given.
-    Cuts are original operation names, not model-name rules or runtime estimates.
+    Without explicit node_regions, balance topological operation counts.
+    Explicit dense node_regions cover operations in topological order.
+    Alternatively, regions lists or cut_after names preserve semantic boundaries.
+    Select exactly one explicit boundary representation.
     Tensor state is shared; no weights are deep-copied or numerically rewritten.
+    ``bind_static_state`` retains root get_attr tensors as exported state rather
+    than exposing them as ordinary runtime inputs to the compiler.
     Exceptions retain completed preparation evidence in ``partition_metadata``.
     """
-    metadata = dict(requested_parts=parts, phase='validation', operation_count=0,
+    metadata = dict(bind_static_state=bind_static_state, requested_parts=parts, phase='validation', operation_count=0,
                     call_order=[], partitions={}, completed_exports=[])
 
     def reject(message):
@@ -17,10 +143,21 @@ def partition_exported(exported, example_inputs, parts=2, *, cut_after=None, reg
         error.partition_metadata = metadata
         raise error
 
-    if type(parts) is not int or parts < 2:
-        reject('Coarse partitioning requires at least2 macro units')
-    if parts > 4 and regions is None and cut_after is None:
-        reject('More than4 units requires explicit semantic regions or cuts')
+    if node_regions is not None and (regions is not None or cut_after is not None):
+        reject('Choose only one of node_regions, regions or cut_after')
+    if node_regions is not None:
+        if (not isinstance(node_regions, dict) or not node_regions
+                or any(not isinstance(k, str) or type(v) is not int for k, v in node_regions.items())):
+            reject('Explicit regions require node-name to integer-region bindings')
+        parts = len(set(node_regions.values()))
+        metadata['requested_parts'] = parts
+        if not 2 <= parts <= 256 or set(node_regions.values()) != set(range(parts)):
+            reject('Explicit regions need 2..256 dense, nonempty macro units')
+    else:
+        if type(parts) is not int or parts < 2:
+            reject('Coarse partitioning requires at least2 macro units')
+        if parts > 4 and regions is None and cut_after is None:
+            reject('More than4 units requires explicit semantic regions or cuts')
     import copy
     import inspect
     import operator
@@ -97,6 +234,12 @@ def partition_exported(exported, example_inputs, parts=2, *, cut_after=None, reg
                 reject(f'Expected unlowered ATen graph, found {node.op}: {node.target}')
         operations = [n for n in source.graph.nodes if n.op in ('call_function', 'call_method')]
         metadata['operation_count'] = len(operations)
+        if node_regions is not None:
+            if set(node_regions) != {node.name for node in operations}:
+                reject('Explicit regions must cover every operation exactly once')
+            order = [node_regions[node.name] for node in operations]
+            if order != sorted(order):
+                reject('Explicit regions must follow topological order without reentry')
         if len(operations) < parts:
             reject('Fewer graph operations than requested macro partitions')
         cuts = None
@@ -129,8 +272,9 @@ def partition_exported(exported, example_inputs, parts=2, *, cut_after=None, reg
         working = torch.fx.GraphModule(source, graph)
         copied_operations = [n for n in graph.nodes if n.op in ('call_function', 'call_method')]
         from bisect import bisect_left
-        assignment = {node: (region_for[node.name] if region_for is not None else
-                            index*parts//len(copied_operations) if cuts is None else bisect_left(cuts,index))
+        assignment = {node: (node_regions[node.name] if node_regions is not None else
+                             region_for[node.name] if region_for is not None else
+                             index*parts//len(copied_operations) if cuts is None else bisect_left(cuts,index))
                       for index, node in enumerate(copied_operations)}
         split_options = {}
         parameters = inspect.signature(split_module).parameters
@@ -192,6 +336,91 @@ def partition_exported(exported, example_inputs, parts=2, *, cut_after=None, reg
                     reject('CPU partition root differs bitwise from the original program')
             if len(captured) != parts:
                 reject('Not every macro partition was captured exactly once')
+            # Resolve source identities before Bound/re-export can rename leaf nodes.
+            logical = {}
+
+            def logical_tree(value, resolve):
+                if isinstance(value, torch.fx.Node):
+                    return resolve(value)
+                if isinstance(value, (tuple, list)):
+                    return type(value)(logical_tree(item, resolve) for item in value)
+                reject('Partition provenance requires value nodes or tuple/list containers')
+
+            for node in root.graph.nodes:
+                if node.op == 'placeholder':
+                    logical[node] = node.name
+                elif node.op == 'get_attr':
+                    logical[node] = dict(get_attr=str(node.target), node=node.name)
+                elif node.op == 'call_module':
+                    inputs = [logical_tree(arg, logical.__getitem__) for arg in node.args]
+                    leaf = root.get_submodule(str(node.target))
+                    placeholders = [n for n in leaf.graph.nodes if n.op == 'placeholder']
+                    if len(placeholders) != len(inputs):
+                        reject('Partition provenance input arity differs')
+                    incoming = dict(zip(placeholders, inputs))
+                    output = next(n for n in leaf.graph.nodes if n.op == 'output')
+                    value = logical_tree(output.args[0],
+                                         lambda n: incoming[n] if n in incoming else n.name)
+                    logical[node] = value
+                    metadata['partitions'][str(node.target)].update(
+                        input_sources=inputs,
+                        output_sources=list(value) if isinstance(value, (tuple, list)) else [value])
+                elif node.op == 'call_function':
+                    container = logical[node.args[0]]
+                    if not isinstance(container, (tuple, list)):
+                        reject('Partition provenance getitem requires a tuple/list output')
+                    logical[node] = container[node.args[1]]
+            if bind_static_state:
+                # Preserve source get_attr roles instead of turning weights into runtime inputs.
+                calls = {str(node.target): node for node in root.graph.nodes
+                         if node.op == 'call_module'}
+
+                class Bound(torch.nn.Module):
+                    def __init__(self, inner, arguments, fixed):
+                        super().__init__()
+                        self.inner = inner
+                        self.arity = len(arguments)
+                        self.fixed = tuple(fixed)
+                        for index, value in fixed.items():
+                            if isinstance(value, torch.nn.Parameter):
+                                self.register_parameter(f'fixed_{index}', value)
+                            else:
+                                self.register_buffer(f'fixed_{index}', value)
+
+                    def forward(self, *values):
+                        incoming = iter(values)
+                        arguments = [getattr(self, f'fixed_{i}') if i in self.fixed
+                                     else next(incoming) for i in range(self.arity)]
+                        return self.inner(*arguments)
+
+                for name, arguments in list(captured.items()):
+                    call, fixed = calls[name], {}
+                    for index, node in enumerate(call.args):
+                        if not isinstance(node, torch.fx.Node) or node.op != 'get_attr':
+                            continue
+                        value = root
+                        for atom in str(node.target).split('.'):
+                            value = getattr(value, atom)
+                        if not frozen(value):
+                            reject(f'Non-frozen root state {node.target}')
+                        fixed[index] = value
+                    if fixed:
+                        root.set_submodule(name, Bound(root.get_submodule(name), arguments, fixed))
+                        call.args = tuple(node for index, node in enumerate(call.args) if index not in fixed)
+                        captured[name] = tuple(value for index, value in enumerate(arguments) if index not in fixed)
+                        metadata['partitions'][name]['bound_static_arguments'] = list(fixed)
+                        metadata['partitions'][name]['inputs'] = [tensor_metadata(value) for value in captured[name]]
+                        metadata['partitions'][name]['input_sources'] = [
+                            value for index, value in enumerate(metadata['partitions'][name]['input_sources'])
+                            if index not in fixed]
+                root.graph.eliminate_dead_code()
+                root.graph.lint()
+                root.recompile()
+                restored = root(*tuple(example_inputs))
+                for lhs, rhs in zip(_pytree.tree_flatten(restored)[0], _pytree.tree_flatten(expected)[0], strict=True):
+                    if not torch.equal(lhs.contiguous().reshape(-1).view(torch.uint8), rhs.contiguous().reshape(-1).view(torch.uint8)):
+                        reject('Binding static root state changed CPU output bits')
+                metadata['static_binding_cpu_bitwise'] = 'passed'
             retained = [name for part in metadata['partitions'].values() for name in part['original_nodes']]
             if len(retained) != len(set(retained)) or set(retained) != {node.name for node in operations}:
                 reject('Partition source operation identities were not retained exactly')

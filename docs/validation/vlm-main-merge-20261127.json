@@ -1,0 +1,21 @@
+{
+  "scope": "PR 40 integration with origin/main; CPU regression only",
+  "integrated_main": "76605f22fc454d91c8980615581f124dd9e438ac",
+  "conflict": "tplmachine/coarse_partition.py",
+  "resolution": [
+    "Preserve node_regions, regions and cut_after boundary forms; reject conflicting simultaneous selections.",
+    "Retain frozen state binding, ordered logical port provenance and exact original operation coverage.",
+    "Preserve main's dependency-aware region ordering and deterministic dropout/attention admission.",
+    "Correct the mocked split graph to retain original operation names rather than weakening coverage validation."
+  ],
+  "local_environment": {"python": "3.11", "torch": "2.14.1", "cpu_threads": 2},
+  "checks": [
+    {"command": "FURY_TEST_TORCH=1 python -m pytest -q tests --ignore=tests/fxb_export --ignore=tests/hardware", "passed": 989, "skipped": 27, "subtests_passed": 949},
+    {"command": "python -m pytest -q tests/fxb_export", "passed": 103, "subtests_passed": 71},
+    {"host": "server19", "python": "3.11", "torch": "2.10.0+cpu", "command": "FURY_TEST_TORCH=1 python -m unittest discover -s tests -p 'test_coarse*.py'", "passed": 72},
+    {"host": "server19", "command": "python -m unittest discover -s tests -p test_semantic_refinement.py", "passed": 7},
+    {"host": "server19", "command": "python -m unittest discover -s tests -p test_low_precision_pointwise.py", "passed": 10}
+  ],
+  "limits": ["No NPU execution or model recompilation for this merge.", "Rust differential suite and the full CI Python-version matrix were not rerun.", "CPU suite skips remain skips, not passes."],
+  "whole_vlm_acceptance": "not_established"
+}
