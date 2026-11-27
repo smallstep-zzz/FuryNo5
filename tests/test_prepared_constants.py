@@ -96,8 +96,8 @@ class PreparedConstants(unittest.TestCase):
             with self.subTest(start=start), self.assertRaises(ValueError):
                 build_prepared_constant([], {'shape': [2], 'dtype': 'float32', 'mode': 'iota', 'start': start})
 
-    def test_bool_nonfinite_gradients_views_empty_and_oversize_fail_closed(self):
-        for value in (torch.ones(1, dtype=torch.bool), torch.ones(1, dtype=torch.float64),
+    def test_nonfinite_gradients_views_empty_and_oversize_fail_closed(self):
+        for value in (torch.tensor([True, False]), torch.ones(1, dtype=torch.float64),
                       torch.tensor([float('inf')]), torch.ones(1, requires_grad=True),
                       torch.ones(2, 3).t(), torch.empty(0), torch.ones(32769, dtype=torch.bfloat16),
                       torch.tensor([1 << 31], dtype=torch.int64),

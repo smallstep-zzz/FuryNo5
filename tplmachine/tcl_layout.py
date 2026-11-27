@@ -220,6 +220,7 @@ def build_layout(input_shape, dtype, operations):
 
     allowed = {'unsqueeze': {'dim'}, 'expand': {'shape'}, 'expand_copy': {'shape'}, 'tile': {'repeats'}, 'slice': {'dim', 'start', 'end', 'step'},
                'affine': {'shape', 'strides', 'offset', 'copy'},
+               'border_pad': {'mode', 'padding'},
                'select': {'dim', 'index'}, 'permute': {'dims'}, 'reshape': {'shape'},
                'repeat_interleave': {'dim', 'repeats'},
                'view': {'shape'}, 'clone': set(), 'contiguous': set(), 'alias': set()}
@@ -282,11 +283,24 @@ def build_layout(input_shape, dtype, operations):
             logical_strides = tuple(expanded_strides) if logical_strides is not None else None
             if op == 'expand_copy':
                 logical_strides = _strides(tuple(sizes[a] for a in axes))
-        elif op == 'affine':
-            target = _shape(spec['shape'])
-            strides = tuple(_integer(s) for s in spec['strides'])
-            offset = _integer(spec['offset'])
-            copy = spec['copy']
+        elif op in ('affine', 'border_pad'):
+            border = op == 'border_pad'
+            if border:
+                padding = tuple(_integer(n) for n in spec['padding'])
+                mode = spec['mode']
+                if not 0 < len(padding) <= min(6, 2*len(shape)) or len(padding) % 2 or mode not in ('reflect_pad', 'replicate_pad'):
+                    raise ValueError('border padding needs one to three pairs of static widths')
+                pairs = [(0, 0)]*(len(shape)-len(padding)//2) + list(reversed(list(zip(padding[::2],padding[1::2]))))
+                target = _shape(n+a+b for n, (a,b) in zip(shape,pairs))
+                if any(max(abs(a), abs(b)) >= 2**28 or mode == 'reflect_pad' and max(a,b) >= n
+                       for n, (a,b) in zip(shape,pairs)):
+                    raise ValueError('padding reflection exceeds the source or index width')
+                strides, offset, copy = _strides(shape), 0, True
+            else:
+                target = _shape(spec['shape'])
+                strides = tuple(_integer(s) for s in spec['strides'])
+                offset = _integer(spec['offset'])
+                copy = spec['copy']
             if (type(copy) is not bool or len(strides) != len(target)
                     or not _dense(shape, logical_strides) or dtype not in ('f32', 'bf16')
                     or len(target) > 5 or any(s < 0 for s in strides) and not copy):
@@ -294,7 +308,7 @@ def build_layout(input_shape, dtype, operations):
             lo = offset + sum(min(0, (n-1)*s) for n, s in zip(target, strides))
             hi = offset + sum(max(0, (n-1)*s) for n, s in zip(target, strides))
             count, selected = prod(shape), prod(target)
-            if not 0 <= lo <= hi < count or 16 * (count + selected) > 64 << 20:
+            if (not border and not 0 <= lo <= hi < count) or 16 * (count + selected) > 64 << 20:
                 raise ValueError('affine layout addresses or padded row buffers exceed their bounds')
             axes = [axis(size) for size in target]
             v, n, p, k = (axis(size) for size in (count, selected, 4 if dtype == 'f32' else 8, 1))
@@ -303,13 +317,40 @@ def build_layout(input_shape, dtype, operations):
             pos = prefix + 'base'
             lines.append(f'    {pos}: {grid} = full({offset})')
             for i, (name, size, stride) in enumerate(zip(axes, target, strides)):
-                if size == 1 or stride == 0:
+                left, right = pairs[i] if border else (0, 0)
+                if (size == 1 and not (left or right)) or stride == 0:
                     continue
                 seq = f'{prefix}seq{i}'
                 weight = f'{prefix}weight{i}'
                 result = f'{prefix}index{i}'
+                end = size-left
+                sequence = f'full({-left})' if size == 1 else f'arange(start={-left}, {end}, step=1)'
+                lines.append(f'    {seq}: [{name}]/i32 = {sequence}')
+                if left or right:
+                    last = shape[i]-1
+                    tag = f'[{name}]/i32'
+                    mapped = seq+'mapped'
+                    if mode == 'replicate_pad':
+                        lines.extend([f'    {mapped}: {tag} = tk.Elementwise(',
+                                      f'        %0 = read({seq})',
+                                      '        %1 = ve.exec(if %0 < i0 { i0 } else { %0 })',
+                                      f'        %2 = ve.exec(if %0 > i{last} {{ i{last} }} else {{ %1 }})',
+                                      f'        write.to({tag})', '    )'])
+                    else:
+                        # Each reflection and the selection has its own vector stage.
+                        low_name, high_name = seq+'lo', seq+'hi'
+                        for name_, expression in ((low_name, 'i0 -_fxp %0'), (high_name, f'i{2*last} -_fxp %0')):
+                            lines.extend([f'    {name_}: {tag} = tk.Elementwise(',
+                                          f'        %0 = read({seq})', f'        %1 = ve.exec({expression})',
+                                          f'        write.to({tag})', '    )'])
+                        lines.extend([f'    {mapped}: {tag} = tk.Elementwise(',
+                                      f'        %0 = read({seq})', f'        %1 = read({low_name})',
+                                      f'        %2 = read({high_name})',
+                                      f'        %3 = ve.exec(if %0 < i0 {{ %1 }} else {{ %0 }})',
+                                      f'        %4 = ve.exec(if %0 > i{last} {{ %2 }} else {{ %3 }})',
+                                      f'        write.to({tag})', '    )'])
+                    seq = mapped
                 lines.extend([
-                    f'    {seq}: [{name}]/i32 = arange(start=0, {size}, step=1)',
                     f'    {weight}: [{name}]/i32 = tk.Elementwise(',
                     f'        %0 = read({seq})', f'        %1 = ve.exec(%0 *_i i{stride})',
                     f'        write.to([{name}]/i32)', '    )',

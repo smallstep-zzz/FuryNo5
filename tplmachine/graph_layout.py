@@ -33,6 +33,12 @@ def _operation(node, torch):
         aten.diagonal.default: ('diagonal', ('offset', 'dim1', 'dim2'),
                                 {'offset': 0, 'dim1': 0, 'dim2': 1}),
         aten.as_strided.default: ('as_strided', ('size', 'stride', 'storage_offset'), {'storage_offset': None}),
+        aten.reflection_pad1d.default: ('reflect_pad', ('padding',), {}),
+        aten.reflection_pad2d.default: ('reflect_pad', ('padding',), {}),
+        aten.reflection_pad3d.default: ('reflect_pad', ('padding',), {}),
+        aten.replication_pad1d.default: ('replicate_pad', ('padding',), {}),
+        aten.replication_pad2d.default: ('replicate_pad', ('padding',), {}),
+        aten.replication_pad3d.default: ('replicate_pad', ('padding',), {}),
         aten.select.int: ('select', ('dim', 'index'), {}),
         aten.permute.default: ('permute', ('dims',), {}),
         aten.transpose.int: ('transpose', ('dim0','dim1'), {}),
@@ -62,6 +68,14 @@ def _operation(node, torch):
         raise ValueError(f'missing {op} attributes')
     if op in ('flip', 'diagonal', 'as_strided'):
         return _affine_operation(node, op, attrs, torch)
+    if op in ('reflect_pad', 'replicate_pad'):
+        rank = int(node.target._schema.name[-2])
+        source = node.args[0].meta.get('val')
+        if (not isinstance(source, torch.Tensor) or source.ndim not in (rank+1, rank+2)
+                or not isinstance(attrs['padding'], (tuple, list))
+                or len(attrs['padding']) != rank*2 or any(type(n) is not int for n in attrs['padding'])):
+            raise ValueError('padding requires static spatial extents')
+        return {'op': 'border_pad', 'mode': op, 'padding': list(attrs['padding'])}
     if op == 'squeeze':
         shape = list(node.args[0].meta['val'].shape)
         rank = len(shape)

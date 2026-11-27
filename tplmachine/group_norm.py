@@ -9,7 +9,7 @@ _MAX_VALUE_BYTES = 128 << 20
 _MAX_SLABS = 256
 
 
-def lower_group_norm(exported):
+def lower_group_norm(exported, *, native_only=False):
     """Keep each complete group reduction, splitting only batch/group rows.
 
     Centered two-pass moments approximate PyTorch's native moments. Preserve
@@ -86,8 +86,9 @@ def lower_group_norm(exported):
             raise ValueError('GroupNorm output contract differs')
         return source, weight, bias, shape, groups, eps, aliases
 
+    targets = (aten.native_group_norm.default,) if native_only else (aten.group_norm.default, aten.native_group_norm.default)
     for node in list(graph.nodes):
-        if node.op != 'call_function' or node.target not in (aten.group_norm.default, aten.native_group_norm.default):
+        if node.op != 'call_function' or node.target not in targets:
             continue
         try:
             source, weight, bias, shape, groups, eps, aliases = request(node)

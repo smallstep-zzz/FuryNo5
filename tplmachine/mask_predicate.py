@@ -12,11 +12,16 @@ _COMPARE = {'aten.gt.Scalar': '>', 'aten.ge.Scalar': '>=',
 _TENSOR_COMPARE = {target.replace('.Scalar', '.Tensor'): op for target, op in _COMPARE.items()}
 _BINARY = {'aten.__and__.Tensor': 'and', 'aten.logical_and.default': 'and',
            'aten.__or__.Tensor': 'or', 'aten.logical_or.default': 'or',
-           'aten.__xor__.Tensor': 'xor', 'aten.logical_xor.default': 'xor'}
+           'aten.__xor__.Tensor': 'xor', 'aten.logical_xor.default': 'xor',
+           'aten.bitwise_and.Tensor': 'and', 'aten.bitwise_or.Tensor': 'or',
+           'aten.bitwise_xor.Tensor': 'xor'}
 _NOT = {'aten.bitwise_not.default', 'aten.logical_not.default'}
+_BOOL_SCALAR = {'aten.bitwise_and.Scalar': 'and', 'aten.bitwise_or.Scalar': 'or',
+                'aten.bitwise_xor.Scalar': 'xor'}
 _CLASSIFY = {'aten.isnan.default': 'isnan', 'aten.isinf.default': 'isinf'}
-_BOOL_OUTPUTS = set(_TENSOR_COMPARE) | _COMPARE.keys() | _BINARY.keys() | _NOT | _CLASSIFY.keys()
-_OPERAND_DTYPES = DTYPES | {'bool': 'bool'}
+_ANY = {'aten.any.default', 'aten.any.dim', 'aten.any.dims'}
+_BOOL_OUTPUTS = set(_TENSOR_COMPARE) | _COMPARE.keys() | _BINARY.keys() | _NOT | _CLASSIFY.keys() | _ANY | _BOOL_SCALAR.keys()
+_OPERAND_DTYPES = DTYPES | {'bool': 'bool', 'int32': 'i32'}
 _MAX_STEPS = 32
 _SINKS = {'aten.masked_fill.Scalar': 1, 'aten.where.self': 0}
 
@@ -64,7 +69,7 @@ def materialize_cross_comparisons(exported):
 
 def _geometry(spec, dtype):
     shape = tuple(spec['shape'])
-    if (spec['dtype'] not in dtype or not 1 <= len(shape) <= 5
+    if (spec['dtype'] not in dtype or len(shape) > 5
             or any(type(n) is not int or n < 1 for n in shape)
             or len(spec['stride']) != len(shape)
             or any(type(s) is not int or (n != 1 and s != d)
@@ -95,6 +100,22 @@ def mask_predicate_request(node, *, static_provenance=None, bool_output=False):
     predicates = {}
     steps = []
     static_provenance = static_provenance or {}
+
+    def input_index(value):
+        if value not in operands:
+            operands.append(value)
+        return operands.index(value)
+
+    def truth(value, depth):
+        if not isinstance(value, Node):
+            raise ValueError('logical operations need tensor operands')
+        spec = _tensor(value.meta.get('val'), value.name)
+        if spec['dtype'] == 'bool':
+            return predicate(value, depth)
+        if spec['dtype'] not in ('int32', *DTYPES) or len(steps) >= _MAX_STEPS:
+            raise ValueError('logical truth needs bool, int32, BF16 or FP32')
+        steps.append({'op': 'truth', 'shape': spec['shape'], 'input': input_index(value)})
+        return len(steps)-1
 
     def predicate(value, depth=0):
         if not isinstance(value, Node):
@@ -155,9 +176,36 @@ def mask_predicate_request(node, *, static_provenance=None, bool_output=False):
                 indices.append(operands.index(arg))
             step = {'op': 'compare_tensor', 'inputs': indices, 'condition': _TENSOR_COMPARE[target]}
         elif target in _BINARY and len(args) == 2 and not value.kwargs:
-            step = {'op': _BINARY[target], 'args': [predicate(x, depth+1) for x in args]}
+            convert = truth if target.startswith('aten.logical_') else predicate
+            step = {'op': _BINARY[target], 'args': [convert(x, depth+1) for x in args]}
+        elif target in _BOOL_SCALAR and len(args) == 2 and type(args[1]) is bool and not value.kwargs:
+            left = predicate(args[0], depth+1)
+            if len(steps)+1 >= _MAX_STEPS:
+                raise ValueError('mask graph exceeds its bounded region size')
+            right = len(steps)
+            steps.append({'op': 'literal', 'value': args[1], 'shape': list(shape)})
+            step = {'op': _BOOL_SCALAR[target], 'args': [left, right]}
         elif target in _NOT and len(args) == 1 and not value.kwargs:
-            step = {'op': 'not', 'args': [predicate(args[0], depth+1)]}
+            convert = truth if target == 'aten.logical_not.default' else predicate
+            step = {'op': 'not', 'args': [convert(args[0], depth+1)]}
+        elif target in _ANY:
+            if target == 'aten.any.default':
+                if len(args) != 1 or value.kwargs:
+                    raise ValueError('unexpected any.default arguments')
+                dims, keep = None, False
+            else:
+                attrs = dict(zip(('dim', 'keepdim'), args[1:]))
+                if (not 1 <= len(args) <= 3 or set(value.kwargs) - {'dim', 'keepdim'}
+                        or attrs.keys() & value.kwargs.keys()):
+                    raise ValueError('any needs static axes and keepdim')
+                attrs.update(value.kwargs)
+                if target == 'aten.any.dim' and 'dim' not in attrs:
+                    raise ValueError('any.dim needs an explicit axis')
+                dims = [attrs['dim']] if target == 'aten.any.dim' else attrs.get('dim')
+                keep = attrs.get('keepdim', False)
+            if dims is not None and not isinstance(dims, (tuple, list)):
+                raise ValueError('any needs static axes')
+            step = {'op': 'any', 'args': [truth(args[0], depth+1)], 'dims': dims, 'keepdim': keep}
         elif (target == 'aten.all.dim' and 2 <= len(args) <= 3 and set(value.kwargs) <= {'keepdim'}
               and (len(args) == 2 or 'keepdim' not in value.kwargs)):
             keep = args[2] if len(args) == 3 else value.kwargs.get('keepdim', False)
@@ -214,6 +262,8 @@ def build_mask_predicate(specs, attrs):
             or not 0 <= final < len(steps) or not specs):
         raise ValueError('unqualified dynamic predicate region size')
     shapes = [_geometry(spec, _OPERAND_DTYPES) for spec in specs]
+    if any(not shape for shape in shapes):
+        raise ValueError('predicate scalar inputs need a separately qualified ABI')
     bool_output = attrs.get('bool_output') is True
     dtype = 'bool' if bool_output else specs[0]['dtype']
     output = tuple(steps[final]['shape']) if bool_output else shapes[0]
@@ -347,7 +397,7 @@ def build_mask_predicate(specs, attrs):
     step_shapes, step_axes = [], []
     for index, step in enumerate(steps):
         shape = tuple(step['shape'])
-        if (not 1 <= len(shape) <= 5 or any(type(n) is not int or n < 1 for n in shape)):
+        if (len(shape) > 5 or any(type(n) is not int or n < 1 for n in shape)):
             raise ValueError('mask predicate needs a positive static shape')
         op = step['op']
         name = f'm{index}'
@@ -356,7 +406,7 @@ def build_mask_predicate(specs, attrs):
                 raise ValueError('static mask leaf needs a proven bool')
             names = new_axes(shape)
             lines.append(f'    {name}: {geometry(names, "i32")} = full({int(step["value"])})')
-        elif op in ('bool_input', 'isnan', 'isinf'):
+        elif op in ('bool_input', 'isnan', 'isinf', 'truth'):
             operand = step['input']
             if type(operand) is not int or not 0 <= operand < len(specs) or shapes[operand] != shape:
                 raise ValueError('unqualified predicate input geometry')
@@ -367,6 +417,9 @@ def build_mask_predicate(specs, attrs):
                 lines.append(f'    {name}byte: {geometry(names, "i8")} = transmute(p{operand})')
                 elementwise(name, geometry(names, 'i32'), [name + 'byte'],
                             'if %0 != i0 { i1 } else { i0 }')
+            elif op == 'truth' and specs[operand]['dtype'] == 'int32':
+                elementwise(name, geometry(names, 'i32'), [f'p{operand}'],
+                            'if %0 != i0 { i1 } else { i0 }')
             else:
                 operand_dtype = specs[operand]['dtype']
                 if operand_dtype not in DTYPES:
@@ -375,9 +428,10 @@ def build_mask_predicate(specs, attrs):
                                        else ('i16', 32767, 32640))
                 lines.append(f'    {name}bits: {geometry(names, raw)} = transmute(p{operand})')
                 elementwise(name + 'mag', geometry(names, 'i32'), [name + 'bits'], f'%0 &_i i{mask}')
-                compare = '>' if op == 'isnan' else '=='
+                compare, threshold = {'isnan': ('>', infinity), 'isinf': ('==', infinity),
+                                      'truth': ('!=', 0)}[op]
                 elementwise(name, geometry(names, 'i32'), [name + 'mag'],
-                            f'if %0 {compare} i{infinity} {{ i1 }} else {{ i0 }}')
+                            f'if %0 {compare} i{threshold} {{ i1 }} else {{ i0 }}')
         elif op == 'compare':
             operand = step['input']
             condition = step['condition']
@@ -408,7 +462,44 @@ def build_mask_predicate(specs, attrs):
                 raise ValueError('invalid predicate operation arity')
             left = references[0]
             names = step_axes[left]
-            if op == 'all':
+            if op == 'any':
+                dims, keep = step['dims'], step['keepdim']
+                rank = len(names)
+                source_shape = step_shapes[left]
+                if (not rank or type(keep) is not bool or dims is not None
+                        and any(type(d) is not int or not -rank <= d < rank for d in dims)):
+                    raise ValueError('any needs static dimensions and keepdim')
+                reduced_dims = tuple(range(rank)) if dims is None else tuple(d % rank for d in dims)
+                if len(set(reduced_dims)) != len(reduced_dims):
+                    raise ValueError('any dimensions must be distinct')
+                expected = tuple(1 if i in reduced_dims else n for i, n in enumerate(source_shape)
+                                 if keep or i not in reduced_dims)
+                width = prod(source_shape[i] for i in reduced_dims)
+                if shape != expected or width > 1 << 24:
+                    raise ValueError('any output or reduction width differs')
+                if not reduced_dims:
+                    reshape(name, f'm{left}', names)
+                else:
+                    kept = [a for i, a in enumerate(names) if i not in reduced_dims]
+                    reduced = [names[i] for i in reduced_dims]
+                    carried = kept or new_axes((1,))
+                    vector = [*carried, *new_axes((width,))]
+                    ordered = geometry([*kept, *reduced], 'i32')
+                    lines.extend([f'    ordered{index}: {ordered} = tk.TensorOperation(',
+                                  f'        %0 = read(m{left})', f'        write.to({ordered})', '    )'])
+                    packed = reshape(f'packed{index}', f'ordered{index}', vector)
+                    elementwise(f'f{index}', geometry(vector, 'f32'), [packed], '%0 to_f31')
+                    sum_type = geometry(carried, 'f32')
+                    lines.extend([f'    sum{index}: {sum_type} = tk.ReduceByVe(',
+                                  f'        %0 = read(f{index})',
+                                  f'        %1 = ve.exec(+ t[{vector[-1]}] %0)',
+                                  f'        write.to({sum_type})', '    )'])
+                    elementwise(f'flag{index}', geometry(carried, 'i32'), [f'sum{index}'],
+                                'if %0 > f0.0 { i1 } else { i0 }')
+                    names = ([new_axes((1,))[0] if i in reduced_dims else a for i, a in enumerate(names)]
+                             if keep else kept)
+                    reshape(name, f'flag{index}', names)
+            elif op == 'all':
                 dim, keep = step['dim'], step['keepdim']
                 source_shape = step_shapes[left]
                 if type(dim) is not int or not -len(names) <= dim < len(names) or type(keep) is not bool:
@@ -435,16 +526,20 @@ def build_mask_predicate(specs, attrs):
                     names = reduced
             elif op == 'not' and step_shapes[left] == shape:
                 elementwise(name, geometry(names, 'i32'), [f'm{left}'], 'if %0 == i0 { i1 } else { i0 }')
-            elif op in ('and', 'or', 'xor') and any(step_shapes[i] == shape for i in references):
+            elif op in ('and', 'or', 'xor'):
                 # Bool and/or commute. Read the operand carrying the full geometry first.
                 if step_shapes[left] != shape:
                     references = references[::-1]
                     left = references[0]
                     names = step_axes[left]
-                reads = [f'm{left}']
                 right = references[1]
-                kept = broadcast_axes(step_shapes[right], shape, names)
-                reads.append(reshape(f'b{index}', f'm{right}', kept))
+                if step_shapes[left] == shape:
+                    reads = [f'm{left}', reshape(f'b{index}', f'm{right}',
+                                                broadcast_axes(step_shapes[right], shape, names))]
+                else:
+                    names = new_axes(shape)
+                    reads = [broadcast_words(f'b{index}p{i}', f'm{ref}', step_shapes[ref], shape, names)
+                             for i, ref in enumerate((left, right))]
                 expression = {'and': 'if %0 == i0 { i0 } else { %1 }',
                               'or': 'if %0 == i0 { %1 } else { i1 }', 'xor': '%0 ^_i %1'}[op]
                 elementwise(name, geometry(names, 'i32'), reads, expression)
@@ -456,9 +551,15 @@ def build_mask_predicate(specs, attrs):
     output_type = geometry(output_axes, _OPERAND_DTYPES[dtype])
     value = _float_literal(attrs['value'], dtype) if not bool_output and true_input is None else None
     if bool_output:
-        elementwise('result_byte', geometry(output_axes, 'i8'), [f'm{final}'],
+        encode_axes = output_axes or new_axes((1,))
+        source = f'm{final}' if output_axes else reshape('scalar_value', f'm{final}', encode_axes)
+        elementwise('result_byte', geometry(encode_axes, 'i8'), [source],
                     'if %0 != i0 { i1 } else { i0 }')
-        lines.append(f'    y: {output_type} = transmute(result_byte)')
+        if output_axes:
+            lines.append(f'    y: {output_type} = transmute(result_byte)')
+        else:
+            lines.append(f'    singleton: {geometry(encode_axes, "bool")} = transmute(result_byte)')
+            lines.append(f'    y: {output_type} = reshape(singleton)')
     elif steps[final]['op'] == 'literal':
         broadcast_axes(step_shapes[final], output, output_axes)
         # There are no numeric predicate inputs or live i32 operations.
@@ -479,7 +580,7 @@ def build_mask_predicate(specs, attrs):
         if true_input is None:
             elementwise('y', output_type, ['p0', condition], f'if %1 != i0 {{ {value} }} else {{ %0 }}')
         else:
-            raw = {'float32': 'i32', 'bfloat16': 'i16', 'bool': 'i8'}[dtype]
+            raw = {'float32': 'i32', 'bfloat16': 'i16', 'bool': 'i8', 'int32': 'i32'}[dtype]
             word_type = geometry(output_axes, raw)
             lines.append(f'    false_words: {word_type} = transmute(p0)')
             lines.append(f'    true_aligned: {output_type} = reshape(p{true_input})')

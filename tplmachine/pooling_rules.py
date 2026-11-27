@@ -368,3 +368,197 @@ def lower_coarse_fp32_pools(exported, inputs, decompositions):
     module.graph.lint()
     module.recompile()
     return torch.export.export(module, tuple(inputs), strict=False).run_decompositions(decompositions), changes
+
+
+AVERAGE_TARGETS = {
+    f'aten.{prefix}{rank}d.default': (rank, adaptive)
+    for rank in (1, 2, 3)
+    for prefix, adaptive in (('avg_pool', False), ('adaptive_avg_pool', True))
+}
+AVERAGE_TARGETS['aten._adaptive_avg_pool3d.default'] = (3, True)
+
+
+def average_pool_request(node):
+    """Prove positive window geometry directly against the inferred output."""
+    from torch.fx import Node
+
+    rank, adaptive = AVERAGE_TARGETS[str(node.target)]
+    keys = ('output_size',) if adaptive else (
+        'kernel_size', 'stride', 'padding', 'ceil_mode', 'count_include_pad', 'divisor_override')
+    options = dict(zip(keys, node.args[1:]))
+    if (not 1 <= len(node.args) <= len(keys)+1 or not isinstance(node.args[0], Node)
+            or set(node.kwargs)-set(keys) or options.keys() & node.kwargs.keys()):
+        raise ValueError('average pooling needs one input and static windows')
+    options.update(node.kwargs)
+    if keys[0] not in options:
+        raise ValueError('missing average pooling window geometry')
+
+    def axes(value):
+        if type(value) is int:
+            return (value,)*rank
+        if not isinstance(value, (tuple, list)) or len(value) not in (1, rank):
+            raise ValueError('average pooling needs static spatial geometry')
+        return tuple(value)*rank if len(value) == 1 else tuple(value)
+
+    source = node.args[0]
+    spatial = source.meta['val'].shape[-rank:]
+    shape = node.meta['val'].shape
+    if not adaptive and rank == 3 and str(source.meta['val'].dtype) != 'torch.float32':
+        raise ValueError('regular 3D average pooling has a qualified FP32 reference only')
+    if adaptive:
+        output = axes(options['output_size'])
+        if (any(type(size) is not int or size < 1 for size in (*spatial, *output))
+                or any(size % count for size, count in zip(spatial, output))):
+            raise ValueError('adaptive windows must be uniform')
+        kernel = stride = tuple(size//count for size,count in zip(spatial,output))
+        padding = (0,)*rank
+        divisor = None
+    else:
+        kernel = axes(options['kernel_size'])
+        stride = options.get('stride', ())
+        stride = kernel if isinstance(stride, (tuple, list)) and not stride else axes(stride)
+        padding = axes(options.get('padding', 0))
+        divisor = options.get('divisor_override')
+        ceil = options.get('ceil_mode', False)
+        include_padding = options.get('count_include_pad', True)
+        if type(ceil) is not bool or type(include_padding) is not bool:
+            raise ValueError('average pooling flags must be static')
+        if len(shape) < rank or any(type(n) is not int or n < 1 for n in shape):
+            raise ValueError('average pooling needs a static output shape')
+        output = tuple(shape[-rank:])
+        if divisor is None and (any(padding) or ceil):
+            raise ValueError('border windows require an explicit constant divisor')
+    return [source], {'kernel': list(kernel), 'stride': list(stride), 'padding': list(padding),
+                      'output': list(output), 'divisor': divisor}
+
+
+def lower_padded_average_pool(exported):
+    """Keep explicit zero padding outside the gather EDF when it has a fixed divisor."""
+    import torch
+
+    aten = torch.ops.aten
+    graph = exported.graph
+    changed = 0
+    for node in tuple(graph.nodes):
+        target = str(node.target)
+        if target not in AVERAGE_TARGETS or AVERAGE_TARGETS[target][1]:
+            continue
+        try:
+            (source,), attrs = average_pool_request(node)
+            rank = len(attrs['kernel'])
+            if attrs['divisor'] is None:
+                continue
+            meta = source.meta['val']
+            if (meta.dtype not in (torch.float32, torch.bfloat16) or not meta.is_contiguous()
+                    or any(type(n) is not int or n <= 0 for n in meta.shape)):
+                continue
+            support = [(o-1)*s+k for o,s,k in zip(attrs['output'],attrs['stride'],attrs['kernel'])]
+            pairs = [(left, max(left, need-size-left))
+                     for left,need,size in zip(attrs['padding'], support, meta.shape[-rank:])]
+            if not any(left or right for left,right in pairs):
+                continue
+            padding = [n for pair in reversed(pairs) for n in pair]
+            padded = aten.constant_pad_nd.default(meta, padding, 0.)
+            args = (attrs['kernel'], attrs['stride'], [0]*rank, False, True, attrs['divisor'])
+            result = node.target(padded, *args)
+            if (result.shape != node.meta['val'].shape or result.dtype != node.meta['val'].dtype
+                    or result.stride() != node.meta['val'].stride()):
+                continue
+        except (ValueError, RuntimeError, TypeError, AttributeError):
+            continue
+        with graph.inserting_before(node):
+            value = graph.call_function(aten.constant_pad_nd.default, (source, padding, 0.))
+            value.meta['val'] = padded
+        node.args, node.kwargs = (value, *args), {}
+        changed += 1
+    if changed:
+        graph.lint()
+        exported.graph_module.recompile()
+    return changed
+
+
+def build_average_pool(specs, attrs):
+    from .tcl_layout import _dense, _shape, emit_flat_gather
+
+    if len(specs) != 1 or set(attrs) != {'kernel', 'stride', 'padding', 'output', 'divisor'}:
+        raise ValueError('average pooling needs one tensor and checked window attributes')
+    spec = specs[0]
+    shape = _shape(spec['shape'])
+    kernel, stride, out = (_shape(attrs[key]) for key in ('kernel', 'stride', 'output'))
+    padding = tuple(attrs['padding'])
+    rank = len(kernel)
+    divisor = prod(kernel) if attrs['divisor'] is None else attrs['divisor']
+    if (spec['dtype'] not in ('float32', 'bfloat16') or not _dense(shape, spec['stride'])
+            or not 1 <= rank == len(stride) == len(out) == len(padding) <= 3
+            or len(shape) not in (rank+1, rank+2) or len(spec['stride']) != len(shape)
+            or any(type(p) is not int or p < 0 or 2*p > k for k,p in zip(kernel,padding))
+            or type(divisor) is not int or not 0 < divisor <= 2**31-1
+            or prod(kernel) > 512):
+        raise ValueError('average pooling needs dense floating values and bounded static windows')
+    original_spatial, prefix_shape = shape[-rank:], shape[:-rank]
+    support = [(n-1)*s+k for n,s,k in zip(out,stride,kernel)]
+    if any(size > n+2*p+s-1 or (o-1)*s >= n+p
+           for size,n,p,s,o in zip(support,original_spatial,padding,stride,out)):
+        raise ValueError('average pooling window is outside the qualified extent')
+    if any(padding) or any(n > size for n,size in zip(support,original_spatial)):
+        raise ValueError('average pooling needs an explicit supported zero-padding boundary')
+    result = (*prefix_shape, *out)
+    fields = (prod(prefix_shape), *out, *kernel)
+    count, reads, positions = prod(shape), prod(fields), prod(result)
+    if (count + reads)*16 > 64 << 20:
+        raise ValueError('average pooling exceeds the bounded gather working set')
+    dtype = 'f32' if spec['dtype'] == 'float32' else 'bf16'
+    input_axes = [f'I{i}' for i in range(len(shape))]
+    output_axes = [f'O{i}' for i in range(len(result))]
+    grid_axes = [f'G{i}' for i in range(len(fields))]
+    sizes = dict(zip(input_axes, shape)) | dict(zip(output_axes, result)) | dict(zip(grid_axes, fields))
+    sizes.update(F=positions, W=prod(kernel), Q=reads, V=count, P=4 if dtype == 'f32' else 8, K=1)
+
+    def typed(axes, element=dtype):
+        return '[' + ', '.join(axes) + ']/' + element
+
+    dense_strides = _strides(original_spatial)
+    coefficients = [prod(original_spatial), *(s*d for s,d in zip(stride,dense_strides)), *dense_strides]
+    grid = typed(grid_axes,'i32')
+    previous = 'base'
+    lines = [f'    base: {grid} = full(0)']
+    for i,(axis,size,scale) in enumerate(zip(grid_axes,fields,coefficients)):
+        if size == 1:
+            continue
+        name = f'index{i}'
+        coordinate = f'[{axis}]/i32'
+        lines.extend([f'    coord{i}: {coordinate} = arange(start=0, {size}, step=1)',
+                      f'    weight{i}: {coordinate} = tk.Elementwise(',
+                      f'        %0 = read(coord{i})', f'        %1 = ve.exec(%0 *_i i{scale})',
+                      f'        write.to({coordinate})', '    )',
+                      f'    {name}: {grid} = tk.Elementwise(',
+                      f'        %0 = read({previous})', f'        %1 = read(weight{i})',
+                      '        %2 = ve.exec(%0 +_fxp %1)', f'        write.to({grid})', '    )'])
+        previous = name
+    lines.append(f'    linear: [Q]/i32 = reshape({previous})')
+    values = emit_flat_gather(lines, table='x', index='linear', size_axis='V', count_axis='Q',
+                              pad_axis='P', first_axis='K', dtype=dtype, output_axes=['F','W'], prefix='p_')
+    lines += [
+        f'    sums: [F]/f32 = tk.ReduceByVe(\n        %0 = read({values})',
+        '        %1 = ve.exec(+ t[W] %0)\n        write.to([F]/f32)\n    )',
+        f'    averaged: [F]/{dtype} = tk.Elementwise(\n        %0 = read(sums)',
+        f'        %1 = ve.exec(%0 / f{float(divisor)!r})\n        write.to([F]/{dtype})\n    )',
+        f'    y: {typed(output_axes)} = reshape(averaged)', '    return y',
+    ]
+    bindings = ', '.join(f'{axis}={size}' for axis,size in sizes.items())
+    params = ', '.join([f'x: {typed(input_axes)}', *(f'{axis}: Axis' for axis in sizes if axis not in input_axes)])
+    source = f'def average_pool<{bindings}>({params}) -> {typed(output_axes)}:\n'
+    source += ''.join(f'    assert {axis} == {size}\n' for axis,size in sizes.items())
+    return PoolingProgram(source+'\n'.join(lines)+'\n',result,spec['dtype'])
+
+
+def compile_average_pool(specs, attrs, *, artifact_root=None):
+    from .tcl_compiler import compile_source
+
+    program = build_average_pool(specs, attrs)
+    base = {'inputs': [dict(specs[0], name='p0', kind='user_input', user_index=0)],
+            'outputs': [{'name': 'y', 'shape': list(program.shape), 'dtype': program.dtype,
+                         'stride': list(_strides(program.shape))}],
+            'source_identity': {'kind': 'static-average-pool', 'attributes': attrs},
+            'tcl_rule': 'axis_average_gather_v1'}
+    return compile_source(program.dsl, base, artifact_root=artifact_root).contract

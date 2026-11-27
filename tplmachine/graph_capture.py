@@ -61,7 +61,7 @@ def prune_unused_lifted_constants(exported):
     return _with_graph(exported, graph, signature, constants=constants)
 
 
-def _eval_dropout(exported):
+def _eval_dropout(exported, *, include_native_mask=False):
     """Eliminate only statically proven eval dropout through the public exporter."""
     import torch
     from operator import getitem
@@ -89,7 +89,9 @@ def _eval_dropout(exported):
     aten = torch.ops.aten
     for target, replacement in ((aten.dropout.default, identity), (aten.native_dropout.default, native_identity)):
         nodes = [n for n in exported.graph.nodes if n.op == 'call_function' and n.target == target]
-        if nodes and all(eligible(node) and (target == aten.dropout.default or values_only(node)) for node in nodes):
+        if nodes and all(eligible(node) and (target == aten.dropout.default or values_only(node)
+                or include_native_mask and node.args[0].meta['val'].dtype in (torch.float32, torch.bfloat16))
+                for node in nodes):
             replacements[target] = replacement
     if not replacements:
         return exported

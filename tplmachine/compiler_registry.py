@@ -22,6 +22,7 @@ SEMANTIC_COMPILERS={
     'fp32_trig':('fp32_trig','compile_fp32_trig'),
     'exp_family':('exp_family','compile_exp_family'),
     'max_pool2d':('pooling_rules','compile_max_pool2d'),
+    'average_pool':('pooling_rules','compile_average_pool'),
     'row_gather':('row_gather','compile_row_gather'),
     'int32_prefix_scan':('prefix_scan','compile_int32_prefix_scan'),
     'confidence_features':('confidence_features','compile_confidence_features'),
@@ -46,6 +47,7 @@ def compiler_sources(kind):
         if kind in ('add','relu') or kind.endswith('_relu'):files.update(('pointwise_rules.py','tcl_pointwise.py'))
     if kind in ('layout','functional_update'):files.add('static_slices.py')
     if kind=='exp_family':files.add('fp32_compensation.py')
+    if kind=='pointwise':files.add('floating_bits.py')
     if kind=='prepared_constant':files.add('attention_mask.py')
     if kind=='mask_predicate':files.add('structured_matrix.py')
     return files

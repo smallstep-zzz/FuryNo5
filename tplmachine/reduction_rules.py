@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from math import prod
 from .tcl_layout import _strides
-TARGETS={'aten.mean.dim':'mean','aten.sum.dim_IntList':'sum'}
+TARGETS={'aten.mean.default':'mean','aten.mean.dim':'mean','aten.sum.dim_IntList':'sum'}
 @dataclass(frozen=True)
 class ReductionProgram:
  dsl:str
@@ -10,6 +10,11 @@ class ReductionProgram:
  dtype:str
 
 def attributes(node):
+ if str(node.target)=='aten.mean.default':
+  if len(node.args)!=1 or set(node.kwargs)-{'dtype'}:raise ValueError('mean expects a tensor and optional dtype')
+  attrs={'dims':None,'keepdim':False}
+  if node.kwargs.get('dtype') is not None:attrs['dtype']=str(node.kwargs['dtype']).removeprefix('torch.')
+  return attrs
  if not 2<=len(node.args)<=3 or set(node.kwargs)-{'keepdim','dtype'}:raise ValueError('reduction requires explicit static axes')
  if len(node.args)==3 and 'keepdim' in node.kwargs:raise ValueError('duplicate keepdim')
  attrs={'dims':node.args[1],'keepdim':node.args[2] if len(node.args)==3 else node.kwargs.get('keepdim',False)}
@@ -26,31 +31,35 @@ def build_reduction(operation,specs,attrs):
      or len(stride)!=len(shape) or any(type(s) is not int or s<0 for s in stride)
      or any(n!=1 and s!=dense for n,s,dense in zip(shape,stride,_strides(shape)))):
   raise ValueError('reduction needs positive static dense BF16/FP32 tensors')
- if not isinstance(dims,(tuple,list)) or not dims or any(type(d) is not int or not -len(shape)<=d<len(shape) for d in dims):raise ValueError('reduction needs nonempty static in-range axes')
+ if dims is None or isinstance(dims,(tuple,list)) and not dims:dims=tuple(range(len(shape)))
+ if not isinstance(dims,(tuple,list)) or any(type(d) is not int or not -len(shape)<=d<len(shape) for d in dims):raise ValueError('reduction needs static in-range axes')
  axes=tuple(d%len(shape) for d in dims)
  if len(set(axes))!=len(axes):raise ValueError('duplicate reduction axes')
  if dtype=='bfloat16' and spec['dtype']=='float32':raise ValueError('reduction dtype downcast requires explicit input rounding')
  remaining=[i for i in range(len(shape)) if i not in axes]
- if not remaining:raise ValueError('scalar reductions need a separately qualified output ABI')
  if prod(shape)*4>128<<20:raise ValueError('reduction budget exceeded')
  sizes={f'A{i}':n for i,n in enumerate(shape)};input_axes=list(sizes);out_axes=[input_axes[i] for i in remaining]
+ scalar=not out_axes
+ if scalar:out_axes=['Scalar']
  target_dtype={'bfloat16':'bf16','float32':'f32'}[dtype];input_dtype={'bfloat16':'bf16','float32':'f32'}[spec['dtype']]
  typed=lambda a,d:'['+', '.join(a)+']/'+d
  target=typed(out_axes,target_dtype)
  source='def reduction<'+', '.join(f'{a}={n}' for a,n in sizes.items())
+ if scalar:sizes['Scalar']=1;source+=', Scalar=1'
  if keep:
   for i in axes:sizes['S'+str(i)]=1
   source+=', '+', '.join('S'+str(i)+'=1' for i in axes)
- if len(axes)>1:
+ if len(axes)>1 or scalar:
   sizes['R']=prod(shape[i] for i in axes);source+=', R='+str(sizes['R'])
  parameters=['    x: '+typed(input_axes,input_dtype)]+['    S'+str(i)+': Axis' for i in axes] if keep else ['    x: '+typed(input_axes,input_dtype)]
- if len(axes)>1:parameters.append('    R: Axis')
- output_axes=[('S'+str(i)) if i in axes else input_axes[i] for i in range(len(shape))] if keep else out_axes
+ if len(axes)>1 or scalar:parameters.append('    R: Axis')
+ if scalar:parameters.append('    Scalar: Axis')
+ output_axes=[('S'+str(i)) if i in axes else input_axes[i] for i in range(len(shape))] if keep else ([] if scalar else out_axes)
  source+='>(\n'+',\n'.join(parameters)+'\n) -> '+typed(output_axes,target_dtype)+':\n'
  source+=''.join(f'    assert {a} == {n}\n' for a,n in sizes.items())
  value='x';reduction_axes=[input_axes[i] for i in axes]
- if len(axes)>1:
-  order=out_axes+reduction_axes
+ if len(axes)>1 or scalar:
+  order=[input_axes[i] for i in remaining]+reduction_axes
   source+='    ordered: '+typed(order,input_dtype)+' = tk.TensorOperation(\n        %0 = read(x)\n        write.to('+typed(order,input_dtype)+')\n    )\n'
   source+='    packed: '+typed(out_axes+['R'],input_dtype)+' = reshape(ordered)\n'
   value='packed';reduction_axes=['R']
@@ -70,7 +79,7 @@ def build_reduction(operation,specs,attrs):
         write.to({target})
     )
 ''';value='mean'
- if keep:source+='    result: '+typed(output_axes,target_dtype)+' = reshape('+value+')\n';value='result'
+ if keep or scalar:source+='    result: '+typed(output_axes,target_dtype)+' = reshape('+value+')\n';value='result'
  source+='    return '+value+'\n'
  output=tuple(1 if keep and i in axes else shape[i] for i in (range(len(shape)) if keep else remaining))
  return ReductionProgram(source,output,dtype)

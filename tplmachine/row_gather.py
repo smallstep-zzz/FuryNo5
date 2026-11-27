@@ -95,6 +95,33 @@ def element_gather_request(node):
     return [table, indices], attrs, consumed
 
 
+def index_select_request(node):
+    """An index vector selects the same positions for every other axis."""
+    import torch
+    if len(node.args) != 3 or node.kwargs:
+        raise ValueError('index_select needs a table, static axis and one index vector')
+    table, dim, indices = node.args
+    if any(not isinstance(arg, torch.fx.Node) or not isinstance(arg.meta.get('val'), torch.Tensor)
+           or arg.meta['val'].layout != torch.strided or arg.meta['val'].requires_grad
+           for arg in (table, indices)):
+        raise ValueError('index_select requires static strided inference tensors')
+    table_spec = _spec(table.meta['val'])
+    dim = _dim(dim, len(table_spec['shape']))
+    if dim == 0 and len(table_spec['shape']) == 2:
+        raise ValueError('use the existing row-wise index_select fast path')
+    source = exclusive_int32_index_source(indices, node)
+    consumed = {indices} if source is not None else set()
+    indices = indices if source is None else source
+    index = _spec(indices.meta['val'])
+    if index['dtype'] not in ('int32', 'int64'):
+        raise ValueError('index_select requires integer indices')
+    attrs = {'dim': dim, 'vector': True}
+    program = build_row_gather([table_spec, index | {'dtype': 'int32'}], attrs)
+    if _spec(node.meta['val']) != {'shape': program.shape, 'stride': program.output_stride, 'dtype': program.dtype}:
+        raise ValueError('index_select result differs from the captured ABI')
+    return [table, indices], attrs, consumed
+
+
 def advanced_index_request(node):
     """Single tensor indexing on axis zero, including PyTorch's negative indices."""
     import torch
@@ -210,11 +237,12 @@ def row_gather_request(node):
 
 def build_row_gather(specs, attrs):
     if (len(specs) != 2 or not isinstance(attrs, dict)
-            or set(attrs) not in (set(), {'clamp_zero'}, {'wrap_negative'}, {'dim'})
+            or set(attrs) not in (set(), {'clamp_zero'}, {'wrap_negative'}, {'dim'}, {'dim', 'vector'})
+            or 'vector' in attrs and attrs['vector'] is not True
             or any(type(attrs.get(key, False)) is not bool for key in ('clamp_zero', 'wrap_negative'))):
         raise ValueError('row gather needs a table and checked int32 indices')
     if 'dim' in attrs:
-        return _element_gather(specs, attrs['dim'])
+        return _element_gather(specs, attrs['dim'], vector=attrs.get('vector', False))
     table, indices = specs
     shape, index_shape = (_shape(spec['shape']) for spec in specs)
     if ((len(shape), len(index_shape)) not in ((2, 1), (3, 2))
@@ -279,19 +307,20 @@ def build_row_gather(specs, attrs):
     return RowGatherProgram(dsl, output, dtype, _strides(output))
 
 
-def _element_gather(specs, dim):
+def _element_gather(specs, dim, *, vector):
     table, indices = specs
-    shape, output = (_shape(spec['shape']) for spec in specs)
+    shape, index_shape = (_shape(spec['shape']) for spec in specs)
     dtype = table['dtype']
     if dtype not in ('float32', 'bfloat16') or indices['dtype'] != 'int32':
         raise ValueError('element gather needs a BF16/FP32 table and int32 device indices')
-    if not 1 <= len(shape) == len(output) <= 5:
-        raise ValueError('element gather requires equal static operand rank in 1..5')
+    if not 1 <= len(shape) <= 5 or len(index_shape) != (1 if vector else len(shape)):
+        raise ValueError('element gather requires equal static rank in 1..5 or one index vector')
     dim = _dim(dim, len(shape))
+    output = shape[:dim] + index_shape + shape[dim+1:] if vector else index_shape
     if any(n > shape[i] for i, n in enumerate(output) if i != dim):
         raise ValueError('element gather exceeds a non-indexed input axis')
     if any(len(spec['stride']) != len(s) or not _dense(s, spec['stride'])
-           for s, spec in zip((shape, output), specs)):
+           for s, spec in zip((shape, index_shape), specs)):
         raise ValueError('element gather requires dense operands')
     count, selected = prod(shape), prod(output)
     # SDK gather needs a payload axis. Replicate bitwise words into a 16-byte row.
@@ -305,7 +334,10 @@ def _element_gather(specs, dim):
     table_type, result_type = geometry(inputs, element), geometry(outputs, element)
     indices_type = geometry(outputs, 'i32')
     binds = ', '.join(f'{a}={n}' for a, n in sizes.items())
-    source = f'def element_gather<{binds}>(table: {table_type}, indices: {indices_type}, V: Axis, O: Axis, P: Axis, K: Axis) -> {result_type}:\n'
+    index_input = geometry([outputs[dim]], 'i32') if vector else indices_type
+    free_axes = ([name for i, name in enumerate(outputs) if i != dim] if vector else [])
+    extra_axes = ''.join(f'{name}: Axis, ' for name in free_axes)
+    source = f'def element_gather<{binds}>(table: {table_type}, indices: {index_input}, {extra_axes}V: Axis, O: Axis, P: Axis, K: Axis) -> {result_type}:\n'
     lines = [source.rstrip(), *(f'    assert {a} == {n}' for a, n in sizes.items())]
     strides = _strides(shape)
     def emit(name, values, expression):
@@ -316,6 +348,11 @@ def _element_gather(specs, dim):
 
     # The static table bound proves the scaled offsets fit signed i32.
     offsets = 'indices'
+    if free_axes:
+        lines.extend([f'    grid: {indices_type} = tk.TensorOperation(',
+                      f'        %0 = read(indices, broadcast_to=[{", ".join(outputs)}])',
+                      f'        write.to({indices_type})', '    )'])
+        offsets = 'grid'
     if strides[dim] != 1:
         offsets = emit('scaled', [offsets], f'%0 *_i i{strides[dim]}')
     for i, (axis, n, stride) in enumerate(zip(outputs, output, strides)):

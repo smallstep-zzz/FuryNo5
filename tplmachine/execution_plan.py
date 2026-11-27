@@ -457,9 +457,14 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     artifact_root=Path(artifact_root or os.environ.get('TCLMACHINE_ARTIFACT_ROOT',Path.home()/'.local/share/tclmachine/artifacts'))
     started=time.perf_counter()
     ep=capture_for_export(model,tuple(example_inputs),preserve_layer_norm=preserve_layer_norm)
-    normalized=normalize_vision_inference(ep)
+    if getattr(ExecutionFXB, 'supports_zero_input_kernels', False):
+        from .graph_capture import _eval_dropout
+        ep=_eval_dropout(ep, include_native_mask=True)
+    normalized=normalize_vision_inference(ep, native_layer_norm=not preserve_layer_norm)
     if normalized is not ep:
         ep=materialize_value_inputs(normalized)
+    from .pooling_rules import lower_padded_average_pool
+    lower_padded_average_pool(ep)
     applied_layer_splits=[]
     if layer_splits:
         from .layer_split import split_layers
@@ -486,7 +491,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     nearest_resizes=lower_channels_last_nearest_resize(ep)+lower_large_nearest_resize(ep)
     from .spatial_sampling import lower_large_spatial_resize
     spatial_resizes=lower_large_spatial_resize(ep)
-    group_norms=lower_group_norm(ep) if lower_fp32_group_norm else []
+    group_norms=lower_group_norm(ep, native_only=not lower_fp32_group_norm)
     mask_projections=lower_mask_projections(ep,working_set_bytes=fp32_tile_mib<<20)
     if any((affine_activations,nearest_resizes,spatial_resizes,group_norms,mask_projections)):
         ep=materialize_value_inputs(ep)
@@ -611,7 +616,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     consumed.update(mask_consumed)
     from .structured_matrix import TARGETS as STRUCTURED,structured_request,build_structured,numeric_masked_fill_request
     from .row_gather import (advanced_index_request, checked_index_spec, element_gather_request,
-                             exclusive_int32_index_source, row_gather_request)
+                             exclusive_int32_index_source, index_select_request, row_gather_request)
     checked_int64 = getattr(ExecutionFXB, 'supports_checked_int64_indices', False)
     confidence_records,confidence_consumed={},set()
     if confidence_features:
@@ -626,9 +631,32 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         proposal_indices,internal_gathers,internal_nodes=collect_proposal_indices(ep.graph)
         row_gathers.update(internal_gathers)
         consumed.update(internal_nodes)
+    lookup_requests = {
+        'aten.gather.default': (row_gather_request, element_gather_request),
+        'aten.index.Tensor': (advanced_index_request,),
+        'aten.index_select.default': (index_select_request,),
+    }
     for node in ep.graph.nodes:
         if node in row_gathers:continue
         target = str(node.target) if node.op == 'call_function' else None
+        for request in lookup_requests.get(target, ()):
+            try:
+                operands, attrs, index_nodes = request(node)
+                index = operands[1]
+                name = names[index.name]
+                rows = operands[0].meta['val'].shape[attrs.get('dim', -2)]
+                spec = checked_index_spec(index, tensors[name], index_nodes | {node}, rows,
+                                          clamp_zero=attrs.get('clamp_zero', False),
+                                          wrap_negative=attrs.get('wrap_negative', False),
+                                          supports_int64=checked_int64)
+            except (ValueError, KeyError):
+                continue
+            tensors[name] = spec
+            row_gathers[node] = (operands, attrs)
+            consumed.update(index_nodes)
+            break
+        if node in row_gathers:
+            continue
         if target in ('aten.embedding.default', 'aten.index_select.default'):
             position = 1 if target == 'aten.embedding.default' else 2
             if len(node.args) > position:
@@ -639,24 +667,6 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                     lookup_indices[node] = source
                     consumed.add(index)
         if target in ('aten.gather.default', 'aten.index.Tensor'):
-            requests = ((row_gather_request, element_gather_request) if target == 'aten.gather.default'
-                        else (advanced_index_request,))
-            for request in requests:
-                try:
-                    operands,attrs,index_nodes=request(node)
-                    index = operands[1]
-                    name = names[index.name]
-                    rows = operands[0].meta['val'].shape[attrs.get('dim', -2)]
-                    spec = checked_index_spec(index, tensors[name], index_nodes | {node}, rows,
-                                              clamp_zero=attrs.get('clamp_zero', False),
-                                              wrap_negative=attrs.get('wrap_negative', False),
-                                              supports_int64=checked_int64)
-                except (ValueError,KeyError):
-                    continue
-                tensors[name] = spec
-                row_gathers[node]=(operands,attrs)
-                consumed.update(index_nodes)
-                break
             continue
         if node.op!='call_function' or str(node.target) not in STRUCTURED:continue
         try:operands,attrs,static_nodes=structured_request(node)
@@ -983,6 +993,25 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':'batched_matmul',
                     'batched_matmul':{},'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
+                continue
+            from .pooling_rules import AVERAGE_TARGETS, average_pool_request, build_average_pool
+            if target in AVERAGE_TARGETS:
+                operands, attrs = average_pool_request(node)
+                specs = [bound_layout_spec(operands[0])]
+                program = build_average_pool(specs, attrs)
+                result = _tensor(node.meta['val'], node.name)
+                if (tuple(result['shape']) != program.shape or result['dtype'] != program.dtype
+                        or not all(n == 1 or a == b for n,a,b in
+                                   zip(program.shape, result['stride'], _strides(program.shape)))):
+                    raise ValueError('average pooling output contract differs')
+                result['stride'] = list(_strides(program.shape))
+                kind = 'average_pool'
+                signature = {'kind': kind, 'specs': specs, 'attrs': attrs}
+                groups.append({'key': sha256(_json(signature).encode()).hexdigest()[:24],
+                               'kind': kind, kind: attrs, 'operands': [operands[0].name],
+                               'specs': specs, 'output': node.name, 'output_spec': result})
+                tensors[node.name] = {k: v for k,v in result.items() if k != 'name'} | {'kind': 'intermediate'}
+                names[node.name] = node.name
                 continue
             if target=='aten.max_pool2d.default':
                 from .pooling_rules import max_pool2d_request,validate_max_pool2d

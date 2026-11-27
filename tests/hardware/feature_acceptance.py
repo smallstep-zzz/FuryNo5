@@ -37,6 +37,9 @@ def run_cases(cases,out,*,repeats=5,compile_workers=4):
       assert len(actual)==len(target)
       for a,b in zip(actual,target):
        torch.testing.assert_close(a,b,**case['tolerance'],equal_nan=True)
+       if case.get('signed_zero'):
+        zeros = b == 0
+        assert torch.equal(torch.signbit(a[zeros]), torch.signbit(b[zeros])), 'Zero sign differs'
        if expected_words is not None:
         word = {torch.float32: torch.int32, torch.bfloat16: torch.int16}[b.dtype]
         assert torch.equal(a.contiguous().view(word), expected_words[len(times)-1]), 'Payload bits differ'

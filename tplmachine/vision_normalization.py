@@ -1,5 +1,6 @@
 """Public inference rewrites for dense image BatchNorm and average pooling."""
 from operator import getitem
+from math import prod
 
 from .tcl_layout import _strides
 
@@ -83,14 +84,121 @@ def _adaptive_average(x, output_size):
     return vertical.to(x.dtype).reshape(n, c, rows, cols)
 
 
-def _uniform_adaptive_windows(node, torch):
+def _uniform_adaptive_windows(node, torch, axes):
     if len(node.args) != 2 or node.kwargs:
         return False
-    image = _dense_tensor(node.args[0], torch, 4)
+    image = _dense_tensor(node.args[0], torch, axes+2)
     size = node.args[1]
-    return (image is not None and isinstance(size, (tuple, list)) and len(size) == 2
+    return (image is not None and isinstance(size, (tuple, list)) and len(size) == axes
             and all(type(n) is int and n > 0 and extent % n == 0
-                    for extent, n in zip(image.shape[-2:], size)))
+                    for extent, n in zip(image.shape[2:], size)))
+
+
+def _native_layer_norm(x, normalized_shape, weight, bias, eps):
+    import torch
+
+    width = prod(normalized_shape)
+    rows = x.float().reshape(-1, width)
+    mean = rows.mean(1, keepdim=True)
+    centered = rows - mean
+    rstd = torch.rsqrt((centered * centered).mean(1, keepdim=True) + eps)
+    value = (centered * rstd).reshape(x.shape)
+    if weight is not None:
+        value = value * weight.float()
+    if bias is not None:
+        value = value + bias.float()
+    shape = x.shape[:x.ndim-len(normalized_shape)] + (1,)*len(normalized_shape)
+    stats_dtype = torch.float32 if any(t is not None and t.dtype == torch.float32 for t in (weight, bias)) else x.dtype
+    return value.to(x.dtype), mean.reshape(shape).to(stats_dtype), rstd.reshape(shape).to(stats_dtype)
+
+
+def _qualified_native_layer_norm(node, torch):
+    if len(node.args) != 5 or node.kwargs:
+        return False
+    source, dims, weight, bias, eps = node.args
+    value = source.meta.get('val') if isinstance(source, torch.fx.Node) else None
+    if (not isinstance(value, torch.Tensor) or not 1 <= value.ndim <= 5
+            or _dense_tensor(source, torch, value.ndim) is None
+            or not isinstance(dims, (tuple, list)) or not 1 <= len(dims) <= value.ndim
+            or any(type(n) is not int for n in dims) or tuple(dims) != tuple(value.shape[-len(dims):])
+            or not 2 <= prod(dims) <= 4096 or prod(value.shape) * 4 > 32 << 20
+            or type(eps) not in (int, float) or not 2**-126 <= eps <= torch.finfo(torch.float32).max):
+        return False
+    for parameter in (weight, bias):
+        if parameter is None:
+            continue
+        metadata = _dense_tensor(parameter, torch, len(dims))
+        if metadata is None or tuple(metadata.shape) != tuple(dims) or metadata.dtype != value.dtype:
+            return False
+    return True
+
+
+def _extrema(left, right, comparison):
+    import torch
+
+    size = torch.broadcast_shapes(left.shape, right.shape)
+    if left.shape != size:
+        left = torch.ops.aten.expand_copy.default(left, size)
+    if right.shape != size:
+        right = torch.ops.aten.expand_copy.default(right, size)
+    choose_left = torch.isnan(left) | (~torch.isnan(right) & ~comparison(right, left))
+    # The left operand wins ties, including mixed signed zeros.
+    return torch.where(choose_left, left, right)
+
+
+def _maximum(left, right):
+    import torch
+    return _extrema(left, right, torch.gt)
+
+
+def _minimum(left, right):
+    import torch
+    return _extrema(left, right, torch.lt)
+
+
+def _clamp_tensor(x, min=None, max=None):
+    result = x if min is None else _maximum(x, min)
+    return result if max is None else _minimum(result, max)
+
+
+def _qualified_tensor_extrema(node, torch):
+    if node.kwargs or not 2 <= len(node.args) <= 3 or not isinstance(node.args[0], torch.fx.Node):
+        return False
+    if all(arg is None for arg in node.args[1:]):
+        return False
+    result = node.meta.get('val')
+    if (not isinstance(result, torch.Tensor) or result.dtype not in (torch.float32, torch.bfloat16)
+            or not 1 <= result.ndim <= 5 or any(type(n) is not int or n < 1 for n in result.shape)
+            or result.numel() * result.element_size() > 4 << 20):
+        return False
+    for arg in node.args:
+        if arg is None:
+            continue
+        value = arg.meta.get('val') if isinstance(arg, torch.fx.Node) else None
+        if (not isinstance(value, torch.Tensor) or value.dtype != result.dtype or not value.ndim
+                or _dense_tensor(arg, torch, value.ndim) is None):
+            return False
+    return True
+
+
+def _pairwise_euclidean(left, right, p, compute_mode):
+    import torch
+
+    shape = (left.shape[0], right.shape[0], left.shape[1])
+    x = torch.ops.aten.expand_copy.default(left.unsqueeze(1), shape)
+    y = torch.ops.aten.expand_copy.default(right.unsqueeze(0), shape)
+    difference = x - y
+    return (difference * difference).sum(dim=-1).sqrt()
+
+
+def _qualified_euclidean(node, torch):
+    if len(node.args) != 4 or node.kwargs or node.args[2] != 2.0 or node.args[3] not in (0, 2):
+        return False
+    left, right = [_dense_tensor(arg, torch, 2) for arg in node.args[:2]]
+    return (left is not None and right is not None and left.dtype == right.dtype == torch.float32
+            and left.shape[1] == right.shape[1]
+            and left.shape[0]*right.shape[0]*left.shape[1] <= 1 << 18
+            and (node.args[3] == 2 or max(left.shape[0], right.shape[0]) <= 25))
 
 
 def normalize_eval_batch_norm_schema(exported):
@@ -112,7 +220,7 @@ def normalize_eval_batch_norm_schema(exported):
         exported.graph_module.recompile()
 
 
-def normalize_vision_inference(exported):
+def normalize_vision_inference(exported, *, native_layer_norm=False):
     """Reuse pointwise and mean regions for statically qualified inference graphs."""
     import torch
     from torch.export.graph_signature import OutputKind
@@ -133,9 +241,23 @@ def normalize_vision_inference(exported):
     # Decomposition tables apply to every call of an overload, so check every use.
     if batch_norms and all(_eligible_batch_norm(node, torch, node.target == native) for node in batch_norms):
         table.update({native: _eval_batch_norm, composite: _eval_batch_norm_output})
+    if native_layer_norm:
+        target = aten.native_layer_norm.default
+        norms = [node for node in nodes if node.target == target]
+        if norms and all(_qualified_native_layer_norm(node, torch) for node in norms):
+            table[target] = _native_layer_norm
+    for target, implementation in ((aten.maximum.default, _maximum), (aten.minimum.default, _minimum),
+                                   (aten.clamp.Tensor, _clamp_tensor)):
+        extrema = [node for node in nodes if node.target == target]
+        if extrema and all(_qualified_tensor_extrema(node, torch) for node in extrema):
+            table[target] = implementation
+    distance = aten._cdist_forward.default
+    distances = [node for node in nodes if node.target == distance]
+    if distances and all(_qualified_euclidean(node, torch) for node in distances):
+        table[distance] = _pairwise_euclidean
     for target in averages:
         pools = [node for node in nodes if node.target == target]
-        if pools and all(_uniform_adaptive_windows(node, torch) for node in pools):
+        if pools and all(_uniform_adaptive_windows(node, torch, 2) for node in pools):
             table[target] = _adaptive_average
     if not table:
         return exported
