@@ -132,6 +132,9 @@ def main(argv=None):
     build.add_argument('--dm', action='store_true', help='Try a whole pair with a directly compatible DM intermediate')
     build.add_argument('--schedules', action='store_true', help='Retain additional official per-image schedules')
     compile_options(build)
+    audit = commands.add_parser('audit', help='Locate admission failures in a trusted exported graph')
+    audit.add_argument('--exported', type=Path, required=True)
+    audit.add_argument('--output', type=Path)
     package = commands.add_parser('package', help='Package a linked graph')
     package.add_argument('build_dir', type=Path)
     package.add_argument('--output', type=Path, required=True)
@@ -174,6 +177,11 @@ def main(argv=None):
             result = observe_tcl(args.tcl, args.output, compiler=args.tcc, rea_script=args.rea_script,
                                  rea_targets=args.rea_target, timeout=args.timeout,
                                  memory_limit=args.memory_limit_bytes)
+        elif args.action == 'audit':
+            from .visa_graph_audit import audit_export
+            result = audit_export(args.exported)
+            if args.output is not None:
+                write_json(args.output, result)
         elif args.action == 'rea':
             from .visa_observe import inspect_rea
             result = inspect_rea(args.rea_script, args.targets, args.output)

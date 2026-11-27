@@ -103,6 +103,7 @@ DM 후보도 경로별 유효 표본은 202개다. vISA 첫 호출은 138.16μs�
 이 실험의 검증 모델은 초기화한 두 프로젝션으로 이루어진 전체 정적 테스트 그래프다.
 범용 HF 체크포인트의 attention, normalization, KV 상태, 동적 shape, bias, 복합
 출력 트리에는 별도 lowering과 독립 검증이 필요하다.
+[Julia-1의 실제 캡처 진단과 임베딩 검증](FURYNO5VISA_JULIA_1.md)을 참고한다.
 
 - [Furiosa SDK의 Torch와 TCL 경로](https://developer.furiosa.ai/latest/en/whatsnew/release-2026.3.0.html)
 - [Furiosa Opt 공식 DPE commit-cast ReLU](https://developer.furiosa.ai/furiosa-opt/book/computing-tensors/commit-adapter.html)
