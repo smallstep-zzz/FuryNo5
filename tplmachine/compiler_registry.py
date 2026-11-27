@@ -10,6 +10,7 @@ SEMANTIC_COMPILERS={
     'extrema_reduction':('extrema_reduction','compile_extrema'),
     'condensed_distance':('pairwise_distance','compile_condensed_distance'),
     'column_fold':('fold_rules','compile_fold'),
+    'compact_indices':('compact_indices','compile_compact_indices'),
     'softmax':('softmax_rules','compile_softmax'),
     'batched_matmul':('batched_matmul','compile_batched_matmul'),
     'attention_mask':('attention_mask','compile_attention_mask'),

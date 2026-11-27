@@ -515,9 +515,20 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     angle_slabs=align_atan2_slabs(ep)
     if output_layout=='contiguous':ep,layout_changes=canonicalize_contiguous_outputs(ep)
     return_values=[]
+    bag_offsets=set()
+    zeroed_returns=getattr(ExecutionFXB,'supports_zeroed_output_returns',False)
     if output_boundaries:
-        from .output_boundaries import prepare_output_boundaries
-        ep,return_values=prepare_output_boundaries(ep)
+        from .output_boundaries import prepare_output_boundaries,prepare_compact_indices
+        if zeroed_returns and getattr(ExecutionFXB,'supports_checked_int64_indices',False):
+            from .embedding_bag_rules import lower_single_embedding_bag
+            bag_offsets=lower_single_embedding_bag(ep)
+        if getattr(ExecutionFXB,'supports_compact_index_outputs',False):
+            ep,return_values=prepare_compact_indices(ep)
+        if not return_values:
+            ep,return_values=prepare_output_boundaries(ep,
+                allow_writeback=getattr(ExecutionFXB,'supports_output_writeback',False),allow_zeroed=zeroed_returns)
+    compact_surfaces={record[key] for record in return_values if record['kind']=='compact_indices'
+                      for key in ('source','count')}
     capture_s=time.perf_counter()-started
     from .operator_catalog import inventory
     operator_inventory=inventory(ep)
@@ -633,6 +644,9 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     from .row_gather import (advanced_index_request, checked_index_spec, element_gather_request,
                              exclusive_int32_index_source, index_select_request, row_gather_request)
     checked_int64 = getattr(ExecutionFXB, 'supports_checked_int64_indices', False)
+    for node in ep.graph.nodes:
+        if node.name in bag_offsets:
+            tensors[node.name]=checked_index_spec(node,tensors[node.name],set(),1,supports_int64=checked_int64)
     confidence_records,confidence_consumed={},set()
     if confidence_features:
         from .graph_confidence import collect_confidence_features
@@ -866,6 +880,22 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
                 names[node.name]=node.name
                 continue
+            if node.name in compact_surfaces:
+                from .compact_indices import build as build_compact
+                operand=node.args[0];specs=[bound_layout_spec(operand)]
+                attrs={'mode':'coordinates' if target=='aten.nonzero_static.default' else 'count'}
+                program=build_compact(specs,attrs)
+                result=_tensor(node.meta['val'],node.name)
+                if tuple(result['shape'])!=program.shape or result['dtype']!='int64':
+                    raise ValueError('compact index output contract differs')
+                result['dtype']=program.dtype
+                kind='compact_indices';signature={'kind':kind,'specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':kind,kind:attrs,'operands':[operand.name],'specs':specs,
+                    'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                names[node.name]=node.name
+                continue
             scalar_integer = integer_scalar_request(node)
             if scalar_integer is not None:
                 operand=node.args[0];specs=[bound_layout_spec(operand)]
@@ -927,13 +957,13 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                     'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
-            if target in TRIG and len(node.args)==1 and not node.kwargs:
+            if (target in TRIG or target=='aten.tan.default') and len(node.args)==1 and not node.kwargs:
                 record=trig_records.get(node)
                 operands=[node.args[0]]
                 specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
                 if record is None:
                     from .fp32_trig import trig_geometry
-                    kind='fp32_trig';attrs={'operation':TRIG[target]}
+                    kind='fp32_trig';attrs={'operation':TRIG.get(target,'tan')}
                     shape=trig_geometry(specs,attrs)
                 else:
                     kind='bounded_trig';attrs=record['attributes']
@@ -1687,8 +1717,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     if return_values:
         actual=[]
         for record in return_values:
-            if 'source' in record:
-                record=record | {'source':names[record['source']]}
+            record=record | {key:names[record[key]] for key in ('source','count','target') if key in record}
             actual.append(record)
         # Two logical returns may share the same dense physical base.
         entry=plan['entries']['forward']

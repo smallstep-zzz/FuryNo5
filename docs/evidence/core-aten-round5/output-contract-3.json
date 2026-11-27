@@ -1,0 +1,230 @@
+{
+  "tangent-y": {
+    "receipt": 0,
+    "cases": [
+      {
+        "case": "tan-residual-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 8.0,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "output-writeback-z": {
+    "receipt": 0,
+    "cases": [
+      {
+        "case": "atan2-out-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 2.384185791015625e-07,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "compact-indices-aa": {
+    "receipt": 0,
+    "cases": [
+      {
+        "case": "nonzero-compact-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 2
+      },
+      {
+        "case": "nonzero-compact-bool",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 2
+      }
+    ]
+  },
+  "embedding-bag-ad": {
+    "receipt": 0,
+    "cases": [
+      {
+        "case": "embedding-bag-width4-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 2
+      },
+      {
+        "case": "embedding-bag-width8-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 2
+      }
+    ]
+  },
+  "rng_stream": {
+    "rand": {
+      "receipt": 0,
+      "result": {
+        "operator": "rand",
+        "phase": "replay",
+        "tasks": 8,
+        "cpu_routes": 0,
+        "distinct_outputs": 1,
+        "error": "AssertionError: "
+      }
+    },
+    "randn": {
+      "receipt": 0,
+      "result": {
+        "operator": "randn",
+        "phase": "replay",
+        "tasks": 8,
+        "cpu_routes": 0,
+        "distinct_outputs": 1,
+        "error": "AssertionError: "
+      }
+    }
+  },
+  "fp32_product_edges": [
+    {
+      "mode": "all",
+      "input": [
+        1e+20,
+        1e+20,
+        1e-20,
+        1e-20,
+        1.0
+      ],
+      "passed": false,
+      "reference": "inf",
+      "npu": "nan"
+    },
+    {
+      "mode": "all",
+      "input": [
+        1e-30,
+        1e-30,
+        1e+30,
+        1e+30,
+        1.0
+      ],
+      "passed": false,
+      "reference": 0.0,
+      "npu": "nan"
+    },
+    {
+      "mode": "all",
+      "input": [
+        1.401298464324817e-45,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passed": false,
+      "reference": 1.401298464324817e-45,
+      "npu": 0.0
+    },
+    {
+      "mode": "all",
+      "input": [
+        -0.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passed": true,
+      "reference": -0.0,
+      "npu": -0.0
+    },
+    {
+      "mode": "dim",
+      "input": [
+        1e+20,
+        1e+20,
+        1e-20,
+        1e-20,
+        1.0
+      ],
+      "passed": false,
+      "reference": "inf",
+      "npu": "nan"
+    },
+    {
+      "mode": "dim",
+      "input": [
+        1e-30,
+        1e-30,
+        1e+30,
+        1e+30,
+        1.0
+      ],
+      "passed": false,
+      "reference": 0.0,
+      "npu": "nan"
+    },
+    {
+      "mode": "dim",
+      "input": [
+        1.401298464324817e-45,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passed": false,
+      "reference": 1.401298464324817e-45,
+      "npu": 0.0
+    },
+    {
+      "mode": "dim",
+      "input": [
+        -0.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "passed": true,
+      "reference": -0.0,
+      "npu": -0.0
+    }
+  ]
+}

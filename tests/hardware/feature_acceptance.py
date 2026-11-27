@@ -22,7 +22,8 @@ def run_cases(cases,out,*,repeats=5,compile_workers=4):
    assert len(variants)>=repeats
    # No CPU oracle operations inside the actual runtime trace scope.
    with torch.no_grad():
-    expected=[model(*v) for v in variants]
+    writeback=case.get('writeback_input')
+    expected=[model(*(value.clone() for value in v)) if writeback is not None else model(*v) for v in variants]
     bit_reference=case.get('bit_reference')
     expected_words=[bit_reference(*v) for v in variants] if bit_reference else None
    r['phase']='load';start=time.perf_counter();maximum=0.;times=[]
@@ -36,6 +37,7 @@ def run_cases(cases,out,*,repeats=5,compile_workers=4):
       target=expected[len(times)-1];target=target if isinstance(target,(tuple,list)) else (target,)
       assert len(actual)==len(target)
       for a,b in zip(actual,target):
+       if writeback is not None:assert a is values[writeback], 'Returned tensor does not own the requested output storage'
        if not isinstance(b,torch.Tensor):
         assert type(a) is type(b) and a==b,'Python scalar output differs'
         continue

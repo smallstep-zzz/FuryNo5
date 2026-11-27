@@ -1,7 +1,7 @@
 # Core ATen output boundaries and shared RNGD rules
 
 The same 192-overload preflight and four dtype selections reduced the count
-with no admitted sample from 64 to 41, then to 15. No previously admitted overload became
+with no admitted sample from 64 to 41, then to 15 and 11. No previously admitted overload became
 fully blocked. This is an admission count across sampled contracts. It does
 not qualify all dtypes, shapes, or graph placements for those overloads.
 
@@ -37,17 +37,27 @@ aligned slabs pass for the reference 5×5 output. `sort` and `topk` have verifie
 final-axis cases on small tensors. First-axis sort is still blocked in the
 unchanged preflight, and a wider batch timed out during compiler planning.
 
-The probe still blocks these 15 overloads in every sampled signature.
+The [server 3](output-contract-3.json) and [server 5](output-contract-5.json)
+boundary follow-ups add 10 passing FXBs and 50 changed-input comparisons.
+Together the three passes recorded 108 passing FXBs and 544 comparisons with
+zero traced CPU fallback. The boundary changes cover FP32 tangent near its
+poles, a single exact caller-owned `out` buffer, terminal `nonzero` with a
+fixed capacity of up to 128 input elements, and a checked single unweighted
+sum embedding bag with one or two indices. For `nonzero`, the NPU computes
+both the coordinates and their count. The host trims and widens the result.
+For `atan2.out`, the host writes the completed NPU output to the original
+buffer and returns that same object. For a single embedding bag, synthetic
+CPU shape data resolves a BF16 discrepancy in the captured auxiliary ABI.
+
+The probe still blocks these 11 overloads in every sampled signature.
 
 | Cause | Overloads | Observed constraint |
 | --- | --- | --- |
-| Data-dependent output | `_embedding_bag`, `nonzero` | Both need output contracts for data-dependent sizes. The direct SDK probe also stopped during compilation. |
 | Complex ABI | `_fft_r2c` | The small direct SDK graph was rejected. |
-| External mutation | `atan2.out` | The exporter rejects caller-owned output buffer writeback without an explicit mutation contract. |
-| Floating accumulation | `cumsum`, `prod.default`, `prod.dim_int` | FP32 scan still lacks a qualified route. The candidate product built, but its BF16 full reduction errored by 0.017578125 in one sample. |
-| Dynamic arithmetic | `fmod.Tensor`, `remainder.Tensor`, `pow.Tensor_Tensor`, `tan` | The direct SDK rejected the tested tensor arithmetic and tangent graphs. |
-| Random state | `rand`, `randn`, `randperm` | Random stream ownership and advancement need an explicit runtime contract. |
-| Rank selection | `sort.default` | The original probe reduces the first axis. Small final-axis NPU sorting passed. |
+| Floating accumulation | `cumsum`, `prod.default`, `prod.dim_int` | FP32 scan still lacks a qualified route. In `prod` both FP32 forms returned NaN for tested inputs where Torch returned zero or infinity. The device also flushed the smallest FP32 subnormal, and the BF16 full reduction missed tolerance. |
+| Dynamic arithmetic | `fmod.Tensor`, `remainder.Tensor`, `pow.Tensor_Tensor` | The direct SDK rejected the tested tensor arithmetic. Scalar rules qualify specific constant divisors or bases. |
+| Random state | `rand`, `randn`, `randperm` | Each direct SDK program replayed the same output in four calls, despite trace-confirmed NPU execution. |
+| Rank selection | `sort.default` | The original probe reduces the first axis. Its 5×5×5 fixture timed out during compiler planning in both dtypes even with aligned packing. Small final-axis NPU sorting passed. |
 
 FP32 `sinh` and `cosh` remain guarded. Near 89, the NPU produced finite
 mathematical values while the tested PyTorch FP32 vector reference returned

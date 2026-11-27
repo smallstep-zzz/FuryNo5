@@ -60,6 +60,14 @@ def cases(family, dtypes):
                              torch.tensor([0, count-1, count-1, i % count], dtype=index_dtype)) for i in range(5)]
                 invalid = [(variants[0][0], torch.tensor([bad]*4, dtype=index_dtype)) for bad in (-1, count)]
                 yield item(f'index-select-rank{len(shape)}', AxisSelect(dim), variants, invalid_inputs=invalid)
+        if family=='embedding-bag' and dtype!=torch.bool:
+            for width in (4,8):
+                variants=[(torch.randn(8,width).to(dtype),torch.tensor([i%8,(2*i)%8]),torch.tensor([0]))
+                          for i in range(5)]
+                weight,index,offset=variants[0]
+                yield item(f'embedding-bag-width{width}',Operator(aten._embedding_bag.default),variants,
+                           exact=False,invalid_inputs=[(weight,index,torch.tensor([1])),
+                                                       (weight,torch.tensor([0,8]),offset)],normal_replay=True)
         if family == 'logic':
             for op in (aten.logical_and.default, aten.logical_or.default, aten.logical_xor.default):
                 variants = [(logical_left.roll(i, -1)[:, :1].contiguous(), logical_left[0].roll(i+2))
@@ -123,6 +131,35 @@ def cases(family, dtypes):
                 variants = [(x.roll(i, -1),) for i in range(5)]
                 yield item(name, Operator(getattr(aten, name).default, suffix), variants,
                            exact=name in ('leaky_relu', 'hardtanh'))
+        if family=='tangent' and dtype==torch.float32:
+            from math import pi
+
+            half_pi=torch.tensor(pi/2,dtype=dtype)
+            around=[torch.nextafter(half_pi,torch.tensor(side)).item() for side in (0.,float('inf'))]
+            edge=[-float('inf'),-1e38,-1e30,-1e20,-1e12,-1e6,-100.,-10.,-pi,-pi/2,
+                  -around[0],-around[1],-1.,-.5,-2.**-149,-0.,0.,2.**-149,.5,1.,
+                  around[0],pi/2,around[1],pi,10.,100.,1e6,1e12,1e20,1e30,float('inf'),float('nan')]
+            x=torch.tensor(edge,dtype=dtype).reshape(4,8)
+            variants=[(x.roll(i,-1),) for i in range(4)]
+            variants.append((torch.randn(4,8)*1e30,))
+            yield item('tan-residual',Operator(aten.tan.default),variants,exact=False,
+                       signed_zero=True,subnormal_identity=True,normal_replay=True)
+        if family=='output-writeback' and dtype!=torch.bool:
+            class OutAngle(torch.nn.Module):
+                def forward(self,x,y,out):return aten.atan2.out(x,y,out=out)
+
+            variants=[(torch.randn(4,8).to(dtype),torch.randn(4,8).to(dtype),
+                       torch.full((4,8),900.,dtype=dtype)) for _ in range(5)]
+            yield item('atan2-out',OutAngle(),variants,exact=False,writeback_input=2,normal_replay=True)
+        if family=='compact-indices':
+            x=torch.zeros((4,8),dtype=dtype)
+            x[0,1]=1
+            x[2,3]=True if dtype==torch.bool else -1
+            if dtype!=torch.bool:
+                x[0,2]=-0.;x[2,4]=float('nan')
+                x[3,-1]=2.**(-149 if dtype==torch.float32 else -133)
+            variants=[(x.roll(i,-1),) for i in range(3)]+[(torch.zeros_like(x),),(torch.ones_like(x),)]
+            yield item('nonzero-compact',Operator(aten.nonzero.default),variants,normal_replay=True)
         if family == 'rounding' and dtype != torch.bool:
             tiny = 2.**(-149 if dtype == torch.float32 else -133)
             edge = [-float('inf'), -9e20, -2.5, -1.5, -.5, -.75, -tiny, -0., 0., tiny, .5,
@@ -375,7 +412,8 @@ def main():
                                              'ordered-reduction', 'arg-reduction', 'hyperbolic', 'ranking',
                                              'inverse-trig', 'indexed-update', 'condensed-distance',
                                              'indexed-pool', 'column-fold', 'bitwise-integer', 'masked-scatter',
-                                             'binary-modulus', 'binary-power'), required=True)
+                                             'binary-modulus', 'binary-power', 'tangent', 'output-writeback',
+                                             'compact-indices', 'embedding-bag'), required=True)
     parser.add_argument('--dtype', choices=('float32', 'bfloat16', 'bool'), action='append')
     parser.add_argument('--out', required=True)
     parser.add_argument('--workers', type=int, default=2)
