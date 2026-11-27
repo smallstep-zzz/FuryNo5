@@ -52,13 +52,24 @@ def trace_summary(events, steps=(), entry='forward'):
     tasks = [e for e in events if '::Task' in e.get('name', '')]
     cpu = [e for e in events if 'run_by_cpu' in e.get('name', '').lower()
            or 'cpu_fallback' in e.get('name', '').lower()]
+    # Large plans can have90k steps; index native markers instead of rescanning the trace per step.
+    task_markers, host_names = {}, {}
+    for event in events:
+        name = event.get('name', '')
+        host_names.setdefault(name, []).append(event)
+        if '::Task::' in name:
+            task_markers.setdefault(name.rsplit('::Task::', 1)[1], []).append(event)
     rows = []
     for i, step in enumerate(steps):
         marker = f"execution_plan::{entry}::{i}::{step['kernel']}"
         alias=step.get('trace_marker') if step.get('mapping_kind')=='recorded_macro_dispatch' else None
-        matched = [e for e in tasks if (alias and '::Task::' in e.get('name','') and
-                   e['name'].split('::Task::',1)[1].startswith(alias)) or e.get('name', '').endswith('::Task::' + marker)]
-        host = [e for e in events if (alias and e.get('name','').startswith(alias)) or e.get('name') == marker]
+        if alias:
+            matched = [e for e in tasks if ('::Task::' in e.get('name','') and
+                       e['name'].split('::Task::',1)[1].startswith(alias)) or e.get('name', '').endswith('::Task::' + marker)]
+            host = [e for e in events if e.get('name','').startswith(alias) or e.get('name') == marker]
+        else:
+            matched = task_markers.get(marker, [])
+            host = host_names.get(marker, [])
         rows.append({'step': str(i), 'kernel': step['kernel'], 'npu_task_events': len(matched),
                      'device_union_us': union_us(matched) if matched else None,
                      'profiled_host_us': union_us(host) if host else None})
