@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -9,6 +10,26 @@ from tplmachine.inspector.experiments import snapshot
 
 
 class BackgroundTests(unittest.TestCase):
+    def test_stage_transition_keeps_native_target_separate_from_npu_evidence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);(root/'experiments').mkdir();cpu=root/'cpu.json';compiler=root/'compiler.json'
+            cpu.write_text(json.dumps(dict(phase='cpu_verified',configured_total_tokens=8192,
+                validated_cpu_total_tokens=[37,8192],raw_tokens=[1]*1000)))
+            registration=dict(schema='furyfast.experiment.v1',id='context',label='Context',scope='experimental',
+                status_paths=[str(compiler),str(cpu)],packages=['/model.fxbx'])
+            (root/'experiments/context-registration.json').write_text(json.dumps(registration))
+            first=snapshot(root)['experiments'][0]
+            self.assertEqual(first['input_profile'],dict(native_capacity=8192,cpu_validated=[37,8192]))
+            compiler.write_text(json.dumps(dict(phase='compiling',configured_total_tokens=8192,
+                service_target_total_tokens=8192,compiled_sequence_length=512,validated_npu_total_tokens=[],deadline_utc=None)))
+            os.utime(cpu,ns=(1,1));row=snapshot(root)['experiments'][0]
+            self.assertEqual(row['phase'],'compiling');self.assertIsNone(row['deadline_utc'])
+            self.assertEqual(row['input_profile'],dict(native_capacity=8192,target=8192,compiled_length=512,npu_validated=[]))
+            self.assertNotIn('raw_tokens',json.dumps(first))
+            # An unreadable newer stage must not be hidden by an older success.
+            compiler.write_text('x'*65537)
+            self.assertEqual(snapshot(root)['experiments'],[])
+
     def test_default_worker_preserves_virtualenv_python_symlink(self):
         from tplmachine.inspector.server import App
         from tplmachine.inspector.catalog import Catalog

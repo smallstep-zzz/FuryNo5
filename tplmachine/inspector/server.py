@@ -316,6 +316,7 @@ def handler(app):
                         'sessions': 'add session=ID to read a specific collaborator; otherwise latest shared selection',
                         'points': 'GET /api/focus returns the last user reference; GET /api/points/REF returns its immutable compact target; add kind/offset/limit only as needed',
                         'execution': 'GET /api/health?server=ID exposes the trusted worker_python; use that interpreter for an experiment, not a possibly different controller virtualenv',
+                        'experiments': 'GET /api/experiments?since=REV; input_profile separates native capacity, service target, compiler length and validated NPU lengths; these are experimental receipts, not the selected package capability',
                         'receipt': 'POST /api/points/REF/ack or /api/view/ack with consumer, rev and target echo; confirms exact data retrieval, not LLM comprehension'})
                 if url.path == '/api/health':
                     return self.response({'status': 'ok', 'active_job': app.active,

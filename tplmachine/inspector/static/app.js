@@ -8,13 +8,14 @@ const short=(x,n=34)=>String(x??'').length>n?String(x).slice(0,n-1)+'…':String
 const unit=(n,s='ms')=>typeof n==='number'?n.toFixed(2)+' '+s:'—';
 async function api(path,data){return window.InspectorConnection.request(path,data);}
 let experimentKey='',experimentRev='',experimentBusy=false;
+function experimentTokens(row){const p=row.input_profile;if(!p)return '';const parts=[];if(p.native_capacity)parts.push('원본 '+p.native_capacity);if(p.target)parts.push('목표 '+p.target);if(p.compiled_length)parts.push('컴파일 '+p.compiled_length);parts.push('NPU 실측 '+(p.npu_validated?.length?p.npu_validated.join(', '):'검증 대기'));return '<br>'+esc('토큰(실험) · '+parts.join(' · '));}
 async function backgroundExperiments(){
 if(experimentBusy||!state.model)return;experimentBusy=true;
 const key=state.model.path,id=state.model.id;
 if(key!==experimentKey){experimentKey=key;experimentRev='';$('experiments').hidden=true;}
 try{const result=await api('/api/experiments?model='+encodeURIComponent(id)+'&since='+encodeURIComponent(experimentRev));
 if(state.model?.path!==key)return;
-if(!result.unchanged){experimentRev=result.rev;const rows=result.experiments||[];$('experiments').hidden=!rows.length;$('experiments').innerHTML=rows.map(row=>`<div><strong>${esc(row.label)}</strong> · ${esc(row.phase)}<br><span class="tiny">${esc(row.scope)}<br>${row.variants.map(v=>esc(v.units)+' units: '+esc(v.status)).join(' · ')}<br>기존 모델 유지 · 후보 채택은 검증 결과 확인 후 · 마감 ${esc(row.deadline_utc||'—')}${row.error?'<br>'+esc(row.error):''}</span></div>`).join('');}}
+if(!result.unchanged){experimentRev=result.rev;const rows=result.experiments||[];$('experiments').hidden=!rows.length;$('experiments').innerHTML=rows.map(row=>`<div><strong>${esc(row.label)}</strong> · ${esc(row.phase)}<br><span class="tiny">${esc(row.scope)}${experimentTokens(row)}<br>${row.variants.map(v=>esc(v.units)+' units: '+esc(v.status)).join(' · ')}<br>기존 모델 유지 · 후보 채택은 검증 결과 확인 후 · 시간 제한 ${esc(row.deadline_utc||'없음')}${row.error?'<br>'+esc(row.error):''}</span></div>`).join('');}}
 catch(error){$('experiments').hidden=false;$('experiments').textContent='백그라운드 상태 연결 확인 필요: '+error.message;}
 finally{experimentBusy=false;}}
 setInterval(backgroundExperiments,5000);

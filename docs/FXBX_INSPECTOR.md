@@ -94,6 +94,14 @@ CPU fallback을 비활성화합니다. SMI 점유율은 NPU 계산 증명이 아
 
 스크린샷 없이 HTTP 또는 호스트 파일로 같은 선택 문맥을 읽습니다.
 
+`GET /api/experiments?server=ID&since=REV`는 백그라운드 작업의 단계와 짧은
+입력 범위를 반환합니다. `input_profile`의 `native_capacity`, `target`,
+`compiled_length`, `cpu_validated`, `npu_validated`는 원본 한도·서비스 목표·컴파일
+길이·실제로 대조한 입력 길이를 구분합니다. 실험 목표는 현재 선택한 패키지의
+지원 범위가 아닙니다. 원문 프롬프트·토큰 배열·전체 trace는 기본 응답에 넣지 않습니다.
+호스트 등록의 `status_paths`에는 CPU 준비와 컴파일 등 최대3개 영수증을 둘 수
+있으며, 가장 최근 파일을 읽습니다. 최신 영수증이 손상되면 과거 성공으로 대신하지 않습니다.
+
 ```bash
 curl -s http://127.0.0.1:8877/api/context.txt
 python -m tplmachine.inspector.agent context
