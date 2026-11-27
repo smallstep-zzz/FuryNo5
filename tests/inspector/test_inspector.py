@@ -164,6 +164,26 @@ class InspectorTests(unittest.TestCase):
             server.server_close()
             thread.join()
 
+    def test_profile_detail_is_on_demand_and_bound_to_selected_entry(self):
+        catalog = Catalog([self.path])
+        model = catalog.inspect(next(iter(catalog.paths)))
+        profile = trace_summary([dict(name='npu0::Task', ph='X', ts=1, dur=5,
+            args=dict(uid='1', device_index=0, chip_index=0, stream_id=0))])['device_profile']
+        measurement = dict(job_id='proof', status='measured', component='model', entry='forward',
+                           trace=dict(device_profile=profile), trace_sha256='a'*64)
+        full = context_text(model, 'model', 'forward', '1', [measurement])
+        full.update(view='performance', visible_steps=[], visible_filter='')
+        snapshot = compact(full, model)
+        self.assertTrue(snapshot['measurement']['profile_available'])
+        self.assertEqual(snapshot['measurement']['profiled_device_ms'], 0.005)
+        self.assertNotIn('hotspots', json.dumps(snapshot))
+        page = detail(full, model, 'profile', limit=1)
+        self.assertEqual(page['job_id'], 'proof')
+        self.assertEqual(page['trace_sha256'], 'a'*64)
+        self.assertEqual(page['hotspots'][0]['device_us'], 5)
+        full['performance'][0]['entry'] = 'another'
+        self.assertEqual(detail(full, model, 'profile')['status'], 'unavailable')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -310,7 +310,7 @@ def handler(app):
                         'start': 'GET /api/context; retain rev',
                         'update': 'GET /api/context?since=REV; apply JSON merge patch; reset means replace snapshot',
                         'unchanged': 'changed:false means no new context',
-                        'details': '/api/context/detail?kind=overview|ops|tensors|tcl|neighbors|metrics|identity|optimization&rev=REV&offset=0&limit=40',
+                        'details': '/api/context/detail?kind=overview|ops|tensors|tcl|neighbors|metrics|profile|identity|optimization&rev=REV&offset=0&limit=40',
                         'scope': 'selected semantic state only; full graphs/TCL/traces are opt-in; 409 requires rereading context',
                         'evidence': 'hardware timing and NPU Task coverage do not establish numerical/model quality acceptance; device spans are from a separate profiled request',
                         'sessions': 'add session=ID to read a specific collaborator; otherwise latest shared selection',

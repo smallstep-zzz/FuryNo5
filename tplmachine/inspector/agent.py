@@ -18,7 +18,7 @@ def main():
     parser.add_argument('--repeats', type=int, default=10)
     parser.add_argument('--since', help='Only semantic changes since this context revision')
     parser.add_argument('--rev', help='Require detail to match this context revision')
-    parser.add_argument('--kind', default='ops', choices=['overview', 'ops', 'tensors', 'tcl', 'neighbors', 'metrics', 'identity', 'optimization'])
+    parser.add_argument('--kind', default='ops', choices=['overview', 'ops', 'tensors', 'tcl', 'neighbors', 'metrics', 'profile', 'identity', 'optimization'])
     parser.add_argument('--offset', type=int, default=0)
     parser.add_argument('--limit', type=int, default=40)
     parser.add_argument('--full', action='store_true', help='Explicitly print the complete model graph')

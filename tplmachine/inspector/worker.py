@@ -49,6 +49,7 @@ def predict_trace_plan(component, entry):
 
 
 def trace_summary(events, steps=(), entry='forward'):
+    from .profiling import device_profile
     tasks = [e for e in events if '::Task' in e.get('name', '')]
     cpu = [e for e in events if 'run_by_cpu' in e.get('name', '').lower()
            or 'cpu_fallback' in e.get('name', '').lower()]
@@ -75,7 +76,8 @@ def trace_summary(events, steps=(), entry='forward'):
                      'profiled_host_us': union_us(host) if host else None})
     return {'tool': 'furiosa.torch.profiler.Profiler', 'npu_task_events': len(tasks),
             'cpu_route_events': len(cpu), 'device_union_us': union_us(tasks),
-            'steps': rows, 'scope': 'separate profiled request; overlapping device intervals merged; native step tracing may differ from prepared replay/merge'}
+            'steps': rows, 'device_profile': device_profile(events),
+            'scope': 'separate profiled request; overlapping device intervals merged; native step tracing may differ from prepared replay/merge'}
 
 
 def save(path, value, *, compact=False):
