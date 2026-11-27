@@ -18,6 +18,7 @@ fxb = ["fxbx>=0.8.11,<0.10"]
 [project.scripts]
 FuryNo5 = "tplmachine.cli:main"
 furyNo5 = "tplmachine.cli:main"
+FuryNo5vISA = "tplmachine.visa_v2:standalone"
 tplmachine = "tplmachine.cli:main"
 tclmachine = "tplmachine.cli:main"
 
@@ -25,5 +26,5 @@ tclmachine = "tplmachine.cli:main"
 include = ["tplmachine*", "tclmachine*"]
 
 [tool.setuptools.package-data]
-"tplmachine" = ["visa_runtime.rs"]
+"tplmachine" = ["visa_runtime.rs", "visa_graph_runtime.rs"]
 "tplmachine.inspector" = ["static/*"]

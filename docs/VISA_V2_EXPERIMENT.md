@@ -1,8 +1,9 @@
-# FuryNo5 vISA 실험 백엔드
+# FuryNo5vISA 단일 GEMM 실험
 
-`FuryNo5 visa ... --backend visa`를 명시해 사용한다. 현재 구현은 단일 RNGD의
-정적 BF16 GEMM에 한정한다. 입력은 연속 배열 A[M,K], B[N,K], 출력은 C[M,N]이다.
-FP32로 누산하고 BF16으로 변환한다. 실험 브랜치는 독립된 작업 트리로 유지한다.
+`FuryNo5vISA`를 사용한다. 아래의 `python -m tplmachine visa … --backend visa`는
+같은 실험 경로의 모듈 실행 명령이다. 이 문서는 단일 RNGD의 정적 BF16 GEMM을
+다룬다. 입력은 연속 배열 A[M,K], B[N,K], 출력은 C[M,N]이다. FP32로 누산하고
+BF16으로 변환한다. 여러 연산은 [그래프 백엔드](FURYNO5VISA_GRAPH.md)를 참고한다.
 
 ## 실행
 

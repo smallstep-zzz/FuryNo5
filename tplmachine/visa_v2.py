@@ -533,8 +533,17 @@ def from_export(path):
 
 
 def main(argv=None):
+    import sys
+
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == 'graph':
+        from .visa_graph_cli import main as graph_main
+        return graph_main(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__)
+    from . import __version__
+    parser.add_argument('--version', action='version', version=f'FuryNo5vISA {__version__}')
     sub = parser.add_subparsers(dest='action', required=True)
+    sub.add_parser('graph', help='Compile and verify complete supported ATen graphs')
     build = sub.add_parser('build', help='Generate one or more typed GEMM mapping candidates')
     source = build.add_mutually_exclusive_group(required=True)
     source.add_argument('--spec', type=Path, help='Typed GEMM JSON')
@@ -652,6 +661,15 @@ def main(argv=None):
         parser.exit(2, f'{error}\n')
 
 
-if __name__ == '__main__':
+def standalone():
     import sys
-    raise SystemExit(main(sys.argv[1:]))
+
+    args = sys.argv[1:]
+    if args and not args[0].startswith('-') and args[0] != 'graph' and not any(
+            flag == '--backend' or flag.startswith('--backend=') for flag in args):
+        args = [*args, '--backend', 'visa']
+    return main(args)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
