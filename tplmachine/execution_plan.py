@@ -407,8 +407,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     Model-level context length is not inferred from these tensor annotations.
     preflight_only writes admission diagnostics without compiling, packaging or
     loading the NPU. Admission is not numerical/runtime qualification.
-    output_layout='contiguous' opts into value-preserving copies of rank-4
-    channels-last BF16/FP32 user outputs to contiguous strides for stateless exports.
+    output_layout='contiguous' opts into value-preserving copies of channels-last
+    and proven static BF16/FP32 view outputs to contiguous strides for stateless exports.
     preserve_layer_norm retains native ATen semantics. The planner still needs
     a qualified device rule for every preserved operator.
     ordered_layer_norm opts into the fixture-qualified finite FP32 staged recipe.
@@ -425,7 +425,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     import torch
     from fxbx import ExecutionFXB  # Resolve the matching consumer before expensive work.
     from tplmachine.fxb_export.execution_fxb import export_execution_plan
-    from .graph_capture import capture_for_export,canonicalize_channels_last_outputs,materialize_value_inputs
+    from .graph_capture import capture_for_export,canonicalize_contiguous_outputs,materialize_value_inputs
     from .graph_layout import collect_layout
     from .nearest_resize import (TARGETS as NEAREST, lower_channels_last_nearest_resize,
                                  lower_large_nearest_resize, nearest_resize_request)
@@ -501,7 +501,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     if split_levels:
         from .split_retry import split_failed_nodes
         if split_failed_nodes(ep,split_levels):ep=materialize_value_inputs(ep)
-    if output_layout=='contiguous':ep,layout_changes=canonicalize_channels_last_outputs(ep)
+    if output_layout=='contiguous':ep,layout_changes=canonicalize_contiguous_outputs(ep)
     capture_s=time.perf_counter()-started
     from .operator_catalog import inventory
     operator_inventory=inventory(ep)
@@ -606,13 +606,14 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     mask_records,mask_consumed=collect_attention_masks(ep.graph)
     consumed.update(mask_consumed)
     from .structured_matrix import TARGETS as STRUCTURED,structured_request,build_structured,numeric_masked_fill_request
-    from .row_gather import row_gather_request,row_gather_index_range
+    from .row_gather import exclusive_int32_index_source,row_gather_request,row_gather_index_range
     confidence_records,confidence_consumed={},set()
     if confidence_features:
         from .graph_confidence import collect_confidence_features
         confidence_records,confidence_consumed=collect_confidence_features(ep.graph)
     structured_records={}
     row_gathers={}
+    lookup_indices={}
     proposal_indices={}
     internal_gathers={}
     if stable_topk and getattr(ExecutionFXB,'supports_zero_input_kernels',False):
@@ -622,6 +623,16 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         consumed.update(internal_nodes)
     for node in ep.graph.nodes:
         if node in row_gathers:continue
+        target = str(node.target) if node.op == 'call_function' else None
+        if target in ('aten.embedding.default', 'aten.index_select.default'):
+            position = 1 if target == 'aten.embedding.default' else 2
+            if len(node.args) > position:
+                index = node.args[position]
+                source = exclusive_int32_index_source(index, node)
+                if source is not None and source.name in names and tensors[names[source.name]]['kind'] in (
+                        'user_input', 'parameter', 'buffer'):
+                    lookup_indices[node] = source
+                    consumed.add(index)
         if node.op=='call_function' and str(node.target)=='aten.gather.default':
             try:
                 operands,attrs,index_nodes=row_gather_request(node)
@@ -1184,6 +1195,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                 kind='embedding'
             else:raise ValueError('no public EDF region rule')
             operands=([node.args[0],node.args[2]] if target=='aten.index_select.default' else list(node.args[:2])) if kind=='embedding' else [v for v in node.args if v is not None]
+            if node in lookup_indices:
+                operands[1] = lookup_indices[node]
             if target=='aten.index.Tensor':operands=[node.args[0],node.args[1][0]]
             if not operands or any(not isinstance(v,torch.fx.Node) for v in operands):raise ValueError('only tensor operands are supported')
             specs=[_tensor(v.meta['val'],v.name) for v in operands];result=_tensor(last.meta['val'],last.name)

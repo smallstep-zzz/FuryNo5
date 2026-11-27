@@ -5,7 +5,8 @@ from .edf_export import _tensor
 from .structured_matrix import DTYPES, StructuredProgram, _encoded_fill, _float_literal
 from .tcl_layout import _strides
 
-_COMPARE = {'aten.gt.Scalar': '>', 'aten.lt.Scalar': '<',
+_COMPARE = {'aten.gt.Scalar': '>', 'aten.ge.Scalar': '>=',
+            'aten.lt.Scalar': '<', 'aten.le.Scalar': '<=',
             'aten.eq.Scalar': '==', 'aten.ne.Scalar': '!='}
 _BINARY = {'aten.__and__.Tensor': 'and', 'aten.logical_and.default': 'and',
            'aten.__or__.Tensor': 'or', 'aten.logical_or.default': 'or'}
@@ -196,8 +197,13 @@ def build_mask_predicate(specs, attrs):
             literal = _float_literal(scalar, specs[operand]['dtype'])
             # Axis names come from the operand declaration for exact reading.
             names = operand_axes[operand]
-            elementwise(name, geometry(names, 'i32'), [f'p{operand}'],
-                        f'if %0 {condition} {literal} {{ i1 }} else {{ i0 }}')
+            if condition in ('<=', '>='):
+                # An unordered float must fail both ordered comparisons.
+                expression = (f'if %0 {condition[0]} {literal} {{ i1 }} else '
+                              f'{{ if %0 == {literal} {{ i1 }} else {{ i0 }} }}')
+            else:
+                expression = f'if %0 {condition} {literal} {{ i1 }} else {{ i0 }}'
+            elementwise(name, geometry(names, 'i32'), [f'p{operand}'], expression)
         else:
             references = step['args']
             if any(type(i) is not int or not 0 <= i < index for i in references):

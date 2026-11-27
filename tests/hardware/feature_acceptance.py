@@ -5,6 +5,7 @@ from pathlib import Path
 def run_cases(cases,out,*,repeats=5,compile_workers=4):
  import torch
  from fxbx import GraphFXB
+ from furiosa.torch.config import get_cpu_fallback
  from furiosa.torch.profiler import Profiler
  from tplmachine.execution_plan import export_model
  from tplmachine.evidence import execution_plan_coverage
@@ -14,7 +15,8 @@ def run_cases(cases,out,*,repeats=5,compile_workers=4):
   root=out/case['name'];root.mkdir();r={'case':case['name'],'status':'failed','phase':'compile','tolerance':case['tolerance'],'evidence_root':str(out)};begin=time.perf_counter()
   try:
    model=case['model'].eval().requires_grad_(False);args=case['inputs']
-   built=export_model(model,args,root/'model.fxb',artifact_root=root/'artifacts',compile_workers=compile_workers)
+   built=export_model(model,args,root/'model.fxb',artifact_root=root/'artifacts',compile_workers=compile_workers,
+       **case.get('export_options', {}))
    r['compile_and_package_s']=time.perf_counter()-begin
    variants=case.get('variants',[tuple(x+i*.03125 for x in args) for i in range(repeats)])
    assert len(variants)>=repeats
@@ -23,6 +25,7 @@ def run_cases(cases,out,*,repeats=5,compile_workers=4):
    r['phase']='load';start=time.perf_counter();maximum=0.;times=[]
    weights=dict(model.named_parameters(remove_duplicate=False))|dict(model.named_buffers(remove_duplicate=False))
    with GraphFXB(root/'model.fxb',weights=weights) as run:
+    assert get_cpu_fallback() is False
     r['load_s']=time.perf_counter()-start;r['phase']='execute'
     with Profiler(str(root/'trace.json')):
      for values in variants:
@@ -33,6 +36,13 @@ def run_cases(cases,out,*,repeats=5,compile_workers=4):
        torch.testing.assert_close(a,b,**case['tolerance'],equal_nan=True)
        error=(a.float()-b.float()).abs();finite=error[torch.isfinite(error)]
        if finite.numel():maximum=max(maximum,finite.max().item())
+    if 'invalid_inputs' in case:
+     from fxbex.execution_fxb import ExecutionPlanError
+     for values in case['invalid_inputs']:
+      try:run.predict(values)
+      except ExecutionPlanError as error:assert 'value_range' in str(error), str(error)
+      else:raise AssertionError('lookup accepted an out-of-range index')
+     r['out_of_range_rejected']=len(case['invalid_inputs'])
    r['phase']='audit';events=json.loads((root/'trace.json').read_text())['traceEvents']
    coverage=execution_plan_coverage(json.loads(Path(built['plan']).read_text()),events)
    cpu_routes=sum(e.get('name')=='run_by_cpu' for e in events)

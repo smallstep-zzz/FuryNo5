@@ -14,6 +14,28 @@ class RowGatherProgram:
     output_stride: tuple
 
 
+def exclusive_int32_index_source(indices, consumer):
+    """Look through an exclusive int32 -> int64 widening that preserves all values."""
+    import torch
+    from torch.fx import Node
+
+    if not isinstance(indices, Node) or tuple(indices.users) != (consumer,):
+        return None
+    aten = torch.ops.aten
+    if not ((indices.target == aten.to.dtype and not indices.kwargs and len(indices.args) == 2
+             and indices.args[1] == torch.int64)
+            or (indices.target == aten._to_copy.default and len(indices.args) == 1
+                and indices.kwargs == {'dtype': torch.int64})):
+        return None
+    source = indices.args[0]
+    before = source.meta.get('val') if isinstance(source, Node) else None
+    after = indices.meta.get('val')
+    if (isinstance(before, torch.Tensor) and isinstance(after, torch.Tensor)
+            and before.dtype == torch.int32 and after.dtype == torch.int64 and before.shape == after.shape):
+        return source
+    return None
+
+
 def row_gather_index_range(spec, rows, *, clamp_zero=False):
     """Intersect this lookup's bounds with any existing external input guard."""
     if spec.get('kind') not in ('user_input', 'parameter', 'buffer') or spec.get('dtype') != 'int32':
@@ -89,16 +111,10 @@ def row_gather_request(node):
         consumer, indices, index_value = indices, source, source_value
 
     # Older Torch callers may explicitly widen validated int32 IDs for gather.
-    is_widen = ((indices.target == aten.to.dtype and not indices.kwargs and len(indices.args) == 2
-                 and indices.args[1] == torch.int64)
-                or (indices.target == aten._to_copy.default and len(indices.args) == 1
-                    and indices.kwargs == {'dtype': torch.int64}))
-    if is_widen and tuple(indices.users) == (consumer,):
-        source = indices.args[0]
-        source_value = tensor(source)
-        if source_value.dtype == torch.int32 and source_value.shape == index_value.shape:
-            consumed.add(indices)
-            consumer, indices, index_value = indices, source, source_value
+    source = exclusive_int32_index_source(indices, consumer)
+    if source is not None:
+        consumed.add(indices)
+        consumer, indices, index_value = indices, source, tensor(source)
 
     attrs = {}
     if (indices.target in (aten.clamp.default, aten.clamp_min.default)

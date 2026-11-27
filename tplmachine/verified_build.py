@@ -180,10 +180,10 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
     try:
         report['stage']='normalization_validation'
         _write(report_path,report)
-        from .graph_capture import capture_for_export, canonicalize_channels_last_outputs
+        from .graph_capture import capture_for_export, canonicalize_contiguous_outputs
         from .edf_export import bind_exported
         normalized=capture_for_export(model,examples,preserve_layer_norm=preserve_layer_norm)
-        validated, layout_changes = (canonicalize_channels_last_outputs(normalized)
+        validated, layout_changes = (canonicalize_contiguous_outputs(normalized)
                                      if output_layout == 'contiguous' else (normalized, []))
         bind_exported(validated,examples)  # Reject observable mutation before real CPU evaluation.
         with torch.no_grad(),torch.random.fork_rng(devices=[]):

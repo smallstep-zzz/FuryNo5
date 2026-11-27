@@ -210,12 +210,18 @@ def capture_for_export(model,inputs,*,preserve_layer_norm=False):
 
 
 def canonicalize_channels_last_outputs(exported):
-    """Return a graph with explicit contiguous copies of channels-last outputs."""
+    """The original channels-last-only normalization for external diagnostics."""
+    return canonicalize_contiguous_outputs(exported, include_static_views=False)
+
+
+def canonicalize_contiguous_outputs(exported, *, include_static_views=True):
+    """Pack channels-last and proven static view outputs under explicit opt-in."""
     from dataclasses import replace
 
     import torch
     from torch._subclasses.fake_tensor import FakeTensor
     from torch.export.graph_signature import OutputKind, TensorArgument
+    from .graph_layout import layout_boundary_reason
 
     output = next(node for node in exported.graph.nodes if node.op == 'output')
     specs = exported.graph_signature.output_specs
@@ -232,10 +238,12 @@ def canonicalize_channels_last_outputs(exported):
     def needs_copy(node):
         value = node.meta.get('val')
         return (isinstance(value, FakeTensor) and value.layout == torch.strided
-                and value.device.type == 'cpu' and not value.requires_grad and value.ndim == 4
+                and value.device.type == 'cpu' and not value.requires_grad
                 and value.dtype in (torch.bfloat16, torch.float32)
                 and all(type(size) is int and size > 0 for size in value.shape)
-                and not value.is_contiguous() and value.is_contiguous(memory_format=torch.channels_last))
+                and not value.is_contiguous()
+                and (value.ndim == 4 and value.is_contiguous(memory_format=torch.channels_last)
+                     or include_static_views and layout_boundary_reason(node) is None))
 
     indices = [index for index, node in enumerate(values) if needs_copy(node)]
     if not indices:

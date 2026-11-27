@@ -75,3 +75,18 @@ class MaskPredicate(unittest.TestCase):
         args = (torch.ones(2, 5), torch.ones(2, 5, dtype=torch.bool))
         ep = torch.export.export(Mask(), args, strict=False)
         self.assertEqual(collect_mask_predicates(ep.graph), ({}, set()))
+
+    def test_inclusive_comparison_uses_ordered_less_or_equal(self):
+        class Mask(torch.nn.Module):
+            def forward(self, x):
+                return x.masked_fill((x <= 0.) | (x >= 2.), 3.)
+
+        x = torch.tensor([[-float('inf'), -0., 1., 2., float('inf'), float('nan')]])
+        ep = torch.export.export(Mask(), (x,), strict=False)
+        records, consumed = collect_mask_predicates(ep.graph)
+        self.assertTrue({'aten.le.Scalar', 'aten.ge.Scalar'} <= {str(node.target) for node in consumed})
+        (values, attrs), = records.values()
+        program = build_mask_predicate([_tensor(v.meta['val'], v.name) for v in values], attrs)
+        self.assertIn('if %0 < f0.0', program.dsl)
+        self.assertIn('if %0 == f2.0', program.dsl)
+        self.assertNotIn('if %0 <=', program.dsl)

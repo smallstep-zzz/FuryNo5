@@ -19,7 +19,9 @@ def _operation(node, torch):
     aten = torch.ops.aten
     signatures = {
         aten.unsqueeze.default: ('unsqueeze', ('dim',), {}),
+        aten.squeeze.default: ('squeeze', (), {}),
         aten.squeeze.dim: ('squeeze', ('dim',), {}),
+        aten.squeeze.dims: ('squeeze', ('dim',), {}),
         aten.expand.default: ('expand', ('size', 'implicit'), {'implicit': False}),
         aten.tile.default: ('tile', ('dims',), {}),
         aten.repeat.default: ('tile', ('repeats',), {}),
@@ -56,14 +58,16 @@ def _operation(node, torch):
     if op == 'squeeze':
         shape = list(node.args[0].meta['val'].shape)
         rank = len(shape)
-        if type(attrs['dim']) is not int or not -rank <= attrs['dim'] < rank:
-            raise ValueError('squeeze requires a static in-range dimension')
-        dim = attrs['dim'] % rank
-        if type(shape[dim]) is not int:
-            raise ValueError('squeeze requires static integer shape')
-        if shape[dim] == 1:
-            del shape[dim]
-        op = 'reshape';attrs = {'shape': shape}
+        dims = attrs.get('dim', tuple(range(rank)))
+        if type(dims) is int:
+            dims = (dims,)
+        if not isinstance(dims, (tuple, list)) or any(type(d) is not int or not -rank <= d < rank for d in dims):
+            raise ValueError('squeeze requires static in-range dimensions')
+        axes = {dim % rank for dim in dims}
+        if len(axes) != len(dims) or any(type(shape[dim]) is not int for dim in axes):
+            raise ValueError('squeeze requires distinct dimensions and static shape')
+        op = 'reshape'
+        attrs = {'shape': [size for dim, size in enumerate(shape) if dim not in axes or size != 1]}
     elif op == 't':
         rank=len(node.args[0].meta['val'].shape)
         if rank == 0 or (node.target == aten.t.default and rank not in (1,2)):
