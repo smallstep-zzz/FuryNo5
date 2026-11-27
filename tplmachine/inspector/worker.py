@@ -85,6 +85,15 @@ def save(path, value, *, compact=False):
     tmp.replace(path)
 
 
+def omit_empty_step_metrics(attribution):
+    """Keep missing correlations as a count instead of thousands of empty rows."""
+    rows = attribution['steps']
+    kept = [row for row in rows if row.get('npu_task_events')
+            or any(row.get(key) is not None for key in ('device_union_us', 'profiled_host_us'))]
+    attribution['unattributed_steps'] = len(rows)-len(kept)
+    attribution['steps'] = kept
+
+
 def run(config, directory):
     dependencies = check_runtime_requirements(config.get('compatibility'))
     import torch
@@ -208,6 +217,7 @@ def run(config, directory):
         attribution['coverage'] = {'status': 'confirmed' if confirmed else 'not_established',
                                    'expected_compute_steps': len(compute),
                                    'confirmed_compute_steps': sum(r['npu_task_events'] > 0 for r in compute)}
+        omit_empty_step_metrics(attribution)
         from importlib.metadata import version
         return {'status': 'measured', 'source': 'hardware', 'package': package,
                 'artifact_identity': config['artifact_identity'], 'component': config['component'], 'entry': entry,
