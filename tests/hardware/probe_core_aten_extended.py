@@ -26,6 +26,14 @@ class AxisSelect(torch.nn.Module):
         return torch.index_select(table, self.axis, index)
 
 
+class OutputViews(torch.nn.Module):
+    def forward(self, x):
+        y = x * 2
+        return (y, y.permute(2,0,1), y.select(1,1), y[:,:,1::2],
+                y[:1].expand(3,-1,-1), y.diagonal(0,1,2), y.as_strided((2,2),(12,5),2),
+                y.repeat(1,0,1), torch.ops.aten.sym_is_contiguous.default(y))
+
+
 def cases(family, dtypes):
     torch.manual_seed(831)
     aten = torch.ops.aten
@@ -128,10 +136,44 @@ def cases(family, dtypes):
             for name in ('log', 'log2', 'log10'):
                 variants = [(x.roll(i,-1),) for i in range(5)]
                 yield item(name, Operator(getattr(aten,name).default), variants, exact=False)
+        if family == 'near-one' and dtype != torch.bool:
+            tiny = 2.**(-149 if dtype == torch.float32 else -133)
+            edge = [-float('inf'), -100., -2., -1., -.999, -.25, -.01, -1e-6, -tiny, -0.,
+                    0., tiny, 1e-6, .01, .25, 1., 10., 88.5, 100., float('inf'), float('nan')]
+            x = torch.tensor([edge, edge[::-1]], dtype=dtype)
+            for name in ('expm1', 'log1p'):
+                variants = [(x.roll(i,-1),) for i in range(5)]
+                yield item(name, Operator(getattr(aten,name).default), variants,
+                           exact=False, signed_zero=True, subnormal_identity=True)
         if family == 'reduction' and dtype != torch.bool:
             sample = [torch.randn(3, 8).to(dtype) for _ in range(5)]
             yield item('mean-all', Operator(aten.mean.default), [(x,) for x in sample], exact=False)
             yield item('sum-all', Operator(aten.sum.dim_IntList, ([],)), [(x,) for x in sample], exact=False)
+        if family == 'variance' and dtype != torch.bool:
+            sample = [(torch.randn(2,4,8).to(dtype),) for _ in range(5)]
+            yield item('var-dim',Operator(aten.var.dim,([1],True,True)),sample,exact=False)
+            yield item('var-all',Operator(aten.var.correction,kwargs={'correction':0}),sample,exact=False)
+        if family == 'ordered-reduction' and dtype != torch.bool:
+            tiny=2.**(-149 if dtype==torch.float32 else -133)
+            x=torch.tensor([[-0.,0.,-1.,-2.,-3.,-4.,-tiny,-1.],
+                            [0.,-0.,1.,2.,3.,4.,tiny,1.],
+                            [float('nan'),float('nan'),-float('inf'),0.,-0.,1.,1.,0.]],
+                            dtype=dtype)
+            for target in (aten.amax.default,aten.amin.default):
+                for dims,keep in (([-1],False),([0],True),([],False)):
+                    variants=[(x.roll(i,-1),) for i in range(5)]
+                    yield item(f'{target._schema.name.split("::")[-1]}-{dims}-{keep}',
+                               Operator(target,(dims,keep)),variants,signed_zero=True)
+        if family == 'arg-reduction' and dtype != torch.bool:
+            x=torch.tensor([[-0.,0.,-1.,-2.,-3.,-4.,-5.,-1.],
+                            [0.,-0.,1.,2.,3.,4.,4.,1.],
+                            [float('nan'),float('nan'),-float('inf'),0.,-0.,1.,1.,0.]],dtype=dtype)
+            variants=[(x.roll(i,-1),) for i in range(5)]
+            pairs=((aten.argmax.default,(-1,)), (aten.argmin.default,(None,False)),
+                   (aten.max.dim,(-1,False)), (aten.min.dim,(0,True)))
+            for target, tail in pairs:
+                yield item(target._schema.name.split('::')[-1],Operator(target,tail),
+                           variants,signed_zero=True,normal_replay=True)
         if family == 'affine' and dtype != torch.bool:
             for bias_shape in ((8,), (3, 8)):
                 variants = [(torch.randn(bias_shape).to(dtype), torch.randn(3, 4).to(dtype),
@@ -183,6 +225,16 @@ def cases(family, dtypes):
             variants = [(torch.randn((1, 4, 3, 3)), torch.randn(4), torch.randn(4)) for _ in range(5)]
             yield item('groupnorm', Operator(aten.native_group_norm.default, (1, 4, 9, 2, 1e-5)),
                        variants, exact=False)
+        if family == 'output' and dtype != torch.bool:
+            variants = [(torch.randn(2,3,4).to(dtype),) for _ in range(5)]
+            yield item('strided-output', OutputViews(), variants, exact_layout=True)
+            variants = [(torch.randn(1,4,3,3).to(dtype), torch.rand(4).to(dtype),
+                         torch.rand(4).to(dtype), torch.randn(4).to(dtype),
+                         (torch.rand(4)+.5).to(dtype)) for _ in range(5)]
+            yield item('batchnorm-stats', Operator(aten._native_batch_norm_legit_no_training.default,
+                                                   (.1,1e-5)), variants, exact=False, exact_layout=True)
+            yield item('batchnorm-eval-stats', Operator(aten._native_batch_norm_legit.default,
+                                                        (False,.1,1e-5)), variants, exact=False, exact_layout=True)
         if family == 'constant' and dtype != torch.bool:
             variants = [(torch.randn(3, 16).to(dtype),) for _ in range(5)]
             yield item('dropout', Operator(aten.native_dropout.default, (.25, False)), variants)
@@ -199,7 +251,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--family', choices=('lookup', 'logic', 'vision', 'divide',
                                              'border', 'pointwise', 'reduction', 'affine', 'norm', 'constant',
-                                             'extrema', 'bitwise', 'rounding', 'division-mode', 'distance', 'log'), required=True)
+                                             'extrema', 'bitwise', 'rounding', 'division-mode', 'distance',
+                                             'log', 'near-one', 'output', 'variance',
+                                             'ordered-reduction', 'arg-reduction'), required=True)
     parser.add_argument('--dtype', choices=('float32', 'bfloat16', 'bool'), action='append')
     parser.add_argument('--out', required=True)
     parser.add_argument('--workers', type=int, default=2)

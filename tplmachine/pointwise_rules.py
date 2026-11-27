@@ -15,6 +15,7 @@ TARGETS = {"aten.add.Tensor": "add", "aten.sub.Tensor": "sub",
            "aten.clamp.default": "clamp", "aten.clamp_min.default": "clamp",
            "aten.clamp_max.default": "clamp", "aten.log.default": "log", "aten.log2.default": "log2",
            "aten.log10.default": "log10",
+           "aten.expm1.default": "expm1", "aten.log1p.default": "log1p",
            "aten.sqrt.default": "sqrt", "aten.erf.default": "erf", "aten.reciprocal.default": "reciprocal",
            "aten.tanh.default": "tanh", "aten.hardtanh.default": "clamp",
            "aten.leaky_relu.default": "leaky_relu", "aten.elu.default": "elu",
@@ -36,7 +37,8 @@ RESEARCH_TARGETS = {"aten.exp.default":"exp", "aten.sin.default":"sin", "aten.co
 
 _UNARY = frozenset(("neg", "relu", "cast", "rsqrt", "gelu", "square", "silu",
                     "sigmoid", "exp", "sin", "cos", "abs", "sign", "clamp", "log", "log2", "log10",
-                    "sqrt", "erf", "reciprocal", "tanh", "leaky_relu", "elu")) | _ROUNDING
+                    "sqrt", "erf", "reciprocal", "tanh", "leaky_relu", "elu",
+                    "expm1", "log1p")) | _ROUNDING
 
 
 def _finite_fp32_literal(value):
@@ -251,6 +253,10 @@ def build_pointwise(operation, specs, attrs=None):
     elif attrs.get('guarded_log'):
         from .floating_bits import logarithm_body
         instructions, value = logarithm_body(operation, values[0], target, DTYPES[dtype])
+        lines.extend(instructions)
+    elif operation in ('expm1', 'log1p'):
+        from .floating_bits import near_one_body
+        instructions, value = near_one_body(operation, values[0], target, DTYPES[dtype])
         lines.extend(instructions)
     else:
         lines.append(f"    {value}: {typed(target,dtype)} = tk.{tactic}(\n" + "\n".join(body) + "\n    )")

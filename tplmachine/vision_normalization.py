@@ -17,7 +17,7 @@ def _dense_tensor(node, torch, rank, channels_last=False):
     return value
 
 
-def _eligible_batch_norm(node, torch, native, *, eval_flag=False):
+def _eligible_batch_norm(node, torch, native, *, eval_flag=False, allow_auxiliary=False):
     args = node.args
     positional_count = 7 + int(eval_flag) if native else 9
     if node.kwargs or len(args) != positional_count:
@@ -26,7 +26,7 @@ def _eligible_batch_norm(node, torch, native, *, eval_flag=False):
         if not node.users or any(user.op != 'call_function' or user.target is not getitem
                 or len(user.args) != 2 or user.args[0] is not node or user.kwargs
                 or type(user.args[1]) is not int or user.args[1] not in (0, 1, 2)
-                or (user.args[1] != 0 and user.users) for user in node.users):
+                or (not allow_auxiliary and user.args[1] != 0 and user.users) for user in node.users):
             return False
         if eval_flag and args[5] is not False:
             return False
@@ -211,7 +211,7 @@ def normalize_eval_batch_norm_schema(exported):
     aten = torch.ops.aten
     replacements = [node for node in exported.graph.nodes
                     if node.target == aten._native_batch_norm_legit.default
-                    and _eligible_batch_norm(node, torch, True, eval_flag=True)]
+                    and _eligible_batch_norm(node, torch, True, eval_flag=True, allow_auxiliary=True)]
     for node in replacements:
         node.target = aten._native_batch_norm_legit_no_training.default
         node.args = node.args[:5] + node.args[6:]
@@ -220,7 +220,7 @@ def normalize_eval_batch_norm_schema(exported):
         exported.graph_module.recompile()
 
 
-def normalize_vision_inference(exported, *, native_layer_norm=False):
+def normalize_vision_inference(exported, *, native_layer_norm=False, empty_outputs=False):
     """Reuse pointwise and mean regions for statically qualified inference graphs."""
     import torch
     from torch.export.graph_signature import OutputKind
@@ -239,7 +239,8 @@ def normalize_vision_inference(exported, *, native_layer_norm=False):
     batch_norms = [node for node in nodes if node.target in (native, composite)]
     table = {}
     # Decomposition tables apply to every call of an overload, so check every use.
-    if batch_norms and all(_eligible_batch_norm(node, torch, node.target == native) for node in batch_norms):
+    if batch_norms and all(_eligible_batch_norm(node, torch, node.target == native, allow_auxiliary=empty_outputs)
+                           for node in batch_norms):
         table.update({native: _eval_batch_norm, composite: _eval_batch_norm_output})
     if native_layer_norm:
         target = aten.native_layer_norm.default

@@ -86,3 +86,62 @@ def logarithm_body(operation, value, axes, dtype):
     if dtype == 'bf16':
         result = op('logbf16','bf16',[result])
     return lines, result
+
+
+def near_one_body(operation, value, axes, dtype):
+    """Compute exp(x)-1 and log(1+x) with a stable small-argument branch."""
+    lines, transform, op = _emitter(axes)
+    raw = transform('near_bits', 'i16' if dtype == 'bf16' else 'i32', value)
+    wide_bits = op('near_wide_bits', 'i32', [raw], '%0 << i16') if dtype == 'bf16' else raw
+    x = transform('near_input', 'f32', wide_bits) if dtype == 'bf16' else value
+    magnitude = op('near_abs', 'i32', [wide_bits], '%0 &_i i2147483647')
+
+    if operation == 'expm1':
+        from math import factorial
+        approximate = op('exp_1', 'f32', [x], 'exp %0')
+        ordinary = op('exp_difference', 'f32', [approximate], '%0 - f1.0')
+        # Degree-eight Taylor at the origin, used only for |x| < 0.25.
+        tail = None
+        for degree in range(8, 1, -1):
+            prefix = f'exp_poly_{degree}'
+            if tail is None:
+                tail = op(prefix, 'f32', [x], f'%0 * f{1/factorial(degree)!r}')
+            else:
+                added = op(prefix+'a', 'f32', [tail], f'%0 + f{1/factorial(degree)!r}')
+                tail = op(prefix, 'f32', [x, added], '%0 * %1')
+        scale = op('exp_scale', 'f32', [tail], '%0 + f1.0')
+        local = op('exp_local', 'f32', [x, scale], '%0 * %1')
+        value = op('exp_choice', 'f32', [magnitude, local, ordinary],
+                   'if %0 < i1048576000 { %1 } else { %2 }')
+        bits = transform('exp_words', 'i32', value)
+        bits = op('exp_neg_inf', 'i32', [wide_bits, bits],
+                  'if %0 == i-8388608 { i-1082130432 } else { %1 }')
+    else:
+        shifted = op('log1p_shifted', 'f32', [x], '%0 + f1.0')
+        logarithm, ordinary = logarithm_body('log', shifted, axes, 'f32')
+        lines.extend(logarithm)
+        delta = op('log1p_delta', 'f32', [shifted], '%0 - f1.0')
+        lost = op('log1p_lost', 'f32', [x, delta], '%0 - %1')
+        correction = op('log1p_correction', 'f32', [lost, shifted], '%0 / %1')
+        total = op('log1p_total', 'f32', [ordinary, correction], '%0 + %1')
+        value = op('log1p_choice', 'f32', [wide_bits, ordinary, total],
+                   'if %0 == i-1082130432 { %1 } else { %2 }')
+        bits = transform('log1p_words', 'i32', value)
+
+    # Preserve both signs of zero, subnormals and IEEE specials without VE comparisons.
+    bits = op('near_tiny', 'i32', [magnitude, wide_bits, bits],
+              'if %0 < i864026624 { %1 } else { %2 }')
+    if operation == 'log1p':
+        bits = op('log1p_posinf', 'i32', [wide_bits,bits], 'if %0 == i2139095040 { %0 } else { %1 }')
+    else:
+        bits = op('exp_posinf', 'i32', [wide_bits,bits], 'if %0 == i2139095040 { %0 } else { %1 }')
+    bits = op('near_nan', 'i32', [magnitude, wide_bits, bits],
+              'if %0 > i2139095040 { %1 } else { %2 }')
+    result = transform('near_result', 'f32', bits)
+    if dtype == 'bf16':
+        rounded = op('near_bf16', 'bf16', [result])
+        words = transform('near_bf16_words', 'i16', rounded)
+        selected = op('near_bf16_tiny', 'i16', [magnitude,raw,words],
+                      'if %0 < i864026624 { %1 } else { %2 }')
+        result = transform('near_bf16_result','bf16',selected)
+    return lines, result

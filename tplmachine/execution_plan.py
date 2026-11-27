@@ -457,10 +457,12 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     artifact_root=Path(artifact_root or os.environ.get('TCLMACHINE_ARTIFACT_ROOT',Path.home()/'.local/share/tclmachine/artifacts'))
     started=time.perf_counter()
     ep=capture_for_export(model,tuple(example_inputs),preserve_layer_norm=preserve_layer_norm)
+    output_boundaries = (getattr(ExecutionFXB, 'supports_output_boundaries', False)
+                         and not (state_inputs or state_updates) and user_output_indices is None)
     if getattr(ExecutionFXB, 'supports_zero_input_kernels', False):
         from .graph_capture import _eval_dropout
         ep=_eval_dropout(ep, include_native_mask=True)
-    normalized=normalize_vision_inference(ep, native_layer_norm=not preserve_layer_norm)
+    normalized=normalize_vision_inference(ep,native_layer_norm=not preserve_layer_norm,empty_outputs=output_boundaries)
     if normalized is not ep:
         ep=materialize_value_inputs(normalized)
     from .pooling_rules import lower_padded_average_pool
@@ -509,6 +511,10 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     from .mask_predicate import materialize_cross_comparisons
     cross_comparisons=materialize_cross_comparisons(ep)
     if output_layout=='contiguous':ep,layout_changes=canonicalize_contiguous_outputs(ep)
+    return_values=[]
+    if output_boundaries:
+        from .output_boundaries import prepare_output_boundaries
+        ep,return_values=prepare_output_boundaries(ep)
     capture_s=time.perf_counter()-started
     from .operator_catalog import inventory
     operator_inventory=inventory(ep)
@@ -553,7 +559,9 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         preflight['layer_splits']=applied_layer_splits
     if output_layout=='contiguous':
         preflight['output_layout']={'policy':output_layout,'copies':layout_changes}
-    try:binding=bind_exported(ep,tuple(example_inputs))
+    if return_values:
+        preflight['return_descriptors'] = dict(Counter(record['kind'] for record in return_values))
+    try:binding=bind_exported(ep,tuple(example_inputs),allow_empty_outputs=bool(return_values))
     except EDFExportError as exc:
         (work/'preflight.json').write_text(_json(preflight|{'status':'blocked','code':exc.code,'error':str(exc)[:1000]}))
         raise
@@ -573,7 +581,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     if (preflight['decoder_attention'] or preflight.get('static_sdpa')
             or preflight['materialized_fp32_contractions'] or late_splits):
         ep=materialize_value_inputs(ep)
-        binding=bind_exported(ep,tuple(example_inputs))
+        binding=bind_exported(ep,tuple(example_inputs),allow_empty_outputs=bool(return_values))
         if output_layout=='contiguous':
             binding.contract['source_identity']['output_layout']=preflight['output_layout']
         operator_inventory=inventory(ep)
@@ -591,7 +599,9 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     output_count=len(binding.contract['outputs'])
     if any(type(i)!=int or not 0<=i<output_count for i in state_updates.values()):raise ValueError('state output index out of range')
     visible=list(user_output_indices) if user_output_indices is not None else [i for i in range(output_count) if i not in state_updates.values()]
-    if not visible or any(type(i)!=int or not 0<=i<output_count for i in visible) or len(set(visible))!=len(visible):raise ValueError('declare unique valid user-visible outputs')
+    if ((not visible and not return_values) or any(type(i)!=int or not 0<=i<output_count for i in visible)
+            or len(set(visible))!=len(visible)):
+        raise ValueError('declare unique valid user-visible outputs')
     names={n.name:n.name for n in ep.graph.nodes if n.op=='placeholder'};states={}
     for i,state in state_inputs.items():
         if not isinstance(state,str) or not state or state in {n.name for n in ep.graph.nodes}:raise ValueError('state ID collides with graph tensor')
@@ -762,7 +772,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         'consumer_capability_deferrals':dict(consumer_deferrals),
         'scope':'compile-time constants; not NPU compute coverage'}
     preflight['bounded_trig']={'proved_nodes':len(trig_records),'scope':'static or graph-bounded FP32 phases; ancestors still require executable rules'}
-    groups=[];gaps=[];value_aliases=[]
+    groups=[];gaps=[];value_aliases=[];widened_index_returns=set()
     ordered_regions=0
     from .rowwise_pointwise import rowwise_geometry
     for node in ep.graph.nodes:
@@ -1138,6 +1148,47 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                 names[node.name]=node.name
                 continue
             from .reduction_rules import TARGETS as REDUCTIONS,attributes as reduction_attributes,build_reduction
+            from .extrema_reduction import (TARGETS as EXTREMA_REDUCTIONS, PAIR_TARGETS,
+                                            extrema_attributes, build_extrema)
+            if target in EXTREMA_REDUCTIONS:
+                from operator import getitem
+                operand=node.args[0]
+                specs=[bound_layout_spec(operand)]
+                attrs=extrema_attributes(node)
+                surfaces=[(node,attrs['result'])]
+                if target in PAIR_TARGETS:
+                    if any(user.target is not getitem or len(user.args)!=2 or user.args[0] is not node
+                           or type(user.args[1]) is not int or user.args[1] not in (0,1)
+                           for user in node.users):
+                        raise ValueError('indexed extrema require static result projections')
+                    surfaces=[(user,'value' if user.args[1]==0 else 'index')
+                              for user in node.users if user.users]
+                steps=[]
+                for last, mode in surfaces:
+                    if mode=='index' and (not output_boundaries or not last.users
+                                          or any(user.op!='output' for user in last.users)):
+                        raise ValueError('indexed extrema need a compatible CPU return contract')
+                    options=attrs | {'result':mode}
+                    program=build_extrema(specs,options)
+                    result=_tensor(last.meta['val'],last.name)
+                    expected_dtype='int64' if mode=='index' else program.dtype
+                    if tuple(result['shape'])!=program.shape or result['dtype']!=expected_dtype:
+                        raise ValueError('extrema output contract differs')
+                    result.update(stride=list(_strides(program.shape)),dtype=program.dtype)
+                    kind='extrema_reduction'
+                    signature={'kind':kind,'specs':specs,'attrs':options}
+                    steps.append((last,mode,result,{'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                         'kind':kind,kind:options,'operands':[operand.name],'specs':specs,
+                         'output':last.name,'output_spec':result}))
+                for last, mode, result, group in steps:
+                    groups.append(group)
+                    tensors[last.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                    names[last.name]=last.name
+                    if mode=='index':
+                        widened_index_returns.add(last.name)
+                if target in PAIR_TARGETS:
+                    consumed.update(node.users)
+                continue
             if target in REDUCTIONS:
                 from .tcl_layout import _strides
                 operand=node.args[0];operands=[operand]
@@ -1295,6 +1346,13 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                          'module_stack':str(node.meta.get('nn_module_stack',{}))[-500:],
                          'source':str(node.meta.get('stack_trace',''))[-800:]})
     preflight['noncomputational_value_aliases']=value_aliases
+    if widened_index_returns:
+        if not return_values:
+            terminator=next(n for n in ep.graph.nodes if n.op=='output')
+            return_values=[{'kind':'tensor','source':value.name} for value in terminator.args[0]]
+        return_values=[record | {'kind':'index64'} if record.get('source') in widened_index_returns
+                       else record for record in return_values]
+        preflight['return_descriptors']=dict(Counter(record['kind'] for record in return_values))
     if confidence_features:
         preflight['confidence_feature_regions']=sum(g['kind']=='confidence_features' for g in groups)
     if ordered_layer_norm:
@@ -1504,8 +1562,11 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         if 'fragment' in record:continue
         kernels[key]={k:record[k] for k in ('edf_path','edf_sha256','abi','expected_num_fusion')}
         kernels[key]['execution_kind']='static_value_preparation' if record.get('source_identity',{}).get('operation') in ('iota','prepared_constant') else 'npu_compute'
-    if not records:raise ValueError('graph has no executable regions')
-    first=records[0]
+    if not records and not return_values:raise ValueError('graph has no executable regions')
+    if not records and any(spec['kind']!='user_input' for spec in tensors.values()):
+        raise ValueError('Metadata-only graphs may reference request inputs only')
+    first=records[0] if records else {
+        'compatibility': {},'compiler_identity': {'version':'not_applicable','revision':'metadata_only'}}
     if any(r['compatibility']!=first['compatibility'] or r['compiler_identity']!=first['compiler_identity'] for r in records):raise ValueError('mixed SDK/compiler outputs')
     steps=[]
     for g in groups:
@@ -1529,12 +1590,22 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     updates={state:outputs[i] for state,i in state_updates.items()}
     for state,target in updates.items():
         if any(states[state][k]!=tensors[target][k] for k in ('shape','dtype','stride')):raise ValueError('state update metadata differs')
-    schema = 3 if any('index_input_dtype' in spec for spec in tensors.values()) else 2 if buffer_guards else 1
+    schema = 4 if return_values else 3 if any('index_input_dtype' in spec for spec in tensors.values()) else 2 if buffer_guards else 1
     plan={'schema':f'tclmachine.execution-plan.v{schema}','source_metadata':metadata,
           'source_identity':binding.contract['source_identity'],'compatibility':first['compatibility'],
           'compiler_identity':first['compiler_identity'],'device_config':{'fusion':8,'mesh':'single'},
           'tensors':tensors,'kernels':kernels,'entries':{'forward':{'inputs':[s['name'] for i,s in enumerate(user) if i not in state_inputs],
               'steps':steps,'outputs':[outputs[i] for i in visible],'state_updates':updates}}}
+    if return_values:
+        actual=[]
+        for record in return_values:
+            if 'source' in record:
+                record=record | {'source':names[record['source']]}
+            actual.append(record)
+        # Two logical returns may share the same dense physical base.
+        entry=plan['entries']['forward']
+        entry['outputs']=list(dict.fromkeys(entry['outputs']))
+        entry['return_values']=actual
     if ordered_regions:
         plan['source_identity']=dict(plan['source_identity'],ordered_layer_norm='finite_fp32_opt_in')
     if confidence_records:
@@ -1571,8 +1642,9 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     package_started=time.perf_counter()
     package_options={'merged_groups':merged_groups} if merged_groups else {}
     result=export_execution_plan(plan,output,extra_members=extra_members or None,**package_options)
-    from .inspector.mapping import retain_mapping
-    retain_mapping(output,plan,ep,groups,names,by_key)
+    if kernels:
+        from .inspector.mapping import retain_mapping
+        retain_mapping(output,plan,ep,groups,names,by_key)
     if merged_groups:
         merged_count=result.get('merged_regions',0)
         partial_report['sdk_merged_regions']=merged_count

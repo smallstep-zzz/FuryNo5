@@ -1,0 +1,401 @@
+{
+  "near-one-c": {
+    "receipt": "0",
+    "cases": [
+      {
+        "case": "expm1-float32",
+        "status": "passed",
+        "phase": "complete",
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "evidence_root": "near-one-c",
+        "compile_and_package_s": 5.21974654821679,
+        "load_s": 0.06398163689300418,
+        "repeats": 5,
+        "coverage": {
+          "expected_compute_graphs": 1,
+          "npu_confirmed_graphs": 1,
+          "unknown_graphs": 0,
+          "static_preparation_steps": [],
+          "npu_compute_status": "confirmed",
+          "numerical_acceptance": "separate_gate",
+          "cpu_fallback": "not_established_by_compute_coverage"
+        },
+        "cpu_routes": 0,
+        "max_abs_error": 2.028240960365167e+31,
+        "profiled_call_s": [
+          0.0008582449518144131,
+          0.0005810139700770378,
+          0.0005360431969165802,
+          0.0005344729870557785,
+          0.0005494542419910431
+        ],
+        "wall_s": 5.290886992122978
+      },
+      {
+        "case": "log1p-float32",
+        "status": "passed",
+        "phase": "complete",
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "evidence_root": "near-one-c",
+        "compile_and_package_s": 7.4057664279825985,
+        "load_s": 0.005774177610874176,
+        "repeats": 5,
+        "coverage": {
+          "expected_compute_graphs": 1,
+          "npu_confirmed_graphs": 1,
+          "unknown_graphs": 0,
+          "static_preparation_steps": [],
+          "npu_compute_status": "confirmed",
+          "numerical_acceptance": "separate_gate",
+          "cpu_fallback": "not_established_by_compute_coverage"
+        },
+        "cpu_routes": 0,
+        "max_abs_error": 4.76837158203125e-07,
+        "profiled_call_s": [
+          0.0008817659690976143,
+          0.0005478938110172749,
+          0.000516342930495739,
+          0.0005164528265595436,
+          0.0005166828632354736
+        ],
+        "wall_s": 7.418401412665844
+      },
+      {
+        "case": "expm1-bfloat16",
+        "status": "passed",
+        "phase": "complete",
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "evidence_root": "near-one-c",
+        "compile_and_package_s": 8.296943778172135,
+        "load_s": 0.005086575169116259,
+        "repeats": 5,
+        "coverage": {
+          "expected_compute_graphs": 1,
+          "npu_confirmed_graphs": 1,
+          "unknown_graphs": 0,
+          "static_preparation_steps": [],
+          "npu_compute_status": "confirmed",
+          "numerical_acceptance": "separate_gate",
+          "cpu_fallback": "not_established_by_compute_coverage"
+        },
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "profiled_call_s": [
+          0.0007418151944875717,
+          0.000517203938215971,
+          0.0005046641454100609,
+          0.0005125231109559536,
+          0.0004975832998752594
+        ],
+        "wall_s": 8.308044963050634
+      },
+      {
+        "case": "log1p-bfloat16",
+        "status": "passed",
+        "phase": "complete",
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "evidence_root": "near-one-c",
+        "compile_and_package_s": 8.97432746598497,
+        "load_s": 0.005231876857578754,
+        "repeats": 5,
+        "coverage": {
+          "expected_compute_graphs": 1,
+          "npu_confirmed_graphs": 1,
+          "unknown_graphs": 0,
+          "static_preparation_steps": [],
+          "npu_compute_status": "confirmed",
+          "numerical_acceptance": "separate_gate",
+          "cpu_fallback": "not_established_by_compute_coverage"
+        },
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "profiled_call_s": [
+          0.000713735818862915,
+          0.0005481839179992676,
+          0.0005450737662613392,
+          0.0005454341880977154,
+          0.0005425037816166878
+        ],
+        "wall_s": 8.985456433147192
+      }
+    ]
+  },
+  "variance-c": {
+    "receipt": "0",
+    "cases": [
+      {
+        "case": "var-dim-float32",
+        "status": "passed",
+        "phase": "complete",
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "evidence_root": "variance-c",
+        "compile_and_package_s": 10.107236457057297,
+        "load_s": 0.06074614217504859,
+        "repeats": 5,
+        "coverage": {
+          "expected_compute_graphs": 1,
+          "npu_confirmed_graphs": 1,
+          "unknown_graphs": 0,
+          "static_preparation_steps": [],
+          "npu_compute_status": "confirmed",
+          "numerical_acceptance": "separate_gate",
+          "cpu_fallback": "not_established_by_compute_coverage"
+        },
+        "cpu_routes": 0,
+        "max_abs_error": 7.152557373046875e-07,
+        "profiled_call_s": [
+          0.000909196212887764,
+          0.0005730241537094116,
+          0.0005318038165569305,
+          0.000539644155651331,
+          0.0005189031362533569
+        ],
+        "wall_s": 10.178539784159511
+      },
+      {
+        "case": "var-all-float32",
+        "status": "passed",
+        "phase": "complete",
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "evidence_root": "variance-c",
+        "compile_and_package_s": 1.0658782757818699,
+        "load_s": 0.004566173069179058,
+        "repeats": 5,
+        "coverage": {
+          "expected_compute_graphs": 1,
+          "npu_confirmed_graphs": 1,
+          "unknown_graphs": 0,
+          "static_preparation_steps": [],
+          "npu_compute_status": "confirmed",
+          "numerical_acceptance": "separate_gate",
+          "cpu_fallback": "not_established_by_compute_coverage"
+        },
+        "cpu_routes": 0,
+        "max_abs_error": 1.1920928955078125e-07,
+        "profiled_call_s": [
+          0.0009057661518454552,
+          0.0005642636679112911,
+          0.0005319542251527309,
+          0.0005309442058205605,
+          0.0005001937970519066
+        ],
+        "wall_s": 1.0767050529830158
+      },
+      {
+        "case": "var-dim-bfloat16",
+        "status": "passed",
+        "phase": "complete",
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "evidence_root": "variance-c",
+        "compile_and_package_s": 18.011927513871342,
+        "load_s": 0.004200631286948919,
+        "repeats": 5,
+        "coverage": {
+          "expected_compute_graphs": 1,
+          "npu_confirmed_graphs": 1,
+          "unknown_graphs": 0,
+          "static_preparation_steps": [],
+          "npu_compute_status": "confirmed",
+          "numerical_acceptance": "separate_gate",
+          "cpu_fallback": "not_established_by_compute_coverage"
+        },
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "profiled_call_s": [
+          0.0008328561671078205,
+          0.0005353926680982113,
+          0.0005348939448595047,
+          0.00053808419033885,
+          0.0005467338487505913
+        ],
+        "wall_s": 18.02206731820479
+      },
+      {
+        "case": "var-all-bfloat16",
+        "status": "passed",
+        "phase": "complete",
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "evidence_root": "variance-c",
+        "compile_and_package_s": 1.0770284752361476,
+        "load_s": 0.003974709194153547,
+        "repeats": 5,
+        "coverage": {
+          "expected_compute_graphs": 1,
+          "npu_confirmed_graphs": 1,
+          "unknown_graphs": 0,
+          "static_preparation_steps": [],
+          "npu_compute_status": "confirmed",
+          "numerical_acceptance": "separate_gate",
+          "cpu_fallback": "not_established_by_compute_coverage"
+        },
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "profiled_call_s": [
+          0.0007798359729349613,
+          0.0005310541018843651,
+          0.0005057528614997864,
+          0.000541413202881813,
+          0.0005129240453243256
+        ],
+        "wall_s": 1.0865242048166692
+      }
+    ]
+  },
+  "arg-reduction-d": {
+    "receipt": "0",
+    "cases": [
+      {
+        "case": "argmax-bfloat16",
+        "status": "passed",
+        "phase": "complete",
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "evidence_root": "arg-reduction-d",
+        "compile_and_package_s": 3.734904993791133,
+        "load_s": 0.06298665190115571,
+        "repeats": 5,
+        "coverage": {
+          "expected_compute_graphs": 1,
+          "npu_confirmed_graphs": 1,
+          "unknown_graphs": 0,
+          "static_preparation_steps": [],
+          "npu_compute_status": "confirmed",
+          "numerical_acceptance": "separate_gate",
+          "cpu_fallback": "not_established_by_compute_coverage"
+        },
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "profiled_call_s": [
+          0.0011814208701252937,
+          0.0007472382858395576,
+          0.0006791073828935623,
+          0.0006864569149911404,
+          0.0006897072307765484
+        ],
+        "wall_s": 3.8070255150087178
+      },
+      {
+        "case": "argmin-bfloat16",
+        "status": "passed",
+        "phase": "complete",
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "evidence_root": "arg-reduction-d",
+        "compile_and_package_s": 1.2958989040926099,
+        "load_s": 0.005277110729366541,
+        "repeats": 5,
+        "coverage": {
+          "expected_compute_graphs": 1,
+          "npu_confirmed_graphs": 1,
+          "unknown_graphs": 0,
+          "static_preparation_steps": [],
+          "npu_compute_status": "confirmed",
+          "numerical_acceptance": "separate_gate",
+          "cpu_fallback": "not_established_by_compute_coverage"
+        },
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "profiled_call_s": [
+          0.0009286189451813698,
+          0.0005929055623710155,
+          0.0005149147473275661,
+          0.0005955859087407589,
+          0.0005901157855987549
+        ],
+        "wall_s": 1.3079275712370872
+      },
+      {
+        "case": "max-bfloat16",
+        "status": "passed",
+        "phase": "complete",
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "evidence_root": "arg-reduction-d",
+        "compile_and_package_s": 7.305430250708014,
+        "load_s": 0.0058988179080188274,
+        "repeats": 5,
+        "coverage": {
+          "expected_compute_graphs": 2,
+          "npu_confirmed_graphs": 2,
+          "unknown_graphs": 0,
+          "static_preparation_steps": [],
+          "npu_compute_status": "confirmed",
+          "numerical_acceptance": "separate_gate",
+          "cpu_fallback": "not_established_by_compute_coverage"
+        },
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "profiled_call_s": [
+          0.000961759127676487,
+          0.0008419579826295376,
+          0.0007807272486388683,
+          0.0007684971205890179,
+          0.0008138478733599186
+        ],
+        "wall_s": 7.320240785833448
+      },
+      {
+        "case": "min-bfloat16",
+        "status": "passed",
+        "phase": "complete",
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "evidence_root": "arg-reduction-d",
+        "compile_and_package_s": 8.488913530949503,
+        "load_s": 0.005820367019623518,
+        "repeats": 5,
+        "coverage": {
+          "expected_compute_graphs": 2,
+          "npu_confirmed_graphs": 2,
+          "unknown_graphs": 0,
+          "static_preparation_steps": [],
+          "npu_compute_status": "confirmed",
+          "numerical_acceptance": "separate_gate",
+          "cpu_fallback": "not_established_by_compute_coverage"
+        },
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "profiled_call_s": [
+          0.0011529410257935524,
+          0.0008453279733657837,
+          0.0008333181031048298,
+          0.0008925888687372208,
+          0.0008271681144833565
+        ],
+        "wall_s": 8.504090149886906
+      }
+    ]
+  }
+}

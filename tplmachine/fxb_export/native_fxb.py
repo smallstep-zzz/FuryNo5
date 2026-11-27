@@ -21,6 +21,10 @@ def build_native(source_dir, output, *, verify_official=True, producer_metadata=
     if not source.is_dir():
         raise NativeFXBError('Source must be an extracted native artifact directory')
     custom_plan = isinstance((producer_metadata or {}).get('execution_plan'), dict)
+    plan = (producer_metadata or {}).get('execution_plan', {})
+    metadata_only = custom_plan and plan.get('schema')=='tclmachine.execution-plan.v4' and plan.get('kernels')=={}
+    if metadata_only and output.suffix != '.fxbx':
+        raise NativeFXBError('A metadata-only plan needs .fxbx')
     if output.suffix != '.fxb' and not (custom_plan and output.suffix == '.fxbx'):
         raise NativeFXBError('Native output must use .fxb; custom execution plans may use .fxbx')
     if output.exists() or output.is_symlink():
@@ -31,7 +35,8 @@ def build_native(source_dir, output, *, verify_official=True, producer_metadata=
     if manifest_path.stat().st_size > MAX_JSON_SIZE:
         raise NativeFXBError('Native JSON exceeds size limit')
     manifest_bytes = manifest_path.read_bytes()
-    files, _ = _contract(_json(manifest_bytes))
+    manifest = _json(manifest_bytes)
+    files, _ = _contract(manifest,allow_metadata_only=True) if metadata_only else _contract(manifest)
     for name in files:
         path = source / name
         if (not path.is_file() or not path.stat().st_size
@@ -51,7 +56,7 @@ def build_native(source_dir, output, *, verify_official=True, producer_metadata=
     getattr(consumer, '_producer_json', _json)(metadata_bytes)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.native-fxb-', dir=output.parent) as temporary:
-        staged = Path(temporary) / output.with_suffix('.fxb').name
+        staged = Path(temporary) / (output.name if metadata_only else output.with_suffix('.fxb').name)
         with zipfile.ZipFile(staged, 'w', compression=zipfile.ZIP_STORED, allowZip64=True) as archive:
             archive.writestr('manifest.json', manifest_bytes)
             for name in sorted(files):

@@ -36,10 +36,20 @@ def run_cases(cases,out,*,repeats=5,compile_workers=4):
       target=expected[len(times)-1];target=target if isinstance(target,(tuple,list)) else (target,)
       assert len(actual)==len(target)
       for a,b in zip(actual,target):
+       if not isinstance(b,torch.Tensor):
+        assert type(a) is type(b) and a==b,'Python scalar output differs'
+        continue
        torch.testing.assert_close(a,b,**case['tolerance'],equal_nan=True)
+       if case.get('exact_layout'):
+        assert (a.stride(),a.storage_offset())==(b.stride(),b.storage_offset()),'Output layout differs'
        if case.get('signed_zero'):
-        zeros = b == 0
+        zeros = (b == 0) & (a == 0)
         assert torch.equal(torch.signbit(a[zeros]), torch.signbit(b[zeros])), 'Zero sign differs'
+       if case.get('subnormal_identity'):
+        x=values[0]
+        tiny=x.abs()<torch.finfo(x.dtype).tiny
+        assert torch.equal(a[tiny],x[tiny]), 'Tiny outputs must preserve their input values'
+        assert torch.equal(torch.signbit(a[tiny]),torch.signbit(x[tiny])), 'Tiny sign differs'
        if expected_words is not None:
         word = {torch.float32: torch.int32, torch.bfloat16: torch.int16}[b.dtype]
         assert torch.equal(a.contiguous().view(word), expected_words[len(times)-1]), 'Payload bits differ'

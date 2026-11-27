@@ -2,7 +2,8 @@
 from dataclasses import dataclass
 from math import prod
 from .tcl_layout import _strides
-TARGETS={'aten.mean.default':'mean','aten.mean.dim':'mean','aten.sum.dim_IntList':'sum'}
+TARGETS={'aten.mean.default':'mean','aten.mean.dim':'mean','aten.sum.dim_IntList':'sum',
+         'aten.var.correction':'var','aten.var.dim':'var'}
 @dataclass(frozen=True)
 class ReductionProgram:
  dsl:str
@@ -10,6 +11,19 @@ class ReductionProgram:
  dtype:str
 
 def attributes(node):
+ if str(node.target) in ('aten.var.correction','aten.var.dim'):
+  legacy=str(node.target)=='aten.var.dim'
+  fields=('dim','unbiased','keepdim') if legacy else ('dim',)
+  options=dict(zip(fields,node.args[1:]))
+  allowed={'dim','unbiased' if legacy else 'correction','keepdim'}
+  if not 1<=len(node.args)<=len(fields)+1 or set(node.kwargs)-allowed or options.keys()&node.kwargs.keys():
+   raise ValueError('variance needs static dimensions and correction')
+  options.update(node.kwargs)
+  unbiased=options.get('unbiased',True)
+  if legacy and type(unbiased) is not bool:raise ValueError('legacy variance unbiased must be static bool')
+  correction=int(unbiased) if legacy else options.get('correction')
+  return {'dims':options.get('dim'),'keepdim':options.get('keepdim',False),
+          'correction':1 if correction is None else correction}
  if str(node.target)=='aten.mean.default':
   if len(node.args)!=1 or set(node.kwargs)-{'dtype'}:raise ValueError('mean expects a tensor and optional dtype')
   attrs={'dims':None,'keepdim':False}
@@ -22,7 +36,9 @@ def attributes(node):
  return attrs
 
 def build_reduction(operation,specs,attrs):
- if operation not in ('sum','mean') or len(specs)!=1 or set(attrs)-{'dims','keepdim','dtype'}:raise ValueError('unqualified reduction')
+ if (operation not in ('sum','mean','var') or len(specs)!=1
+     or set(attrs)-({'dims','keepdim','correction'} if operation=='var' else {'dims','keepdim','dtype'})):
+  raise ValueError('unqualified reduction')
  spec=specs[0];shape=tuple(spec['shape']);dtype=attrs.get('dtype',spec['dtype']);keep=attrs.get('keepdim',False);dims=attrs.get('dims')
  stride=tuple(spec['stride'])
  # Size-one axes have no second element, so their strides do not change addresses.
@@ -58,12 +74,38 @@ def build_reduction(operation,specs,attrs):
  source+='>(\n'+',\n'.join(parameters)+'\n) -> '+typed(output_axes,target_dtype)+':\n'
  source+=''.join(f'    assert {a} == {n}\n' for a,n in sizes.items())
  value='x';reduction_axes=[input_axes[i] for i in axes]
+ compute_axes=input_axes
  if len(axes)>1 or scalar:
   order=[input_axes[i] for i in remaining]+reduction_axes
   source+='    ordered: '+typed(order,input_dtype)+' = tk.TensorOperation(\n        %0 = read(x)\n        write.to('+typed(order,input_dtype)+')\n    )\n'
   source+='    packed: '+typed(out_axes+['R'],input_dtype)+' = reshape(ordered)\n'
-  value='packed';reduction_axes=['R']
- accumulator_dtype='f32' if operation=='mean' else target_dtype
+  value='packed';reduction_axes=['R'];compute_axes=out_axes+['R']
+ width=prod(shape[i] for i in axes)
+ if operation=='var':
+  correction=attrs.get('correction',1)
+  if type(correction) is not int or not 0<=correction<width:
+   raise ValueError('variance needs an integral correction smaller than the reduced extent')
+  out_f32=typed(out_axes,'f32');values_f32=typed(compute_axes,'f32')
+  source+=f'''    average: {out_f32} = tk.ReduceByVe(
+        %0 = read({value})
+        %1 = ve.exec(+ t[{', '.join(reduction_axes)}] %0)
+        %2 = ve.exec(%1 * f{1/width!r})
+        write.to({out_f32})
+    )
+    centered: {values_f32} = tk.Elementwise(
+        %0 = read({value})
+        %1 = read(average)
+        %2 = ve.exec(%0 - %1)
+        write.to({values_f32})
+    )
+    squares: {values_f32} = tk.Elementwise(
+        %0 = read(centered)
+        %1 = ve.exec(%0 * %0)
+        write.to({values_f32})
+    )
+'''
+  value='squares'
+ accumulator_dtype='f32' if operation in ('mean','var') else target_dtype
  source+=f'''    total: {typed(out_axes,accumulator_dtype)} = tk.ReduceByVe(
         %0 = read({value})
         %1 = ve.exec(+ t[{', '.join(reduction_axes)}] %0)
@@ -71,8 +113,8 @@ def build_reduction(operation,specs,attrs):
     )
 '''
  value='total'
- if operation=='mean':
-  scale=1/prod(shape[i] for i in axes)
+ if operation in ('mean','var'):
+  scale=1/(width-correction if operation=='var' else width)
   source+=f'''    mean: {target} = tk.Elementwise(
         %0 = read(total)
         %1 = ve.exec(%0 * f{scale!r})

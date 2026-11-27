@@ -51,7 +51,7 @@ class BindingPlan:
     contract: dict
 
 
-def bind_exported(exported, user_inputs: tuple) -> BindingPlan:
+def bind_exported(exported, user_inputs: tuple, *, allow_empty_outputs=False) -> BindingPlan:
     """Bind the lifted signature without running the graph or reading tensor values."""
     import torch
     from torch.export.graph_signature import InputKind, OutputKind, TensorArgument
@@ -100,7 +100,7 @@ def bind_exported(exported, user_inputs: tuple) -> BindingPlan:
         if not isinstance(spec.arg, TensorArgument) or spec.arg.name not in nodes:
             raise EDFExportError('OUTPUT_UNSUPPORTED', 'only tensor outputs are supported')
         outputs.append(_tensor(nodes[spec.arg.name].meta.get('val'), spec.arg.name))
-    if not outputs:
+    if not outputs and not allow_empty_outputs:
         raise EDFExportError('OUTPUT_UNSUPPORTED', 'at least one tensor output required')
     for node in exported.graph.nodes:
         if node.op not in ('placeholder', 'call_function', 'output'):

@@ -209,8 +209,9 @@ class Producer(unittest.TestCase):
 
   with tempfile.TemporaryDirectory() as directory, patch('tplmachine.execution_plan._compile_groups') as compile:
    options = {'source_metadata': {'architecture': 'ChannelsLast'}, 'preflight_only': True}
-   with self.assertRaises(EDFExportError) as rejected:
-    export_model(exported, inputs, Path(directory)/'preserve.fxb', **options)
+   with patch('fxbex.execution_fxb.ExecutionFXB.supports_output_boundaries', False, create=True):
+    with self.assertRaises(EDFExportError) as rejected:
+     export_model(exported, inputs, Path(directory)/'preserve.fxb', **options)
    self.assertEqual(rejected.exception.code, 'LAYOUT_UNSUPPORTED')
    report = export_model(exported, inputs, Path(directory)/'contiguous.fxb',
                          output_layout='contiguous', **options)
@@ -248,8 +249,9 @@ class Producer(unittest.TestCase):
   inputs = (torch.empty(1, 3, 4, 6),)
   with tempfile.TemporaryDirectory() as directory, patch('tplmachine.execution_plan._compile_groups') as compile:
    options = {'output_layout': 'contiguous', 'preflight_only': True}
-   with self.assertRaises(EDFExportError) as rejected:
-    export_model(Transpose(), inputs, Path(directory)/'preserve.fxb', preflight_only=True)
+   with patch('fxbex.execution_fxb.ExecutionFXB.supports_output_boundaries', False, create=True):
+    with self.assertRaises(EDFExportError) as rejected:
+     export_model(Transpose(), inputs, Path(directory)/'preserve.fxb', preflight_only=True)
    self.assertEqual(rejected.exception.code, 'LAYOUT_UNSUPPORTED')
    result = export_model(Transpose(), inputs, Path(directory)/'transpose.fxb', **options)
    self.assertEqual(result['output_layout']['copies'][0]['output_stride'], [72,24,4,1])

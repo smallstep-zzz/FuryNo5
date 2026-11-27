@@ -7,6 +7,7 @@ execution_plan/tcl_compiler. Do not register a model name here.
 SEMANTIC_COMPILERS={
     'pointwise':('pointwise_rules','compile_pointwise'),
     'reduction':('reduction_rules','compile_reduction'),
+    'extrema_reduction':('extrema_reduction','compile_extrema'),
     'softmax':('softmax_rules','compile_softmax'),
     'batched_matmul':('batched_matmul','compile_batched_matmul'),
     'attention_mask':('attention_mask','compile_attention_mask'),
