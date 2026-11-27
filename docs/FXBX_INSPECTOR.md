@@ -1,5 +1,32 @@
 # FuryFast
 
+### 공식 프로파일러로 병목 점검
+
+`NPU 성능 측정`은 로드·첫 호출·반복 지연과 별도 공식 trace를 수집합니다.
+성능 탭의 **OFFICIAL DEVICE HOTSPOTS**에서 가장 긴 Task 시간 창을 먼저
+확인합니다. 겹쳐 실행한 클러스터 Task는 한 번만 집계합니다. H2D/D2H는
+해당 공식 이벤트가 있을 때만 표시하며, 누락은 0이 아니라 미확인입니다.
+Task 시간 창은 원본 연산·컴파일 분할·EDF 내부 타일의 개수가 아닙니다.
+VE/DPE별 시간과 원본 연산 연결은 trace가 제공하지 않으면 미확인으로 남깁니다.
+
+FHA·Codex는 먼저 `/api/context?since=REV`로 화면 변경만 읽습니다.
+`measurement.profile_available=true`이면 필요한 경우에만
+`/api/context/detail?kind=profile&rev=REV&limit=3`을 호출합니다.
+이 응답에는 상위 세 시간 창, 측정 job, trace SHA-256과 관측 범위만 포함됩니다.
+사용자가 고정한 지점은 `/api/points/REF?kind=profile&limit=3`으로 읽습니다.
+원시 trace와 전체 TCL을 매 대화에 첨부하지 않습니다.
+
+기존 공식 trace도 SDK/NPU 없이 같은 분석기로 요약할 수 있습니다.
+
+```sh
+python -m tplmachine.inspector.profiling trace.json --output hotspots.json
+```
+
+개선은 관측 근거 → 고정 수치 검사 → 새 프로세스의 실제 NPU 검증 → 첫 호출을
+제외한 A/B/B/A 비교 순서로 진행합니다. 진단을 위한 작은 구간 실행 결과를 전체
+모델 성능으로 표시하지 않습니다. 최종 비교는 같은 입력·정밀도·배치·SDK·완료
+경계로 수행하며, 변동 범위가 겹치거나 수치 검사가 실패하면 기존 모델을 유지합니다.
+
 FuryFast는 FXBX의 실행 계획, EDF가 대체한 원본 ATen 구간, 텐서 의존성, 공개 TCL과 실제 NPU 성능을 함께 보는 웹 도구입니다. FuryNo5 소스에 포함되며 프런트엔드 빌드나 추가 웹 프레임워크가 필요 없습니다.
 
 전체 파악·최적화 검토·AI 토큰 사용을 고려한 별도 [UI 시안과 대화 설계](FXBX_INSPECTOR_UX.md)는 웹의 `/design`에서 확인합니다. 시안은 실제 데이터에 연결하며 기존 실행 화면과 분리했습니다.

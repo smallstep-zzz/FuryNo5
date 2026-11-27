@@ -256,6 +256,7 @@ def context_text(model, component, entry, step, performance=None):
         measurement['npu_coverage'] = raw.get('trace', {}).get('coverage', {}).get('status', 'unknown')
         measurement['cpu_route_events'] = raw.get('trace', {}).get('cpu_route_events')
         measurement['input_kind'] = raw.get('input_scope', {}).get('kind')
+        measurement['profile'] = raw.get('trace', {}).get('device_profile')
         row = next((r for r in raw.get('trace', {}).get('steps', []) if r['step'] == str(step)), None)
         if row:
             measurement['selected_device_us'] = row.get('device_union_us')

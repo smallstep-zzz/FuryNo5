@@ -45,6 +45,9 @@ def compact(full, model):
         for key, value in snapshot['measurement'].items():
             if isinstance(value, float):
                 snapshot['measurement'][key] = round(value, 3)
+        if latest.get('profile'):
+            snapshot['measurement']['profile_available'] = True
+            snapshot['measurement']['profiled_device_ms'] = round(latest['profile']['device_busy_us']/1000, 3)
     optimization = full.get('optimization') or {}
     if optimization:
         snapshot['optimization'] = {'status':optimization['status']}
@@ -136,6 +139,14 @@ def detail(full, model, kind, *, offset=0, limit=40):
     if kind == 'metrics':
         measurements = full.get('performance', [])
         return {'total': len(measurements), 'measurements': measurements[offset:offset + limit]}
+    if kind == 'profile':
+        latest = next((p for p in full.get('performance', []) if p.get('component') == full['component']
+                       and p.get('entry') == full['entry'] and p.get('status') == 'measured'), None)
+        if not latest or not latest.get('profile'):
+            return {'status': 'unavailable', 'next_action': 'Run an NPU benchmark with the current FuryFast worker'}
+        profile = latest['profile']
+        return {**profile, 'job_id': latest['job_id'], 'trace_sha256': latest.get('trace_sha256'),
+                'hotspots': profile['hotspots'][offset:offset+limit]}
     if kind == 'optimization':
         return full.get('optimization', {'status':'unavailable'})
     if not selected:
@@ -160,4 +171,4 @@ def detail(full, model, kind, *, offset=0, limit=40):
         nodes = [{k: s.get(k) for k in ('id', 'kernel', 'scope', 'inputs', 'outputs')}
                  for s in entry['steps'] if s['id'] in ids]
         return {'total_neighbors': len(nodes), 'nodes': nodes[:limit], 'edges': edges[:limit]}
-    raise ValueError('kind must be overview, identity, metrics, optimization, ops, tensors, tcl or neighbors')
+    raise ValueError('kind must be overview, identity, metrics, profile, optimization, ops, tensors, tcl or neighbors')
