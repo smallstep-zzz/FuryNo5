@@ -39,7 +39,14 @@ as an escalation. A stronger model receives the compact history and contract.
 Local check success is not whole-model acceptance. No full build is required
 for documentation/repair-tool changes; use their focused tests.
 
-For model optimization, large complete units are the default. First read
+For model optimization, large complete units are the default.
+`tests/hardware/build_coarse_bundle.py` starts at one whole unit when `--parts`
+is omitted, then replaces only a failed leaf with two complete semantic children.
+Explicit `--parts` is a fixed diagnostic override, not proof of this history.
+Record its binary journal; any explicit split-budget stop leaves optimization pending.
+Do not impose a fixed partition count on mechanical bisection; code repairs keep
+the existing bounded repair journal and frozen numerical gates.
+Read
 `docs/COARSE_GRAPH_COMPILATION.md`. Try the existing whole-graph route and the
 official SDK preprocessing before per-op lowering; split only actual rejected
 boundaries. The bounded eight-op region merger is not a substitute for this task.

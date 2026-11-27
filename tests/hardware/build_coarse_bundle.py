@@ -258,12 +258,16 @@ def refresh_prepared_metadata(exported, input_metadata):
         mode.allow_fallback_kernels = old_fallback
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--captured', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--parts', type=int, default=4,
-                        help='Few complete units; more than4 requires explicit regions/cuts')
+    parser.add_argument('--parts', type=int,
+                        help='Explicit fixed diagnostic proposal; omitted starts adaptively at1')
+    parser.add_argument('--split-budget', type=int,
+                        help='Optional operator split budget; no preset partition-count limit')
+    parser.add_argument('--memory-limit-bytes', type=int, default=77_000_000_000,
+                        help='Adaptive worker cgroup guard; no server reboot or clock deadline')
     parser.add_argument('--conv-chain', action='store_true')
     parser.add_argument('--official-sdk', action='store_true',
                         help='Submit original semantic units through official SDK preprocessing only')
@@ -280,7 +284,18 @@ def main():
                         help='Retain compiler rejections and compile other independent units; never qualify a partial bundle')
     parser.add_argument('--materialize-state', action='store_true',
                         help='Copy immutable state views into the contiguous transport ABI; keep CPU bits unchanged')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.parts is None:
+        if args.regions or args.cut_after or args.reuse or args.conv_chain:
+            parser.error('Explicit regions/reuse/conv-chain are fixed diagnostics; specify --parts')
+        from tplmachine.coarse_adaptive import run_adaptive
+        options = [flag for enabled,flag in ((args.official_sdk,'--official-sdk'),
+                   (args.bf16_parameter_casts,'--bf16-parameter-casts'),
+                   (args.materialize_state,'--materialize-state'),
+                   (args.spatial_sampling,'--spatial-sampling'),
+                   (args.rotary_layout,'--rotary-layout')) if enabled]
+        return run_adaptive(args.captured,args.output,[sys.executable,str(Path(__file__).resolve()),*options],
+                            split_budget=args.split_budget,memory_limit=args.memory_limit_bytes)
     if args.parts < 1 or (args.parts > 4 and not (args.regions or args.cut_after)):
         parser.error('Use positive parts; more than4 requires explicit semantic regions or cuts')
     if args.official_sdk and args.conv_chain:
@@ -295,7 +310,7 @@ def main():
         parser.error('--regions requires multiple parts and cannot be combined with --cut-after')
     args.output.mkdir(parents=True, exist_ok=False)
     report = dict(status='preflight', scope='compiled NN stage bundle; NPU execution not tested',
-                  npu_execution='not_run', units={})
+                  npu_execution='not_run', units={}, partition_policy='explicit_fixed_diagnostic')
     from tplmachine.fragmentation_review import review_fragmentation
     report['fragmentation_review']=review_fragmentation(requested_units=args.parts, runtime_calls=None)
     if report['fragmentation_review']['status']=='review_required':
@@ -432,6 +447,9 @@ def main():
             if args.reuse:
                 previous_path, previous = load_reusable_bundle(args.reuse, manifest)
             files = ['dispatch.json','fixed.safetensors']
+            # A guard may stop the very first unit; retain its exact source map too.
+            manifest['files'] = {relative:digest(args.output/relative) for relative in files}
+            write_json(args.output/'stage.partial.json',manifest)
             decompositions = inference_decompositions()
             config = sdk.config.CompilerConfig(implicit_type_casting=args.bf16_parameter_casts, implicit_type_casting_all_activation=False)
             failed_units = {}
