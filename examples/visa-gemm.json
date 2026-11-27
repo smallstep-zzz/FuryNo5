@@ -1,0 +1,9 @@
+{
+  "schema": "furyno5.visa-gemm.v1",
+  "operation": "gemm",
+  "m": 512,
+  "n": 512,
+  "k": 64,
+  "dtype": "bf16",
+  "rhs_layout": "nk"
+}

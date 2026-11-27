@@ -25,4 +25,5 @@ tclmachine = "tplmachine.cli:main"
 include = ["tplmachine*", "tclmachine*"]
 
 [tool.setuptools.package-data]
+"tplmachine" = ["visa_runtime.rs"]
 "tplmachine.inspector" = ["static/*"]

@@ -78,7 +78,7 @@ def _cgroup_memory():
 
 
 def run_compiler(command, *, log, env, timeout, memory_limit=None, split_seconds=None,
-                 cgroup_memory_limit=None):
+                 cgroup_memory_limit=None, cwd=None):
     """Own one process group so a timeout or memory/time budget also stops compiler children."""
     import time
     limit = compile_memory_limit() if memory_limit is None else memory_limit
@@ -93,7 +93,7 @@ def run_compiler(command, *, log, env, timeout, memory_limit=None, split_seconds
             log.flush()
             return 1
     started = time.monotonic()
-    process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT,
+    process = subprocess.Popen(command, cwd=cwd, stdout=log, stderr=subprocess.STDOUT,
                                env=env, start_new_session=True, preexec_fn=_die_with_parent)
     deadline = None if timeout is None else time.monotonic() + timeout
     try:

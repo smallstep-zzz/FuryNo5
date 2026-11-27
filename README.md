@@ -113,6 +113,8 @@ Rust 부분에는 외부 crate 의존성이 없습니다. 설치되지 않았다
 
 ## furiosa-opt 연결
 
+정적 BF16 GEMM을 타입이 지정된 입력에서 생성하는 실험 경로는 [FuryNo5 vISA 실험 백엔드](docs/VISA_V2_EXPERIMENT.md)를 참고하세요.
+
 공식 문서의 `--dump-schedule` 및 `--dump-visa`를 사용합니다. 사용자가 이미 준비한 호환 Linux x86-64 toolchain에서만 실행하세요.
 
 ```bash
