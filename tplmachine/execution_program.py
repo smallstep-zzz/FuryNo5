@@ -25,7 +25,7 @@ def export_program(entries, output, *, source_metadata=None, artifact_root=None,
     work=output.parent/(output.name+'.program');work.mkdir(parents=True,exist_ok=False)
     program=Program(entries)
     metadata={'architecture':type(program).__module__+'.'+type(program).__qualname__,**dict(source_metadata or {})}
-    merged=None;tensor_map={};kernel_map={};calls={};weight_targets={};bindings={};sources={};reports={}
+    merged=None;tensor_map={};kernel_map={};calls={};weight_targets={};bindings={};sources={};reports={};inspection_parts=[]
     for number,(name,spec) in enumerate(entries.items()):
         if not isinstance(spec,dict) or not {'model','example_inputs'}<=set(spec) or set(spec)-{'model','example_inputs','state_inputs','state_updates','user_output_indices'}:
             raise ValueError('entry needs a model, tensor inputs and explicit optional state/output bindings')
@@ -65,10 +65,13 @@ def export_program(entries, output, *, source_metadata=None, artifact_root=None,
             'steps':[{'kernel':kernel_names[s['kernel']],'inputs':[rename[k] for k in s['inputs']],
                       'outputs':[rename[k] for k in s['outputs']]} for s in call['steps']]}
         sources[name]=plan['source_identity']
+        inspection_parts.append((name,report['output'],rename,kernel_names))
     merged.update(source_metadata=metadata,source_identity={'kind':'named-functional-program','entries':sources},
         tensors=tensor_map,kernels=kernel_map,entries=calls)
     (work/'execution-plan.json').write_text(json.dumps(merged,indent=2))
     package=export_execution_plan(merged,output)
+    from .inspector.mapping import retain_program_mapping
+    retain_program_mapping(output,merged,inspection_parts)
     result={'status':'built_not_runtime_validated','output':str(output),'plan':str(work/'execution-plan.json'),
         'entries':reports,'unique_kernels':len(kernel_map),'shared_state_slots':sum(t['kind']=='state' for t in tensor_map.values()),
         'weights_included':False,'package':package}

@@ -1433,8 +1433,10 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         record=by_key[g['key']]
         if 'fragment' in record:
             from .ordered_norm_binding import append_resident_fragment
+            inspection_start=len(steps)
             append_resident_fragment(record['fragment'],[names[n] for n in g['operands']],g['outputs'],
                                      tensors,steps,kernels,g['scope'])
+            g['inspection_steps']=steps[inspection_start:]
             continue
         arguments=[(n if g['kind']=='region' else names[n])
                    for n in (g['operands'][s['user_index']] for s in record['inputs'])]
@@ -1489,6 +1491,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     package_started=time.perf_counter()
     package_options={'merged_groups':merged_groups} if merged_groups else {}
     result=export_execution_plan(plan,output,extra_members=extra_members or None,**package_options)
+    from .inspector.mapping import retain_mapping
+    retain_mapping(output,plan,ep,groups,names,by_key)
     if merged_groups:
         merged_count=result.get('merged_regions',0)
         partial_report['sdk_merged_regions']=merged_count

@@ -4,6 +4,19 @@
 producer fragments need review. Follow `docs/COARSE_GRAPH_COMPILATION.md#fragmentation-review`;
 do not turn the warning into a violation, EDF-internal tiling claim or completed optimization.
 
+For a user's current FXBX Inspector selection, use
+`tplmachine.inspector.client.InspectorClient().current()` or
+`inspect_point("SERVER.p_REFERENCE")` for a user-pinned target. The client discovers
+the read-only cross-server gateway at `http://127.0.0.1:8879` on connected NPU
+hosts; the user's local controller is `http://127.0.0.1:8877`. A remote host's own
+8877 only describes that host. See `docs/FXBX_INSPECTOR_COLLABORATION.md`.
+The compact context records the package identity,
+component/entry/step, current tab, retained ATen/EDF/TCL mapping and measurement
+job IDs. Read `docs/FXBX_INSPECTOR.md`; do not guess missing mappings from images.
+The default context is compact. Retain `rev`, request `?since=REV` for changes,
+and fetch only required `/api/context/detail?kind=...&rev=REV` evidence. Never
+attach the full graph, all TCL or raw profiler samples by default.
+
 For ATen → TCL → compiler → EDF / execution-plan repairs, start with:
 
 ```bash
@@ -42,3 +55,5 @@ more RAM/time. Preserve completed requests through exact source/ABI/SDK replay;
 a prototype's four-part limit is not policy. Runtime HBM planning is separate.
 An SDK `UnsupportedOpError` wrapping `memory explosion` follows the same bounded
 route as a compiler-planning rejection; its index labels are not tensor shapes.
+
+`coarse_compensated.py` remains unqualified research code; its two-stage single-root probe failed numerical validation and is not a default compiler route.
