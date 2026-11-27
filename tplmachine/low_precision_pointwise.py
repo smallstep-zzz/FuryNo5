@@ -30,12 +30,43 @@ def _prove_scalar(kind, key):
     return None
 
 
-def normalize_frozen_bf16_pointwise(source, *, include_scalars=False):
+@lru_cache(maxsize=1)
+def _silu_proof():
+    """Return installed-CPU SiLU equivalence and observed NaN payload changes."""
+    import torch
+    values = torch.arange(-32768, 32768, dtype=torch.int32).to(torch.int16).view(torch.bfloat16)
+    reference = torch.ops.aten.silu.default(values)
+    actual = torch.ops.aten.silu.default(values.float()).to(torch.bfloat16)
+    mask = torch.isnan(reference)
+    exact = (torch.equal(mask, torch.isnan(actual))
+             and torch.equal(reference.view(torch.int16)[~mask], actual.view(torch.int16)[~mask]))
+    deviations = int(((reference.view(torch.int16) != actual.view(torch.int16)) & mask).sum())
+    return exact, deviations
+
+
+@lru_cache(maxsize=2)
+def _gelu_proof(approximate):
+    """Prove each GELU mode separately in the installed Torch process."""
+    import torch
+    values = torch.arange(-32768, 32768, dtype=torch.int32).to(torch.int16).view(torch.bfloat16)
+    reference = torch.ops.aten.gelu.default(values, approximate=approximate)
+    actual = torch.ops.aten.gelu.default(values.float(), approximate=approximate).to(torch.bfloat16)
+    mask = torch.isnan(reference)
+    exact = (torch.equal(mask, torch.isnan(actual))
+             and torch.equal(reference.view(torch.int16)[~mask], actual.view(torch.int16)[~mask]))
+    deviations = int(((reference.view(torch.int16) != actual.view(torch.int16)) & mask).sum())
+    return exact, deviations
+
+
+def normalize_frozen_bf16_pointwise(source, *, include_scalars=False, include_subtractions=False,
+                                    include_unary_activations=False):
     """Return a graph copy sharing state, and a rewrite/skip summary.
 
-    Each accepted add/mul has two explicit FP32 casts and an immediate BF16
+    Each accepted operation has explicit FP32 operands and an immediate BF16
     write. ``include_scalars`` additionally admits finite Python mul scalars
     only after exhaustive BF16-domain proof on the installed CPU Torch.
+    ``include_subtractions`` admits BF16 tensor sub (alpha=1) and unary neg.
+    ``include_unary_activations`` admits SiLU/GELU only after exhaustive CPU proof.
     Tensor metadata (``meta['val']``) is required. Layouts that cannot
     be proven identical are left unchanged. NaN payloads are not guaranteed.
     """
@@ -91,8 +122,13 @@ def normalize_frozen_bf16_pointwise(source, *, include_scalars=False):
             setattr(result, name, getattr(source, name))
     summary = {'rewritten': [], 'skipped': [], 'nan_payloads': 'not guaranteed'}
     aten = torch.ops.aten
+    targets = (aten.add.Tensor, aten.mul.Tensor)
+    if include_subtractions:
+        targets += (aten.sub.Tensor, aten.neg.default)
+    if include_unary_activations:
+        targets += (aten.silu.default, aten.gelu.default)
     for node in list(graph.nodes):
-        if node.op != 'call_function' or node.target not in (aten.add.Tensor, aten.mul.Tensor):
+        if node.op != 'call_function' or node.target not in targets:
             continue
         args = node.args
         reason = None
@@ -101,16 +137,29 @@ def normalize_frozen_bf16_pointwise(source, *, include_scalars=False):
                        and sum(isinstance(a, Node) for a in args) == 1
                        and all(isinstance(a, Node) or (type(a) in (int, float) and math.isfinite(a))
                                for a in args) and not node.kwargs)
-        if (len(args) != 2 or (not scalar_case and not all(isinstance(a, Node) for a in args))
-                or set(node.kwargs) - {'alpha'}
+        arity = 1 if node.target in (aten.neg.default, aten.silu.default, aten.gelu.default) else 2
+        allowed_options = {'approximate'} if node.target == aten.gelu.default else {'alpha'}
+        if (len(args) != arity or (not scalar_case and not all(isinstance(a, Node) for a in args))
+                or set(node.kwargs) - allowed_options
                 or node.kwargs.get('alpha', 1) != 1
-                or (node.target == aten.mul.Tensor and node.kwargs)):
+                or (node.target == aten.gelu.default
+                    and node.kwargs.get('approximate', 'none') not in ('none', 'tanh'))
+                or (node.target in (aten.mul.Tensor, aten.neg.default, aten.silu.default) and node.kwargs)):
             reason = 'non-tensor operands or unsupported options'
         values = [a.meta.get('val') for a in args if isinstance(a, Node)] if reason is None else []
         expected = node.meta.get('val')
         if reason is None and not all(isinstance(v, torch.Tensor) and v.dtype == torch.bfloat16
                                       and v.layout == torch.strided for v in values + [expected]):
             reason = 'requires BF16 tensor operand/output metadata'
+        activation_proof = None
+        if reason is None and node.target == aten.silu.default:
+            activation_proof = _silu_proof()
+            if not activation_proof[0]:
+                reason = 'SiLU exhaustive BF16 CPU equivalence failed'
+        if reason is None and node.target == aten.gelu.default:
+            activation_proof = _gelu_proof(node.kwargs.get('approximate', 'none'))
+            if not activation_proof[0]:
+                reason = 'GELU exhaustive BF16 CPU equivalence failed'
         if reason is None and scalar_case:
             scalar = next(a for a in args if not isinstance(a, Node))
             scalar_proof = _scalar_candidate(scalar)
@@ -156,6 +205,9 @@ def normalize_frozen_bf16_pointwise(source, *, include_scalars=False):
         if scalar_proof is not None:
             entry.update(scalar_candidate=scalar_proof[1], scalar_value=scalar_proof[0],
                          exhaustive_bf16_patterns=65536, nan_payload_differences=scalar_proof[2])
+        if activation_proof is not None:
+            entry.update(exhaustive_bf16_patterns=65536,
+                         nan_payload_differences=activation_proof[1])
         summary['rewritten'].append(entry)
         graph.erase_node(node)
     graph.lint()

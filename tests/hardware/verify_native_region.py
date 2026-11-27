@@ -1,16 +1,24 @@
 """Compare a retained pure region through native No5 EDFs instead of SDK fusion."""
-import argparse,json,os,time
+import argparse,fcntl,json,os,time
 from pathlib import Path
-from contextlib import ExitStack
+from contextlib import ExitStack,contextmanager
 from unittest.mock import patch
 import torch
 from torch.utils import _pytree
 from tplmachine.execution_plan import export_model
 from tplmachine.evidence import execution_plan_coverage
+from tplmachine.checkpoint_binding import model_values
 from fxbex.graph_fxb import GraphFXB
 from fxbex.settings import npu_lock, delegate_npu_lock
 
-p=argparse.ArgumentParser(description=__doc__);p.add_argument('--part',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args()
+@contextmanager
+def npu_turn():
+ path=Path('/root/.cache/fxbex/npu-queue.lock');path.parent.mkdir(parents=True,exist_ok=True)
+ with path.open('a') as queue:
+  fcntl.flock(queue,fcntl.LOCK_EX)
+  yield
+
+p=argparse.ArgumentParser(description=__doc__);p.add_argument('--part',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--source',type=Path,required=True);a=p.parse_args()
 a.output.mkdir(parents=True,exist_ok=False);torch.set_num_threads(2)
 report=dict(state='running',scope='actual pure region, not whole model',atol=.05,rtol=.02,cpu_fallback=False)
 def save():(a.output/'result.json').write_text(json.dumps(report,indent=2)+'\n')
@@ -23,19 +31,27 @@ try:
   refs=[_pytree.tree_flatten(ep.module()(*xs))[0] for xs in cases]
   report['phase']='native_compile';save();start=time.perf_counter()
   package=a.output/'region.fxbx'
-  result=export_model(ep,inputs,package,compile_workers=1,region_fusion='whole')
+  source=json.loads(a.source.read_text())
+  config=json.loads((Path(source['snapshot'])/'config.json').read_text())
+  metadata=dict(architecture=config['architectures'][0],model=source['model'],revision=source['revision'],scope='retained actual-checkpoint region',region=str(a.part))
+  weights={}
+  def retain_prepared_weights(prepared):
+   weights.update(model_values(prepared))
+   return dict(bound_values=len(weights),source='prepared actual-checkpoint state')
+  result=export_model(ep,inputs,package,compile_workers=1,region_fusion='whole',source_metadata=metadata,
+                      prepared_validator=retain_prepared_weights)
   report.update(compile_seconds=time.perf_counter()-start,compiled=result,phase='native_npu');save()
   import furiosa.torch as sdk
   from furiosa.torch.profiler import Profiler
   sdk.set_fusion(8);sdk.set_mesh_kind(sdk.MeshKind.Single());sdk.config.set_cpu_fallback(False)
   os.environ['FXBX_TRACE_STEPS']='1'
   def forbidden(*args,**kwargs):raise RuntimeError('No compiler permitted during native reload')
-  with npu_lock() as lease,delegate_npu_lock(lease),ExitStack() as guards:
+  with npu_turn(),npu_lock() as lease,delegate_npu_lock(lease),ExitStack() as guards:
    guards.enter_context(patch.object(sdk.compiler,'compile',forbidden))
    native=__import__('furiosa.torch._C',fromlist=['compiler'])
    for name in ('compile','compile_raw_dfg'):
     if hasattr(native.compiler,name):guards.enter_context(patch.object(native.compiler,name,forbidden))
-   with GraphFXB(package) as model:
+   with GraphFXB(package,weights=weights) as model:
     report['steps']=len(model.plan['entries']['forward']['steps']);report['calls']=[]
     for i,xs in enumerate(cases):
      with Profiler(str(a.output/f'trace-{i}.json')):out=model.run('forward',xs)

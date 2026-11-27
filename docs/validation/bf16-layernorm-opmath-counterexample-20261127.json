@@ -1,0 +1,398 @@
+{
+  "schema": "furyno5.layernorm-opmath-cpu-diagnostic.v1",
+  "hypothesis": "FP32 input and affine operands for the same aten.layer_norm.default, then immediate BF16 write",
+  "torch_version": "2.8.0",
+  "cpu_threads": 2,
+  "seed": 0,
+  "dtype": "bfloat16",
+  "cudnn_enable": true,
+  "input_generation": {
+    "random": "randn(shape).bfloat16()",
+    "near_constant": "random * 0.0078125 + 1",
+    "large": "random * 1e18",
+    "affine": "weight and bias: subsequent randn(normalized_shape).bfloat16() draws"
+  },
+  "cases_checked": 24,
+  "cases_failed": 7,
+  "candidate_status": "rejected",
+  "compile_abi": "not_run",
+  "npu": "not_run",
+  "exit_zero_means": "evidence recorded; does not certify candidate acceptance",
+  "cases": [
+    {
+      "shape": [
+        4,
+        8
+      ],
+      "eps": 1e-06,
+      "affine": false,
+      "input_case": "random",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        4,
+        8
+      ],
+      "eps": 1e-06,
+      "affine": false,
+      "input_case": "near_constant",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        4,
+        8
+      ],
+      "eps": 1e-06,
+      "affine": false,
+      "input_case": "large",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        4,
+        8
+      ],
+      "eps": 1e-06,
+      "affine": true,
+      "input_case": "random",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        4,
+        8
+      ],
+      "eps": 1e-06,
+      "affine": true,
+      "input_case": "near_constant",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        4,
+        8
+      ],
+      "eps": 1e-06,
+      "affine": true,
+      "input_case": "large",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        4,
+        8
+      ],
+      "eps": 1e-05,
+      "affine": false,
+      "input_case": "random",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        4,
+        8
+      ],
+      "eps": 1e-05,
+      "affine": false,
+      "input_case": "near_constant",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        4,
+        8
+      ],
+      "eps": 1e-05,
+      "affine": false,
+      "input_case": "large",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        4,
+        8
+      ],
+      "eps": 1e-05,
+      "affine": true,
+      "input_case": "random",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        4,
+        8
+      ],
+      "eps": 1e-05,
+      "affine": true,
+      "input_case": "near_constant",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        4,
+        8
+      ],
+      "eps": 1e-05,
+      "affine": true,
+      "input_case": "large",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        64,
+        1024
+      ],
+      "eps": 1e-06,
+      "affine": false,
+      "input_case": "random",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        64,
+        1024
+      ],
+      "eps": 1e-06,
+      "affine": false,
+      "input_case": "near_constant",
+      "non_nan_bit_mismatches": 275,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": {
+        "coordinate": [
+          59,
+          3
+        ],
+        "reference": 0.002288818359375,
+        "candidate": 0.0023040771484375,
+        "reference_bits_int16": 15126,
+        "candidate_bits_int16": 15127
+      }
+    },
+    {
+      "shape": [
+        64,
+        1024
+      ],
+      "eps": 1e-06,
+      "affine": false,
+      "input_case": "large",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        64,
+        1024
+      ],
+      "eps": 1e-06,
+      "affine": true,
+      "input_case": "random",
+      "non_nan_bit_mismatches": 2,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": {
+        "coordinate": [
+          15,
+          96
+        ],
+        "reference": -0.0634765625,
+        "candidate": -0.06396484375,
+        "reference_bits_int16": -17022,
+        "candidate_bits_int16": -17021
+      }
+    },
+    {
+      "shape": [
+        64,
+        1024
+      ],
+      "eps": 1e-06,
+      "affine": true,
+      "input_case": "near_constant",
+      "non_nan_bit_mismatches": 118,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": {
+        "coordinate": [
+          1,
+          562
+        ],
+        "reference": -0.00177001953125,
+        "candidate": -0.00177764892578125,
+        "reference_bits_int16": -17688,
+        "candidate_bits_int16": -17687
+      }
+    },
+    {
+      "shape": [
+        64,
+        1024
+      ],
+      "eps": 1e-06,
+      "affine": true,
+      "input_case": "large",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        64,
+        1024
+      ],
+      "eps": 1e-05,
+      "affine": false,
+      "input_case": "random",
+      "non_nan_bit_mismatches": 3,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": {
+        "coordinate": [
+          20,
+          573
+        ],
+        "reference": 0.0022125244140625,
+        "candidate": 0.002197265625,
+        "reference_bits_int16": 15121,
+        "candidate_bits_int16": 15120
+      }
+    },
+    {
+      "shape": [
+        64,
+        1024
+      ],
+      "eps": 1e-05,
+      "affine": false,
+      "input_case": "near_constant",
+      "non_nan_bit_mismatches": 571,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": {
+        "coordinate": [
+          13,
+          1
+        ],
+        "reference": -0.00347900390625,
+        "candidate": -0.0034942626953125,
+        "reference_bits_int16": -17564,
+        "candidate_bits_int16": -17563
+      }
+    },
+    {
+      "shape": [
+        64,
+        1024
+      ],
+      "eps": 1e-05,
+      "affine": false,
+      "input_case": "large",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    },
+    {
+      "shape": [
+        64,
+        1024
+      ],
+      "eps": 1e-05,
+      "affine": true,
+      "input_case": "random",
+      "non_nan_bit_mismatches": 3,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": {
+        "coordinate": [
+          1,
+          547
+        ],
+        "reference": -0.0006866455078125,
+        "candidate": -0.000690460205078125,
+        "reference_bits_int16": -17868,
+        "candidate_bits_int16": -17867
+      }
+    },
+    {
+      "shape": [
+        64,
+        1024
+      ],
+      "eps": 1e-05,
+      "affine": true,
+      "input_case": "near_constant",
+      "non_nan_bit_mismatches": 129,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": {
+        "coordinate": [
+          1,
+          418
+        ],
+        "reference": 0.000782012939453125,
+        "candidate": 0.000774383544921875,
+        "reference_bits_int16": 14925,
+        "candidate_bits_int16": 14923
+      }
+    },
+    {
+      "shape": [
+        64,
+        1024
+      ],
+      "eps": 1e-05,
+      "affine": true,
+      "input_case": "large",
+      "non_nan_bit_mismatches": 0,
+      "nan_positions_equal": true,
+      "layout_equal": true,
+      "first_difference": null
+    }
+  ]
+}

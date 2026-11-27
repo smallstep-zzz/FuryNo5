@@ -292,6 +292,40 @@ def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=F
                     reject('CPU partition root differs bitwise from the original program')
             if len(captured) != parts:
                 reject('Not every macro partition was captured exactly once')
+            # Resolve source identities before Bound/re-export can rename leaf nodes.
+            logical = {}
+
+            def logical_tree(value, resolve):
+                if isinstance(value, torch.fx.Node):
+                    return resolve(value)
+                if isinstance(value, (tuple, list)):
+                    return type(value)(logical_tree(item, resolve) for item in value)
+                reject('Partition provenance requires value nodes or tuple/list containers')
+
+            for node in root.graph.nodes:
+                if node.op == 'placeholder':
+                    logical[node] = node.name
+                elif node.op == 'get_attr':
+                    logical[node] = dict(get_attr=str(node.target), node=node.name)
+                elif node.op == 'call_module':
+                    inputs = [logical_tree(arg, logical.__getitem__) for arg in node.args]
+                    leaf = root.get_submodule(str(node.target))
+                    placeholders = [n for n in leaf.graph.nodes if n.op == 'placeholder']
+                    if len(placeholders) != len(inputs):
+                        reject('Partition provenance input arity differs')
+                    incoming = dict(zip(placeholders, inputs))
+                    output = next(n for n in leaf.graph.nodes if n.op == 'output')
+                    value = logical_tree(output.args[0],
+                                         lambda n: incoming[n] if n in incoming else n.name)
+                    logical[node] = value
+                    metadata['partitions'][str(node.target)].update(
+                        input_sources=inputs,
+                        output_sources=list(value) if isinstance(value, (tuple, list)) else [value])
+                elif node.op == 'call_function':
+                    container = logical[node.args[0]]
+                    if not isinstance(container, (tuple, list)):
+                        reject('Partition provenance getitem requires a tuple/list output')
+                    logical[node] = container[node.args[1]]
             if bind_static_state:
                 # Preserve source get_attr roles instead of turning weights into runtime inputs.
                 calls = {str(node.target): node for node in root.graph.nodes
@@ -332,6 +366,9 @@ def partition_exported(exported, example_inputs, parts=2, *, bind_static_state=F
                         captured[name] = tuple(value for index, value in enumerate(arguments) if index not in fixed)
                         metadata['partitions'][name]['bound_static_arguments'] = list(fixed)
                         metadata['partitions'][name]['inputs'] = [tensor_metadata(value) for value in captured[name]]
+                        metadata['partitions'][name]['input_sources'] = [
+                            value for index, value in enumerate(metadata['partitions'][name]['input_sources'])
+                            if index not in fixed]
                 root.graph.eliminate_dead_code()
                 root.graph.lint()
                 root.recompile()
