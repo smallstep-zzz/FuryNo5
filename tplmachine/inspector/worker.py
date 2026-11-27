@@ -185,8 +185,9 @@ def run(config, directory):
             util_calls += 1
         utilization = {'requests': util_calls, 'wall_s': time.perf_counter() - util_started,
                        'scope': 'separate sustained request loop for SMI/CPU sampling, including reset; not latency samples'}
-        # Step tracing changes the replay path only for this attribution request.
-        os.environ['FXBX_TRACE_STEPS'] = '1'
+        # Pruned EDFs exist only in merged Runnables and cannot use the per-step replay route.
+        trace_steps = not bool(getattr(runtime, 'pruned', ()))
+        os.environ['FXBX_TRACE_STEPS'] = '1' if trace_steps else '0'
         save(directory/'phase.json', {'phase': 'trace'})
         reset()
         sync()
@@ -197,6 +198,9 @@ def run(config, directory):
             del result
         events = json.loads(trace.read_bytes()).get('traceEvents', [])
         attribution = trace_summary(events, steps, entry)
+        attribution['execution_mode'] = 'per_step_attribution' if trace_steps else 'actual_merged_replay'
+        if not trace_steps:
+            attribution['scope'] = 'Actual merged replay; pruned original EDFs prevent per-step correlation; missing attribution remains unknown'
         compute = [row for row, step in zip(attribution['steps'], steps)
                    if plan['kernels'][step['kernel']].get('execution_kind', 'npu_compute') == 'npu_compute'
                    or step.get('mapping_kind')=='recorded_macro_dispatch'] if steps else []
