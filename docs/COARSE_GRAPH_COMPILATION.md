@@ -112,3 +112,31 @@ RAYON_NUM_THREADS=16 OMP_NUM_THREADS=2 "$SDK" tests/hardware/repro_coarse_conv.p
 폴더는 `/root/.cache/fury-yolo26-coarse-main-20261125/`입니다. 각 `result.json`,
 `graph-1.py`, `graph-1.json`, `traceback.log`를 이용하면 전체 모델을 훑지 않고
 해당 구간부터 확인할 수 있습니다. 성공한 대조군만 공식 추적과 NPU 검증 기록이 있습니다.
+
+## RF-DETR 후속 준비 경로, 11월 27일
+
+`tests/hardware/build_coarse_bundle.py`는 캡처의 `cpu_threads`를 사용해 원본
+CPU 결과를 bit 단위로 재검사합니다. 예전 캡처에는 기본값2를 적용합니다.
+스레드 수를 바꿔 생긴 reduction 차이를 컴파일러 실패로 분류하지 않습니다.
+
+세 준비 옵션은 기본적으로 꺼져 있습니다. `--materialize-state`는 functional
+그래프의 불변 CPU state view를 offset0 contiguous 버퍼로 복사하고 원본 CPU
+bits를 다시 검사합니다. `--spatial-sampling`은 기존 FP32 grid-sampling TCL을
+큰 SDK 그래프 안에 연결하며 필요한 strided operand 복사만 명시합니다.
+resize 규칙은 바꾸지 않습니다. `--rotary-layout`은 엄격히 일치하는 FP32
+RoPE 패턴의 transpose 위치만 이동하는 실험 옵션입니다. BF16 변환이나
+허용오차 완화는 하지 않습니다.
+
+`--keep-going`은 실제 컴파일 단계의 SDK `UnsupportedOpError`를 보존하고
+다른 독립 구간의 컴파일을 계속합니다. 준비·무결성·replay·환경 오류는 계속
+즉시 실패합니다. 한 구간이라도 거부되면 종료코드는1이고
+`stage.partial.json`만 남습니다. `stage.json`이나 NPU 검증 성공을 만들지 않습니다.
+재사용은 원본 계약·SDK·정책·payload checksum과 정확한 compiler replay를
+계속 요구합니다. FHA의 같은 원인별 수정 예산도 유지합니다.
+
+CPU 단위 검사는 스레드/실패 분류3개, state2개, sampling2개, RoPE5개를
+통과했습니다. sampling 연결은19번 SDK에서 두 입력의 실제 작은 NPU probe를
+통과했습니다(최대 절대오차5.96e-8, CPU 폴백·소비자 컴파일0). 이는 전체
+RF-DETR 지원의 증거가 아닙니다. RF FP32 전체 후보는 아직 컴파일/packing
+경계에서 막혀 있으며, Julia RoPE 옵션도 실제 projection 거부를 해결하지
+못했습니다. 완성된 모델이나 성능 개선으로 보고하지 않습니다.

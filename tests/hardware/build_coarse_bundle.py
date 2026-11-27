@@ -41,6 +41,20 @@ def tensor_hash(value, torch):
     return sha256(value.detach().contiguous().reshape(-1).view(torch.uint8).numpy().tobytes()).hexdigest()
 
 
+def captured_cpu_threads(contract):
+    """Bitwise CPU replay needs the original reduction thread count."""
+    value = contract.get('cpu_threads', 2)
+    if type(value) is not int or not 1 <= value <= 16:
+        raise ValueError('Captured CPU threads must be an integer from1 to16')
+    return value
+
+
+def retainable_compile_error(error, phase, enabled):
+    # SDK planning/operator rejections may leave independent units compilable.
+    # Integrity, preparation, replay and environment errors must remain fatal.
+    return bool(enabled and phase.startswith('compile:') and type(error).__name__ == 'UnsupportedOpError')
+
+
 def flat_tensors(value, torch):
     values = (value,) if isinstance(value, torch.Tensor) else value
     if not isinstance(values, (tuple, list)) or not values or not all(isinstance(t, torch.Tensor) for t in values):
@@ -258,11 +272,21 @@ def main():
     parser.add_argument('--cut-after', nargs='+', help='Original operation names delimiting complete semantic blocks')
     parser.add_argument('--regions', type=Path, help='Host-owned JSON operation lists preserving complete branched regions')
     parser.add_argument('--reuse', type=Path, help='Retained complete/partial bundle; unchanged regions require exact SDK replay hits')
+    parser.add_argument('--rotary-layout', action='store_true',
+                        help='Experimental exact FP32 RoPE transpose normalization; needs frozen CPU/NPU qualification')
+    parser.add_argument('--spatial-sampling', action='store_true',
+                        help='Embed existing FP32 sampling TCL in each complete graph; frozen NPU gates required')
+    parser.add_argument('--keep-going', action='store_true',
+                        help='Retain compiler rejections and compile other independent units; never qualify a partial bundle')
+    parser.add_argument('--materialize-state', action='store_true',
+                        help='Copy immutable state views into the contiguous transport ABI; keep CPU bits unchanged')
     args = parser.parse_args()
     if args.parts < 1 or (args.parts > 4 and not (args.regions or args.cut_after)):
         parser.error('Use positive parts; more than4 requires explicit semantic regions or cuts')
     if args.official_sdk and args.conv_chain:
         parser.error('--official-sdk cannot be combined with --conv-chain rewriting')
+    if args.official_sdk and (args.rotary_layout or args.spatial_sampling):
+        parser.error('Experimental layout/sampling uses the public preparation route')
     if args.conv_chain and args.parts != 1:
         parser.error('--conv-chain requires --parts 1')
     if args.cut_after and args.parts == 1:
@@ -293,6 +317,7 @@ def main():
         sdk.set_fusion(8)
         sdk.set_mesh_kind(sdk.MeshKind.Single())
         contract, samples, references = capture_data(args.captured, torch)
+        torch.set_num_threads(captured_cpu_threads(contract))
         cases = contract['cases']
         original = torch.export.load(args.captured/'stage.pt2')
         if args.bf16_parameter_casts:
@@ -306,6 +331,14 @@ def main():
                 torch.testing.assert_close(actual, references[case], atol=0, rtol=0, equal_nan=True)
                 if any(tensor_hash(a,torch) != tensor_hash(b,torch) for a,b in zip(actual,references[case],strict=True)):
                     raise ValueError('Original CPU capture differs bitwise')
+            materialized_state = []
+            if args.materialize_state:
+                from tplmachine.coarse_state import materialize_frozen_state
+                materialized_state = materialize_frozen_state(original)
+                for case in cases:
+                    actual = flat_tensors(original.module()(*samples[case]), torch)
+                    if any(tensor_hash(a,torch) != tensor_hash(b,torch) for a,b in zip(actual,references[case],strict=True)):
+                        raise ValueError('State materialization changed original CPU bits')
             if args.parts > 1:
                 root, exports, cpu_args = partition_exported(original, samples[cases[0]], parts=args.parts,
                                                           cut_after=args.cut_after,
@@ -382,6 +415,8 @@ def main():
                 sdk=sdk_identity(sdk,torch), units={}, files={}, npu_execution='not_run',
                 compiler_policy=dict(implicit_type_casting=args.bf16_parameter_casts, implicit_type_casting_all_activation=False,
                                      fusion=8,mesh='Single',cpu_fallback=False))
+            manifest['preparation_options'] = dict(rotary_layout=args.rotary_layout, spatial_sampling=args.spatial_sampling)
+            manifest['materialized_state'] = materialized_state
             manifest['compiler_policy']['preparation'] = 'official_sdk_only' if args.official_sdk else 'public_decompositions_and_coarse_rules'
             manifest['source_regions'] = ({name: part['original_nodes']
                 for name,part in root.meta['coarse_partition']['partitions'].items()} if root is not None
@@ -392,90 +427,117 @@ def main():
             files = ['dispatch.json','fixed.safetensors']
             decompositions = inference_decompositions()
             config = sdk.config.CompilerConfig(implicit_type_casting=args.bf16_parameter_casts, implicit_type_casting_all_activation=False)
+            failed_units = {}
             for name, exported in exports.items():
-                phase = 'prepare:'+name
-                unit = args.output/'units'/name
-                unit.mkdir(parents=True,exist_ok=False)
-                inputs = cpu_args[name]
-                if args.official_sdk:
-                    graph = exported
-                else:
-                    graph = exported.run_decompositions(decompositions)
-                if args.official_sdk:
-                    rewrites = dict(convolutions=[],pools=[],scalars=[])
-                elif args.conv_chain:
-                    graph, rewrites, source = lower_conv_chain(graph,inputs,decompositions)
-                    (unit/'chain.tcl').write_text(source)
-                    files.append(str((unit/'chain.tcl').relative_to(args.output)))
-                else:
-                    graph, convs = lower_coarse_spatial_convolutions(graph,inputs,decompositions)
-                    graph, pools = lower_coarse_fp32_pools(graph,inputs,decompositions)
-                    graph, scalars = lower_coarse_scalar_pointwise(graph,inputs,decompositions)
-                    rewrites = dict(convolutions=convs,pools=pools,scalars=scalars)
-                if not args.official_sdk:
-                    rewrites['boolean_casts'] = lower_boolean_casts(graph)
-                normalize_metadata_assertions(graph)
-                torch.export.save(graph,unit/'prepared.pt2')
-                (unit/'prepared.py').write_text(graph.graph_module.code)
-                files.extend(str((unit/file).relative_to(args.output)) for file in ('prepared.pt2','prepared.py'))
-                input_metadata = [tensor_spec(value) for value in inputs]
-                matches = [(old_name,old) for old_name,old in (previous or {}).get('units',{}).items()
-                           if previous['source_regions'][old_name] == manifest['source_regions'][name]
-                           and old['input_metadata'] == input_metadata and old['rewrites'] == rewrites]
-                if len(matches)>1:
-                    raise ValueError('Ambiguous reusable source region')
-                phase = ('reuse:' if matches else 'compile:')+name
-                report.update(status=phase)
-                report['units'][name] = dict(status='replaying' if matches else 'compiling',rewrites=rewrites)
+                try:
+                    phase = 'prepare:'+name
+                    unit = args.output/'units'/name
+                    unit.mkdir(parents=True,exist_ok=False)
+                    inputs = cpu_args[name]
+                    if args.official_sdk:
+                        graph = exported
+                    else:
+                        graph = exported.run_decompositions(decompositions)
+                    if args.official_sdk:
+                        rewrites = dict(convolutions=[],pools=[],scalars=[])
+                    elif args.conv_chain:
+                        graph, rewrites, source = lower_conv_chain(graph,inputs,decompositions)
+                        (unit/'chain.tcl').write_text(source)
+                        files.append(str((unit/'chain.tcl').relative_to(args.output)))
+                    else:
+                        graph, convs = lower_coarse_spatial_convolutions(graph,inputs,decompositions)
+                        graph, pools = lower_coarse_fp32_pools(graph,inputs,decompositions)
+                        graph, scalars = lower_coarse_scalar_pointwise(graph,inputs,decompositions)
+                        rewrites = dict(convolutions=convs,pools=pools,scalars=scalars)
+                    if not args.official_sdk:
+                        rewrites['boolean_casts'] = lower_boolean_casts(graph)
+                        if args.spatial_sampling:
+                            from tplmachine.coarse_sampling import lower_coarse_spatial_sampling
+                            graph, sampling = lower_coarse_spatial_sampling(graph, inputs, decompositions)
+                            if sampling:
+                                rewrites['spatial_sampling'] = sampling
+                        if args.rotary_layout:
+                            from tplmachine.coarse_rotary import lower_coarse_rotary_layout
+                            rotations = lower_coarse_rotary_layout(graph)
+                            if rotations:
+                                rewrites['rotary_layout'] = rotations
+                    normalize_metadata_assertions(graph)
+                    torch.export.save(graph,unit/'prepared.pt2')
+                    (unit/'prepared.py').write_text(graph.graph_module.code)
+                    files.extend(str((unit/file).relative_to(args.output)) for file in ('prepared.pt2','prepared.py'))
+                    input_metadata = [tensor_spec(value) for value in inputs]
+                    matches = [(old_name,old) for old_name,old in (previous or {}).get('units',{}).items()
+                               if previous['source_regions'][old_name] == manifest['source_regions'][name]
+                               and old['input_metadata'] == input_metadata and old['rewrites'] == rewrites]
+                    if len(matches)>1:
+                        raise ValueError('Ambiguous reusable source region')
+                    phase = ('reuse:' if matches else 'compile:')+name
+                    report.update(status=phase)
+                    report['units'][name] = dict(status='replaying' if matches else 'compiling',rewrites=rewrites)
+                    write_json(args.output/'result.json',report)
+                    started = perf_counter()
+                    reused = None
+                    if matches:
+                        from fxbex.replay import replay
+                        old_name,old = matches[0]
+                        old_capture = checked_path(args.reuse,old['capture'])
+                        with replay(old_capture,guard_native=True) as replay_stats:
+                            compiled = sdk.CompileModule.from_exported(graph,compiler_config=config)
+                        if replay_stats.replay_hits != 1 or replay_stats.compile_calls:
+                            raise ValueError('Unchanged region did not produce one exact replay hit')
+                        old_plan = json.loads((old_capture/'execution_plan.json').read_text())
+                        for relative in ['execution_plan.json']+[step['path'] for step in old_plan['steps']]:
+                            source_path = checked_path(old_capture,relative)
+                            if str(source_path.relative_to(args.reuse.resolve())) not in previous['files']:
+                                raise ValueError('Reusable capture payload is not bound by the manifest')
+                            destination = checked_path(unit/'capture',relative)
+                            destination.parent.mkdir(parents=True,exist_ok=True)
+                            shutil.copyfile(source_path,destination)
+                        fresh_calls = 0
+                        reused = dict(source_bundle=str(args.reuse),manifest_sha256=digest(previous_path),
+                                      unit=old_name,replay_hits=replay_stats.replay_hits)
+                    else:
+                        with capture(unit/'capture') as stats:
+                            compiled = sdk.CompileModule.from_exported(graph,compiler_config=config)
+                        fresh_calls = stats.compile_calls
+                        if fresh_calls != 1:
+                            raise ValueError('One dispatch unit must produce one captured compiler request')
+                    plan = json.loads((unit/'capture/execution_plan.json').read_text())
+                    if len(plan['steps']) != 1:
+                        raise ValueError('One dispatch unit must retain one Runnable')
+                    files.append(str((unit/'capture/execution_plan.json').relative_to(args.output)))
+                    for item in plan['steps']:
+                        payload = checked_path(unit/'capture',item['path'])
+                        if digest(payload) != item['sha256']:
+                            raise ValueError('Captured Runnable checksum differs')
+                        files.append(str(payload.relative_to(args.output)))
+                    descriptor = dict(prepared=str((unit/'prepared.pt2').relative_to(args.output)),
+                        capture=str((unit/'capture').relative_to(args.output)),
+                        input_metadata=input_metadata,rewrites=rewrites,
+                        compile_seconds=perf_counter()-started,compiler_requests=1,fresh_compiler_calls=fresh_calls,reused=reused)
+                    manifest['units'][name] = descriptor
+                    report['units'][name] = dict(status='compiled_not_executed',**descriptor)
+                    compiled = graph = exported = inputs = None
+                    gc.collect()
+                    # A later failed region must not discard successful independent requests.
+                    manifest['files'] = {name:digest(args.output/name) for name in files}
+                    write_json(args.output/'stage.partial.json',manifest)
+                    write_json(args.output/'result.json',report)
+                except Exception as error:
+                    if not retainable_compile_error(error, phase, args.keep_going):
+                        raise
+                    failed_units[name] = dict(phase=phase, error_type=type(error).__name__, error=str(error)[-3000:])
+                    report['units'][name] = dict(status='compiler_rejected', **failed_units[name])
+                    report['failed_units'] = failed_units
+                    (unit/'failure.log').write_text(traceback.format_exc())
+                    manifest['files'] = {relative:digest(args.output/relative) for relative in files}
+                    write_json(args.output/'stage.partial.json',manifest)
+                    write_json(args.output/'result.json',report)
+            if failed_units:
+                report.update(status='partial_compilation_failed', units_count=len(manifest['units']),
+                              error='Compiler rejected units: '+', '.join(failed_units), npu_execution='not_run')
                 write_json(args.output/'result.json',report)
-                started = perf_counter()
-                reused = None
-                if matches:
-                    from fxbex.replay import replay
-                    old_name,old = matches[0]
-                    old_capture = checked_path(args.reuse,old['capture'])
-                    with replay(old_capture,guard_native=True) as replay_stats:
-                        compiled = sdk.CompileModule.from_exported(graph,compiler_config=config)
-                    if replay_stats.replay_hits != 1 or replay_stats.compile_calls:
-                        raise ValueError('Unchanged region did not produce one exact replay hit')
-                    old_plan = json.loads((old_capture/'execution_plan.json').read_text())
-                    for relative in ['execution_plan.json']+[step['path'] for step in old_plan['steps']]:
-                        source_path = checked_path(old_capture,relative)
-                        if str(source_path.relative_to(args.reuse.resolve())) not in previous['files']:
-                            raise ValueError('Reusable capture payload is not bound by the manifest')
-                        destination = checked_path(unit/'capture',relative)
-                        destination.parent.mkdir(parents=True,exist_ok=True)
-                        shutil.copyfile(source_path,destination)
-                    fresh_calls = 0
-                    reused = dict(source_bundle=str(args.reuse),manifest_sha256=digest(previous_path),
-                                  unit=old_name,replay_hits=replay_stats.replay_hits)
-                else:
-                    with capture(unit/'capture') as stats:
-                        compiled = sdk.CompileModule.from_exported(graph,compiler_config=config)
-                    fresh_calls = stats.compile_calls
-                    if fresh_calls != 1:
-                        raise ValueError('One dispatch unit must produce one captured compiler request')
-                plan = json.loads((unit/'capture/execution_plan.json').read_text())
-                if len(plan['steps']) != 1:
-                    raise ValueError('One dispatch unit must retain one Runnable')
-                files.append(str((unit/'capture/execution_plan.json').relative_to(args.output)))
-                for item in plan['steps']:
-                    payload = checked_path(unit/'capture',item['path'])
-                    if digest(payload) != item['sha256']:
-                        raise ValueError('Captured Runnable checksum differs')
-                    files.append(str(payload.relative_to(args.output)))
-                descriptor = dict(prepared=str((unit/'prepared.pt2').relative_to(args.output)),
-                    capture=str((unit/'capture').relative_to(args.output)),
-                    input_metadata=input_metadata,rewrites=rewrites,
-                    compile_seconds=perf_counter()-started,compiler_requests=1,fresh_compiler_calls=fresh_calls,reused=reused)
-                manifest['units'][name] = descriptor
-                report['units'][name] = dict(status='compiled_not_executed',**descriptor)
-                compiled = graph = exported = inputs = None
-                gc.collect()
-                # A later failed region must not discard successful independent requests.
-                manifest['files'] = {name:digest(args.output/name) for name in files}
-                write_json(args.output/'stage.partial.json',manifest)
-                write_json(args.output/'result.json',report)
+                return 1
             manifest['files'] = {name:digest(args.output/name) for name in files}
             write_json(args.output/'stage.json',manifest)
             report.update(status='compiled_not_executed',manifest_sha256=digest(args.output/'stage.json'),
