@@ -296,6 +296,10 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     report = dict(status='preflight', scope='compiled NN stage bundle; NPU execution not tested',
                   npu_execution='not_run', units={})
+    from tplmachine.fragmentation_review import review_fragmentation
+    report['fragmentation_review']=review_fragmentation(requested_units=args.parts, runtime_calls=None)
+    if report['fragmentation_review']['status']=='review_required':
+        print(json.dumps({'fragmentation_review':report['fragmentation_review']}),file=sys.stderr,flush=True)
     write_json(args.output/'result.json', report)
     phase = 'preflight'
     try:
@@ -421,6 +425,9 @@ def main():
             manifest['source_regions'] = ({name: part['original_nodes']
                 for name,part in root.meta['coarse_partition']['partitions'].items()} if root is not None
                 else {'unit0':[n.name for n in original.module().graph.nodes if n.op in ('call_function','call_method')]})
+            report['fragmentation_review'] = review_fragmentation(
+                compiler_units=len(manifest['source_regions']), runtime_calls=None)
+            write_json(args.output/'result.json',report)
             previous = None
             if args.reuse:
                 previous_path, previous = load_reusable_bundle(args.reuse, manifest)

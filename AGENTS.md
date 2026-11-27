@@ -1,5 +1,9 @@
 # FuryNo5 maintenance
 
+`FRAGMENTATION_REVIEW_REQUIRED` in a compiler/export return means 50 or more
+producer fragments need review. Follow `docs/COARSE_GRAPH_COMPILATION.md#fragmentation-review`;
+do not turn the warning into a violation, EDF-internal tiling claim or completed optimization.
+
 For ATen → TCL → compiler → EDF / execution-plan repairs, start with:
 
 ```bash

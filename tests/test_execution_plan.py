@@ -7,6 +7,22 @@ except ImportError:torch=None
 
 @unittest.skipIf(torch is None,'optional Torch')
 class Producer(unittest.TestCase):
+ def test_fifty_regions_warn_in_preflight_and_the_returned_compilation_report(self):
+  from tplmachine.execution_plan import export_model
+  class Chain(torch.nn.Module):
+   def forward(self,x,y):
+    for _ in range(50):x=x+y
+    return x
+  inputs=(torch.ones(1,8,dtype=torch.bfloat16),)*2
+  with tempfile.TemporaryDirectory() as folder:
+   preflight=export_model(Chain(),inputs,Path(folder)/'preflight.fxbx',preflight_only=True,region_fusion='off')
+   self.assertEqual(preflight['fragmentation_review']['code'],'FRAGMENTATION_REVIEW_REQUIRED')
+   with patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile), \
+        patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}):
+    report=export_model(Chain(),inputs,Path(folder)/'final.fxbx',compile_workers=1,region_fusion='off')
+   self.assertEqual(report['fragmentation_review']['counts']['compiler_units'],50)
+   saved=json.loads((Path(folder)/'final.fxbx.plan/result.json').read_text())
+   self.assertEqual(saved['fragmentation_review'],report['fragmentation_review'])
  def test_frozen_embedding_gradient_options_preserve_padding_row_values(self):
   from tplmachine.execution_plan import export_model
   class Lookup(torch.nn.Module):

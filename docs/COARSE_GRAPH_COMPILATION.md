@@ -28,6 +28,25 @@ GitHub CI는 결제·지출 한도로 시작되지 못해 사용자 지시에 �
 작성된 TCL 함수, 외부에서 호출하는 Runnable, 내부 NPU Task는 서로 다른 수입니다.
 하나의 SDK 그래프가 하나의 작성 TCL 파일이라는 주장도 피합니다.
 
+## Fragmentation review
+
+컴파일/패키징 반환값과 `preflight.json`/`result.json`의 `fragmentation_review`는
+producer 구간·실행 계획 단계·고유 EDF 등의 개수가 **50 이상**이면
+`code=FRAGMENTATION_REVIEW_REQUIRED,status=review_required`를 반환합니다.
+큰 구간 묶음 CLI도 요청 구간이 50 이상이면 이 메시지를 stderr에 출력합니다.
+기존 파일 생성과 컴파일 성공 여부는 보존하며, 경고가 최적화 완료를 뜻하지 않습니다.
+
+개수는 지침 검토를 요청하는 신호이며 위반 판정이나 하드웨어 타일 수가 아닙니다.
+실제 측정하지 않은 `runtime_calls`는 null로 남깁니다. NPU Task 수, 작성 TCL 수,
+병합 그룹 수를 실제 외부 호출 수로 바꾸어 쓰지 않습니다. VE/DPE 생성 코드만으로
+EDF 내부 명령·메모리 이동·타일 스케줄을 확인했다고 주장하지 않습니다.
+
+FHA의 `optimization-workflow.md#fragmentation-review`를 따릅니다. 실패한 큰
+구간만 유효한 의미 경계에서 절반에 가깝게 나누고 성공한 자식은 보존합니다.
+실패한 자식만 반복 재분할합니다. 수정 예산은 초기화하지 않습니다. 실패 증거 하나,
+경고 확인 표시, 예산 소진으로 검토를 완료하지 않습니다. 컴파일/실행/NPU/수치
+판정은 계속 별도로 검증합니다.
+
 ## 원본 FP32 YOLO26n 결과
 
 고정된 공식 ONNX 체크포인트와 640×640 실제 이미지 두 장을 사용했습니다.

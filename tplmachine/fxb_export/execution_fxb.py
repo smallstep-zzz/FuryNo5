@@ -51,4 +51,8 @@ def export_execution_plan(plan, output, *, verify_official=True, extra_members=N
                                'official_llm_dispatch':False,'explicit_consumer_required':True},extra_members=extra_members)
     result['gates']['execution_plan']='passed'
     if merged_groups:result['merged_regions']=merged_count
+    from ..fragmentation_review import review_fragmentation
+    result['fragmentation_review']=review_fragmentation(
+        execution_plan_steps=sum(len(entry['steps']) for entry in staged_plan['entries'].values()),
+        unique_edfs=len(staged_plan['kernels']), merged_groups=merged_count, runtime_calls=None)
     return result

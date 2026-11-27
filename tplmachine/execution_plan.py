@@ -1250,6 +1250,9 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     admission=preflight|{'status':'admitted_not_compiled','regions':len(groups),
         'unique_kernels':len({g['key'] for g in groups}),'npu_execution':'not_run',
         'compilation':'not_run','output':None,'work':str(work)}
+    from .fragmentation_review import review_fragmentation
+    admission['fragmentation_review']=review_fragmentation(
+        compiler_units=len(groups), unique_edfs=admission['unique_kernels'], runtime_calls=None)
     # Keep this phase receipt on both success and later compiler failure. Tools
     # must not guess a missing file means failed admission or successful execution.
     (work/'preflight.json').write_text(_json(admission))
@@ -1503,4 +1506,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                       'policy':region_fusion,'partial':partial_report},
             'timings_s':{'capture':capture_s,'binding_and_preflight':preflight_s,'parallel_compile':compile_s,
                          'package':time.perf_counter()-package_started,'total':time.perf_counter()-started}}
+    report['fragmentation_review']=review_fragmentation(
+        compiler_units=len(groups), execution_plan_steps=len(steps), unique_edfs=len(kernels),
+        merged_groups=result.get('merged_regions',0), runtime_calls=None)
     (work/'result.json').write_text(_json(report));return report
