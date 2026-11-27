@@ -17,7 +17,7 @@ def inference_scope(operator):
     return 'inference'
 
 
-def snapshot():
+def snapshot(*, include_noncore=False):
     import torch
     from importlib.metadata import version, PackageNotFoundError
     try:sdk = version('furiosa-torch')
@@ -30,12 +30,20 @@ def snapshot():
         packet = getattr(torch.ops.aten, name)
         for overload in packet.overloads():
             op = getattr(packet, overload)
-            if torch.Tag.core in op.tags:
-                rows.append({'operator': str(op), 'schema': str(op._schema),
-                             'scope': inference_scope(str(op))})
+            core = torch.Tag.core in op.tags
+            if core or include_noncore:
+                row = {'operator': str(op), 'schema': str(op._schema),
+                       'scope': inference_scope(str(op))}
+                if include_noncore:
+                    row['core'] = core
+                    if not core and row['scope'] != 'excluded_training_only':
+                        row['scope'] = 'noncore_not_classified'
+                rows.append(row)
     rows.sort(key=lambda r: r['operator'])
-    return {'schema': 'tclmachine.core-aten-baseline.v1', 'torch_version': torch.__version__,
-            'source': 'installed ATen overload tags: torch.Tag.core', 'documentation': DOC_URL,
+    return {'schema': 'tclmachine.aten-registry.v1' if include_noncore else 'tclmachine.core-aten-baseline.v1',
+            'torch_version': torch.__version__,
+            'source': 'installed ATen dispatcher' if include_noncore else 'installed ATen overload tags: torch.Tag.core',
+            'documentation': DOC_URL,
             'furiosa_torch_version': sdk,
             'operator_count': len(rows), 'packet_count': len({r['operator'].rsplit('.', 1)[0] for r in rows}),
             'scope_counts': dict(Counter(r['scope'] for r in rows)),
@@ -220,6 +228,15 @@ def main():
     sub = p.add_subparsers(dest='command', required=True)
     snap = sub.add_parser('snapshot', help='read installed Torch core tags; no NPU or model loading')
     snap.add_argument('--out', type=Path, required=True)
+    snap.add_argument('--all', action='store_true', help='inventory the whole ATen registry without testing it')
+    check = sub.add_parser('probe', help='run bounded CPU samples and execution-plan preflight')
+    check.add_argument('--out', type=Path, required=True)
+    check.add_argument('--all', action='store_true', help='include non-Core dispatcher operators')
+    check.add_argument('--operator', action='append', default=[], help='test an exact overload; repeat as needed')
+    check.add_argument('--dtype', choices=('float32', 'bfloat16', 'int64', 'bool'), action='append')
+    check.add_argument('--cases-per-dtype', type=int, choices=range(1, 5), default=1)
+    check.add_argument('--require-admitted', action='store_true',
+                       help='fail if an eligible overload lacks admission or a tested case fails')
     rep = sub.add_parser('report', help='aggregate existing model metadata and feature evidence only')
     rep.add_argument('--baseline', type=Path, required=True)
     rep.add_argument('--campaign', type=Path, action='append', required=True)
@@ -230,8 +247,25 @@ def main():
     a = p.parse_args()
     import json
     if a.command == 'snapshot':
-        value = snapshot();write_json(a.out, value)
+        value = snapshot(include_noncore=a.all);write_json(a.out, value)
         print(json.dumps({k: v for k, v in value.items() if k != 'operators'}));return
+    if a.command == 'probe':
+        from .core_aten_probe import probe, write_reports
+        if a.out.exists():
+            p.error('--out must be a new directory')
+        try:
+            value = probe(snapshot(include_noncore=a.all),
+                          dtypes=tuple(dict.fromkeys(a.dtype or ('float32', 'bfloat16', 'int64', 'bool'))),
+                          trials=a.cases_per_dtype, selected=a.operator)
+        except (ValueError, ImportError, RuntimeError) as exc:
+            p.error(str(exc))
+        write_reports(a.out, value)
+        print(json.dumps({k: v for k, v in value.items() if k != 'operators'} | {'reports': str(a.out)}))
+        if a.require_admitted and any(row['status'] not in
+                ('metadata_admitted', 'excluded_training_only', 'requires_training_attributes')
+                for row in value['operators']):
+            raise SystemExit(1)
+        return
     if not 1 <= a.limit <= 30:
         p.error('limit must be 1..30')
     a.out.mkdir(parents=True, exist_ok=False)

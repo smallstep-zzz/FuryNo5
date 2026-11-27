@@ -46,7 +46,49 @@ Corpus는 캐시된 MiniLM, LFM2, Whisper, DeiT, ResNet, SegFormer, Qwen3.5의 *
 
 ## 기계식 실행 절차
 
-현재 소스의 `tplmachine.research.core_aten`을 사용한다. 새로운 패키지 의존성은 없다. `snapshot`만 설치된 Torch를 읽으며 `report`는 저장된 JSON만 읽는다.
+### 전체 목록과 대표 입력 검사
+
+활성 환경에 PyTorch와 FuryNo5가 사용하는 fxbX 실행기가 있어야 한다.
+`expecttest`는 PyTorch 패키지에 포함된 OpInfo 입력 목록을 가져오기 위한
+검사 전용 의존성이다.
+
+```bash
+python -m pip install expecttest
+
+# 전체 dispatcher의 연산·오버로드 목록, 스키마, Core 여부
+python -m tplmachine.research.core_aten snapshot --all --out aten-registry.json
+
+# 기본값으로 Core ATen 전체를 검사
+python -m tplmachine.research.core_aten probe --out core-aten-probe
+
+# non-Core까지 전수 목록에서 검사 가능한 항목을 실행
+python -m tplmachine.research.core_aten probe --all --out all-aten-probe
+
+# 특정 오버로드의 대표 입력을 늘려 다시 확인
+python -m tplmachine.research.core_aten probe \
+  --operator aten.add.Tensor --dtype float32 --cases-per-dtype 3 --out add-probe
+```
+
+`probe`는 정확한 ATen 오버로드를 CPU에서 먼저 호출한다. OpInfo와 작은 보완
+입력에서 FP32, BF16, int64, bool 각각의 유효한 사례를 골라
+`export_model(preflight_only=True, region_fusion='off')`를 실행한다.
+기본값은 오버로드·dtype당 최대 한 사례다. 각 결과의 실제 입력 shape·dtype·stride,
+캡처한 연산과 계획의 첫 실패를 JSON에 저장하고, Markdown 표도 쓴다.
+훈련 전용 오버로드는 제외한다. BatchNorm과 Dropout은 평가 모드의
+입력으로 확인한다. 실행 가능성이 확인되지 않은 non-Core 변이 오버로드는
+`requires_mutation_fixture`로 기록한다.
+
+CPU가 입력을 수락했는지, 캡처가 원래 연산을 보존했는지, FuryNo5 실행 계획이
+입력을 수락했는지는 각각 다른 결과다. `mixed_results`는 통과와 기타 결과가
+같은 오버로드에 공존함을 뜻한다. `no_valid_cpu_fixture`는 해당 목록에서
+유효한 입력을 못 찾았다는 뜻이다. 위 검사는 EDF 컴파일, NPU 실행,
+CPU 대비 NPU 수치 비교를 하지 않는다. 일부 통과를 전체 dtype·shape나
+실제 NPU 지원으로 해석하지 않는다. `--require-admitted`는 검사 대상 전체의
+사전검사 근거가 필요할 때 추가한다. 결과 파일은 실패 시에도 생성된다.
+
+### 실제 모델 및 NPU 증거 집계
+
+기존 `report`는 저장된 JSON만 읽으므로 OpInfo나 fxbX 설치 없이 실행할 수 있다.
 
 ```bash
 # Torch/SDK가 바뀌면 다시 생성. NPU·모델·컴파일러 실행 없음.
