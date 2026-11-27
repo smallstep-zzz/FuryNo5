@@ -159,11 +159,31 @@ def inference_batch_norm(x, weight, bias, mean, variance, momentum, eps):
 
 
 def lower_boolean_casts(exported):
-    """Use numeric comparisons for boolean casts and their negation."""
+    """Use comparisons/selects for boolean casts and boolean-only conjunction."""
     import torch
     count=0
     for node in exported.graph.nodes:
         if node.op!='call_function':continue
+        if node.target in (torch.ops.aten.bitwise_and.Tensor,torch.ops.aten.__and__.Tensor,torch.ops.aten.logical_and.default):
+            if len(node.args)!=2 or node.kwargs:continue
+            values=[getattr(source,'meta',{}).get('val') for source in node.args]
+            if not all(isinstance(value,torch.Tensor) and value.dtype==torch.bool for value in values):continue
+            # The SDK rejects bool-valued select too; exact FP32 zero/one codes
+            # keep predicate composition in its supported numeric select path.
+            with exported.graph.inserting_before(node):
+                one=exported.graph.call_function(torch.ops.aten.scalar_tensor.default,(1.,),{'dtype':torch.float32,'device':values[0].device})
+                zero=exported.graph.call_function(torch.ops.aten.scalar_tensor.default,(0.,),{'dtype':torch.float32,'device':values[0].device})
+                one.meta['val']=values[0].new_tensor(1.,dtype=torch.float32)
+                zero.meta['val']=values[0].new_tensor(0.,dtype=torch.float32)
+                numeric=[]
+                for source,value in zip(node.args,values):
+                    selected=exported.graph.call_function(torch.ops.aten.where.self,(source,one,zero))
+                    selected.meta['val']=value.to(torch.float32);numeric.append(selected)
+                product=exported.graph.call_function(torch.ops.aten.mul.Tensor,tuple(numeric))
+                product.meta['val']=numeric[0].meta['val']*numeric[1].meta['val']
+            node.target=torch.ops.aten.ne.Scalar
+            node.args=(product,0);count+=1
+            continue
         if node.target in (torch.ops.aten.bitwise_not.default,torch.ops.aten.logical_not.default):
             if len(node.args)!=1 or node.kwargs:continue
             source=node.args[0]
