@@ -14,6 +14,49 @@ _MAX_LAYOUT_TRANSPORT_BYTES = 128 << 20
 _TRANSPORT_OPS = {'slice', 'select', 'permute', 'transpose', 't', 'view', 'reshape', 'unsqueeze', 'clone', 'contiguous', 'alias'}
 
 
+def align_atan2_slabs(exported):
+    """Keep small odd-sized angle kernels out of the SDK's masked tile search."""
+    import torch
+
+    aten=torch.ops.aten
+    graph=exported.graph
+    changed=0
+    for node in tuple(graph.nodes):
+        if node.target!=aten.atan2.default or len(node.args)!=2 or node.kwargs:
+            continue
+        values=[arg.meta.get('val') if isinstance(arg,torch.fx.Node) else None for arg in node.args]
+        if any(not isinstance(x,torch.Tensor) or not x.is_contiguous() or x.ndim<1
+               or x.dtype not in (torch.float32,torch.bfloat16) or any(type(s) is not int for s in x.shape)
+               for x in values):
+            continue
+        if values[0].shape!=values[1].shape or values[0].dtype!=values[1].dtype:continue
+        shape=tuple(values[0].shape);count=prod(shape)
+        if not 1<=count<32:continue
+
+        def emit(target,*args):
+            result=graph.call_function(target,args)
+            result.meta['val']=target(*(arg.meta['val'] if isinstance(arg,torch.fx.Node) else arg for arg in args))
+            return result
+
+        with graph.inserting_before(node):
+            packed=[]
+            for operand in node.args:
+                flat=emit(aten.reshape.default,operand,[count])
+                padded=emit(aten.constant_pad_nd.default,flat,[0,32-count],0.)
+                packed.append(emit(aten.reshape.default,padded,[4,8]))
+            tile=emit(aten.atan2.default,*packed)
+            flat=emit(aten.reshape.default,tile,[32])
+            sliced=emit(aten.slice.Tensor,flat,0,0,count,1)
+        node.target=aten.reshape.default
+        node.args=(sliced,list(shape))
+        node.meta['val']=aten.reshape.default(sliced.meta['val'],list(shape))
+        changed+=1
+    if changed:
+        graph.lint()
+        exported.graph_module.recompile()
+    return changed
+
+
 def _operation(node, torch):
     """Read only the qualified ATen overloads and their static attributes."""
     aten = torch.ops.aten

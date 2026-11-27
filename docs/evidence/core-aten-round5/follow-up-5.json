@@ -1,0 +1,531 @@
+{
+  "hyperbolic-f": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "sinh-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "cosh-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "asinh-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "acosh-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "atanh-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "inverse-trig-i": {
+    "receipt": 1,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "atan-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "asin-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "acos-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "inverse-trig-k": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "atan2-dense-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 9.183549615799121e-41,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "ranking-k": {
+    "receipt": 1,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "sort-last-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 2
+      },
+      {
+        "case": "topk-last-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 2
+      },
+      {
+        "case": "sort-stable-last-bfloat16",
+        "phase": "compile",
+        "status": "failed",
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "error": "extrema_reduction [([5, 8], 'bfloat16')]: Compiler exceeded 120s; evidence=/root/dongjin/aten-round5/ranking-k/sort-stable-last-bfloat16/artifacts/compile-attempts/01924bf678ec0bc12d3d434c5c1e6375d93a0c8cfee8f6a9fb596f97ebf68460/attempt-cfzf3tmo/result.json"
+      }
+    ]
+  },
+  "indexed-update-j": {
+    "receipt": 1,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "scatter-src-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "scatter-value-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "index-put-vector-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "scatter-add-m": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "scatter-add-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 6,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "scatter-reduce-m": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "scatter-reduce-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 6,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "masked-scatter-t": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "masked-scatter-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "indexed-pool-q": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "pool2d-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 2
+      },
+      {
+        "case": "pool2d-padded-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 2
+      },
+      {
+        "case": "pool3d-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 2
+      },
+      {
+        "case": "pool3d-padded-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 2
+      }
+    ]
+  },
+  "column-fold-p": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "fold-(1, 4, 9)-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.015625,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "fold-(2, 8, 9)-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.015625,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "binary-modulus-t": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "fmod-2.0-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "fmod-0.25-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "remainder-2.0-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "remainder-0.25-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "angle-aligned-u": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "atan2-broadcast-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 8
+      }
+    ]
+  },
+  "binary-power-w": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "pow2-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "product-r": {
+    "receipt": 1,
+    "qualification": "research",
+    "cases": [
+      {
+        "case": "prod-all-bfloat16",
+        "phase": "execute",
+        "status": "failed",
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "error": "Scalars are not close!\n\nExpected 0.490234375 but got 0.5078125.\nAbsolute difference: 0.017578125 (up to 0.01 allowed)\nRelative difference: 0.035856573705179286 (up to 0.01 allowed)"
+      },
+      {
+        "case": "prod-dim-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0078125,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "sdk_direct": {
+    "fmod-tensor": {
+      "receipt": 0,
+      "result": {
+        "operator": "fmod-tensor",
+        "phase": "compile",
+        "error": "UnsupportedOpError: failed to compile\nsource:\n    fmod                 sdk-direct-v/run.py:28                   def forward(self,*values):return operation(*values)\ncompile error:\n(cache at /root/.cache/furiosa/compiler/f2e118c8f53760c7)\n\nCaused by:\n   0: while verifying fmod\n   1: Lowering Deadline Violation: Aten(fmod) is allowed up to dfg, found in primitive.\n\nLocation:\n    /usr/local/cargo/git/checkouts/npu-tools-dec42ebd45bb55cf/fc43f6a7/crates/global-compiler/src/lib.rs:65:30"
+      }
+    },
+    "pow-scalar": {
+      "receipt": 0,
+      "result": {
+        "operator": "pow-scalar",
+        "phase": "passed",
+        "npu_tasks": 2,
+        "cpu_routes": 0
+      }
+    },
+    "pow-tensor": {
+      "receipt": 0,
+      "result": {
+        "operator": "pow-tensor",
+        "phase": "compile",
+        "error": "UnsupportedOpError: failed to compile\nsource:\n    pow_1                sdk-direct-v/run.py:28                   def forward(self,*values):return operation(*values)\ncompile error:\n(cache at /root/.cache/furiosa/compiler/65b2537765bddbc7)\n\nCaused by:\n   0: while verifying pow_1\n   1: Lowering Deadline Violation: Aten(pow_1) is allowed up to dfg, found in primitive.\n\nLocation:\n    /usr/local/cargo/git/checkouts/npu-tools-dec42ebd45bb55cf/fc43f6a7/crates/global-compiler/src/lib.rs:65:30"
+      }
+    },
+    "remainder-tensor": {
+      "receipt": 0,
+      "result": {
+        "operator": "remainder-tensor",
+        "phase": "compile",
+        "error": "UnsupportedOpError: failed to compile\nsource:\n    remainder            sdk-direct-v/run.py:28                   def forward(self,*values):return operation(*values)\ncompile error:\n(cache at /root/.cache/furiosa/compiler/5aa302285391556e)\n\nCaused by:\n   0: while verifying remainder\n   1: Lowering Deadline Violation: Aten(remainder) is allowed up to dfg, found in primitive.\n\nLocation:\n    /usr/local/cargo/git/checkouts/npu-tools-dec42ebd45bb55cf/fc43f6a7/crates/global-compiler/src/lib.rs:65:30"
+      }
+    }
+  }
+}

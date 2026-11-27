@@ -24,34 +24,47 @@ _BOOL_OUTPUTS = set(_TENSOR_COMPARE) | _COMPARE.keys() | _BINARY.keys() | _NOT |
 _OPERAND_DTYPES = DTYPES | {'bool': 'bool', 'int32': 'i32'}
 _MAX_STEPS = 32
 _SINKS = {'aten.masked_fill.Scalar': 1, 'aten.where.self': 0}
+_INTEGER_BITWISE = {'and':'&_i','or':'|_i','xor':'^_i'}
 
 
 def materialize_cross_comparisons(exported):
     """Stage the two broadcast copies outside the ordered comparison kernel."""
+    def eligible(node):
+        target=str(node.target)
+        return target in _TENSOR_COMPARE and node.users and all(
+            user.op == 'output' or (user.op == 'call_function' and str(user.target) in _SINKS
+               and len(user.args) == 3 and user.args[_SINKS[str(user.target)]] is node)
+            for user in node.users)
+
+    return materialize_pair_broadcasts(exported,eligible,cross_only=True)
+
+
+def materialize_pair_broadcasts(exported,eligible,*,cross_only=False):
+    """Put explicit static broadcasts at the boundaries of typed binary kernels."""
     import torch
 
     graph = exported.graph
     changed = 0
     copies = {}
     for node in tuple(graph.nodes):
-        if (node.op != 'call_function' or str(node.target) not in _TENSOR_COMPARE
-                or len(node.args) != 2 or node.kwargs or not node.users
-                or any(user.op != 'output' and (user.op != 'call_function'
-                       or str(user.target) not in _SINKS or len(user.args) != 3
-                       or user.args[_SINKS[str(user.target)]] is not node) for user in node.users)):
+        if node.op != 'call_function' or len(node.args)!=2 or node.kwargs or not eligible(node):
             continue
         meta = node.meta.get('val')
         args = [arg.meta.get('val') if isinstance(arg, torch.fx.Node) else None for arg in node.args]
         if (not isinstance(meta, torch.Tensor) or not 1 <= meta.ndim <= 5
                 or any(type(n) is not int or n <= 0 for n in meta.shape)
-                or any(not isinstance(value, torch.Tensor) or not value.is_contiguous()
-                       or value.shape == meta.shape for value in args)
+                or any(not isinstance(value, torch.Tensor) or not value.is_contiguous() for value in args)
+                or all(value.shape==meta.shape for value in args)
+                or cross_only and any(value.shape==meta.shape for value in args)
                 or args[0].dtype != args[1].dtype or args[0].dtype not in (torch.float32, torch.bfloat16)
                 or meta.numel() * args[0].element_size() > 32 << 20):
             continue
         shape = tuple(meta.shape)
         marked = []
         for operand, value in zip(node.args, args):
+            if value.shape==meta.shape:
+                marked.append(operand)
+                continue
             key = operand, shape
             if key not in copies:
                 with graph.inserting_before(node):
@@ -599,7 +612,7 @@ def build_mask_predicate(specs, attrs):
 def compile_mask_predicate(specs, attrs, *, artifact_root):
     from .tcl_compiler import compile_source
 
-    program = build_mask_predicate(specs, attrs)
+    program = build_integer_scalar_bitwise(specs,attrs) if 'scalar_bits' in attrs else build_mask_predicate(specs, attrs)
     contract = {
         'inputs': [dict(spec, name=f'p{i}', kind='user_input', user_index=i) for i, spec in enumerate(specs)],
         'outputs': [{'name': 'y', 'shape': list(program.shape), 'dtype': program.dtype,
@@ -608,3 +621,35 @@ def compile_mask_predicate(specs, attrs, *, artifact_root):
         'tcl_rule': 'numeric_mask_predicate_v1',
     }
     return compile_source(program.dsl, contract, artifact_root=artifact_root).contract
+
+
+def integer_scalar_request(node):
+    if str(node.target) not in _BOOL_SCALAR or len(node.args)!=2 or node.kwargs or type(node.args[1]) is not int:
+        return None
+    return {'operator':_BOOL_SCALAR[str(node.target)],'scalar_bits':node.args[1]}
+
+
+def build_integer_scalar_bitwise(specs,attrs):
+    operation=attrs.get('operator');scalar=attrs.get('scalar_bits')
+    if (len(specs)!=1 or set(attrs)!={'operator','scalar_bits'} or operation not in _INTEGER_BITWISE
+            or type(scalar) is not int or not -(1<<31)<=scalar<1<<31):
+        raise ValueError('scalar bitwise operands need signed 32-bit representation')
+    spec=specs[0];shape=_geometry(spec,('bool','int32'))
+    if not shape:raise ValueError('scalar bitwise needs a non-scalar tensor')
+    axes=[f'A{i}' for i in range(len(shape))]
+    typed='['+', '.join(axes)+']'
+    input_type='bool' if spec['dtype']=='bool' else 'i32'
+    bindings=', '.join(f'{a}={n}' for a,n in zip(axes,shape))
+    lines=[f'def scalar_bitwise<{bindings}>(p0: {typed}/{input_type}) -> {typed}/i32:']
+    lines.extend(f'    assert {a} == {n}' for a,n in zip(axes,shape))
+    value='p0'
+    if input_type=='bool':
+        lines.extend((f'    bytes: {typed}/i8 = transmute(p0)',
+                      f'    decoded: {typed}/i32 = tk.Elementwise(',
+                      '        %0 = read(bytes)','        %1 = ve.exec(if %0 != i0 { i1 } else { i0 })',
+                      f'        write.to({typed}/i32)','    )'))
+        value='decoded'
+    lines.extend((f'    y: {typed}/i32 = tk.Elementwise(', f'        %0 = read({value})',
+                  f'        %1 = ve.exec(%0 {_INTEGER_BITWISE[operation]} i{scalar})',
+                  f'        write.to({typed}/i32)','    )','    return y'))
+    return StructuredProgram('\n'.join(lines)+'\n',shape,'int32')

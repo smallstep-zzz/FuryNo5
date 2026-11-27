@@ -84,6 +84,22 @@ def cases(family, dtypes):
                 variants = [(torch.randn((2, 3, *([6] * axes))).to(dtype),) for _ in range(5)]
                 name = op._schema.name.split('::')[-1] + ('-padded' if len(tail) > 1 else '')
                 yield item(name, Operator(op, tail), variants, exact=False)
+        if family=='indexed-pool' and dtype!=torch.bool:
+            for rank in (2,3):
+                op=getattr(aten,f'max_pool{rank}d_with_indices').default
+                x=torch.randn((1,2,*([6]*rank))).to(dtype)
+                x[0,0].flatten()[:3]=float('nan')
+                x[0,1].fill_(float('-inf'))
+                variants=[(x.roll(i,-1),) for i in range(5)]
+                yield item(f'pool{rank}d',Operator(op,([2]*rank,)),variants,normal_replay=True,signed_zero=True)
+                yield item(f'pool{rank}d-padded',Operator(op,([3]*rank,[2]*rank,[1]*rank)),
+                           variants,normal_replay=True,signed_zero=True)
+        if family=='column-fold' and dtype!=torch.bool:
+            for shape,options in (((1,4,9),([4,4],[2,2],[1,1],[0,0],[1,1])),
+                                  ((2,8,9),([6,6],[2,2],[2,2],[1,1],[2,2]))):
+                variants=[(torch.randn(shape).to(dtype),) for _ in range(5)]
+                yield item(f'fold-{shape}',Operator(aten.col2im.default,options),variants,
+                           exact=False,normal_replay=True)
         if family == 'divide' and dtype != torch.bool:
             for divisor in (2., -.25):
                 variants = [(torch.randn((3, 16)).to(dtype),) for _ in range(5)]
@@ -122,12 +138,38 @@ def cases(family, dtypes):
                        [(x.roll(i, -1),) for i in range(5)])
             yield item('div-tensor-trunc', Operator(aten.div.Tensor_mode, kwargs={'rounding_mode': 'trunc'}),
                        [(x.roll(i,-1), y.roll(2*i,-1)) for i in range(5)])
+        if family=='binary-modulus' and dtype!=torch.bool:
+            tiny=2.**(-149 if dtype==torch.float32 else -133)
+            data=[-float('inf'),-1e28,-16777215.,-3.5,-2.,-1.,-.5,-tiny,-0.,0.,tiny,
+                  .25,.75,1.5,2.,2.75,9e22,float('inf'),float('nan')]
+            x=torch.tensor([data,data[::-1]],dtype=dtype)
+            variants=[(x.roll(i,-1),) for i in range(5)]
+            for name in ('fmod','remainder'):
+                for divisor in (2.,.25):
+                    yield item(f'{name}-{divisor}',Operator(getattr(aten,name).Scalar,(divisor,)),
+                               variants,signed_zero=True,normal_replay=True)
+        if family=='binary-power' and dtype!=torch.bool:
+            class Power(torch.nn.Module):
+                def forward(self,x):return aten.pow.Scalar(2,x)
+
+            minimum=-150 if dtype==torch.float32 else -134
+            edge=[-float('inf'),-300.,minimum-1,minimum,minimum+.25,minimum+1,-130.,-127.,-126.,
+                  -23.25,-10.,-1.,-.5,-0.,0.,.5,1.,4.,31.25,64.,126.,127.,128.,float('inf'),float('nan'),1e8]
+            x=torch.tensor((edge*2)[:32],dtype=dtype).reshape(4,8)
+            yield item('pow2',Power(),[(x.roll(i,-1),) for i in range(5)],exact=False,
+                       tolerance={'atol':0,'rtol':2e-5 if dtype==torch.float32 else .01},normal_replay=True)
         if family == 'distance' and dtype == torch.float32:
             variants = [(torch.randn(4, 8), torch.randn(3, 8)) for _ in range(4)]
             a = torch.randn(4, 8)
             variants += [(a, a[:3].clone())]
             yield item('cdist-euclidean', Operator(aten._cdist_forward.default, (2., 0)),
                        variants, exact=False)
+        if family=='condensed-distance' and dtype==torch.float32:
+            for shape in ((4,8),(7,4)):
+                variants=[(torch.randn(shape),) for _ in range(4)]
+                x=torch.randn(shape);x[2]=x[0]
+                yield item(f'pdist-{shape}',Operator(aten._pdist_forward.default,(2.,)),
+                           variants+[(x,)],exact=False,normal_replay=True)
         if family == 'log' and dtype != torch.bool:
             tiny = 2.**(-149 if dtype == torch.float32 else -133)
             edge = [-float('inf'), -1., -tiny, -0., 0., tiny, tiny*3, .01, .125,
@@ -145,6 +187,33 @@ def cases(family, dtypes):
                 variants = [(x.roll(i,-1),) for i in range(5)]
                 yield item(name, Operator(getattr(aten,name).default), variants,
                            exact=False, signed_zero=True, subnormal_identity=True)
+        if family == 'hyperbolic' and dtype != torch.bool:
+            tiny=2.**(-149 if dtype==torch.float32 else -133)
+            edge=[-float('inf'),-1e35,-100.,-89.,-88.,-1.5,-1.,-.999,-.125,-tiny,-0.,0.,tiny,
+                  .00001,.125,.5,.999,1.,1.0001,1.5,64.,88.,89.,89.4,100.,4096.,1e35,float('inf'),float('nan')]
+            x=torch.tensor([edge,edge[::-1]],dtype=dtype)
+            variants=[(x.roll(i,-1),) for i in range(5)]
+            for name in ('sinh','cosh','asinh','acosh','atanh'):
+                if name in ('sinh','cosh') and dtype==torch.float32:
+                    continue # Torch 2.10 FP32 vector overflow differs near |x|=89.
+                yield item(name,Operator(getattr(aten,name).default),variants,exact=False,
+                           signed_zero=True,subnormal_identity=name in ('sinh','asinh','atanh'))
+        if family == 'inverse-trig' and dtype != torch.bool:
+            tiny=2.**(-149 if dtype==torch.float32 else -133)
+            edge=[-float('inf'),-1e35,-100.,-2.,-1.00001,-1.,-.9999,-.5,-tiny,-0.,0.,tiny,
+                  .125,.41421356,.5,.9999,1.,1.00001,2.,100.,1e35,float('inf'),float('nan')]
+            x=torch.tensor([edge,edge[::-1]],dtype=dtype)
+            for name in ('atan','asin','acos'):
+                yield item(name,Operator(getattr(aten,name).default),[(x.roll(i,-1),) for i in range(5)],
+                           exact=False,signed_zero=True,subnormal_identity=name!='acos')
+            y=torch.tensor([float('inf'),-float('inf'),-1.,-0.,0.,1.,tiny,2.**-126],dtype=dtype)
+            row=x[0].repeat(2)[:32].reshape(4,8);other=y.repeat(4,1)
+            variants=[(row.roll(i,-1),other.roll(-i,-1)) for i in range(5)]
+            yield item('atan2-dense',Operator(aten.atan2.default),variants,exact=False,signed_zero=True)
+            x=torch.tensor([-1.,-0.,0.,1.,float('inf')],dtype=dtype).reshape(5,1)
+            y=torch.tensor([-float('inf'),-1.,-0.,0.,1.],dtype=dtype)
+            variants=[(x.roll(i,0),y.roll(-i)) for i in range(5)]
+            yield item('atan2-broadcast',Operator(aten.atan2.default),variants,exact=False,signed_zero=True)
         if family == 'reduction' and dtype != torch.bool:
             sample = [torch.randn(3, 8).to(dtype) for _ in range(5)]
             yield item('mean-all', Operator(aten.mean.default), [(x,) for x in sample], exact=False)
@@ -174,6 +243,49 @@ def cases(family, dtypes):
             for target, tail in pairs:
                 yield item(target._schema.name.split('::')[-1],Operator(target,tail),
                            variants,signed_zero=True,normal_replay=True)
+        if family == 'ranking' and dtype != torch.bool:
+            x=torch.tensor([-float('inf'),float('nan'),-1.,0.,100.,-3.,1.,float('inf')],dtype=dtype)
+            variants=[(torch.stack((x.roll(i),x.roll(-i))).contiguous(),) for i in range(5)]
+            yield item('sort-last',Operator(aten.sort.default,(-1,False)),variants,normal_replay=True)
+            yield item('topk-last',Operator(aten.topk.default,(3,-1,True,True)),variants,normal_replay=True)
+        if family == 'indexed-update' and dtype != torch.bool:
+            class Update(torch.nn.Module):
+                def __init__(self,kind):
+                    super().__init__();self.kind=kind
+
+                def forward(self,base,indices,src=None):
+                    if self.kind=='value':return aten.scatter.value(base,-1,indices,-0.)
+                    if self.kind=='src':return aten.scatter.src(base,0,indices,src)
+                    if self.kind=='add':return aten.scatter_add.default(base,0,indices,src)
+                    if self.kind=='reduce':return aten.scatter_reduce.two(base,0,indices,src,'sum',include_self=False)
+                    return aten.index_put.default(base,[indices],src,False)
+
+            base=torch.randn(4,6).to(dtype);base[0,-1]=-0.;base[-1,-1]=float('nan')
+            src=torch.randn(2,3).to(dtype);src[1,1]=-0.;src[0,0]=float('nan')
+            indices=torch.tensor([[0,2,1],[0,3,1]],dtype=torch.int64)
+            variants=[(base.roll(i,0),indices.roll(i,1),src.roll(i,0)) for i in range(5)]
+            for kind in ('src','add','reduce'):
+                cancellation_base=torch.full_like(base,1e20)
+                cancellation=torch.tensor([[-1e20]*3,[0.5]*3],dtype=dtype)
+                edge=(cancellation_base,torch.zeros_like(indices),cancellation)
+                examples=variants+[edge] if kind in ('add','reduce') else variants
+                invalid=[(base,torch.full_like(indices,4),src)]
+                yield item('scatter-'+kind,Update(kind),examples,exact=kind=='src',
+                           invalid_inputs=invalid,signed_zero=kind=='src',normal_replay=True)
+            yield item('scatter-value',Update('value'),[v[:2] for v in variants],signed_zero=True,
+                       invalid_inputs=[(base,torch.full_like(indices,-1))],normal_replay=True)
+            rows=src.repeat(1,2)
+            vectors=[(base,torch.tensor([i%4-4,(i+2)%4]),rows.roll(i,0)) for i in range(5)]
+            yield item('index-put-vector',Update('index-put'),vectors,signed_zero=True,
+                       invalid_inputs=[(base,torch.tensor([-5,1]),rows)],normal_replay=True)
+        if family=='masked-scatter' and dtype!=torch.bool:
+            base=torch.randn(3,8).to(dtype);base[0,0]=-0.
+            source=torch.randn(26).to(dtype);source[:2]=torch.tensor([float('nan'),-0.],dtype=dtype)
+            mask=torch.rand(3,8)>.5
+            variants=[(base,mask.roll(i,-1),source.roll(i)) for i in range(3)]
+            variants.extend((base,torch.full_like(mask,flag),source) for flag in (False,True))
+            yield item('masked-scatter',Operator(aten.masked_scatter.default),variants,
+                       signed_zero=True,normal_replay=True)
         if family == 'affine' and dtype != torch.bool:
             for bias_shape in ((8,), (3, 8)):
                 variants = [(torch.randn(bias_shape).to(dtype), torch.randn(3, 4).to(dtype),
@@ -207,6 +319,13 @@ def cases(family, dtypes):
                 bases = [(logical_left.roll(i,-1),logical_left.flip(-1).roll(i+1,-1)) for i in range(5)]
                 yield item(f'bitwise-{label}-tensor', Operator(packet.Tensor), bases)
                 yield item(f'bitwise-{label}-scalar', Operator(packet.Scalar, (True,)), [(v[0],) for v in bases])
+        if family == 'bitwise-integer' and dtype == torch.bool:
+            x=torch.tensor([[True,False,True,True,False,True,False,False]]*4)
+            variants=[(x.roll(i,1),) for i in range(5)]
+            for label in ('and','or','xor'):
+                op=getattr(aten,f'bitwise_{label}').Scalar
+                for scalar in (2,-2147483648):
+                    yield item(f'bitwise-{label}-{scalar}',Operator(op,(scalar,)),variants,normal_replay=True)
         if family == 'norm' and dtype != torch.bool:
             for shape, dims in (((2, 3, 16), (16,)), ((2, 4, 8), (2, 4, 8))):
                 variants = [(torch.randn(shape).to(dtype), torch.randn(dims).to(dtype),
@@ -253,7 +372,10 @@ def main():
                                              'border', 'pointwise', 'reduction', 'affine', 'norm', 'constant',
                                              'extrema', 'bitwise', 'rounding', 'division-mode', 'distance',
                                              'log', 'near-one', 'output', 'variance',
-                                             'ordered-reduction', 'arg-reduction'), required=True)
+                                             'ordered-reduction', 'arg-reduction', 'hyperbolic', 'ranking',
+                                             'inverse-trig', 'indexed-update', 'condensed-distance',
+                                             'indexed-pool', 'column-fold', 'bitwise-integer', 'masked-scatter',
+                                             'binary-modulus', 'binary-power'), required=True)
     parser.add_argument('--dtype', choices=('float32', 'bfloat16', 'bool'), action='append')
     parser.add_argument('--out', required=True)
     parser.add_argument('--workers', type=int, default=2)

@@ -3,7 +3,8 @@
 No tensor values, implicit BF16 downcasts, model names or host arithmetic.
 """
 from dataclasses import dataclass
-from math import prod,isfinite
+from math import frexp,prod,isfinite
+from .floating_bits import HYPERBOLIC, INVERSE_TRIG
 
 _ROUNDING = {'ceil', 'floor', 'round', 'trunc'}
 
@@ -16,13 +17,15 @@ TARGETS = {"aten.add.Tensor": "add", "aten.sub.Tensor": "sub",
            "aten.clamp_max.default": "clamp", "aten.log.default": "log", "aten.log2.default": "log2",
            "aten.log10.default": "log10",
            "aten.expm1.default": "expm1", "aten.log1p.default": "log1p",
+           "aten.fmod.Scalar":"fmod", "aten.remainder.Scalar":"remainder",
            "aten.sqrt.default": "sqrt", "aten.erf.default": "erf", "aten.reciprocal.default": "reciprocal",
            "aten.tanh.default": "tanh", "aten.hardtanh.default": "clamp",
            "aten.leaky_relu.default": "leaky_relu", "aten.elu.default": "elu",
            "aten.relu.default": "relu", "aten.silu.default":"silu", "aten.sigmoid.default":"sigmoid", "aten.rsqrt.default":"rsqrt",
            "aten.gelu.default":"gelu", "aten.pow.Tensor_Scalar":"square",
+           "aten.pow.Scalar":"exp2",
            "aten.add.Scalar":"add", "aten.sub.Scalar":"sub", "aten.mul.Scalar":"mul", "aten._to_copy.default": "cast", "aten.to.dtype": "cast", "aten.type_as.default":"cast"}
-TARGETS.update({f'aten.{op}.default': op for op in sorted(_ROUNDING)})
+TARGETS.update({f'aten.{op}.default': op for op in sorted(_ROUNDING | HYPERBOLIC | INVERSE_TRIG)})
 DTYPES = {"bfloat16": "bf16", "float32": "f32"}
 _FP32_MAX = 3.4028234663852886e38
 _FP32_TINY = 2**-126
@@ -38,7 +41,7 @@ RESEARCH_TARGETS = {"aten.exp.default":"exp", "aten.sin.default":"sin", "aten.co
 _UNARY = frozenset(("neg", "relu", "cast", "rsqrt", "gelu", "square", "silu",
                     "sigmoid", "exp", "sin", "cos", "abs", "sign", "clamp", "log", "log2", "log10",
                     "sqrt", "erf", "reciprocal", "tanh", "leaky_relu", "elu",
-                    "expm1", "log1p")) | _ROUNDING
+                    "expm1", "log1p", "exp2")) | _ROUNDING | HYPERBOLIC | (INVERSE_TRIG-{'atan2'})
 
 
 def _finite_fp32_literal(value):
@@ -87,6 +90,10 @@ def build_pointwise(operation, specs, attrs=None):
         if set(attrs) != {'coefficient'}:
             raise ValueError('activation needs a static coefficient')
         _floating_literal(attrs['coefficient'])
+    elif operation in ('fmod','remainder'):
+        if (set(attrs)!={'scalar'} or not _finite_fp32_literal(scalar) or not 2.**-100<=scalar<=2.**100
+                or frexp(scalar)[0] != .5):
+            raise ValueError('scalar modulus needs a bounded positive power-of-two divisor')
     else:
         allowed={"alpha"} if operation in ("add","sub","rsub") else set()
         if operation in ("add","sub","rsub","mul","div"):allowed.add("scalar")
@@ -108,6 +115,12 @@ def build_pointwise(operation, specs, attrs=None):
     if (any(s["dtype"] not in DTYPES | INTEGER_DTYPES for s in specs)
             or integers and not (operation == "cast" or integer_promotion)):
         raise ValueError("pointwise requires BF16/FP32; int32 needs an explicit cast or nonscalar mixed add/sub/mul")
+    if operation=='atan2' and specs[0]['dtype']!=specs[1]['dtype']:
+        raise ValueError('atan2 requires explicitly matched floating operand dtypes')
+    if operation=='atan2' and shapes[0]!=shapes[1]:
+        raise ValueError('atan2 requires explicit packing to a common shape')
+    if operation in ('sinh','cosh') and specs[0]['dtype']=='float32':
+        raise ValueError('FP32 hyperbolic overflow differs from Torch vector semantics')
     if (operation in ('sin','cos','div','rsub','abs','sign') or attrs.get('proved_positive')) and any(s['dtype']!='float32' for s in specs):
         raise ValueError('operation currently requires explicit FP32 input/output')
     for s, shape in zip(specs, shapes):
@@ -185,7 +198,7 @@ def build_pointwise(operation, specs, attrs=None):
                      f'        write.to({clamp_type})\n    )')
         body = ['        %0 = read(lower)']
         attrs = {'max': attrs['max']}
-    if has_scalar:expr=expr.replace('%1',_floating_literal(scalar))
+    if has_scalar and expr is not None:expr=expr.replace('%1',_floating_literal(scalar))
     if operation in ('gelu','silu'):
         body.append(f'        %1 = read({values[0]})')
         # The VE's erf branch uses mainstream1; retain two VE reads
@@ -250,6 +263,10 @@ def build_pointwise(operation, specs, attrs=None):
         from .floating_bits import rounding_body
         instructions, value = rounding_body(operation, values[0], target, DTYPES[dtype])
         lines.extend(instructions)
+    elif operation=='exp2':
+        from .floating_bits import exp2_body
+        instructions,value=exp2_body(values[0],target,DTYPES[dtype])
+        lines.extend(instructions)
     elif attrs.get('guarded_log'):
         from .floating_bits import logarithm_body
         instructions, value = logarithm_body(operation, values[0], target, DTYPES[dtype])
@@ -257,6 +274,18 @@ def build_pointwise(operation, specs, attrs=None):
     elif operation in ('expm1', 'log1p'):
         from .floating_bits import near_one_body
         instructions, value = near_one_body(operation, values[0], target, DTYPES[dtype])
+        lines.extend(instructions)
+    elif operation in HYPERBOLIC:
+        from .floating_bits import hyperbolic_body
+        instructions,value=hyperbolic_body(operation,values[0],target,DTYPES[dtype])
+        lines.extend(instructions)
+    elif operation in INVERSE_TRIG:
+        from .floating_bits import inverse_trig_body
+        instructions,value=inverse_trig_body(operation,values,target,DTYPES[dtype])
+        lines.extend(instructions)
+    elif operation in ('fmod','remainder'):
+        from .floating_bits import power_of_two_modulus
+        instructions,value=power_of_two_modulus(operation,values[0],target,DTYPES[dtype],scalar)
         lines.extend(instructions)
     else:
         lines.append(f"    {value}: {typed(target,dtype)} = tk.{tactic}(\n" + "\n".join(body) + "\n    )")
@@ -391,6 +420,10 @@ def _proved_positive_log_input(operation, source):
 def pointwise_request(node):
     """Canonicalize equivalent Torch overloads before generating one TCL family."""
     operation=(TARGETS|RESEARCH_TARGETS)[str(node.target)]
+    if operation=='exp2':
+        if len(node.args)!=2 or type(node.args[0]) not in (int,float) or node.args[0]!=2 or node.kwargs:
+            raise ValueError('scalar power requires the exact base two')
+        return [node.args[1]],{}
     if operation=='square':
         if len(node.args)!=2 or type(node.args[1]) not in (int,float) or node.args[1]!=2 or node.kwargs:
             raise ValueError('pow family currently qualifies exponent two only')
@@ -437,7 +470,7 @@ def pointwise_request(node):
                 raise ValueError('floor division needs its separate remainder semantics')
             if mode == 'trunc':
                 attrs['rounding_mode'] = mode
-        if operation in ('add','sub','rsub','mul','div') and len(operands)==2 and type(operands[1]) in (int,float):
+        if operation in ('add','sub','rsub','mul','div','fmod','remainder') and len(operands)==2 and type(operands[1]) in (int,float):
             attrs['scalar']=operands.pop()
         return operands,attrs
     attrs=dict(node.kwargs)

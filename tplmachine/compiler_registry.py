@@ -8,12 +8,15 @@ SEMANTIC_COMPILERS={
     'pointwise':('pointwise_rules','compile_pointwise'),
     'reduction':('reduction_rules','compile_reduction'),
     'extrema_reduction':('extrema_reduction','compile_extrema'),
+    'condensed_distance':('pairwise_distance','compile_condensed_distance'),
+    'column_fold':('fold_rules','compile_fold'),
     'softmax':('softmax_rules','compile_softmax'),
     'batched_matmul':('batched_matmul','compile_batched_matmul'),
     'attention_mask':('attention_mask','compile_attention_mask'),
     'mask_predicate':('mask_predicate','compile_mask_predicate'),
     'prepared_constant':('prepared_constants','compile_prepared_constant'),
     'functional_update':('functional_updates','compile_functional_update'),
+    'indexed_update':('indexed_updates','compile_indexed_update'),
     'concat':('concat_rules','compile_concat'),
     'spatial_sampling':('spatial_sampling','compile_spatial_sampling'),
     'constant_padding':('constant_padding','compile_padding'),
@@ -23,6 +26,7 @@ SEMANTIC_COMPILERS={
     'fp32_trig':('fp32_trig','compile_fp32_trig'),
     'exp_family':('exp_family','compile_exp_family'),
     'max_pool2d':('pooling_rules','compile_max_pool2d'),
+    'indexed_pool':('indexed_pool','compile_indexed_pool'),
     'average_pool':('pooling_rules','compile_average_pool'),
     'row_gather':('row_gather','compile_row_gather'),
     'int32_prefix_scan':('prefix_scan','compile_int32_prefix_scan'),
@@ -48,7 +52,8 @@ def compiler_sources(kind):
         if kind in ('add','relu') or kind.endswith('_relu'):files.update(('pointwise_rules.py','tcl_pointwise.py'))
     if kind in ('layout','functional_update'):files.add('static_slices.py')
     if kind=='exp_family':files.add('fp32_compensation.py')
-    if kind=='pointwise':files.add('floating_bits.py')
+    if kind in ('pointwise','indexed_pool'):files.add('floating_bits.py')
+    if kind in ('column_fold','indexed_pool'):files.add('window_table.py')
     if kind=='prepared_constant':files.add('attention_mask.py')
     if kind=='mask_predicate':files.add('structured_matrix.py')
     return files

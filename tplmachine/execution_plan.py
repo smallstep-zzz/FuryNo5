@@ -508,8 +508,11 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     if split_levels:
         from .split_retry import split_failed_nodes
         if split_failed_nodes(ep,split_levels):ep=materialize_value_inputs(ep)
-    from .mask_predicate import materialize_cross_comparisons
+    from .mask_predicate import materialize_cross_comparisons,materialize_pair_broadcasts
     cross_comparisons=materialize_cross_comparisons(ep)
+    angle_broadcasts=materialize_pair_broadcasts(ep,lambda node: str(node.target)=='aten.atan2.default')
+    from .graph_layout import align_atan2_slabs
+    angle_slabs=align_atan2_slabs(ep)
     if output_layout=='contiguous':ep,layout_changes=canonicalize_contiguous_outputs(ep)
     return_values=[]
     if output_boundaries:
@@ -525,6 +528,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                'fp32_tile_mib':fp32_tile_mib,
                'consumer_capabilities':{name:bool(getattr(ExecutionFXB,name,False)) for name in
                    ('supports_zero_input_kernels','supports_frozen_buffer_guards')}}
+    if angle_broadcasts:preflight['angle_broadcasts']=angle_broadcasts
+    if angle_slabs:preflight['aligned_angle_slabs']=angle_slabs
     if affine_activations:
         preflight['affine_activations']=affine_activations
     if spatial_convolutions:
@@ -634,6 +639,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         confidence_records,confidence_consumed=collect_confidence_features(ep.graph)
     structured_records={}
     row_gathers={}
+    indexed_updates={}
     lookup_indices={}
     proposal_indices={}
     if stable_topk and getattr(ExecutionFXB,'supports_zero_input_kernels',False):
@@ -646,9 +652,34 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         'aten.index.Tensor': (advanced_index_request,),
         'aten.index_select.default': (index_select_request,),
     }
+    from .indexed_updates import TARGETS as INDEXED_UPDATES, request as indexed_update_request, build as build_indexed_update
     for node in ep.graph.nodes:
         if node in row_gathers:continue
         target = str(node.target) if node.op == 'call_function' else None
+        if target in INDEXED_UPDATES:
+            try:
+                operands, attrs = indexed_update_request(node)
+                base, index = operands[:2]
+                checked = None
+                if not attrs.get('mask'):
+                    original = tensors[names[index.name]]
+                    extent = base.meta['val'].shape[attrs['dim']]
+                    checked = checked_index_spec(index, original, {node}, extent,
+                                                 wrap_negative=attrs['vector'], supports_int64=checked_int64)
+                specs = [_tensor(operand.meta['val'],operand.name) for operand in operands]
+                if checked is not None:specs[1]['dtype'] = checked['dtype']
+                specs = [{k:s[k] for k in ('shape','dtype','stride')} for s in specs]
+                program = build_indexed_update(specs,attrs)
+                result = _tensor(node.meta['val'],node.name)
+                if (tuple(result['shape']),tuple(result['stride']),result['dtype']) != (
+                    program.shape,program.output_stride,program.dtype):
+                    raise ValueError('indexed update result differs from its captured ABI')
+            except (ValueError, KeyError, IndexError, TypeError, RuntimeError):
+                pass
+            else:
+                if checked is not None:tensors[names[index.name]] = checked
+                indexed_updates[node] = (operands,attrs,specs,result)
+            continue
         for request in lookup_requests.get(target, ()):
             try:
                 operands, attrs, index_nodes = request(node)
@@ -703,7 +734,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     has_trig=any(n.op=='call_function' and str(n.target) in TRIG for n in ep.graph.nodes)
     static_values,static_provenance=collect_static_values(
         ep,binding,with_provenance=True,include_buffer_leaves=has_trig)
-    from .mask_predicate import collect_mask_predicates, build_mask_predicate
+    from .mask_predicate import (collect_mask_predicates,build_mask_predicate,
+                                 integer_scalar_request,build_integer_scalar_bitwise)
     predicate_records,predicate_consumed=collect_mask_predicates(
         ep.graph,set(structured_records)|set(mask_records)|consumed,
         static_provenance=static_provenance)
@@ -824,6 +856,35 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                     'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
                 names[node.name]=node.name
+                continue
+            if node in indexed_updates:
+                operands,attrs,specs,result=indexed_updates[node]
+                signature={'kind':'indexed_update','specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':'indexed_update','indexed_update':attrs,'operands':[v.name for v in operands],
+                    'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                names[node.name]=node.name
+                continue
+            scalar_integer = integer_scalar_request(node)
+            if scalar_integer is not None:
+                operand=node.args[0];specs=[bound_layout_spec(operand)]
+                program=build_integer_scalar_bitwise(specs,scalar_integer)
+                result=_tensor(node.meta['val'],node.name)
+                widen=specs[0]['dtype']=='bool'
+                if widen and (not output_boundaries or not node.users or any(user.op!='output' for user in node.users)):
+                    raise ValueError('promoted boolean bitwise requires an int64 CPU return')
+                if (tuple(result['shape'])!=program.shape or result['dtype']!=('int64' if widen else program.dtype)
+                        or tuple(result['stride'])!=_strides(program.shape)):
+                    raise ValueError('scalar bitwise output contract differs')
+                result['dtype']=program.dtype
+                kind='mask_predicate';signature={'kind':kind,'specs':specs,'attrs':scalar_integer}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':kind,kind:scalar_integer,'operands':[operand.name],'specs':specs,
+                    'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                names[node.name]=node.name
+                if widen:widened_index_returns.add(node.name)
                 continue
             if node in prepared:
                 attrs=prepared[node]['attributes']
@@ -1148,15 +1209,42 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                 names[node.name]=node.name
                 continue
             from .reduction_rules import TARGETS as REDUCTIONS,attributes as reduction_attributes,build_reduction
+            if target in ('aten._pdist_forward.default','aten.col2im.default'):
+                if target=='aten.col2im.default':
+                    from .fold_rules import build as build_window_reduction, request as fold_request
+                    operand,attrs=fold_request(node)
+                    kind='column_fold'
+                else:
+                    from .pairwise_distance import build as build_window_reduction
+                    from .proposal_selection import _arguments
+                    operand,p=_arguments(node,('self','p'),{'p':2.0})
+                    attrs={'p':p};kind='condensed_distance'
+                specs=[bound_layout_spec(operand)]
+                program=build_window_reduction(specs,attrs)
+                result=_tensor(node.meta['val'],node.name)
+                if (tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype
+                        or tuple(result['stride'])!=_strides(program.shape)):
+                    raise ValueError('window reduction output contract differs')
+                signature={'kind':kind,'specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':kind,kind:attrs,'operands':[operand.name],'specs':specs,
+                    'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                names[node.name]=node.name
+                continue
             from .extrema_reduction import (TARGETS as EXTREMA_REDUCTIONS, PAIR_TARGETS,
                                             extrema_attributes, build_extrema)
-            if target in EXTREMA_REDUCTIONS:
+            from .indexed_pool import TARGETS as INDEX_POOL_TARGETS, request as pool_indices_request, build as build_pool_indices
+            if target in EXTREMA_REDUCTIONS or target in INDEX_POOL_TARGETS:
                 from operator import getitem
                 operand=node.args[0]
                 specs=[bound_layout_spec(operand)]
-                attrs=extrema_attributes(node)
+                pool=target in INDEX_POOL_TARGETS
+                attrs=pool_indices_request(node) if pool else extrema_attributes(node)
+                builder=build_pool_indices if pool else build_extrema
+                pair=pool or target in PAIR_TARGETS
                 surfaces=[(node,attrs['result'])]
-                if target in PAIR_TARGETS:
+                if pair:
                     if any(user.target is not getitem or len(user.args)!=2 or user.args[0] is not node
                            or type(user.args[1]) is not int or user.args[1] not in (0,1)
                            for user in node.users):
@@ -1169,13 +1257,13 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                                           or any(user.op!='output' for user in last.users)):
                         raise ValueError('indexed extrema need a compatible CPU return contract')
                     options=attrs | {'result':mode}
-                    program=build_extrema(specs,options)
+                    program=builder(specs,options)
                     result=_tensor(last.meta['val'],last.name)
                     expected_dtype='int64' if mode=='index' else program.dtype
                     if tuple(result['shape'])!=program.shape or result['dtype']!=expected_dtype:
                         raise ValueError('extrema output contract differs')
                     result.update(stride=list(_strides(program.shape)),dtype=program.dtype)
-                    kind='extrema_reduction'
+                    kind='indexed_pool' if pool else 'extrema_reduction'
                     signature={'kind':kind,'specs':specs,'attrs':options}
                     steps.append((last,mode,result,{'key':sha256(_json(signature).encode()).hexdigest()[:24],
                          'kind':kind,kind:options,'operands':[operand.name],'specs':specs,
@@ -1186,7 +1274,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                     names[last.name]=last.name
                     if mode=='index':
                         widened_index_returns.add(last.name)
-                if target in PAIR_TARGETS:
+                if pair:
                     consumed.update(node.users)
                 continue
             if target in REDUCTIONS:

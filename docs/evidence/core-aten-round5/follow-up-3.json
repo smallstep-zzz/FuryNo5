@@ -1,0 +1,643 @@
+{
+  "hyperbolic-f": {
+    "receipt": 1,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "sinh-float32",
+        "phase": "execute",
+        "status": "failed",
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "error": "Tensor-likes are not close!\n\nMismatched elements: 3 / 58 (5.2%)\nGreatest absolute difference: inf at index (0, 3) (up to 1e-06 allowed)\nGreatest relative difference: nan at index (0, 3) (up to 2e-05 allowed)"
+      },
+      {
+        "case": "cosh-float32",
+        "phase": "execute",
+        "status": "failed",
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "error": "Tensor-likes are not close!\n\nMismatched elements: 3 / 58 (5.2%)\nGreatest absolute difference: inf at index (0, 3) (up to 1e-06 allowed)\nGreatest relative difference: nan at index (0, 3) (up to 2e-05 allowed)"
+      },
+      {
+        "case": "asinh-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 4.76837158203125e-07,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "acosh-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 4.76837158203125e-07,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "atanh-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 2.384185791015625e-07,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "inverse-trig-i": {
+    "receipt": 1,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "atan-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 1.1920928955078125e-07,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "asin-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "acos-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "inverse-trig-k": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "atan2-dense-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 1.1920928955078125e-07,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "ranking-k": {
+    "receipt": 1,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "sort-last-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 2
+      },
+      {
+        "case": "topk-last-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 2
+      },
+      {
+        "case": "sort-stable-last-float32",
+        "phase": "compile",
+        "status": "failed",
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "error": "extrema_reduction [([5, 8], 'float32')]: Compiler exceeded 120s; evidence=/root/dongjin/aten-round5/ranking-k/sort-stable-last-float32/artifacts/compile-attempts/82153984a3d9b39981e867cdff76999ea5ff292f9301d17318d04e78e8bf6484/attempt-pwd_5k5n/result.json"
+      }
+    ]
+  },
+  "indexed-update-j": {
+    "receipt": 1,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "scatter-src-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "scatter-value-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "index-put-vector-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "scatter-add-m": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "scatter-add-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 6,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "scatter-reduce-m": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "scatter-reduce-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 6,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "masked-scatter-t": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "masked-scatter-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "indexed-pool-q": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "pool2d-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 2
+      },
+      {
+        "case": "pool2d-padded-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 2
+      },
+      {
+        "case": "pool3d-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 2
+      },
+      {
+        "case": "pool3d-padded-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 2
+      }
+    ]
+  },
+  "column-fold-p": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "fold-(1, 4, 9)-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 4.76837158203125e-07,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "fold-(2, 8, 9)-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 2.384185791015625e-07,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "binary-modulus-t": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "fmod-2.0-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "fmod-0.25-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "remainder-2.0-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "remainder-0.25-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "angle-aligned-u": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "atan2-broadcast-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 8
+      }
+    ]
+  },
+  "binary-power-w": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "pow2-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "product-r": {
+    "receipt": 0,
+    "qualification": "research",
+    "cases": [
+      {
+        "case": "prod-all-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 4.76837158203125e-07,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "prod-dim-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 1.1920928955078125e-07,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "condensed-distance-l": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "pdist-(4, 8)-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 4.76837158203125e-07,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "pdist-(7, 4)-float32",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 4.76837158203125e-07,
+        "tolerance": {
+          "atol": 1e-06,
+          "rtol": 2e-05
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "bitwise-integer-q": {
+    "receipt": 0,
+    "qualification": "tested",
+    "cases": [
+      {
+        "case": "bitwise-and-2-bool",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "bitwise-and--2147483648-bool",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "bitwise-or-2-bool",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "bitwise-or--2147483648-bool",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "bitwise-xor-2-bool",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      },
+      {
+        "case": "bitwise-xor--2147483648-bool",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "sdk_direct": {
+    "embedding-bag": {
+      "receipt": 0,
+      "result": {
+        "operator": "embedding-bag",
+        "phase": "compile",
+        "error": "UnsupportedOpError: failed to compile\ngraph():\n    %values_0 : [num_users=1] = placeholder[target=values_0]\n    %values_1 : [num_users=1] = placeholder[target=values_1]\n    %values_2 : [num_users=1] = placeholder[target=values_2]\n    %_embedding_bag : [num_users=3] = call_function[target=torch.ops.aten._embedding_bag.default](args = (%values_0, %values_1, %values_2), kwargs = {})\n    %getitem : [num_users=1] = call_function[target=operator.getitem](args = (%_embedding_bag, 0), kwargs = {})\n    %getitem_2 : [num_users=1] = call_function[target=operator.getitem](args = (%_embedding_bag, 2), kwargs = {})\n    %getitem_3 : [num_users=1] = call_fun"
+      }
+    },
+    "fft-r2c": {
+      "receipt": 0,
+      "result": {
+        "operator": "fft-r2c",
+        "phase": "compile",
+        "error": "UnsupportedOpError: failed to compile\ngraph():\n    %values_0 : [num_users=1] = placeholder[target=values_0]\n    %_fft_r2c : [num_users=1] = call_function[target=torch.ops.aten._fft_r2c.default](args = (%values_0, [1], 0, True), kwargs = {})\n    return (_fft_r2c,)\nsource:\n    _fft_r2c             sdk-direct-v/run.py:28                   def forward(self,*values):return operation(*values)\ncompile error:\nfailed to import dfg: Unimplemented to import for torch.dtype, Complex64\n\nLocation:\n    /usr/local/cargo/git/checkouts/npu-tools-dec42ebd45bb55cf/fc43f6a7/crates/npu-torch-common/src/dfg_import/mod.rs:544:22"
+      }
+    },
+    "nonzero": {
+      "receipt": 0,
+      "result": {
+        "operator": "nonzero",
+        "phase": "compile",
+        "error": "GuardOnDataDependentSymNode: Could not guard on data-dependent expression Eq(2*u3, 0) (unhinted: Eq(2*u3, 0)).  (Size-like symbols: u3)\n\nconsider using data-dependent friendly APIs such as guard_or_false, guard_or_true and statically_known_true.\nCaused by: (furiosa/torch/export/zero_sized_tensor.py:48 in remove_zero_sized_outputs)\nFor more information, run with TORCH_LOGS=\"dynamic\"\nFor extended logs when we create symbols, also add TORCHDYNAMO_EXTENDED_DEBUG_CREATE_SYMBOL=\"u3\"\nIf you suspect the guard was triggered from C++, add TORCHDYNAMO_EXTENDED_DEBUG_CPP=1\nFor more debugging help, see https://docs.google.com/document/d/1HSuTTVvYH1pTew89R"
+      }
+    },
+    "tan": {
+      "receipt": 0,
+      "result": {
+        "operator": "tan",
+        "phase": "compile",
+        "error": "UnsupportedOpError: failed to compile\nsource:\n    tan                  sdk-direct-v/run.py:28                   def forward(self,*values):return operation(*values)\ncompile error:\n(cache at /root/.cache/furiosa/compiler/7435b78c52569f34)\n\nCaused by:\n   0: while verifying tan\n   1: Lowering Deadline Violation: Aten(tan) is allowed up to dfg, found in primitive.\n\nLocation:\n    /usr/local/cargo/git/checkouts/npu-tools-dec42ebd45bb55cf/fc43f6a7/crates/global-compiler/src/lib.rs:65:30"
+      }
+    }
+  }
+}
