@@ -90,3 +90,23 @@ class MaskPredicate(unittest.TestCase):
         self.assertIn('if %0 < f0.0', program.dsl)
         self.assertIn('if %0 == f2.0', program.dsl)
         self.assertNotIn('if %0 <=', program.dsl)
+
+    def test_tensor_compare_claims_a_numeric_sink_and_bounded_broadcast(self):
+        class Compare(torch.nn.Module):
+            def forward(self, values, left, right):
+                return values.masked_fill(left <= right, -13.)
+
+        model = Compare()
+        values = torch.ones(2, 4)
+        right = torch.zeros(1, 4)
+        ep = torch.export.export(model, (values, values.clone(), right), strict=False)
+        records, consumed = collect_mask_predicates(ep.graph)
+        self.assertEqual({str(n.target) for n in consumed}, {'aten.le.Tensor'})
+        (operands, attrs), = records.values()
+        program = build_mask_predicate([_tensor(n.meta['val'], n.name) for n in operands], attrs)
+        self.assertEqual(program.shape, (2, 4))
+        self.assertIn('-_fxp_sat', program.dsl)
+        self.assertIn('transmute', program.dsl)
+
+        cross = torch.export.export(model, (values, torch.ones(2, 1), right), strict=False)
+        self.assertEqual(collect_mask_predicates(cross.graph), ({}, set()))

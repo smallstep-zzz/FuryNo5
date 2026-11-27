@@ -8,6 +8,7 @@ from .tcl_layout import _strides
 _COMPARE = {'aten.gt.Scalar': '>', 'aten.ge.Scalar': '>=',
             'aten.lt.Scalar': '<', 'aten.le.Scalar': '<=',
             'aten.eq.Scalar': '==', 'aten.ne.Scalar': '!='}
+_TENSOR_COMPARE = {target.replace('.Scalar', '.Tensor'): op for target, op in _COMPARE.items()}
 _BINARY = {'aten.__and__.Tensor': 'and', 'aten.logical_and.default': 'and',
            'aten.__or__.Tensor': 'or', 'aten.logical_or.default': 'or'}
 _NOT = {'aten.bitwise_not.default', 'aten.logical_not.default'}
@@ -78,6 +79,16 @@ def mask_predicate_request(node, *, static_provenance=None):
                 operands.append(operand)
             step = {'op': 'compare', 'input': operands.index(operand),
                     'condition': _COMPARE[target], 'scalar': scalar}
+        elif target in _TENSOR_COMPARE and len(args) == 2 and not value.kwargs:
+            if any(not isinstance(arg, Node) or not isinstance(arg.meta.get('val'), torch.Tensor)
+                   for arg in args):
+                raise ValueError('predicate comparison requires two tensor operands')
+            indices = []
+            for arg in args:
+                if arg not in operands:
+                    operands.append(arg)
+                indices.append(operands.index(arg))
+            step = {'op': 'compare_tensor', 'inputs': indices, 'condition': _TENSOR_COMPARE[target]}
         elif target in _BINARY and len(args) == 2 and not value.kwargs:
             step = {'op': _BINARY[target], 'args': [predicate(x, depth+1) for x in args]}
         elif target in _NOT and len(args) == 1 and not value.kwargs:
@@ -151,8 +162,8 @@ def build_mask_predicate(specs, attrs):
         axes.update(zip(result, shape))
         return result
 
-    def elementwise(name, typed, reads, expression):
-        lines.append(f'    {name}: {typed} = tk.Elementwise(')
+    def elementwise(name, typed, reads, expression, tactic='Elementwise'):
+        lines.append(f'    {name}: {typed} = tk.{tactic}(')
         lines.extend(f'        %{i} = read({value})' for i, value in enumerate(reads))
         lines.extend([f'        %{len(reads)} = ve.exec({expression})', f'        write.to({typed})', '    )'])
 
@@ -168,6 +179,67 @@ def build_mask_predicate(specs, attrs):
         if not kept:
             raise ValueError('scalar mask broadcasting has no qualified ABI')
         return kept
+
+    def broadcast_words(name, source, shape, target, names):
+        kept = broadcast_axes(shape, target, names)
+        renamed = reshape(name + 'view', source, kept)
+        if kept == names:
+            return renamed
+        typed = geometry(names, 'i32')
+        lines.extend([f'    {name}: {typed} = tk.TensorOperation(',
+                      f'        %0 = read({renamed}, broadcast_to=[{", ".join(names)}])',
+                      f'        write.to({typed})', '    )'])
+        return name
+
+    def compare_tensor(name, step, shape):
+        lhs, rhs = step['inputs']
+        condition = step['condition']
+        if (any(type(i) is not int or not 0 <= i < len(specs) for i in (lhs, rhs))
+                or specs[lhs]['dtype'] != specs[rhs]['dtype'] or condition not in _COMPARE.values()):
+            raise ValueError('tensor predicate needs matching BF16/FP32 input dtypes')
+        left_shape, right_shape = shapes[lhs], shapes[rhs]
+        rank = max(len(left_shape), len(right_shape))
+        padded = [((1,) * (rank - len(s)) + s) for s in (left_shape, right_shape)]
+        if tuple(map(max, zip(*padded))) != shape:
+            raise ValueError('tensor predicate result differs from broadcast geometry')
+        if shape not in (left_shape, right_shape):
+            raise ValueError('tensor predicate requires one operand with the full broadcast shape')
+        names = new_axes(shape)
+        typed = geometry(names, 'i32')
+        raw, mask, infinity = (('i32', 2147483647, 2139095040) if specs[lhs]['dtype'] == 'float32'
+                               else ('i16', 32767, 32640))
+        keys, nan = [], []
+        if condition in ('>', '>='):
+            lhs, rhs = rhs, lhs
+            condition = '<' if condition == '>' else '<='
+        for suffix, operand in enumerate((lhs, rhs)):
+            prefix = f'{name}p{suffix}'
+            source_axes = operand_axes[operand]
+            word_type = geometry(source_axes, 'i32')
+            bits = prefix + 'bits'
+            magnitude = prefix + 'mag'
+            lines.append(f'    {bits}: {geometry(source_axes, raw)} = transmute(p{operand})')
+            elementwise(magnitude, word_type, [bits], f'%0 &_i i{mask}')
+            elementwise(prefix + 'neg', word_type, [magnitude], 'i0 -_fxp %0')
+            elementwise(prefix + 'key', word_type, [bits, magnitude, prefix + 'neg'],
+                        'if %0 < i0 { %2 } else { %1 }')
+            elementwise(prefix + 'nan', word_type, [magnitude],
+                        f'if %0 > i{infinity} {{ i1 }} else {{ i0 }}')
+            keys.append(broadcast_words(prefix + 'keyfull', prefix + 'key',
+                                        shapes[operand], shape, names))
+            nan.append(broadcast_words(prefix + 'nanfull', prefix + 'nan',
+                                       shapes[operand], shape, names))
+        # Saturation preserves both the sign and the zero test for an unbounded difference.
+        elementwise(name + 'difference', typed, keys, '%0 -_fxp_sat %1', 'Interleaving')
+        elementwise(name + 'unordered', typed, nan, '%0 +_fxp %1')
+        test = '<' if condition == '<=' else condition
+        threshold = 1 if condition == '<=' else 0
+        elementwise(name + 'ordered', typed, [name + 'difference'],
+                    f'if %0 {test} i{threshold} {{ i1 }} else {{ i0 }}')
+        fallback = 1 if condition == '!=' else 0
+        elementwise(name, typed, [name + 'unordered', name + 'ordered'],
+                    f'if %0 == i0 {{ %1 }} else {{ i{fallback} }}')
+        return names
 
     params = []
     for i, (spec, shape) in enumerate(zip(specs, shapes)):
@@ -204,6 +276,8 @@ def build_mask_predicate(specs, attrs):
             else:
                 expression = f'if %0 {condition} {literal} {{ i1 }} else {{ i0 }}'
             elementwise(name, geometry(names, 'i32'), [f'p{operand}'], expression)
+        elif op == 'compare_tensor':
+            names = compare_tensor(name, step, shape)
         else:
             references = step['args']
             if any(type(i) is not int or not 0 <= i < index for i in references):

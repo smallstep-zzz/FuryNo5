@@ -37,11 +37,11 @@ def exclusive_int32_index_source(indices, consumer):
     return None
 
 
-def row_gather_index_range(spec, rows, *, clamp_zero=False):
+def row_gather_index_range(spec, rows, *, clamp_zero=False, wrap_negative=False):
     """Intersect this lookup's bounds with any existing external input guard."""
     if spec.get('kind') not in ('user_input', 'parameter', 'buffer') or spec.get('dtype') != 'int32':
         raise ValueError('row gather needs an externally checked int32 index range')
-    minimum = -(2**31) if clamp_zero else 0
+    minimum = -(2**31) if clamp_zero else -rows if wrap_negative else 0
     old = spec.get('value_range', {'min': minimum, 'max_exclusive': rows})
     low, high = max(minimum, old['min']), min(rows, old['max_exclusive'])
     if low >= high:
@@ -49,7 +49,8 @@ def row_gather_index_range(spec, rows, *, clamp_zero=False):
     return {'min': low, 'max_exclusive': high}
 
 
-def checked_index_spec(source, spec, owned_users, rows, *, clamp_zero=False, supports_int64=False):
+def checked_index_spec(source, spec, owned_users, rows, *, clamp_zero=False, wrap_negative=False,
+                       supports_int64=False):
     """Use an i32 device input only when every original i64 use is owned by a lookup."""
     if spec['dtype'] == 'int64':
         if (not supports_int64 or spec['kind'] != 'user_input' or source.op != 'placeholder'
@@ -57,7 +58,8 @@ def checked_index_spec(source, spec, owned_users, rows, *, clamp_zero=False, sup
                 or tuple(spec['stride']) != _strides(spec['shape'])):
             raise ValueError('external int64 indices require an exclusive dense input and a compatible consumer')
         spec = dict(spec, dtype='int32', index_input_dtype='int64')
-    return spec | {'value_range': row_gather_index_range(spec, rows, clamp_zero=clamp_zero)}
+    return spec | {'value_range': row_gather_index_range(spec, rows, clamp_zero=clamp_zero,
+                                                        wrap_negative=wrap_negative)}
 
 
 def _spec(value):
@@ -91,6 +93,29 @@ def element_gather_request(node):
     if _spec(node.meta['val']) != {'shape': program.shape, 'stride': program.output_stride, 'dtype': program.dtype}:
         raise ValueError('gather result differs from the original ABI')
     return [table, indices], attrs, consumed
+
+
+def advanced_index_request(node):
+    """Single tensor indexing on axis zero, including PyTorch's negative indices."""
+    import torch
+    if (node.target != torch.ops.aten.index.Tensor or node.kwargs or len(node.args) != 2
+            or not isinstance(node.args[1], (list, tuple)) or len(node.args[1]) != 1):
+        raise ValueError('advanced lookup needs one index for axis zero')
+    table, (indices,) = node.args
+    if any(not isinstance(arg, torch.fx.Node) or not isinstance(arg.meta.get('val'), torch.Tensor)
+           or arg.meta['val'].layout != torch.strided or arg.meta['val'].requires_grad
+           for arg in (table, indices)):
+        raise ValueError('advanced lookup needs two static strided tensors')
+    index_spec = _spec(indices.meta['val'])
+    table_spec = _spec(table.meta['val'])
+    if (index_spec['dtype'] not in ('int32', 'int64') or len(table_spec['shape']) != 2
+            or len(index_spec['shape']) != 1):
+        raise ValueError('advanced lookup needs a rank-two table and one index vector')
+    attrs = {'wrap_negative': True}
+    program = build_row_gather([table_spec, index_spec | {'dtype': 'int32'}], attrs)
+    if _spec(node.meta['val']) != {'shape': program.shape, 'stride': program.output_stride, 'dtype': program.dtype}:
+        raise ValueError('advanced lookup result differs from the captured ABI')
+    return [table, indices], attrs, set()
 
 
 def row_gather_request(node):
@@ -185,8 +210,8 @@ def row_gather_request(node):
 
 def build_row_gather(specs, attrs):
     if (len(specs) != 2 or not isinstance(attrs, dict)
-            or set(attrs) not in (set(), {'clamp_zero'}, {'dim'})
-            or type(attrs.get('clamp_zero', False)) is not bool):
+            or set(attrs) not in (set(), {'clamp_zero'}, {'wrap_negative'}, {'dim'})
+            or any(type(attrs.get(key, False)) is not bool for key in ('clamp_zero', 'wrap_negative'))):
         raise ValueError('row gather needs a table and checked int32 indices')
     if 'dim' in attrs:
         return _element_gather(specs, attrs['dim'])
@@ -200,6 +225,8 @@ def build_row_gather(specs, attrs):
     dtype = table['dtype']
     if dtype not in ('bfloat16', 'float32') or indices['dtype'] != 'int32' or rows > 2**31:
         raise ValueError('row gather requires a BF16/FP32 table and a signed int32 index range')
+    if attrs.get('wrap_negative') and (len(shape) != 2 or rows >= 2**31):
+        raise ValueError('wrapped row gather requires a rank-two table within signed int32')
     for spec, dimensions in zip(specs, (shape, index_shape)):
         strides = spec['stride']
         if (len(strides) != len(dimensions) or any(type(n) is not int or n < 0 for n in strides)
@@ -211,6 +238,19 @@ def build_row_gather(specs, attrs):
     fixed = f'    assert V == {rows}\n    assert D == {cols}\n    assert I == {count}\n'
 
     def lookup(value):
+        if attrs.get('wrap_negative'):
+            return 'safe_indices', f'''    tail_indices: [I]/i32 = tk.Elementwise(
+        %0 = read({value})
+        %1 = ve.exec(%0 +_fxp i{rows})
+        write.to([I]/i32)
+    )
+    safe_indices: [I]/i32 = tk.Elementwise(
+        %0 = read({value})
+        %1 = read(tail_indices)
+        %2 = ve.exec(if %0 < i0 {{ %1 }} else {{ %0 }})
+        write.to([I]/i32)
+    )
+'''
         if not attrs.get('clamp_zero', False):
             return value, ''
         return 'safe_indices', f'''    safe_indices: [I]/i32 = tk.Elementwise(
@@ -222,7 +262,8 @@ def build_row_gather(specs, attrs):
     if len(shape) == 2:
         value, clamp = lookup('indices')
         dsl = f'''def row_gather<{axes}>(table: [V, D]/{element}, indices: [I]/i32) -> [I, D]/{element}:
-{fixed}{clamp}    return gather(table, {value}, V)
+{fixed}{clamp}    y: [I, D]/{element} = gather(table, {value}, V)
+    return y
 '''
     else:
         value, clamp = lookup('packed_indices')
@@ -301,12 +342,13 @@ def compile_row_gather(specs, attrs, *, artifact_root=None):
 
     program = build_row_gather(specs, attrs)
     maximum = specs[0]['shape'][attrs.get('dim', -2)]
+    minimum = -(2**31) if attrs.get('clamp_zero') else -maximum if attrs.get('wrap_negative') else 0
     base = {
         'inputs': [dict(spec, name=f'p{i}', kind='user_input', user_index=i) for i, spec in enumerate(specs)],
         'outputs': [{'name': 'y', 'shape': list(program.shape), 'dtype': program.dtype,
                      'stride': list(program.output_stride)}],
         'input_constraints': [{'input': 'p1', 'kind': 'integer_range',
-                               'minimum': -(2**31) if attrs.get('clamp_zero', False) else 0,
+                               'minimum': minimum,
                                'maximum_exclusive': maximum}],
         'source_identity': {'kind': 'public-broadcast-row-gather'},
         'tcl_rule': 'broadcast_row_gather_i32_v1',

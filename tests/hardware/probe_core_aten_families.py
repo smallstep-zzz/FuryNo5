@@ -26,6 +26,15 @@ class CompareMask(torch.nn.Module):
     def forward(self, values, left):
         return values.masked_fill((left <= -0.) | (left >= 2.), -13.)
 
+class TensorCompareMask(torch.nn.Module):
+    def forward(self, values, left, right):
+        return (values.masked_fill(left <= right, -11.),
+                values.masked_fill(left < right, -12.),
+                values.masked_fill(left >= right, -13.),
+                values.masked_fill(left > right, -14.),
+                values.masked_fill(left == right, -15.),
+                values.masked_fill(left != right, -16.))
+
 class Lookup(torch.nn.Module):
     def __init__(self, op, dtype):
         super().__init__()
@@ -36,6 +45,8 @@ class Lookup(torch.nn.Module):
         indices = ids.to(torch.int64)
         if self.op == 'embedding':
             return torch.ops.aten.embedding.default(self.table, indices)
+        if self.op == 'index':
+            return self.table[indices]
         return torch.index_select(self.table, 0, indices)
 
 class Gather(torch.nn.Module):
@@ -116,6 +127,15 @@ def cases(family):
                        'normal_replay': True,
                        'export_options': {'region_fusion': 'off'}}
         return
+    if family == 'advanced-lookup':
+        for dtype in (torch.float32, torch.bfloat16):
+            ids = torch.tensor([-16, -1, 0, 15], dtype=torch.int64)
+            variants = [(torch.where(ids < 0, (ids + i) % 16 - 16, (ids + i) % 16),) for i in range(5)]
+            yield {'name': str(dtype).removeprefix('torch.'), 'model': Lookup('index', dtype),
+                   'inputs': (ids,), 'variants': variants, 'tolerance': tol, 'normal_replay': True,
+                   'invalid_inputs': [(torch.full_like(ids, value),) for value in (-17, 16, 2**32 - 1)],
+                   'export_options': {'region_fusion': 'off'}}
+        return
     if family == 'gather':
         for name, shape, size, axis, dtype, index_dtype, row in (
             ('vector', (32,), (8,), 0, torch.float32, torch.int32, False),
@@ -158,6 +178,21 @@ def cases(family):
             yield {'name': name, 'model': Int32Scan(dim), 'inputs': variants[0], 'variants': variants,
                    'tolerance': tol, 'export_options': {'region_fusion': 'off'}}
         return
+    if family == 'tensor-mask':
+        for dtype, tiny in ((torch.float32, 2**-149), (torch.bfloat16, 2**-133)):
+            controls = [-float('inf'), -5., -tiny, -0., 0., tiny, float('inf'), float('nan')]
+            for broadcast in (False, True):
+                left = torch.tensor(controls, dtype=dtype)
+                right = torch.tensor(controls[::-1], dtype=dtype)
+                values = torch.arange(8, dtype=dtype)
+                if broadcast:
+                    left, right, values = left.reshape(2, 4), right[:4].reshape(1, 4), values.reshape(2, 4)
+                variants = [(values + i, left.roll(i, -1), right.roll(i * 2, -1)) for i in range(5)]
+                name = str(dtype).removeprefix('torch.') + ('-broadcast' if broadcast else '-same')
+                yield {'name': name, 'model': TensorCompareMask(),
+                       'inputs': variants[0], 'variants': variants, 'tolerance': tol,
+                       'export_options': {'region_fusion': 'off'}}
+        return
     if family == 'norm':
         for rank in (2, 3, 4):
             dtype = torch.float32 if rank % 2 == 0 else torch.bfloat16
@@ -187,7 +222,7 @@ def cases(family):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--family', choices=('layout', 'mask', 'lookup', 'external-lookup',
+    parser.add_argument('--family', choices=('layout', 'mask', 'tensor-mask', 'lookup', 'external-lookup', 'advanced-lookup',
                                              'gather', 'cumsum', 'norm', 'dropout'), required=True)
     parser.add_argument('--case')
     parser.add_argument('--out', required=True)

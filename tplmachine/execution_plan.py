@@ -606,7 +606,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     mask_records,mask_consumed=collect_attention_masks(ep.graph)
     consumed.update(mask_consumed)
     from .structured_matrix import TARGETS as STRUCTURED,structured_request,build_structured,numeric_masked_fill_request
-    from .row_gather import (checked_index_spec, element_gather_request,
+    from .row_gather import (advanced_index_request, checked_index_spec, element_gather_request,
                              exclusive_int32_index_source, row_gather_request)
     checked_int64 = getattr(ExecutionFXB, 'supports_checked_int64_indices', False)
     confidence_records,confidence_consumed={},set()
@@ -634,8 +634,10 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                         'user_input', 'parameter', 'buffer'):
                     lookup_indices[node] = source
                     consumed.add(index)
-        if node.op=='call_function' and str(node.target)=='aten.gather.default':
-            for request in (row_gather_request, element_gather_request):
+        if target in ('aten.gather.default', 'aten.index.Tensor'):
+            requests = ((row_gather_request, element_gather_request) if target == 'aten.gather.default'
+                        else (advanced_index_request,))
+            for request in requests:
                 try:
                     operands,attrs,index_nodes=request(node)
                     index = operands[1]
@@ -643,6 +645,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                     rows = operands[0].meta['val'].shape[attrs.get('dim', -2)]
                     spec = checked_index_spec(index, tensors[name], index_nodes | {node}, rows,
                                               clamp_zero=attrs.get('clamp_zero', False),
+                                              wrap_negative=attrs.get('wrap_negative', False),
                                               supports_int64=checked_int64)
                 except (ValueError,KeyError):
                     continue
