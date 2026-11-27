@@ -501,6 +501,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     if split_levels:
         from .split_retry import split_failed_nodes
         if split_failed_nodes(ep,split_levels):ep=materialize_value_inputs(ep)
+    from .mask_predicate import materialize_cross_comparisons
+    cross_comparisons=materialize_cross_comparisons(ep)
     if output_layout=='contiguous':ep,layout_changes=canonicalize_contiguous_outputs(ep)
     capture_s=time.perf_counter()-started
     from .operator_catalog import inventory
@@ -530,6 +532,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         preflight['group_norms']=group_norms
     if scalar_divisions:
         preflight['exact_scalar_divisions']=len(scalar_divisions)
+    if cross_comparisons:
+        preflight['materialized_cross_comparisons']=cross_comparisons
     if pointwise_slabs:
         preflight['pointwise_slabs']=pointwise_slabs
     if spatial_resizes:
@@ -995,8 +999,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                     'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
-            if target in ('aten.softmax.int','aten._softmax.default','aten._safe_softmax.default'):
-                from .softmax_rules import softmax_request,build_softmax
+            from .softmax_rules import TARGETS as SOFTMAX_TARGETS,softmax_request,build_softmax
+            if target in SOFTMAX_TARGETS:
                 operands,attrs=softmax_request(node)
                 specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
                 program=build_softmax(specs,attrs);result=_tensor(node.meta['val'],node.name)

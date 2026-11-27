@@ -178,7 +178,7 @@ def collect_static_values(ep, binding, *, with_provenance=False, include_buffer_
         'scalar_tensor': ('default',),
         'new_zeros': ('default',), 'new_ones': ('default',), 'new_full': ('default',),
         'slice': ('Tensor',), 'select': ('int',), 'unsqueeze': ('default',),
-        'squeeze': ('default', 'dim', 'dims'), 'expand': ('default',),
+        'squeeze': ('default', 'dim', 'dims'), 'expand': ('default',), 'expand_copy': ('default',),
         'view': ('default',), 'reshape': ('default',), 'permute': ('default',),
         'transpose': ('int',), 't': ('default',), 'clone': ('default',),
         'contiguous': ('default',), 'detach': ('default',),

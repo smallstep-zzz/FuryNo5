@@ -21,6 +21,20 @@ class View(torch.nn.Module):
             return torch.ops.aten.squeeze.dims(x, [1, -2]).relu()
         return x.permute(2, 0, 1)
 
+class AffineView(torch.nn.Module):
+    def __init__(self, kind):
+        super().__init__()
+        self.kind = kind
+
+    def forward(self, x):
+        if self.kind == 'flip':
+            return x.flip((0, -1))
+        if self.kind == 'diagonal':
+            return x.diagonal(1, 1, 2)
+        if self.kind == 'repeat':
+            return x.repeat(2, 1, 2)
+        return x.as_strided((2, 3), (8, 2), 3)
+
 
 class CompareMask(torch.nn.Module):
     def forward(self, values, left):
@@ -34,6 +48,33 @@ class TensorCompareMask(torch.nn.Module):
                 values.masked_fill(left > right, -14.),
                 values.masked_fill(left == right, -15.),
                 values.masked_fill(left != right, -16.))
+
+class CrossSelection(torch.nn.Module):
+    def __init__(self, where):
+        super().__init__()
+        self.where = where
+
+    def forward(self, values, other, left, right):
+        keep = left <= right
+        return torch.where(keep, other, values) if self.where else values.masked_fill(keep, -11.)
+
+class BooleanBoundary(torch.nn.Module):
+    def __init__(self, kind):
+        super().__init__()
+        self.kind = kind
+
+    def forward(self, left, right):
+        if self.kind == 'floating':
+            return (left < right, left <= right, left > right, left >= right,
+                    left == right, left != right, torch.isnan(left), torch.isinf(left))
+        if self.kind == 'scalar':
+            return left < 0., left <= 0., left > 0., left >= 0., left == -0., left != 0.
+        if self.kind == 'logic':
+            return (torch.logical_and(left, right), torch.logical_or(left, right),
+                    torch.logical_xor(left, right), torch.logical_not(left))
+        if self.kind == 'where':
+            return torch.where(left, right, left)
+        return left.masked_fill(right, -17.)
 
 class Lookup(torch.nn.Module):
     def __init__(self, op, dtype):
@@ -89,9 +130,95 @@ class Int32Scan(torch.nn.Module):
     def forward(self, x):
         return x.cumsum(self.dim, dtype=torch.int32)
 
+class LogSoftmax(torch.nn.Module):
+    def __init__(self, dim):
+        super().__init__()
+        self.dim = dim
+
+    def forward(self, x):
+        return torch.ops.aten._log_softmax.default(x, self.dim, False)
+
+class AdaptiveAverage(torch.nn.Module):
+    def __init__(self, out, internal):
+        super().__init__()
+        self.out, self.internal = out, internal
+
+    def forward(self, x):
+        op = torch.ops.aten._adaptive_avg_pool2d.default if self.internal else torch.ops.aten.adaptive_avg_pool2d.default
+        return op(x, self.out)
+
 
 def cases(family):
     tol = {'atol': 0, 'rtol': 0}
+    if family == 'bool-boundary':
+        for dtype, tiny in ((torch.float32, 2**-149), (torch.bfloat16, 2**-133)):
+            ext = [-float('inf'), -5., -tiny, -0., 0., tiny, float('inf'), float('nan')]
+            left = torch.tensor(ext, dtype=dtype)
+            right = torch.tensor(ext[::-1], dtype=dtype)
+            variants = [(left.roll(i), right.roll(i*2)) for i in range(5)]
+            yield {'name': str(dtype).removeprefix('torch.'), 'model': BooleanBoundary('floating'),
+                   'inputs': variants[0], 'variants': variants, 'tolerance': tol, 'normal_replay': True,
+                   'export_options': {'region_fusion': 'off'}}
+            yield {'name': 'scalar-'+str(dtype).removeprefix('torch.'), 'model': BooleanBoundary('scalar'),
+                   'inputs': variants[0], 'variants': variants, 'tolerance': tol,
+                   'export_options': {'region_fusion': 'off'}}
+        left = torch.tensor([[True, False, False, True], [False, True, False, True]])
+        right = torch.tensor([[False, True, False, True], [True, True, False, False]])
+        for kind in ('logic', 'where', 'masked-fill'):
+            source = left.float() if kind == 'masked-fill' else left
+            variants = [(source.roll(i, -1), right.roll(i*2, -1)) for i in range(5)]
+            yield {'name': kind, 'model': BooleanBoundary(kind), 'inputs': variants[0],
+                   'variants': variants, 'tolerance': tol, 'normal_replay': True,
+                   'export_options': {'region_fusion': 'off'}}
+        return
+    if family == 'adaptive-pool':
+        for dtype in (torch.float32, torch.bfloat16):
+            x = torch.randn((1, 2, 6, 6), dtype=dtype)
+            for name, out, internal in (('global', (1, 1), True), ('grid', (2, 3), False)):
+                yield {'name': name+'-'+str(dtype).removeprefix('torch.'),
+                       'model': AdaptiveAverage(out, internal), 'inputs': (x,),
+                       'tolerance': {'atol': 2e-6, 'rtol': 1/128 if dtype==torch.bfloat16 else 2e-6},
+                       'export_options': {'region_fusion': 'off'}}
+        return
+    if family == 'log-softmax':
+        for dtype in (torch.float32, torch.bfloat16):
+            x = torch.tensor([[1000., 1001., 1002., 995.], [-1000., -1001., -1002., -995.],
+                              [-float('inf'), -2., 2., 0.], [-float('inf')]*4,
+                              [float('inf'), 2., 3., 1.], [float('nan'), 1., -1., 0.],
+                              [1000., 0., -1000., -float('inf')]], dtype=dtype)
+            for axis in (-1, 0):
+                if dtype == torch.bfloat16 and axis == -1:
+                    continue
+                rows = x if axis == -1 else x.T.contiguous()
+                variants = [(rows.roll(i, axis),) for i in range(5)]
+                yield {'name': str(dtype).removeprefix('torch.')+f'-axis{axis}',
+                       'model': LogSoftmax(axis), 'inputs': variants[0], 'variants': variants,
+                       'tolerance': {'atol': 2e-6, 'rtol': 1/128 if dtype==torch.bfloat16 else 2e-6},
+                       'export_options': {'region_fusion': 'off'}}
+        return
+    if family in ('affine-layout', 'repeat'):
+        geometry = (('repeat', (2, 4, 8)),) if family == 'repeat' else (
+            ('flip', (2, 3, 8)), ('diagonal', (2, 3, 8)), ('as-strided', (4, 8)))
+        for name, shape in geometry:
+            for dtype in (torch.float32, torch.bfloat16):
+                x = torch.arange(torch.Size(shape).numel(), dtype=dtype).reshape(shape)
+                yield {'name': name+'-'+str(dtype).removeprefix('torch.'), 'model': AffineView(name),
+                       'inputs': (x,), 'tolerance': tol, 'variants': [(x+i,) for i in range(5)],
+                       'export_options': {'region_fusion': 'off', 'output_layout':
+                                          'contiguous' if name in ('as-strided', 'diagonal') else 'preserve'}}
+        return
+    if family == 'cross-selection':
+        for dtype, tiny in ((torch.float32, 2**-149), (torch.bfloat16, 2**-133)):
+            bounds = [-float('inf'), -5., -tiny, -0., 0., tiny, float('inf'), float('nan')]
+            left = torch.tensor(bounds, dtype=dtype).reshape(8, 1)
+            right = torch.tensor(bounds[::-1], dtype=dtype).reshape(1, 8)
+            values = torch.arange(64, dtype=dtype).reshape(8, 8)
+            for where in (False, True):
+                variants = [(values + i, -values - i, left.roll(i, 0), right.roll(i, 1)) for i in range(5)]
+                yield {'name': ('where' if where else 'masked-fill') + '-' + str(dtype).removeprefix('torch.'),
+                       'model': CrossSelection(where), 'inputs': variants[0], 'variants': variants,
+                       'tolerance': tol, 'normal_replay': True, 'export_options': {'region_fusion': 'off'}}
+        return
     if family == 'layout':
         for op, shape, dtype in (
             ('expand', (2, 1, 8), torch.float32),
@@ -222,7 +349,7 @@ def cases(family):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--family', choices=('layout', 'mask', 'tensor-mask', 'lookup', 'external-lookup', 'advanced-lookup',
+    parser.add_argument('--family', choices=('layout', 'affine-layout', 'repeat', 'mask', 'tensor-mask', 'cross-selection', 'bool-boundary', 'log-softmax', 'adaptive-pool', 'lookup', 'external-lookup', 'advanced-lookup',
                                              'gather', 'cumsum', 'norm', 'dropout'), required=True)
     parser.add_argument('--case')
     parser.add_argument('--out', required=True)

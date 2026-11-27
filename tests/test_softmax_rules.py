@@ -31,8 +31,9 @@ class SoftmaxGuards(unittest.TestCase):
     def test_overloads_retain_exact_dim_and_precision_attributes(self):
         operand = object()
         for target in TARGETS:
-            option = "half_to_float" if target == "aten._softmax.default" else "dtype"
-            safety = {"safe": True} if target == "aten._safe_softmax.default" else {}
+            option = "half_to_float" if target in ("aten._softmax.default", "aten._log_softmax.default") else "dtype"
+            safety = ({"safe": True} if target == "aten._safe_softmax.default" else
+                      {"log": True} if TARGETS[target] == "log_softmax" else {})
             value = "float32" if option == "dtype" else False
             node = SimpleNamespace(target=target, args=(operand, -1, value), kwargs={})
             self.assertEqual(softmax_request(node), ([operand], {"dim": -1, option: value} | safety))

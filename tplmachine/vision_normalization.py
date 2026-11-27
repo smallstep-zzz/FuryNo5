@@ -1,4 +1,4 @@
-"""Public inference rewrites for dense image BatchNorm and global average pooling."""
+"""Public inference rewrites for dense image BatchNorm and average pooling."""
 from operator import getitem
 
 from .tcl_layout import _strides
@@ -71,8 +71,26 @@ def _eval_batch_norm_output(x, weight, bias, mean, variance, training, momentum,
     return _eval_batch_norm(x, weight, bias, mean, variance, momentum, eps)[0]
 
 
-def _global_average(x, output_size):
-    return x.mean((-2, -1), keepdim=True)
+def _adaptive_average(x, output_size):
+    import torch
+
+    if tuple(output_size) == (1, 1):
+        return x.mean((-2, -1), keepdim=True)
+    n, c, h, w = x.shape
+    rows, cols = output_size
+    horizontal = x.reshape(n*c*h*cols, w//cols).mean(1, dtype=torch.float32)
+    vertical = horizontal.reshape(n*c*rows, h//rows, cols).mean(1)
+    return vertical.to(x.dtype).reshape(n, c, rows, cols)
+
+
+def _uniform_adaptive_windows(node, torch):
+    if len(node.args) != 2 or node.kwargs:
+        return False
+    image = _dense_tensor(node.args[0], torch, 4)
+    size = node.args[1]
+    return (image is not None and isinstance(size, (tuple, list)) and len(size) == 2
+            and all(type(n) is int and n > 0 and extent % n == 0
+                    for extent, n in zip(image.shape[-2:], size)))
 
 
 def normalize_eval_batch_norm_schema(exported):
@@ -109,18 +127,16 @@ def normalize_vision_inference(exported):
     aten = torch.ops.aten
     native = aten._native_batch_norm_legit_no_training.default
     composite = aten.batch_norm.default
-    average = aten.adaptive_avg_pool2d.default
+    averages = (aten.adaptive_avg_pool2d.default, aten._adaptive_avg_pool2d.default)
     batch_norms = [node for node in nodes if node.target in (native, composite)]
-    pools = [node for node in nodes if node.target == average]
     table = {}
     # Decomposition tables apply to every call of an overload, so check every use.
     if batch_norms and all(_eligible_batch_norm(node, torch, node.target == native) for node in batch_norms):
         table.update({native: _eval_batch_norm, composite: _eval_batch_norm_output})
-    if pools and all(len(node.args) == 2 and not node.kwargs
-            and isinstance(node.args[1], (tuple, list))
-            and len(node.args[1]) == 2 and all(type(size) is int and size == 1 for size in node.args[1])
-            and _dense_tensor(node.args[0], torch, 4) is not None for node in pools):
-        table[average] = _global_average
+    for target in averages:
+        pools = [node for node in nodes if node.target == target]
+        if pools and all(_uniform_adaptive_windows(node, torch) for node in pools):
+            table[target] = _adaptive_average
     if not table:
         return exported
     return exported.run_decompositions(table)

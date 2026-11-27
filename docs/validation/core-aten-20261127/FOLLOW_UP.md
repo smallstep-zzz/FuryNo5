@@ -1,5 +1,8 @@
 # Core ATen lookup, comparison and scan follow-up
 
+The [next pass](EDGE_CASES.md) qualifies native boolean boundaries and the
+staged cross-broadcast comparison path.
+
 The repeated Core ATen CPU preflight on Torch 2.10.0 and the same 192 overloads
 now reports 132 blocked with its default output layout and 128 with explicitly
 contiguous output, down from 135 and 131 in the preceding repair. The same four

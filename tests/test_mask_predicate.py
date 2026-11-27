@@ -7,11 +7,28 @@ except ImportError:
     torch = None
 
 from tplmachine.edf_export import _tensor
-from tplmachine.mask_predicate import build_mask_predicate, collect_mask_predicates
+from tplmachine.mask_predicate import build_mask_predicate, collect_mask_predicates, materialize_cross_comparisons
 
 
 @unittest.skipIf(torch is None, 'optional PyTorch')
 class MaskPredicate(unittest.TestCase):
+    def test_cross_broadcast_uses_two_shared_copies_and_keeps_numeric_where(self):
+        class Compare(torch.nn.Module):
+            def forward(self, x, y, lhs, rhs):
+                return torch.where(lhs <= rhs, x, y), x.masked_fill(lhs >= rhs, -9.)
+
+        x = torch.arange(12, dtype=torch.float32).reshape(3, 4)
+        args = (x, -x, x[:, :1].contiguous(), x[:1])
+        model = Compare()
+        with torch.no_grad():
+            ep = torch.export.export(model, args, strict=False)
+        self.assertEqual(materialize_cross_comparisons(ep), 2)
+        self.assertEqual(sum(node.target == torch.ops.aten.expand_copy.default for node in ep.graph.nodes), 2)
+        records, consumed = collect_mask_predicates(ep.graph)
+        self.assertEqual(len(records), 2)
+        self.assertEqual({str(node.target) for node in consumed}, {'aten.le.Tensor', 'aten.ge.Tensor'})
+        torch.testing.assert_close(ep.module()(*args), model(*args), atol=0, rtol=0)
+
     def test_literal_mask_can_broadcast_combined_with_runtime_predicate(self):
         from tplmachine.edf_export import bind_exported
         from tplmachine.static_values import collect_static_values
@@ -66,7 +83,7 @@ class MaskPredicate(unittest.TestCase):
         self.assertTrue(torch.all(bounded_scores[:, :2] == -torch.inf))
         self.assertEqual(bounded_scores[0, 2, 0], 1)
 
-    def test_escaping_bool_and_runtime_bool_boundary_are_rejected(self):
+    def test_escaping_and_external_bool_have_independent_boundaries(self):
         class Mask(torch.nn.Module):
             def forward(self, values, user_mask):
                 predicate = values > 0.
@@ -74,7 +91,11 @@ class MaskPredicate(unittest.TestCase):
 
         args = (torch.ones(2, 5), torch.ones(2, 5, dtype=torch.bool))
         ep = torch.export.export(Mask(), args, strict=False)
-        self.assertEqual(collect_mask_predicates(ep.graph), ({}, set()))
+        records, consumed = collect_mask_predicates(ep.graph)
+        self.assertEqual(len(records), 3)
+        self.assertEqual(consumed, set())
+        self.assertEqual(sorted(attrs['steps'][0]['op'] for _, attrs in records.values()),
+                         ['bool_input', 'bool_input', 'compare'])
 
     def test_inclusive_comparison_uses_ordered_less_or_equal(self):
         class Mask(torch.nn.Module):

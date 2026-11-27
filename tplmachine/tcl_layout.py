@@ -57,6 +57,28 @@ def _dense(shape, strides):
     return True
 
 
+def emit_flat_gather(lines, *, table, index, size_axis, count_axis, pad_axis,
+                     first_axis, dtype, output_axes, prefix):
+    """Select scalar payloads with the SDK's 16-byte row gather."""
+    raw = {'f32': 'i32', 'bf16': 'i16'}[dtype]
+    p, v, n, lane, one = prefix, size_axis, count_axis, pad_axis, first_axis
+    axes = ', '.join(output_axes)
+    lines.extend([
+        f'    {p}flat: [{v}]/{dtype} = reshape({table})',
+        f'    {p}words: [{v}]/{raw} = transmute({p}flat)',
+        f'    {p}padded: [{v}, {lane}]/{raw} = tk.TensorOperation(',
+        f'        %0 = read({p}words, broadcast_to=[{v}, {lane}])',
+        f'        write.to([{v}, {lane}]/{raw})', '    )',
+        f'    {p}selected: [{n}, {lane}]/{raw} = gather({p}padded, {index}, {v})',
+        f'    {p}first: [{n}, {one}]/{raw} = slice({p}selected, {lane}, 0)',
+        f'    {p}dense: [{n}, {one}]/{raw} = tk.TensorOperation(',
+        f'        %0 = read({p}first)', f'        write.to([{n}, {one}]/{raw})', '    )',
+        f'    {p}packed: [{axes}]/{raw} = reshape({p}dense)',
+        f'    {p}result: [{axes}]/{dtype} = transmute({p}packed)',
+    ])
+    return p + 'result'
+
+
 def _gather_value_heads(tokens, heads, width):
     source_rows, output_rows = tokens * 3 * heads, tokens * heads
     return f"""def gather_v_layout<B=1, S={tokens}, H={heads}, D={width}, C={3*heads*width}, R={source_rows}, O={output_rows}>(
@@ -196,7 +218,8 @@ def build_layout(input_shape, dtype, operations):
             logical_strides = tuple(logical_strides[i] for i in order)
             operations = operations[2:]
 
-    allowed = {'unsqueeze': {'dim'}, 'expand': {'shape'}, 'tile': {'repeats'}, 'slice': {'dim', 'start', 'end', 'step'},
+    allowed = {'unsqueeze': {'dim'}, 'expand': {'shape'}, 'expand_copy': {'shape'}, 'tile': {'repeats'}, 'slice': {'dim', 'start', 'end', 'step'},
+               'affine': {'shape', 'strides', 'offset', 'copy'},
                'select': {'dim', 'index'}, 'permute': {'dims'}, 'reshape': {'shape'},
                'repeat_interleave': {'dim', 'repeats'},
                'view': {'shape'}, 'clone': set(), 'contiguous': set(), 'alias': set()}
@@ -233,7 +256,7 @@ def build_layout(input_shape, dtype, operations):
             logical_strides = _strides(target) if dense else None
             axes = [axis(size) for size in target]
             emit(axes, f'reshape({value})')
-        elif op == 'expand':
+        elif op in ('expand', 'expand_copy'):
             target = tuple(_integer(x) for x in spec['shape'])
             leading = len(target) - len(axes)
             if leading < 0:
@@ -257,6 +280,49 @@ def build_layout(input_shape, dtype, operations):
             fetch_write(expanded, broadcast=True)
             axes = expanded
             logical_strides = tuple(expanded_strides) if logical_strides is not None else None
+            if op == 'expand_copy':
+                logical_strides = _strides(tuple(sizes[a] for a in axes))
+        elif op == 'affine':
+            target = _shape(spec['shape'])
+            strides = tuple(_integer(s) for s in spec['strides'])
+            offset = _integer(spec['offset'])
+            copy = spec['copy']
+            if (type(copy) is not bool or len(strides) != len(target)
+                    or not _dense(shape, logical_strides) or dtype not in ('f32', 'bf16')
+                    or len(target) > 5 or any(s < 0 for s in strides) and not copy):
+                raise ValueError('affine layout needs static dense floating input and in-range output axes')
+            lo = offset + sum(min(0, (n-1)*s) for n, s in zip(target, strides))
+            hi = offset + sum(max(0, (n-1)*s) for n, s in zip(target, strides))
+            count, selected = prod(shape), prod(target)
+            if not 0 <= lo <= hi < count or 16 * (count + selected) > 64 << 20:
+                raise ValueError('affine layout addresses or padded row buffers exceed their bounds')
+            axes = [axis(size) for size in target]
+            v, n, p, k = (axis(size) for size in (count, selected, 4 if dtype == 'f32' else 8, 1))
+            prefix = f'a{len(lines)}_'
+            grid = f'[{", ".join(axes)}]/i32'
+            pos = prefix + 'base'
+            lines.append(f'    {pos}: {grid} = full({offset})')
+            for i, (name, size, stride) in enumerate(zip(axes, target, strides)):
+                if size == 1 or stride == 0:
+                    continue
+                seq = f'{prefix}seq{i}'
+                weight = f'{prefix}weight{i}'
+                result = f'{prefix}index{i}'
+                lines.extend([
+                    f'    {seq}: [{name}]/i32 = arange(start=0, {size}, step=1)',
+                    f'    {weight}: [{name}]/i32 = tk.Elementwise(',
+                    f'        %0 = read({seq})', f'        %1 = ve.exec(%0 *_i i{stride})',
+                    f'        write.to([{name}]/i32)', '    )',
+                    f'    {result}: {grid} = tk.Elementwise(',
+                    f'        %0 = read({pos})', f'        %1 = read({weight})',
+                    '        %2 = ve.exec(%0 +_fxp %1)', f'        write.to({grid})', '    )',
+                ])
+                pos = result
+            linear = prefix + 'linear'
+            lines.append(f'    {linear}: [{n}]/i32 = reshape({pos})')
+            value = emit_flat_gather(lines, table=value, index=linear, size_axis=v, count_axis=n,
+                                     pad_axis=p, first_axis=k, dtype=dtype, output_axes=axes, prefix=prefix)
+            logical_strides = _strides(target) if copy else strides
         elif op == 'tile':
             repeats = _shape(spec['repeats'])
             if len(repeats) > len(axes):

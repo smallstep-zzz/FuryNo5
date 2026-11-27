@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from math import prod
 
 from .static_slices import normalize_slice
-from .tcl_layout import _dense, _dim, _shape, _strides
+from .tcl_layout import _dense, _dim, _shape, _strides, emit_flat_gather
 
 
 @dataclass(frozen=True)
@@ -297,7 +297,7 @@ def _element_gather(specs, dim):
     # SDK gather needs a payload axis. Replicate bitwise words into a 16-byte row.
     if 16 * (count + selected) > 64 << 20:
         raise ValueError('element gather row buffers exceed 64 MiB')
-    element, raw, lanes = ('f32', 'i32', 4) if dtype == 'float32' else ('bf16', 'i16', 8)
+    element, lanes = ('f32', 4) if dtype == 'float32' else ('bf16', 8)
     inputs = [f'T{i}' for i in range(len(shape))]
     outputs = [f'J{i}' for i in range(len(output))]
     sizes = dict(zip(inputs + outputs, shape + output)) | {'V': count, 'O': selected, 'P': lanes, 'K': 1}
@@ -323,17 +323,10 @@ def _element_gather(specs, dim):
             continue
         lines.append(f'    base{i}: [{axis}]/i32 = arange(start=0, {n*stride}, step={stride})')
         offsets = emit(f'offsets{i}', [offsets, f'base{i}'], '%0 +_fxp %1')
-    lines += [f'    linear: [O]/i32 = reshape({offsets})',
-              f'    flat: [V]/{element} = reshape(table)',
-              f'    words: [V]/{raw} = transmute(flat)',
-              f'    padded: [V, P]/{raw} = tk.TensorOperation(',
-              '        %0 = read(words, broadcast_to=[V, P])', f'        write.to([V, P]/{raw})', '    )',
-              f'    selected: [O, P]/{raw} = gather(padded, linear, V)',
-              f'    first: [O, K]/{raw} = slice(selected, P, 0)',
-              f'    dense: [O, K]/{raw} = tk.TensorOperation(',
-              '        %0 = read(first)', f'        write.to([O, K]/{raw})', '    )',
-              f'    packed: {geometry(outputs, raw)} = reshape(dense)',
-              f'    y: {result_type} = transmute(packed)', '    return y']
+    lines.append(f'    linear: [O]/i32 = reshape({offsets})')
+    result = emit_flat_gather(lines, table='table', index='linear', size_axis='V', count_axis='O',
+                              pad_axis='P', first_axis='K', dtype=element, output_axes=outputs, prefix='')
+    lines.append(f'    return {result}')
     return RowGatherProgram('\n'.join(lines) + '\n', output, dtype, _strides(output))
 
 

@@ -5,7 +5,7 @@ preserve tensor values; dense TCL outputs do not preserve view aliasing.
 """
 from math import prod
 from .edf_export import EDFExportError, _tensor
-from .tcl_layout import build_layout
+from .tcl_layout import _dim, _strides, build_layout
 
 
 # Dense transport can carry a large source to a small tile without expanding it.
@@ -23,11 +23,16 @@ def _operation(node, torch):
         aten.squeeze.dim: ('squeeze', ('dim',), {}),
         aten.squeeze.dims: ('squeeze', ('dim',), {}),
         aten.expand.default: ('expand', ('size', 'implicit'), {'implicit': False}),
+        aten.expand_copy.default: ('expand', ('size', 'implicit'), {'implicit': False}),
         aten.tile.default: ('tile', ('dims',), {}),
         aten.repeat.default: ('tile', ('repeats',), {}),
         aten.repeat_interleave.self_int: ('repeat_interleave', ('repeats', 'dim'), {'dim': None, 'output_size': None}),
         aten.slice.Tensor: ('slice', ('dim', 'start', 'end', 'step'),
                             {'dim': 0, 'start': None, 'end': None, 'step': 1}),
+        aten.flip.default: ('flip', ('dims',), {}),
+        aten.diagonal.default: ('diagonal', ('offset', 'dim1', 'dim2'),
+                                {'offset': 0, 'dim1': 0, 'dim2': 1}),
+        aten.as_strided.default: ('as_strided', ('size', 'stride', 'storage_offset'), {'storage_offset': None}),
         aten.select.int: ('select', ('dim', 'index'), {}),
         aten.permute.default: ('permute', ('dims',), {}),
         aten.transpose.int: ('transpose', ('dim0','dim1'), {}),
@@ -55,6 +60,8 @@ def _operation(node, torch):
     attrs.update(node.kwargs)
     if set(positional) - set(attrs):
         raise ValueError(f'missing {op} attributes')
+    if op in ('flip', 'diagonal', 'as_strided'):
+        return _affine_operation(node, op, attrs, torch)
     if op == 'squeeze':
         shape = list(node.args[0].meta['val'].shape)
         rank = len(shape)
@@ -83,6 +90,8 @@ def _operation(node, torch):
         if attrs.pop('implicit') is not False:
             raise ValueError('implicit expand is not qualified')
         attrs['shape'] = attrs.pop('size')
+        if node.target == aten.expand_copy.default:
+            op = 'expand_copy'
     elif op == 'tile':
         attrs = {'repeats': next(iter(attrs.values()))}
     elif op == 'repeat_interleave':
@@ -134,6 +143,45 @@ def _operation(node, torch):
                         and result.storage_offset() == source.storage_offset()):
                     op = 'reshape'
     return {'op': op, **attrs}
+
+
+def _affine_operation(node, op, attrs, torch):
+    source, output = node.args[0].meta.get('val'), node.meta.get('val')
+    if op == 'as_strided' and isinstance(source, torch.Tensor) and not source.is_contiguous():
+        return None
+    if (not isinstance(source, torch.Tensor) or not isinstance(output, torch.Tensor)
+            or not source.is_contiguous() or not source.ndim or not output.ndim
+            or any(type(n) is not int or n <= 0 for n in (*source.shape, *output.shape))):
+        raise ValueError('affine layout needs positive static dimensions and dense input')
+    strides = _strides(source.shape)
+    if op == 'flip':
+        dims = attrs['dims']
+        if not isinstance(dims, (list, tuple)):
+            raise ValueError('flip needs explicit static dimensions')
+        dims = [_dim(d, source.ndim) for d in dims]
+        if len(set(dims)) != len(dims):
+            raise ValueError('flip dimensions must be distinct')
+        if not any(source.shape[i] > 1 for i in dims):
+            return {'op': 'clone'}
+        offset = sum((source.shape[d]-1)*strides[d] for d in dims)
+        strides = [(-s if i in dims else s) for i, s in enumerate(strides)]
+    elif op == 'diagonal':
+        first, second = (_dim(attrs[key], source.ndim) for key in ('dim1', 'dim2'))
+        shift = attrs['offset']
+        if first == second or type(shift) is not int:
+            raise ValueError('diagonal needs distinct axes and a static offset')
+        offset = max(0, -shift)*strides[first] + max(0, shift)*strides[second]
+        strides = [s for i, s in enumerate(strides) if i not in (first, second)] + [strides[first]+strides[second]]
+    else:
+        if (source.storage_offset() != 0 or attrs['storage_offset'] is not None
+                and type(attrs['storage_offset']) is not int
+                or not isinstance(attrs['stride'], (list, tuple))
+                or any(type(s) is not int or s < 0 for s in attrs['stride'])):
+            raise ValueError('as_strided needs a zero-offset source and static nonnegative strides')
+        offset = 0 if attrs['storage_offset'] is None else attrs['storage_offset']
+        strides = attrs['stride']
+    return {'op': 'affine', 'shape': list(output.shape), 'strides': list(strides),
+            'offset': offset, 'copy': op == 'flip'}
 
 
 def layout_boundary_reason(node):

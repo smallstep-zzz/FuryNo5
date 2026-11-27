@@ -100,7 +100,7 @@ class VisionNormalizationTests(unittest.TestCase):
         training = torch.nn.BatchNorm2d(3).train().requires_grad_(False)
         exported = torch.export.export(training, (value,), strict=False)
         self.assertIs(normalize_vision_inference(exported), exported)
-        for output_size, source in (((2, 1), value), ((1, 1), value.contiguous(memory_format=torch.channels_last))):
+        for output_size, source in (((2, 2), value), ((1, 1), value.contiguous(memory_format=torch.channels_last))):
             exported = self.capture(torch.nn.AdaptiveAvgPool2d(output_size), source)
             self.assertIs(normalize_vision_inference(exported), exported)
 
@@ -110,6 +110,13 @@ class VisionNormalizationTests(unittest.TestCase):
             model = torch.nn.AdaptiveAvgPool2d((1, 1))
             lowered = normalize_vision_inference(self.capture(model, x))
             torch.testing.assert_close(lowered.module()(x), model(x), atol=0., rtol=0.)
+
+    def test_divisible_adaptive_pool_reuses_window_mean(self):
+        value = torch.arange(144, dtype=torch.float32).reshape(2, 2, 6, 6)
+        model = torch.nn.AdaptiveAvgPool2d((2, 3))
+        lowered = normalize_vision_inference(self.capture(model, value))
+        self.assertTrue(any(node.target == torch.ops.aten.mean.dim for node in lowered.graph.nodes))
+        torch.testing.assert_close(lowered.module()(value), model(value), atol=0, rtol=0)
 
     def test_nested_graphs_are_left_for_their_own_capture_rules(self):
         exported = self.capture(torch.nn.AdaptiveAvgPool2d((1, 1)), torch.ones(1, 3, 4, 5))
