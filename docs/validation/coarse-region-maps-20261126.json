@@ -1,0 +1,23 @@
+{
+  "schema": "furyno5.coarse-region-map.v1",
+  "server": 3,
+  "date": "2026-11-26",
+  "cpu_tests": {
+    "passed": 7,
+    "torch_oracle": true
+  },
+  "change": "Keep independent interleaved branches in a complete operation-to-region inventory. Reject missing/duplicate/unknown operations, empty regions and cuts+regions. Preserve balanced default.",
+  "real_graph": {
+    "original_ops": 369,
+    "regions": [
+      43,
+      136,
+      97,
+      93
+    ],
+    "cpu_validation": "Both original CPU cases passed exact partition checks before compiler entry.",
+    "hardware_status": "compilation in progress; no NPU or latency claim yet"
+  },
+  "evidence": "server3:/root/dongjin/yolo11-policy-20261126/semantic-four-r2/",
+  "preflight_correction": "First proposer used lifted graph with3 extra constant copies; exact inventory gate rejected it before compilation. Preserved in semantic-four/result.json."
+}

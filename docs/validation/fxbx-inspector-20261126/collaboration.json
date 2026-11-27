@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-26",
+  "scope": "Multi-server controller, immutable user references, exact-target read receipts and bounded collaboration API",
+  "controller": "http://127.0.0.1:8877",
+  "connected_host_gateway": "http://127.0.0.1:8879",
+  "servers": [
+    {"id": "3", "host": "hancom-furi-agent-3", "packages": 15},
+    {"id": "5", "host": "hancom-furi-agent-5", "packages": 9},
+    {"id": "9", "host": "hancom-furi-agent-9", "packages": 36},
+    {"id": "19", "host": "hancom-furi-agent-19", "packages": 2},
+    {"id": "25", "host": "hancom-furi-agent-25", "packages": 12}
+  ],
+  "restart": "Own controller restarted; all five SSH connections and model lists recovered",
+  "browser_checks": [
+    "Server picker 3 to 9 to 3 changed actual host and model data",
+    "Server manager displayed five connections, key fingerprints and no intrinsic expiry for ordinary SSH keys",
+    "Pinned MiniLM Step 23; real FHA wrapper read it and browser displayed matching view and point receipts",
+    "Pinned server 9 Flux model; client executed on server 3 retrieved exact server 9 target; browser displayed matching receipt"
+  ],
+  "references": ["3.p_e86d196428d7451ab0470171", "3.p_7e1d0a6d01f845bfbf65db55", "9.p_af7870feba2042a98c4f4fdb", "3.p_53fe87bd0ea14afb83cf63c1"],
+  "local_fha_entry": "forge_fxbex.inspector.inspect_point with FuryNo5 and FHA on PYTHONPATH",
+  "remote_client_entry": "PYTHONPATH=/root/dongjin/furyno5-inspector-agent python3 with tplmachine.inspector.client.InspectorClient",
+  "example_context_bytes": {"initial": 881, "final_view_initial": 885, "unchanged": 46, "meaning": "UTF-8 JSON bytes, not tokenizer counts"},
+  "tests": {"command": "python3 -m unittest discover -s tests/inspector -q", "passed": 17},
+  "receipt_meaning": "Exact data retrieval and identity/revision echo, not proof of LLM comprehension",
+  "credential_checks": ["Generated disposable SSH key upload stored locally with mode 0600", "Previous key retained on replacement", "Duplicate endpoint rejected", "Host-key mismatch classified separately", "Configured renewal argv succeeds then reconnects; nonzero status does not report success (mocked provider)"],
+  "limits": [
+    "Actual automatic credential issuance is not configured; awaiting concrete renewal command or URL/authentication/response contract",
+    "Browser file chooser automation stalled during duplicate-upload QA; upload and permissions were verified through backend tests",
+    "Existing NPU measurements were retained; this multi-server validation did not run model inference or establish new model performance",
+    "Remote FHA package was not installed or upgraded; the deployed stdlib client and REST gateway are immediately available"
+  ]
+}

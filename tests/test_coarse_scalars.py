@@ -42,6 +42,18 @@ class CoarseScalarImportTests(unittest.TestCase):
             with self.subTest(specs=specs), self.assertRaises(ValueError):
                 coarse_scalars.build_coarse_scalar_mul(specs)
 
+    def test_division_reuses_fp32_template_without_reciprocal_rewrite(self):
+        from tplmachine.pointwise_rules import build_pointwise
+        tensor, scalar = self.spec((1, 2, 8400)), self.spec((1,))
+        for reverse in (False, True):
+            ordered=[scalar,tensor] if reverse else [tensor,scalar]
+            source=coarse_scalars.build_coarse_scalar_pointwise('div',[tensor,scalar],scalar_first=reverse)
+            self.assertEqual(source,build_pointwise('div',ordered).dsl)
+            self.assertIn(' / ',source)
+            self.assertNotIn(' * ',source)
+        with self.assertRaises(ValueError):
+            coarse_scalars.build_coarse_scalar_pointwise('add',[tensor,scalar])
+
 
 @unittest.skipUnless(os.environ.get('FURY_TEST_TORCH') == '1', 'explicit Torch oracle opt-in')
 class CoarseScalarTorchTests(unittest.TestCase):
@@ -177,6 +189,38 @@ class CoarseScalarTorchTests(unittest.TestCase):
             prepared, changes = coarse_scalars.lower_coarse_scalar_muls(exported, (x, scale), {})
             self.assertIs(prepared, exported)
             self.assertEqual(changes, [])
+
+    def test_division_rewrite_keeps_dynamic_denominator_and_reverse_order(self):
+        import types
+        torch=self.torch
+
+        class Divide(torch.nn.Module):
+            def __init__(self,reverse):super().__init__();self.reverse=reverse
+            def forward(self,x,scale):return scale/x if self.reverse else x/scale
+
+        class CpuDivisionOracle(torch.nn.Module):
+            def __init__(self,source):super().__init__();self.reverse='%1 / %0' in source
+            def forward(self,a,b):
+                return (a.reshape(())/b,) if self.reverse else (a/b.reshape(()),)
+
+        sdk=types.ModuleType('furiosa.torch');sdk.TclModule=CpuDivisionOracle
+        package=types.ModuleType('furiosa');package.__path__=[];package.torch=sdk
+        x=self.input()
+        for reverse in (False,True):
+            for shape in ((),(1,1,1)):
+                scale=torch.full(shape,2.)
+                original=torch.export.export(Divide(reverse),(x,scale),strict=False)
+                with patch.dict(sys.modules,{'furiosa':package,'furiosa.torch':sdk}):
+                    prepared,changes=coarse_scalars.lower_coarse_scalar_pointwise(original,(x,scale),{})
+                self.assertEqual(len(changes),1)
+                self.assertEqual(changes[0]['operation'],'div')
+                self.assertEqual(changes[0]['scalar_first'],reverse)
+                for scalar in (2.,-2.,.125,0.):
+                    value=torch.full_like(scale,scalar)
+                    actual,expected=prepared.module()(x,value),original.module()(x,value)
+                    torch.testing.assert_close(actual,expected,atol=0,rtol=0,equal_nan=True)
+                    mask=~torch.isnan(expected)
+                    self.assert_bits_equal(actual[mask],expected[mask])
 
 
 if __name__ == '__main__':

@@ -63,6 +63,21 @@ class ExecutionPlanTests(unittest.TestCase):
                 {'kernel':'add','inputs':['x','state'],'outputs':['a']},
                 {'kernel':'double','inputs':['a'],'outputs':['y']}],'outputs':['y'],'state_updates':{'state':'y'}}}}
     def export(self):return export_execution_plan(self.plan,self.output,verify_official=False)
+    def test_fifty_step_package_returns_review_without_changing_the_execution_plan(self):
+        steps=[];previous='x'
+        for index in range(50):
+            target='y' if index==49 else f'piece{index}'
+            self.plan['tensors'][target]=dict(self.plan['tensors']['a'])
+            steps.append({'kernel':'add','inputs':[previous,'state'],'outputs':[target]})
+            previous=target
+        self.plan['entries']['forward']['steps']=steps
+        self.plan['kernels'].pop('double')
+        result=self.export()
+        self.assertEqual(result['fragmentation_review']['code'],'FRAGMENTATION_REVIEW_REQUIRED')
+        self.assertEqual(result['fragmentation_review']['counts']['execution_plan_steps'],50)
+        self.assertIsNone(result['fragmentation_review']['counts']['runtime_calls'])
+        self.assertEqual(read_execution_plan(self.output)['entries']['forward']['steps'],steps)
+        self.assertEqual(result['gates']['npu_execution'],'not_run')
     def test_native_manifest_has_each_edf_and_no_absolute_kernel_path(self):
         result=self.export();plan=read_execution_plan(self.output)
         self.assertEqual(result['gates']['npu_execution'],'not_run')

@@ -1,0 +1,43 @@
+{
+  "status": "cpu_preparation_passed",
+  "scope": "proposed boundaries only; compiler and NPU unverified",
+  "compiler_called": false,
+  "compiler_entrypoints_forbidden": true,
+  "execution_device": "cpu",
+  "sdk_imported_by_backend_discovery": true,
+  "source_export_sha256": "7d75d16d82f1f0da5955c85c06cc94b8c6b28f0d57a671e6df81881f3d28c042",
+  "regions_sha256": "45e8d2501ea46a5025820f2a27eae16da8cd7c5720dc21e2d36d0b829edd960b",
+  "operation_counts": [
+    105,
+    423,
+    424,
+    393
+  ],
+  "whole_operation_count": 1345,
+  "call_order": [
+    "submod_0",
+    "submod_1",
+    "submod_2",
+    "submod_3"
+  ],
+  "fixtures": [
+    {
+      "fixture": "billing",
+      "bitwise_equal_to_original_bf16": true
+    },
+    {
+      "fixture": "shipping",
+      "bitwise_equal_to_original_bf16": true
+    },
+    {
+      "fixture": "access",
+      "bitwise_equal_to_original_bf16": true
+    }
+  ],
+  "labels": [
+    "embeddings and shared attention preparation",
+    "encoder0..7",
+    "encoder8..15",
+    "encoder16..21, final norm and complete scoring head"
+  ]
+}

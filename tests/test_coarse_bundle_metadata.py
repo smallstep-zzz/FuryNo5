@@ -1,5 +1,6 @@
 """Deserialized view metadata must retain the compiled replay contract."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -9,6 +10,27 @@ _path = Path(__file__).parent/'hardware/build_coarse_bundle.py'
 _spec = importlib.util.spec_from_file_location('coarse_bundle_metadata_helpers',_path)
 _helper = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_helper)
+
+
+class CoarseBundleReuseTests(unittest.TestCase):
+    def test_partial_bundle_requires_unchanged_source_policy_and_payload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            payload = root/'runnable'
+            payload.write_bytes(b'recorded request')
+            manifest = dict(schema='coarse-stage-bundle.v1', source_contract={'sha256':'frozen'},
+                            sdk={'version':'tested'}, compiler_policy={'cpu_fallback':False},
+                            files={'runnable':_helper.digest(payload)})
+            (root/'stage.partial.json').write_text(json.dumps(manifest))
+            path, loaded = _helper.load_reusable_bundle(root,manifest)
+            self.assertEqual(path.name,'stage.partial.json')
+            self.assertEqual(loaded,manifest)
+            for field in ('source_contract','sdk','compiler_policy'):
+                with self.subTest(field=field), self.assertRaisesRegex(ValueError,'source, SDK or compiler policy'):
+                    _helper.load_reusable_bundle(root,{**manifest,field:{'changed':True}})
+            payload.write_bytes(b'changed request')
+            with self.assertRaisesRegex(ValueError,'payload changed'):
+                _helper.load_reusable_bundle(root,manifest)
 
 
 @unittest.skipUnless(os.environ.get('FURY_TEST_TORCH') == '1', 'explicit Torch oracle opt-in')

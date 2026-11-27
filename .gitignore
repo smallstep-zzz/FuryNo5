@@ -1,4 +1,5 @@
 __pycache__/
+.inspector-local/
 *.py[cod]
 *.egg-info/
 .venv/

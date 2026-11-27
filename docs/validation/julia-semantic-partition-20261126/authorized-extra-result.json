@@ -1,0 +1,72 @@
+{
+  "schema": "furyno5.julia-authorized-extra.v1",
+  "server": "3",
+  "model": "SupersonicLabs/Julia-1",
+  "service_profile": "choice question;3options;40tokens",
+  "finished_at_kst": "2026-11-27T05:37:27.364446+09:00",
+  "global_semantic_attempt": 4,
+  "user_authorization": "인코더 1개 단위로 추가 1회 검증",
+  "additional_attempts_authorized": 1,
+  "additional_attempts_used": 1,
+  "additional_attempts_remaining": 0,
+  "automatic_retry_allowed": false,
+  "prior_journal_sha256": "b4f35f3de9e84ab4195c0f59eb495d80c2d2e2e2ac9c433f574909c28219f957",
+  "source_export_sha256": "7d75d16d82f1f0da5955c85c06cc94b8c6b28f0d57a671e6df81881f3d28c042",
+  "planned_units": 24,
+  "guard_limit_bytes": 77000000000,
+  "compiler_threads": 4,
+  "guard": {
+    "state": "finished",
+    "returncode": 1,
+    "peak_memory_bytes": 66776416256,
+    "elapsed_seconds": 389.2039666129276,
+    "finished_at": "2026-11-26T20:37:27.364446+00:00"
+  },
+  "error_type": "UnsupportedOpError",
+  "compiler_cause": "compile error:\n(cache at /root/.cache/furiosa/compiler/d993dac0b2b28fe0)\n\nCaused by:\n    memory explosion ([294, 291, 291], [83, 291, 293] -> [294, 291, 83, 293])\n\nLocation:\n    /usr/local/cargo/git/checkouts/npu-tools-dec42ebd45bb55cf/fc43f6a7/crates/global-compiler/src/lib.rs:60:26",
+  "classification": "compiler_memory_planning_not_host_oom",
+  "oom_events": 0,
+  "oom_kill_events": 0,
+  "retained_preparation": {
+    "unit": "submod_0",
+    "source_operations": 105,
+    "replay_hits": 1,
+    "fresh_compiler_calls": 0,
+    "reload_seconds": 0.6005230532027781
+  },
+  "failed_region": {
+    "unit": "submod_1",
+    "scope": "model.encoder.layers.0 complete attention and MLP",
+    "source_operations": 52,
+    "exact_rejected_original_op": "unknown"
+  },
+  "checks": {
+    "regression": "passed_3_frozen_CPU_fixtures",
+    "compile_abi": "failed",
+    "whole_model_npu": "pending"
+  },
+  "whole_model_compiled": false,
+  "whole_model_npu_verified": false,
+  "optimization_complete": false,
+  "incumbent_retained": true,
+  "latency_comparison": "not_run_no_complete_candidate",
+  "next_proposal": {
+    "kind": "complete_attention_and_mlp_regions",
+    "unit_count": 46,
+    "preparation_ops": 105,
+    "first_encoder_parts": [
+      42,
+      10
+    ],
+    "later_encoder_parts": [
+      43,
+      10
+    ],
+    "complete_head_ops": 75,
+    "source_operations": 1345,
+    "cpu_fixtures_bitwise_passed": 3,
+    "compiler_called": false,
+    "regions_sha256": "f5f65820c872439629631d2c07283f96f33346f54b95c997445aef787ca67e93",
+    "regions_ref": "attention-mlp-semantic-regions.json"
+  }
+}

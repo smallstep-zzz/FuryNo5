@@ -1,0 +1,54 @@
+{
+  "schema": "furyno5.repair-plan.v1",
+  "case_id": "deterministic-semantic-partition",
+  "phase": "capture",
+  "kind": "coarse_graph",
+  "base_commit": "1818b5f",
+  "contract": "Frozen CPU ExportedProgram; eval dropout training=False or SDPA dropout_p=0 only. No state mutation. Noncontiguous complete regions must be scheduled after all live dependencies. CPU outputs bitwise equal; RNG unchanged; active dropout/mutation/root tensor math remain rejected.",
+  "hypothesis": "Seeded operator tags also cover deterministic inference calls; preserving lexical order incorrectly schedules an early independent mask in its later consuming region.",
+  "action": "Admit only literal deterministic dropout cases and use dependency ordering for explicit complete semantic regions, preserving original node IDs and exact root dispatch checks.",
+  "declarations": {
+    "cause_understood": true,
+    "shared_rule_only": true,
+    "semantics_preserved": true,
+    "acceptance_unchanged": true,
+    "integrity_preserved": true,
+    "scope_bounded": true
+  },
+  "checks": [
+    {
+      "gate": "regression",
+      "argv": [
+        "/root/dongjin/lora-web-20261124/.dark-venv/bin/python",
+        "-m",
+        "unittest",
+        "-q",
+        "test_coarse_partition.CoarsePartitionTorchTests.test_eval_dropout_is_partitionable_without_consuming_rng",
+        "test_coarse_partition.CoarsePartitionTorchTests.test_zero_dropout_attention_preserves_values_and_rng",
+        "test_coarse_partition.CoarsePartitionTorchTests.test_region_calls_follow_dependencies_when_a_late_region_starts_early"
+      ]
+    },
+    {
+      "gate": "cpu_semantics",
+      "argv": [
+        "/root/dongjin/lora-web-20261124/.dark-venv/bin/python",
+        "-m",
+        "unittest",
+        "-q",
+        "test_coarse_partition.CoarsePartitionTorchTests.test_balanced_macro_exports_preserve_source_state_and_root_values",
+        "test_coarse_partition.CoarsePartitionTorchTests.test_explicit_semantic_cuts_preserve_branches_and_reject_invalid_boundaries"
+      ]
+    },
+    {
+      "gate": "neighbors",
+      "argv": [
+        "/root/dongjin/lora-web-20261124/.dark-venv/bin/python",
+        "-m",
+        "unittest",
+        "-q",
+        "test_coarse_partition.CoarsePartitionTorchTests.test_rejects_mutation_grad_and_nested_inputs_before_capture",
+        "test_coarse_partition.CoarsePartitionTorchTests.test_tensor_indexing_in_root_is_rejected_with_partial_metadata"
+      ]
+    }
+  ]
+}
