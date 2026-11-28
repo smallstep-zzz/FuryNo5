@@ -199,6 +199,7 @@ def visa_worker(executable, registry, plan, output, inputs, expected, samples, e
 
 
 def benchmark(args):
+    from hashlib import sha256
     import math
     import socket
     import torch
@@ -206,6 +207,7 @@ def benchmark(args):
     from tplmachine.io import file_digest, read_json, write_json
     from tplmachine.research.npu_lease import external_owners
     from tplmachine.visa_graph import plan_export
+    from tplmachine.visa_graph_selection import GRAPH_ABBA_SCHEMA, RESIDENT_SCOPE
     from visa_abba import checked_member, run
 
     root = args.build.resolve(strict=True)
@@ -232,12 +234,16 @@ def benchmark(args):
         directory.mkdir()
         bindings = dict(zip(plan['inputs'], fixture_inputs(seed), strict=True), **constants)
         for name, tensor in bindings.items():
-            (directory/f'{name}.bf16').write_bytes(tensor.contiguous().view(torch.uint8).numpy().tobytes())
+            data = tensor.contiguous().view(torch.uint8).numpy().tobytes()
+            if name in constants and build['sources'].get(f'weights/{name}.bf16') != sha256(data).hexdigest():
+                raise ValueError(f'Benchmarked constant differs from the packaged weight: {name}')
+            (directory/f'{name}.bf16').write_bytes(data)
         inputs.append(directory)
 
     env = dict(os.environ, OMP_NUM_THREADS='2', MKL_NUM_THREADS='2', OPENBLAS_NUM_THREADS='2', RAYON_NUM_THREADS='4')
     env.pop('FURIOSA_OPT_PROFILE', None)
     runs = {route: [] for route in ('sdk', 'tcl', 'visa')}
+    source_files = {}
     failures = []
     # Both baselines bracket the same unprofiled vISA pair, giving two crossed comparisons.
     order = ('sdk', 'tcl', 'visa', 'visa', 'tcl', 'sdk')
@@ -260,6 +266,15 @@ def benchmark(args):
                                str(exported), str(directory), str(args.samples)]
                     run(command, directory, 'sdk', env, lock_fd, args.timeout)
                     result = read_json(directory/'measurement.json')
+                paths = [directory/'measurement.json']
+                if route == 'visa':
+                    paths.append(directory/'warm.out')
+                    paths.extend(directory/f"official-{trace['seed']}.jsonl" for trace in result['traces'])
+                else:
+                    paths.append(directory/'official.json')
+                    if route == 'tcl':
+                        paths.append(directory/'baseline.tc')
+                source_files.update({str(path.relative_to(output)): file_digest(path) for path in paths})
                 runs[route].append(result)
             except (subprocess.SubprocessError, RuntimeError) as error:
                 failures.append({'route': route, 'attempt': index, 'error': str(error)})
@@ -270,14 +285,14 @@ def benchmark(args):
             warm = sorted(value for result in results for value in result['warm_us'])
             summaries[route] = {'median_us': median(warm), 'p95_us': warm[math.ceil(.95*len(warm))-1],
                                 'first_us': [result['first_us'] for result in results], 'samples': len(warm)}
-    report = {'schema': 'furyno5.visa-graph-abba.v1', 'status': 'passed' if not failures else 'partial',
-              'scope': 'resident inputs and outputs, awaited whole graph, first and 8 warmups excluded',
+    report = {'schema': GRAPH_ABBA_SCHEMA, 'status': 'passed' if not failures else 'partial',
+              'scope': RESIDENT_SCOPE,
               'run_order': order, 'exclusive_npu': True, 'server': socket.gethostname(), 'device': card,
               'runner_sha256': file_digest(runner), 'export_sha256': file_digest(exported),
-              'runs': runs, 'summary': summaries, 'failures': failures}
+              'runs': runs, 'source_files': source_files, 'summary': summaries, 'failures': failures}
     write_json(output/'comparison.json', report)
     print(json.dumps({'status': report['status'], 'summary': summaries, 'failures': failures}))
-    return 0 if 'visa' in summaries and ('sdk' in summaries or 'tcl' in summaries) else 1
+    return int(bool(failures))
 
 
 def main():

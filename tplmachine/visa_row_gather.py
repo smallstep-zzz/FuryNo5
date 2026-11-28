@@ -64,7 +64,7 @@ use furiosa_opt_rt::registry::entries;
 use furiosa_opt_std::prelude::*;
 use serde_json::json;
 use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::path::Path;
 use tracing_subscriber::fmt::format::FmtSpan;
 
@@ -82,40 +82,82 @@ fn read_exact(path: &Path, expected: usize) -> Result<Vec<u8>> {
 
 fn read_offsets(path: &Path) -> Result<Vec<i32>> {
     read_exact(path, D::SIZE * 8)?.chunks_exact(8).map(|item| {
-        let index = i64::from_le_bytes(item.try_into()?);
-        ensure!(index >= 0 && index < V::SIZE as i64, "embedding index is outside the table");
-        Ok(i32::try_from(index * ROW_BYTES as i64)?)
+        offset(i64::from_le_bytes(item.try_into()?))
     }).collect()
+}
+
+fn offset(index: i64) -> Result<i32> {
+    ensure!(index >= 0 && index < V::SIZE as i64, "embedding index is outside the table");
+    Ok(i32::try_from(index * ROW_BYTES as i64)?)
+}
+
+async fn upload_table(device: &mut Device, source: &Path) -> Result<HbmTensor<@TYPE@, m![1], m![V, E]>> {
+    let bytes = read_exact(source, V::SIZE * ROW_BYTES)?;
+    Ok(HostBuffer::from_vec(bytes).to_hbm(&mut device.pdma).await?.try_into()?)
+}
+
+async fn rows(device: &mut Device, table: &HbmTensor<@TYPE@, m![1], m![V, E]>, offsets: Vec<i32>) -> Result<HostBuffer> {
+    let indices = HostTensor::<i32, m![D]>::from_vec(offsets).to_hbm(&mut device.pdma).await?;
+    let output = device.launch(lookup, (table, &indices)).await?;
+    Ok(output.into_buffer().to_host(&mut device.pdma).await?)
+}
+
+async fn serve(table: &Path) -> Result<()> {
+    let mut device = Device::new(lookup.topology())?;
+    let table = upload_table(&mut device, table).await?;
+    let mut input = io::stdin().lock();
+    let mut output = io::stdout().lock();
+    let mut request = vec![0u8; D::SIZE * 4];
+    output.write_all(b"VISA1\n")?;
+    output.flush()?;
+    while input.read(&mut request[..1])? != 0 {
+        input.read_exact(&mut request[1..])?;
+        let indices = request.chunks_exact(4).map(|item| {
+            offset(i64::from(i32::from_le_bytes(item.try_into()?)))
+        }).collect::<Result<Vec<_>>>();
+        match indices {
+            Ok(indices) => {
+                let result = rows(&mut device, &table, indices).await?;
+                output.write_all(&[0])?;
+                output.write_all(&result)?;
+            }
+            Err(_) => output.write_all(&[1])?,
+        }
+        output.flush()?;
+    }
+    Ok(())
 }
 
 #[tokio::main]
 async fn main() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    ensure!(args.len() == 3 || args.len() == 4, "expected TABLE IDS_DIR OUTPUT_DIR [PROFILE]");
+    let serving = args.first().is_some_and(|value| value == "--serve");
+    let minimum = if serving { 2 } else { 3 };
+    ensure!(args.len() == minimum || args.len() == minimum + 1,
+            "expected TABLE IDS_DIR OUTPUT_DIR [PROFILE] or --serve TABLE [PROFILE]");
     let [entry] = entries() else { eyre::bail!("missing official linked lookup image") };
     ensure!(entry.path() == "fury_visa_gather::lookup" && entry.key().is_empty() && !entry.image().is_empty(),
             "unexpected linked lookup image");
-    if let Some(profile) = args.get(3) {
+    if let Some(profile) = args.get(minimum) {
         ensure!(std::env::var_os("FURIOSA_OPT_PROFILE").is_some(), "enable the official profiler");
         let sink = OpenOptions::new().write(true).create_new(true).open(profile)?;
         tracing_subscriber::fmt().json().with_span_events(FmtSpan::NEW)
             .with_writer(std::sync::Mutex::new(sink)).try_init()
             .map_err(|err| eyre::eyre!("profiler initialization: {err}"))?;
     }
+    if serving {
+        return serve(Path::new(&args[1])).await;
+    }
     let fixture_dir = Path::new(&args[1]);
     let offsets = ["ids-0.bin", "ids-1.bin"].map(|name| read_offsets(&fixture_dir.join(name)));
     let [a, b] = offsets;
     let offsets = [a?, b?];
-    let source = read_exact(Path::new(&args[0]), V::SIZE * ROW_BYTES)?;
     let mut device = Device::new(lookup.topology())?;
-    let table: HbmTensor<@TYPE@, m![1], m![V, E]> =
-        HostBuffer::from_vec(source).to_hbm(&mut device.pdma).await?.try_into()?;
+    let table = upload_table(&mut device, Path::new(&args[0])).await?;
     let output_dir = Path::new(&args[2]);
     fs::create_dir(output_dir)?;
     for (index, offsets) in offsets.into_iter().enumerate() {
-        let indices = HostTensor::<i32, m![D]>::from_vec(offsets).to_hbm(&mut device.pdma).await?;
-        let output = device.launch(lookup, (&table, &indices)).await?;
-        let bytes = output.into_buffer().to_host(&mut device.pdma).await?;
+        let bytes = rows(&mut device, &table, offsets).await?;
         OpenOptions::new().write(true).create_new(true).open(output_dir.join(format!("rows-{index}.bin")))?
             .write_all(&bytes)?;
     }
@@ -125,25 +167,33 @@ async fn main() -> Result<()> {
 '''
 
 
+def _render(template, spec):
+    rust_type = 'bf16' if spec.dtype == 'bf16' else 'f32'
+    lanes = spec.slice_lanes
+    tokens = {'ROWS': spec.rows, 'WIDTH': spec.width, 'COUNT': spec.count, 'TYPE': rust_type,
+              'ROW_BYTES': spec.row_bytes, 'LANES': lanes, 'PADDING': f', 1 # {256 // lanes}' if lanes < 256 else ''}
+    for key, value in tokens.items():
+        template = template.replace(f'@{key}@', str(value))
+    return template
+
+
+def emit_device(spec):
+    return _render(_DEVICE, spec)
+
+
 def generate(spec, output):
     """Write isolated, typed official Opt sources from validated geometry."""
     output = Path(output).resolve()
     src = output/'src'
     src.mkdir(parents=True, exist_ok=False)
-    rust_type = 'bf16' if spec.dtype == 'bf16' else 'f32'
-    lanes = spec.slice_lanes
-    tokens = {'ROWS': spec.rows, 'WIDTH': spec.width, 'COUNT': spec.count, 'TYPE': rust_type,
-              'ROW_BYTES': spec.row_bytes, 'LANES': lanes, 'PADDING': f', 1 # {256 // lanes}' if lanes < 256 else ''}
-    for name, template in [('lib.rs', _DEVICE), ('gather.rs', _HOST)]:
-        for key, value in tokens.items():
-            template = template.replace(f'@{key}@', str(value))
-        (src/name).write_text(template)
+    (src/'lib.rs').write_text(emit_device(spec))
+    (src/'gather.rs').write_text(_render(_HOST, spec))
     cargo = (_CARGO + _HOST_CARGO).replace('fury_visa_gemm', 'fury_visa_gather')
     cargo = cargo.replace('fury-visa-gemm', 'fury-visa-gather').replace('src/gemm.rs', 'src/gather.rs')
     (output/'Cargo.toml').write_text(cargo)
     (output/'rust-toolchain.toml').write_text(f'[toolchain]\nchannel = "{TOOLCHAIN}"\n')
     result = {'schema': 'furyno5.visa-row-gather.v1', 'shape': [spec.rows, spec.width],
-              'indices': spec.count, 'dtype': spec.dtype, 'row_bytes': spec.row_bytes, 'active_slices': lanes,
+              'indices': spec.count, 'dtype': spec.dtype, 'row_bytes': spec.row_bytes, 'active_slices': spec.slice_lanes,
               'device_source_sha256': file_digest(src/'lib.rs'), 'host_source_sha256': file_digest(src/'gather.rs')}
     write_json(output/'contract.json', result)
     return result

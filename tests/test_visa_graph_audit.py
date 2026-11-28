@@ -28,7 +28,7 @@ def test_rejected_input_keeps_observations_of_later_operators(tmp_path):
     report = audit_export(path)
     assert report['capture_sha256'] == file_digest(path)
     assert report['admission']['status'] == 'rejected'
-    assert 'ids requires a static dense rank-two BF16' in report['admission']['first_error']
+    assert '256-byte-aligned row' in report['admission']['first_error']
     assert report['input_abi'][0]['tensors'][0]['dtype'] == 'int32'
     assert report['input_abi'][0]['tensors'][0]['shape'] == [1, 40]
     assert report['counts']['operations'] == report['counts']['operator_targets'] == 2

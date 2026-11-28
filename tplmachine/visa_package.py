@@ -14,6 +14,23 @@ import subprocess
 import tempfile
 
 
+def _decode_bf16_buffer(value, name, size):
+    if not isinstance(value, str) or len(value) != 4 * ((size + 2) // 3):
+        raise ValueError(f"{name} must be base64 for exactly {size} BF16 bytes")
+    try:
+        data = base64.b64decode(value, validate=True)
+    except ValueError as error:
+        raise ValueError(f"{name} contains invalid base64") from error
+    if len(data) != size:
+        raise ValueError(f"{name} must contain exactly {size} BF16 bytes")
+    high = data[1::2]
+    if (0x7f in high or 0xff in high) and any(
+        upper & 0x7f == 0x7f and lower & 0x80 for lower, upper in zip(data[::2], high)
+    ):
+        raise ValueError(f"{name} must contain only finite BF16 values")
+    return data
+
+
 class VisaGemmAdapter:
     """Trusted FXBX entry point. The native host runs the compiler image directly."""
 
@@ -70,6 +87,8 @@ class VisaGemmAdapter:
         if registry.stat().st_size > 65_536:
             raise ValueError("Oversized vISA registry entry")
         VisaGemmAdapter.check_registry(json.loads(registry.read_text()), abi)
+        image = _linked_image_fingerprint(root / VisaGemmAdapter.IMAGE)
+        _verify_linked_images(root / VisaGemmAdapter.RUNNER, {b"0": image})
         if platform.system() != "Linux" or platform.machine() != "x86_64":
             raise RuntimeError("The bundled native vISA host runner requires Linux x86-64")
         return abi
@@ -94,7 +113,7 @@ class VisaGemmAdapter:
             struct.pack_into("<H", words, 2 * index, values[(seed >> 16) % len(values)])
         return bytes(words)
 
-    def input_buffers(self, payload):
+    def input_buffers(self, payload, *, materialize_samples=True):
         if not isinstance(payload, dict):
             raise ValueError("Expected a GEMM input object")
         if set(payload) - {"seed", "a", "b", "return_output"}:
@@ -107,20 +126,14 @@ class VisaGemmAdapter:
             seed = payload.get("seed", 1)
             if type(seed) is not int or not 0 <= seed < 2**32:
                 raise ValueError("seed must be an unsigned 32-bit integer")
+            if not materialize_samples:
+                return None
             return self.example(self.m, self.k, seed), self.example(self.n, self.k, seed ^ 0xA5A5A5A5)
-        buffers = []
-        for name, size in (("a", 2 * self.m * self.k), ("b", 2 * self.n * self.k)):
-            value = payload.get(name)
-            if not isinstance(value, str) or len(value) != 4 * ((size + 2) // 3):
-                raise ValueError(f"{name} must be base64 for exactly {size} BF16 bytes")
-            try:
-                decoded = base64.b64decode(value, validate=True)
-            except ValueError as error:
-                raise ValueError(f"{name} contains invalid base64") from error
-            if len(decoded) != size:
-                raise ValueError(f"{name} must contain exactly {size} BF16 bytes")
-            buffers.append(decoded)
-        return tuple(buffers)
+        return (_decode_bf16_buffer(payload.get("a"), "a", 2 * self.m * self.k),
+                _decode_bf16_buffer(payload.get("b"), "b", 2 * self.n * self.k))
+
+    def validate_predict_inputs(self, payload):
+        self.input_buffers(payload, materialize_samples=False)
 
     def predict(self, payload):
         a, b = self.input_buffers(payload)
@@ -166,8 +179,18 @@ def _json_bytes(document):
     return (json.dumps(document, indent=2, sort_keys=True, allow_nan=False) + "\n").encode()
 
 
-def _verify_linked_image(runner_path, image_size, image_sha256):
-    """Use the v0.10 ABI's public ELF section names without executing host code."""
+def _linked_image_fingerprint(path):
+    digest = hashlib.sha256()
+    size = 0
+    with path.open('rb') as stream:
+        for block in iter(lambda: stream.read(1024**2), b''):
+            digest.update(block)
+            size += len(block)
+    return size, digest.hexdigest()
+
+
+def _verify_linked_images(runner_path, expected):
+    """Verify v0.10 images in registry order, sorted by entry path and key."""
     elf_header = struct.Struct("<16sHHIQQQIHHHHHH")
     section_header = struct.Struct("<IIQQQQIIQQ")
     actual_size = runner_path.stat().st_size
@@ -175,7 +198,9 @@ def _verify_linked_image(runner_path, image_size, image_sha256):
         raw = runner.read(elf_header.size)
         if len(raw) != elf_header.size:
             raise ValueError("Truncated vISA runner ELF")
-        _, _, _, _, _, _, offset, _, _, _, _, header_size, count, name_index = elf_header.unpack(raw)
+        ident, _, machine, _, _, _, offset, _, _, _, _, header_size, count, name_index = elf_header.unpack(raw)
+        if ident[:6] != b"\x7fELF\x02\x01" or machine != 62:
+            raise ValueError("Expected a native Linux x86-64 vISA host runner")
         if (header_size != section_header.size or not 0 < name_index < count
                 or count > 4096 or offset + header_size * count > actual_size):
             raise ValueError("Invalid vISA runner ELF section table")
@@ -186,7 +211,7 @@ def _verify_linked_image(runner_path, image_size, image_sha256):
             raise ValueError("Invalid vISA runner ELF section names")
         runner.seek(names_offset)
         names = runner.read(names_size)
-        registry, found_image = False, False
+        registry_size, images = None, {}
         for section in headers:
             name_start, section_type = section[:2]
             name_end = names.find(b"\x00", name_start)
@@ -194,20 +219,29 @@ def _verify_linked_image(runner_path, image_size, image_sha256):
                 raise ValueError("Invalid vISA runner ELF section name")
             name = names[name_start:name_end]
             section_offset, size = section[4:6]
-            if name == b"furiosa_kernels" and size > 0:
-                registry = True
+            if name == b"furiosa_kernels":
+                if registry_size is not None or section_type != 1 or section_offset + size > actual_size:
+                    raise ValueError("Invalid vISA runner registry section")
+                registry_size = size
             prefix = b".furiosa_image."
-            if not name.startswith(prefix) or not name[len(prefix):].isdigit() or size != image_size:
+            if not name.startswith(prefix):
                 continue
-            if section_type != 1 or section_offset + size > actual_size:
+            index = name[len(prefix):]
+            if (index not in expected or index in images or section_type != 1
+                    or size != expected[index][0] or size == 0 or section_offset + size > actual_size):
                 raise ValueError("Invalid compiler image section in vISA runner")
             runner.seek(section_offset)
             digest = hashlib.sha256()
             for position in range(0, size, 1024**2):
                 digest.update(runner.read(min(1024**2, size - position)))
-            found_image |= digest.hexdigest() == image_sha256
-    if not registry or not found_image:
+            images[index] = (size, digest.hexdigest())
+    # An x86-64 registry entry is three 16-byte Furiosa Opt ABI references.
+    if registry_size != 48 * len(expected) or images != expected:
         raise ValueError("Compiler image does not match the vISA runner's linked registry and image sections")
+
+
+def _verify_linked_image(runner_path, image_size, image_sha256):
+    _verify_linked_images(runner_path, {b"0": (image_size, image_sha256)})
 
 
 def build_package(output, *, image, registry, abi, schedule, runner, link_receipt, validation=None):
@@ -243,7 +277,10 @@ def build_package(output, *, image, registry, abi, schedule, runner, link_receip
     abi.update(tensors=tensor_specs, operation="a @ b.T", byte_order="little")
     adapter_member = "python/furyno5_experimental_visa/adapter.py"
     imports = "import base64, hashlib, json, platform, re, struct, subprocess, tempfile\nfrom pathlib import Path\n"
-    adapter_source = (imports + "\n" + inspect.getsource(VisaGemmAdapter)).encode()
+    adapter_source = (imports + "\n" + inspect.getsource(_decode_bf16_buffer)
+                      + "\n\n" + inspect.getsource(_linked_image_fingerprint)
+                      + "\n\n" + inspect.getsource(_verify_linked_images)
+                      + "\n\n" + inspect.getsource(VisaGemmAdapter)).encode()
     payload_hashes = {member: file_sha(path) for member, path in inputs.items()}
     fingerprints = {
         "abi_sha256": abi_digest,

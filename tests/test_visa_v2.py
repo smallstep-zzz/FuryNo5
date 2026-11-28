@@ -5,7 +5,7 @@ import unittest
 
 from tplmachine.io import InputError
 from tplmachine.visa_v2 import (
-    Gemm, SCHEMA, compare_measured, extend_input_dma, extend_output_dma, from_export, generate, static_schedule,
+    Gemm, SCHEMA, compare_measured, emit, extend_input_dma, extend_output_dma, from_export, generate, static_schedule,
 )
 
 
@@ -34,6 +34,17 @@ class VisaV2Tests(unittest.TestCase):
                         dict(dtype='float32'), dict(user_rust='fn main(){}')):
             with self.subTest(changes=changes), self.assertRaises(InputError):
                 Gemm.parse(dict(SPEC, **changes))
+
+    def test_gemm_filters_over_capacity_tiles_in_all_candidate_paths(self):
+        spec = dict(SPEC, k=1024)
+        gemm = Gemm.parse(spec)
+        self.assertEqual(gemm.rhs_trf_bytes((32, 32)), 65_536)
+        self.assertEqual(gemm.mappings(output_dma=True, input_dma=True), ((32, 32), (64, 16)))
+        with self.assertRaisesRegex(InputError, '64 KiB RHS TRF'):
+            emit(gemm, (32, 128))
+        with tempfile.TemporaryDirectory() as tmp:
+            _, report = generate(spec, Path(tmp)/'build', optimize=True, output_dma=True, input_dma=True)
+        self.assertEqual([row['id'] for row in report['candidates']], ['m32-n32', 'm64-n16'])
 
     def test_static_schedule_scope_is_not_runtime_evidence(self):
         timeline = dict(version=2, kind='ResourceLir', operators={'@1': [

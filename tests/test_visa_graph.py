@@ -6,6 +6,7 @@ import pytest
 
 from tplmachine.io import InputError, file_digest
 from tplmachine.visa_graph import NUMERIC_CONTRACT, plan_export, plan_program, tcl_baseline
+from tplmachine.visa_graph_build import generate_graph_project
 
 
 torch = pytest.importorskip('torch')
@@ -49,6 +50,33 @@ def test_roundtrip_whole_export_fuses_only_internal_linear_relu(tmp_path):
     json.dumps(plan, allow_nan=False)
     with pytest.raises(InputError, match='enabled ReLU fusion'):
         plan_export(capture, fuse=False)
+
+
+def test_mixed_embedding_projection_preserves_rank_three_abi(tmp_path):
+    class Indexed(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.table = torch.nn.Embedding(320, 128, dtype=torch.bfloat16)
+            self.projection = torch.nn.Linear(128, 256, bias=False, dtype=torch.bfloat16)
+            self.unused = torch.nn.Parameter(torch.ones(3))
+
+        def forward(self, ids):
+            return self.projection(self.table(ids))
+
+    ids = torch.arange(256, dtype=torch.int32).reshape(1, 256)
+    plan, constants = plan_program(torch.export.export(Indexed().eval(), (ids,)))
+    gather, projection = plan['steps']
+    assert len(constants) == 2
+    assert plan['values']['ids'] == {'shape': [1, 256], 'dtype': 'int32', 'source': 'input'}
+    assert gather['op'] == 'embedding'
+    assert projection['inputs'][0] == gather['output']
+    assert projection['gemm'] == {'m': 256, 'n': 256, 'k': 128}
+    assert plan['values'][projection['output']]['shape'] == [1, 256, 256]
+    generated = generate_graph_project(plan, tmp_path/'project')
+    assert generated['resident_protocol'] == 1
+    assert generated['kernels'][0]['entry'] == 'fury_visa_graph::kernel_0::lookup'
+    with pytest.raises(InputError, match='TCL comparator'):
+        tcl_baseline(plan)
 
 
 def test_fanout_is_preserved_and_release_occurs_at_last_consumer():

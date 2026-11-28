@@ -1,11 +1,13 @@
-"""Generate the trusted, typed Furiosa Opt project for a frozen BF16 graph."""
+"""Generate the trusted, typed Furiosa Opt project for a frozen tensor graph."""
 
+from math import prod
 from pathlib import Path
 import re
 
 from .io import InputError, file_digest, write_json
-from .visa_graph import NUMERIC_CONTRACT, SCHEMA as PLAN_SCHEMA
-from .visa_v2 import Gemm, SCHEMA, TOOLCHAIN, _CARGO, _HOST_CARGO, emit
+from .visa_graph import NUMERIC_CONTRACT, SCHEMA as PLAN_SCHEMA, TENSOR_BYTES
+from .visa_row_gather import RowGather, emit_device as emit_lookup
+from .visa_v2 import Gemm, SCHEMA, TOOLCHAIN, TRF_CAPACITY_BYTES, _CARGO, _HOST_CARGO, emit
 
 
 GRAPH_CRATE = 'fury_visa_graph'
@@ -30,12 +32,12 @@ def generate_graph_project(plan, output, *, whole=False, aligned=False, dm=False
     for name, value in values.items():
         if not isinstance(name, str) or _IDENTIFIER.fullmatch(name) is None:
             raise InputError(f'Invalid graph value name: {name!r}')
-        if not isinstance(value, dict) or value.get('dtype') != 'bf16':
-            raise InputError(f'Graph value {name} needs BF16 metadata')
+        if not isinstance(value, dict) or value.get('dtype') not in TENSOR_BYTES:
+            raise InputError(f'Graph value {name} needs supported tensor metadata')
         shape = value.get('shape')
-        if (not isinstance(shape, list) or len(shape) != 2
-                or any(type(size) is not int or not 16 <= size <= 1024 for size in shape)):
-            raise InputError(f'Graph value {name} needs a bounded static matrix shape')
+        if (not isinstance(shape, list) or any(type(size) is not int or size <= 0 for size in shape)
+                or prod(shape) * TENSOR_BYTES[value['dtype']] > 2**31):
+            raise InputError(f'Graph value {name} needs a bounded static tensor shape')
         source = value.get('source')
         if source not in ('input', 'constant', 'kernel'):
             raise InputError(f'Unknown graph value source for {name}')
@@ -67,45 +69,83 @@ def generate_graph_project(plan, output, *, whole=False, aligned=False, dm=False
 
     kernels = []
     device_sources = {}
+    offsets_source = []
     bounds_code = []
     launch_code = []
     defined = set(resident)
     live = set(resident)
     for index, step in enumerate(steps):
         step_id = f'kernel_{index}'
-        if step.get('id') != step_id or step.get('op') != 'gemm':
-            raise InputError(f'Expected a GEMM step named {step_id}')
-        if step.get('epilogue') not in ('none', 'relu') or len(step['inputs']) != 2:
-            raise InputError(f'Unsupported GEMM epilogue or operand count in {step_id}')
+        if step.get('id') != step_id or step.get('op') not in ('gemm', 'embedding') or len(step['inputs']) != 2:
+            raise InputError(f'Expected a two-operand step named {step_id}')
         a, b = step['inputs']
         out = step.get('output')
         if (not isinstance(out, str) or out not in values or out in defined
                 or a not in live or b not in live):
             raise InputError(f'Invalid or unavailable tensor at {step_id}')
-        dimensions = step.get('gemm')
-        if not isinstance(dimensions, dict) or set(dimensions) != {'m', 'n', 'k'}:
-            raise InputError(f'Missing GEMM dimensions in {step_id}')
-        gemm = Gemm.parse(dict(dimensions, schema=SCHEMA, operation='gemm', dtype='bf16', rhs_layout='nk'))
-        if (shapes[a], shapes[b], shapes[out]) != ((gemm.m, gemm.k), (gemm.n, gemm.k), (gemm.m, gemm.n)):
-            raise InputError(f'Incompatible rank-two operand shapes at {step_id}')
-        tile = gemm.mappings()[0]
-        if aligned:
-            aligned_tiles = [candidate for candidate in gemm.mappings(output_dma=True, input_dma=True)
-                             if candidate[1] >= 128]
-            if not aligned_tiles:
-                raise InputError(f'{step_id} has no admitted 256-byte output tile')
-            tile = min(aligned_tiles, key=lambda candidate: (candidate[1], abs(candidate[0] - 32)))
-        source = emit(gemm, tile).replace(_DEVICE_ATTRIBUTES + '\n', '', 1)
-        if step['epilogue'] == 'relu':
-            if source.count(_CAST) != 1:
-                raise InputError('The GEMM generator no longer exposes the checked cast sequence')
-            source = source.replace(_CAST, _RELU)
-        device_sources[step_id] = source
-        kernels.append({
-            'step': step_id, 'entry': f'{GRAPH_CRATE}::{step_id}::gemm_kernel',
-            'image': f'{step_id}.bin', 'tile': list(tile), 'epilogue': step['epilogue'],
-            'contiguous_output_row_bytes': 2 * tile[1],
-        })
+        if step['op'] == 'embedding':
+            index_dtype = values[b]['dtype']
+            if (len(shapes[a]) != 2 or index_dtype not in ('int32', 'int64') or b not in resident
+                    or shapes[out] != (*shapes[b], shapes[a][1]) or values[out]['dtype'] != values[a]['dtype']):
+                raise InputError(f'Invalid embedding operands at {step_id}')
+            lookup = RowGather(*shapes[a], prod(shapes[b]), values[a]['dtype'])
+            dtype = 'bf16' if lookup.dtype == 'bf16' else 'f32'
+            offset_name = f':offsets:{step_id}'
+            device_sources[step_id] = emit_lookup(lookup).replace(_DEVICE_ATTRIBUTES + '\n', '', 1)
+            kernels.append({'step': step_id, 'entry': f'{GRAPH_CRATE}::{step_id}::lookup',
+                            'image': f'{step_id}.bin', 'active_slices': lookup.slice_lanes})
+            constant = str(values[b]['source'] == 'constant').lower()
+            offsets_source.append(f'("{b}", "{offset_name}", {TENSOR_BYTES[index_dtype]}, '
+                                  f'{lookup.rows}, {lookup.row_bytes}, {constant})')
+            bounds_code.append(f'    bounds.insert("{out}", bounds["{a}"]);')
+            launch_code.extend([
+                '    {',
+                f'        use {GRAPH_CRATE}::{step_id}::{{V, E, D, lookup}};',
+                f'        let table: HbmTensor<{dtype}, m![1], m![V, E]> = value(&live, resident, "{a}")?.alias(..)?.try_into()?;',
+                f'        let offsets: HbmTensor<i32, m![1], m![D]> = resident["{offset_name}"].alias(..)?.try_into()?;',
+                '        let output = device.launch(lookup, (&table, &offsets)).await?;',
+                f'        live.insert("{out}", output.into_buffer());',
+                '    }',
+            ])
+        else:
+            dimensions = step.get('gemm')
+            if (not isinstance(dimensions, dict) or set(dimensions) != {'m', 'n', 'k'}
+                    or step.get('epilogue') not in ('none', 'relu')):
+                raise InputError(f'Missing GEMM dimensions or epilogue in {step_id}')
+            gemm = Gemm.parse(dict(dimensions, schema=SCHEMA, operation='gemm', dtype='bf16', rhs_layout='nk'))
+            if (any(values[name]['dtype'] != 'bf16' for name in (a, b, out))
+                    or not shapes[a] or (prod(shapes[a][:-1]), shapes[a][-1]) != (gemm.m, gemm.k)
+                    or shapes[b] != (gemm.n, gemm.k) or shapes[out] != (*shapes[a][:-1], gemm.n)):
+                raise InputError(f'Incompatible GEMM operand shapes at {step_id}')
+            tile = gemm.mappings()[0]
+            if aligned:
+                aligned_tiles = [candidate for candidate in gemm.mappings(output_dma=True, input_dma=True)
+                                 if candidate[1] >= 128]
+                if aligned_tiles:
+                    tile = min(aligned_tiles, key=lambda candidate: (candidate[1], abs(candidate[0] - 32)))
+            source = emit(gemm, tile).replace(_DEVICE_ATTRIBUTES + '\n', '', 1)
+            if step['epilogue'] == 'relu':
+                if source.count(_CAST) != 1:
+                    raise InputError('The GEMM generator no longer exposes the checked cast sequence')
+                source = source.replace(_CAST, _RELU)
+            device_sources[step_id] = source
+            kernels.append({
+                'step': step_id, 'entry': f'{GRAPH_CRATE}::{step_id}::gemm_kernel',
+                'image': f'{step_id}.bin', 'tile': list(tile), 'epilogue': step['epilogue'],
+                'contiguous_output_row_bytes': 2 * tile[1],
+            })
+            if aligned and tile[1] < 128:
+                kernels[-1]['alignment_note'] = 'No legal 256-byte output tile. Used the default mapping.'
+            bounds_code.append(f'    check_bound(&mut bounds, "{a}", "{b}", "{out}", {gemm.k})?;')
+            launch_code.extend([
+                '    {',
+                f'        use {GRAPH_CRATE}::{step_id}::{{I, J, K, gemm_kernel}};',
+                f'        let a: HbmTensor<bf16, m![1], m![I, K]> = value(&live, resident, "{a}")?.alias(..)?.try_into()?;',
+                f'        let b: HbmTensor<bf16, m![1], m![J, K]> = value(&live, resident, "{b}")?.alias(..)?.try_into()?;',
+                '        let output = device.launch(gemm_kernel, (&a, &b)).await?;',
+                f'        live.insert("{out}", output.into_buffer());',
+                '    }',
+            ])
 
         defined.add(out)
         live.add(out)
@@ -118,16 +158,6 @@ def generate_graph_project(plan, output, *, whole=False, aligned=False, dm=False
                 or len(release) != len(set(release)) or set(release) - expired
                 or expired - resident - set(release)):
             raise InputError(f'Graph liveness is inconsistent at {step_id}')
-        bounds_code.append(f'    check_bound(&mut bounds, "{a}", "{b}", "{out}", {gemm.k})?;')
-        launch_code.extend([
-            '    {',
-            f'        use {GRAPH_CRATE}::{step_id}::{{I, J, K, gemm_kernel}};',
-            f'        let a: HbmTensor<bf16, m![1], m![I, K]> = value(&live, resident, "{a}")?.alias(..)?.try_into()?;',
-            f'        let b: HbmTensor<bf16, m![1], m![J, K]> = value(&live, resident, "{b}")?.alias(..)?.try_into()?;',
-            '        let output = device.launch(gemm_kernel, (&a, &b)).await?;',
-            f'        live.insert("{out}", output.into_buffer());',
-            '    }',
-        ])
         for name in release:
             if name not in resident:
                 live.remove(name)
@@ -142,13 +172,18 @@ def generate_graph_project(plan, output, *, whole=False, aligned=False, dm=False
     root.mkdir(parents=True, exist_ok=False)
     source_dir = root/'src'
     source_dir.mkdir()
-    values_source = ', '.join(f'("{name}", {shapes[name][0] * shapes[name][1] * 2})' for name in sorted(resident))
-    outputs_source = ', '.join(f'"{name}"' for name in dict.fromkeys(outputs))
+    values_source = []
+    for name in sorted(resident):
+        dtype = values[name]['dtype']
+        constant = str(values[name]['source'] == 'constant').lower()
+        values_source.append(f'("{name}", "{dtype}", {prod(shapes[name]) * TENSOR_BYTES[dtype]}, {constant})')
+    outputs_source = ', '.join(f'("{name}", "{values[name]["dtype"]}")' for name in dict.fromkeys(outputs))
     registry_source = ',\n'.join(
         f'    ("{row["step"]}", "{row["entry"]}", "{row["image"]}")' for row in kernels
     )
     replacements = {
-        '@INPUTS@': values_source, '@OUTPUTS@': outputs_source, '@REGISTRY@': registry_source,
+        '@INPUTS@': ', '.join(values_source), '@OFFSETS@': ', '.join(offsets_source),
+        '@OUTPUTS@': outputs_source, '@REGISTRY@': registry_source,
         '@BOUNDS@': '\n'.join(bounds_code), '@LAUNCHES@': '\n'.join(launch_code),
     }
     runtime = Path(__file__).with_name('visa_graph_runtime.rs').read_text(encoding='utf8')
@@ -174,6 +209,7 @@ def generate_graph_project(plan, output, *, whole=False, aligned=False, dm=False
         'schema': 'furyno5.visa-graph-project.v1', 'kernels': kernels,
         'runner': f'target/release/{RUNNER}', 'host_source_sha256': file_digest(source_dir/'main.rs'),
         'arithmetic': NUMERIC_CONTRACT,
+        'resident_protocol': 1,
         'status': 'generated',
     }
     write_json(root/'build.json', result)
@@ -182,7 +218,7 @@ def generate_graph_project(plan, output, *, whole=False, aligned=False, dm=False
 
 def _whole_pair(steps, outputs, kernels, device_sources, *, dm):
     """Group a direct pair under a single device entry."""
-    if len(steps) != 2:
+    if len(steps) != 2 or any(step['op'] != 'gemm' for step in steps):
         raise InputError('The whole-device candidate requires two dependent GEMM steps')
     first, second = steps
     edge = first['output']
@@ -252,7 +288,7 @@ def _place_hidden_in_dm(projections, tiles, first, second):
     next_row, output_tile = tiles[1]
     hidden = first['n']
     if (row != next_row or hidden % 8
-            or 2 * max(hidden * first['k'], output_tile * second['k']) > 64 * 1024):
+            or 2 * max(hidden * first['k'], output_tile * second['k']) > TRF_CAPACITY_BYTES):
         raise InputError('The DM group exceeds aligned row or 64 KiB TRF admission')
     up, down = projections
     local = f'DmTensor<bf16, Chip, Cluster, Slice1, m![I % {row}, H]>'

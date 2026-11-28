@@ -20,6 +20,7 @@ SCHEMA = 'furyno5.visa-gemm.v1'
 TOOLCHAIN = 'nightly-2026-05-01'
 OPT_VERSION = '0.10.0'
 ENTRY = 'fury_visa_gemm::gemm_kernel'
+TRF_CAPACITY_BYTES = 65_536
 # The bounds keep the initial planner in the documented one-chip GEMM mapping family.
 TILES = ((32, 32), (16, 64), (64, 16), (16, 32), (32, 16), (16, 16))
 OUTPUT_DMA_TILES = ((8, 128), (4, 256), (2, 512))
@@ -61,11 +62,16 @@ class Gemm:
             return 0
         return (self.m // i) * (self.n // j)
 
+    def rhs_trf_bytes(self, tile):
+        # Each of the eight lanes holds tile N / 8 BF16 rows of length K.
+        return 2 * self.k * tile[1]
+
     def mappings(self, *, output_dma=False, input_dma=False):
         tiles = (*TILES, *OUTPUT_DMA_TILES) if output_dma else TILES
         full = tuple(tile for tile in tiles if self.active_slices(tile) == 256)
         padded = tuple(tile for tile in INPUT_DMA_TILES if self.active_slices(tile) in (128, 64, 32))
-        return full + padded if input_dma else full
+        candidates = full + padded if input_dma else full
+        return tuple(tile for tile in candidates if self.rhs_trf_bytes(tile) <= TRF_CAPACITY_BYTES)
 
     def abi(self):
         return {'schema': 'furyno5.visa-gemm-abi.v1', 'entry': ENTRY,
@@ -157,7 +163,7 @@ path = "src/gemm.rs"
 
 def emit(gemm, tile):
     if tile not in gemm.mappings(output_dma=True, input_dma=True):
-        raise InputError('Tile must divide M and N exactly with an admitted slice mapping')
+        raise InputError('Tile must divide M and N exactly, fit the 64 KiB RHS TRF, and use an admitted slice mapping')
     i, j = tile
     active_slices = gemm.active_slices(tile)
     padding = f', 1 # {256 // active_slices}' if active_slices < 256 else ''
@@ -539,11 +545,15 @@ def main(argv=None):
     if argv and argv[0] == 'graph':
         from .visa_graph_cli import main as graph_main
         return graph_main(argv[1:])
+    if argv and argv[0] == 'julia-bridge':
+        from .visa_julia_bridge import main as julia_main
+        return julia_main(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__)
     from . import __version__
     parser.add_argument('--version', action='version', version=f'FuryNo5vISA {__version__}')
     sub = parser.add_subparsers(dest='action', required=True)
     sub.add_parser('graph', help='Compile and verify complete supported ATen graphs')
+    sub.add_parser('julia-bridge', help='Package the experimental Julia-1 choice40 vISA/TCL route')
     build = sub.add_parser('build', help='Generate one or more typed GEMM mapping candidates')
     source = build.add_mutually_exclusive_group(required=True)
     source.add_argument('--spec', type=Path, help='Typed GEMM JSON')
@@ -665,7 +675,7 @@ def standalone():
     import sys
 
     args = sys.argv[1:]
-    if args and not args[0].startswith('-') and args[0] != 'graph' and not any(
+    if args and not args[0].startswith('-') and args[0] not in {'graph', 'julia-bridge'} and not any(
             flag == '--backend' or flag.startswith('--backend=') for flag in args):
         args = [*args, '--backend', 'visa']
     return main(args)

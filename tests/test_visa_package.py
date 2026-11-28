@@ -2,15 +2,18 @@
 
 import base64
 import hashlib
+import inspect
 import json
 from pathlib import Path
 import struct
+from threading import RLock
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 
 from tplmachine.io import digest, file_digest
+from tplmachine.visa_graph_package import VisaGraphAdapter
 from tplmachine.visa_package import VisaGemmAdapter, build_package
 
 
@@ -114,3 +117,51 @@ def test_packager_refuses_a_schedule_from_another_candidate(tmp_path, artifacts)
     artifacts["schedule"].write_text('{"schedule": ["unrelated"]}')
     with pytest.raises(ValueError, match="compiler link receipt"):
         build_package(tmp_path / "unrelated.fxbx", **artifacts)
+
+
+@pytest.mark.parametrize('adapter_cls', [VisaGemmAdapter, VisaGraphAdapter])
+def test_invalid_request_preserves_loaded_fxbx_session(tmp_path, monkeypatch, adapter_cls):
+    runtime = pytest.importorskip('fxbex.runtime')
+    if 'validate_predict_inputs' not in inspect.getsource(runtime.Session.predict):
+        pytest.skip('FuryNo5vISA request validation requires the fxbX pre-dispatch hook')
+    adapter = adapter_cls.__new__(adapter_cls)
+    adapter.root = adapter.report_dir = tmp_path
+    adapter.runner = tmp_path/'runner'
+    adapter.resident = None
+    adapter.m, adapter.k, adapter.n = 16, 16, 16
+    adapter.entry = 'probe::gemm'
+    adapter.kernel_count = 1
+    adapter.plan = {'inputs': ['x'], 'outputs': ['y'], 'steps': [{}],
+                    'values': {'x': {'shape': [16, 16], 'source': 'input'},
+                               'y': {'shape': [16, 16], 'source': 'kernel'}}}
+    session = runtime.Session.__new__(runtime.Session)
+    session._predict_lock = RLock()
+    session.failed = False
+    session.memory = session.telemetry = None
+    session.adapter = adapter
+    session.execution = SimpleNamespace(call=lambda operation, function: function())
+    calls = []
+
+    def runner(argv, **kwargs):
+        calls.append(argv)
+        if adapter_cls is VisaGraphAdapter:
+            output = Path(argv[argv.index('--output-dir') + 1])/'y.bf16'
+        else:
+            output = Path(argv[argv.index('--out') + 1])
+        output.write_bytes(bytes(512))
+        return SimpleNamespace(returncode=0, stderr='', stdout=json.dumps({
+            'backend': 'furiosa-opt-rt', 'completed': True, 'kernels': 1,
+            'intermediate_host_transfers': 0,
+        }))
+
+    monkeypatch.setattr('subprocess.run', runner)
+    nonfinite = base64.b64encode(bytes.fromhex('80ff') + bytes(510)).decode('ascii')
+    payload = ({'inputs': {'x': nonfinite}} if adapter_cls is VisaGraphAdapter
+               else {'a': nonfinite, 'b': nonfinite})
+    for invalid, message in [({'seed': -1}, 'unsigned'), (payload, 'finite BF16')]:
+        with pytest.raises(ValueError, match=message):
+            session.predict(invalid)
+        assert not session.failed
+        assert not calls
+    assert session.predict({'seed': 0})['completed']
+    assert len(calls) == 1

@@ -22,11 +22,12 @@ def _pairs(items):
     return result
 
 
-def read_json(path: str | Path) -> Any:
+def read_json(path: str | Path, *, max_bytes: int = MAX_BYTES) -> Any:
     with Path(path).open("rb") as stream:
-        data = stream.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise InputError("JSON input exceeds 16 MiB")
+        data = stream.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        limit = "16 MiB" if max_bytes == MAX_BYTES else f"{max_bytes} bytes"
+        raise InputError(f"JSON input exceeds {limit}")
     def bad_constant(value):
         raise InputError(f"non-finite JSON value: {value}")
     try:

@@ -84,6 +84,24 @@ def test_aligned_candidate_keeps_output_width_and_active_slice_proof(tmp_path):
     assert 'm![I / 16, J / 128, 1 # 8]' in source
 
 
+def test_aligned_candidate_falls_back_when_rhs_tile_exceeds_trf(tmp_path):
+    plan = graph_fixture()
+    plan['values'] = {name: plan['values'][name] for name in ('x', 'weight_up', 'relu')}
+    plan['values']['x']['shape'] = [512, 1024]
+    plan['values']['weight_up']['shape'] = [512, 1024]
+    plan['values']['relu']['shape'] = [512, 512]
+    plan['steps'] = [plan['steps'][0]]
+    plan['steps'][0]['gemm'] = {'m': 512, 'n': 512, 'k': 1024}
+    plan['outputs'] = ['relu']
+
+    result = generate_graph_project(plan, tmp_path/'fallback', aligned=True)
+
+    row, = result['kernels']
+    assert row['tile'] == [32, 32]
+    assert row['contiguous_output_row_bytes'] == 64
+    assert 'default mapping' in row['alignment_note']
+
+
 def test_dm_group_uses_consumer_slice_and_never_spills_hidden(tmp_path):
     plan = graph_fixture()
     plan['steps'].pop()

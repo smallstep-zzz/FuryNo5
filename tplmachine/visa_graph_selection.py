@@ -1,10 +1,16 @@
 """Select a candidate only from exact, crossed RNGD graph measurements."""
 
 from math import ceil, isfinite
+from pathlib import Path
 import re
 from statistics import median
 
-from .io import InputError, digest
+from .io import InputError, digest, file_digest, read_json
+
+
+LEGACY_GRAPH_ABBA_SCHEMA = 'furyno5.visa-graph-abba.v1'
+GRAPH_ABBA_SCHEMA = 'furyno5.visa-graph-abba.v2'
+RESIDENT_SCOPE = 'resident inputs and outputs, awaited whole graph, first and 8 warmups excluded'
 
 
 def _hash(value):
@@ -19,16 +25,67 @@ def _p95(values):
     return sorted(values)[ceil(.95 * len(values)) - 1]
 
 
-def select_graph(build, evidence, *, minimum_gain=3.0):
+def _verify_sources(root, evidence, entries):
+    """Verify the producer's local files as well as the comparison envelope."""
+    root = Path(root).resolve(strict=True)
+    positions = {'sdk': 0, 'tcl': 0, 'visa': 0}
+    hashes = {}
+    checked_tcl_source = False
+
+    def source(relative, expected=None):
+        path = root/relative
+        if path.is_symlink() or not path.is_file() or not path.resolve().is_relative_to(root):
+            raise InputError(f'Missing or unsafe graph evidence file: {relative}')
+        sha = file_digest(path)
+        if expected is not None and sha != expected:
+            raise InputError(f'Graph evidence file does not match its recorded SHA-256: {relative}')
+        hashes[relative] = sha
+        return path
+
+    for index, route in enumerate(evidence['run_order']):
+        directory = f'{index}-{route}'
+        run = evidence['runs'][route][positions[route]]
+        positions[route] += 1
+        if read_json(source(f'{directory}/measurement.json')) != run:
+            raise InputError(f'Comparison differs from the recorded measurement: {directory}')
+        if route in ('sdk', 'tcl'):
+            source(f'{directory}/official.json', run['trace_sha256'])
+            if route == 'tcl':
+                baseline = f'{directory}/baseline.tc'
+                # Earlier archives sometimes retained one copy of the identical baseline source.
+                if evidence['schema'] == GRAPH_ABBA_SCHEMA or (root/baseline).exists():
+                    source(baseline, run['tcl_source_sha256'])
+                    checked_tcl_source = True
+        else:
+            for trace in run['traces']:
+                source(f"{directory}/official-{trace['seed']}.jsonl", trace['sha256'])
+            if evidence['schema'] == GRAPH_ABBA_SCHEMA:
+                timing = read_json(source(f'{directory}/warm.out'))
+                if (not isinstance(timing, dict) or timing.get('completed') is not True
+                        or timing.get('backend') != 'furiosa-opt-rt' or timing.get('kernels') != len(entries)
+                        or timing.get('warmups_excluded') != run['warmups_excluded']
+                        or timing.get('first_resident_launch_us') != run['first_us']
+                        or timing.get('warm_us') != run['warm_us']):
+                    raise InputError(f'Comparison differs from raw vISA timings: {directory}')
+    if not checked_tcl_source:
+        raise InputError('Missing the measured TCL baseline source')
+    if evidence['schema'] == GRAPH_ABBA_SCHEMA and evidence.get('source_files') != hashes:
+        raise InputError('Comparison does not seal the exact set of measured files')
+    return hashes
+
+
+def select_graph(build, evidence, *, evidence_root, minimum_gain=3.0):
     if type(minimum_gain) not in (int, float) or not isfinite(minimum_gain) or not 0 <= minimum_gain < 100:
         raise InputError('Graph minimum gain must be in [0, 100) percent')
     if (not isinstance(build, dict) or build.get('schema') != 'furyno5.visa-graph-build.v1'
             or build.get('status') != 'linked_not_executed'):
         raise InputError('Expected a linked FuryNo5vISA graph build')
-    if (not isinstance(evidence, dict) or evidence.get('schema') != 'furyno5.visa-graph-abba.v1'
-            or evidence.get('status') != 'passed' or evidence.get('failures') != []
-            or not isinstance(evidence.get('scope'), str) or not evidence['scope']):
+    if (not isinstance(evidence, dict)
+            or evidence.get('schema') not in (LEGACY_GRAPH_ABBA_SCHEMA, GRAPH_ABBA_SCHEMA)
+            or evidence.get('status') != 'passed' or evidence.get('failures') != []):
         raise InputError('Graph selection requires complete, successful crossed evidence')
+    if evidence.get('scope') != RESIDENT_SCOPE:
+        raise InputError('Graph selection requires the recorded resident completion boundary')
 
     try:
         runner = build['compiled_files']['project/' + build['generated']['runner']]
@@ -108,6 +165,7 @@ def select_graph(build, evidence, *, minimum_gain=3.0):
     if expected_tcl.get('status') == 'available' and (tcl_source, tcl_semantics) != (
             expected_tcl.get('source_sha256'), expected_tcl.get('semantic_digest')):
         raise InputError('Literal TCL baseline differs from the graph build comparison source')
+    source_hashes = _verify_sources(evidence_root, evidence, entries)
 
     candidate = metrics['visa']
     comparisons = {}
@@ -124,5 +182,6 @@ def select_graph(build, evidence, *, minimum_gain=3.0):
             'decision': 'prefer_visa' if all(row['passed'] for row in comparisons.values()) else 'keep_existing',
             'scope': evidence['scope'], 'minimum_gain_percent': minimum_gain, 'summary': metrics,
             'vs_baselines': comparisons, 'runner_sha256': runner, 'export_sha256': export,
-            'tcl_source_sha256': tcl_source, 'environment_sha256': digest({'server': evidence['server'],
+            'tcl_source_sha256': tcl_source, 'source_files_sha256': digest(source_hashes),
+            'environment_sha256': digest({'server': evidence['server'],
                                                                         'device': device, 'sdk': sdk_versions[0]})}
