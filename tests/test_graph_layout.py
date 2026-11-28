@@ -19,6 +19,14 @@ class GraphLayout(unittest.TestCase):
         calls = [n for n in ep.graph.nodes if n.op == 'call_function']
         return ep, calls
 
+    def test_reshape_that_copies_an_offset_slice_is_a_proven_layout(self):
+        # YOLO26n attention: the k/v half of a split is not viewable, so reshape copies to offset 0.
+        value = torch.randn(1, 2, 8, 6).to(torch.bfloat16)
+        exported, nodes = self.capture(lambda x: x[:, :, 4:].reshape(1, 8, 6) * 2, value)
+        reshape = next(n for n in nodes if 'reshape' in str(n.target) or 'view' in str(n.target))
+        self.assertNotEqual(reshape.args[0].meta['val'].storage_offset(), 0)
+        self.assertIsNone(layout_boundary_reason(reshape))
+
     def test_numpy_t_layout_uses_the_existing_permutation(self):
         value = torch.arange(24, dtype=torch.float32).reshape(2, 3, 4)
         exported, nodes = self.capture(lambda x: torch.ops.aten.numpy_T.default(x).contiguous(), value)
