@@ -9,11 +9,11 @@ ATen 그래프는 원래 함수 하나를 여러 작은 연산으로 나눈다. 
 | 요소 | 파일 | 내용 |
 | --- | --- | --- |
 | `Pattern` | `tplmachine/semantic_ir.py` | ID, 이름, 단계, 분류, 복원할 의미 연산, 매처, 하위 구현 후보, 허용오차, 상태 보유 여부, 우선순위 |
-| `Lowering` | 같음 | `official_kernel`·`preserve_aten`·`furyno5_tcl`·`decompose`·`pending` 중 하나와 적용 조건 검사 |
+| `Lowering` | 같음 | `official_kernel`·`preserve_aten`·`graph_rewrite`·`furyno5_tcl`·`decompose`·`pending` 중 하나와 적용 조건 검사 |
 | 매처 | `tplmachine/semantic_patterns.py` | 연결 관계·단일 사용·shape·dtype·축을 함께 검사. 그래프는 읽기만 한다 |
 | `recognize` | `semantic_ir.py` | Semantic IR(어떤 ATen 노드들이 어떤 의미 연산인지)을 만든다. 큰 블록이 먼저 노드를 차지해 겹치지 않는다 |
 | `plan` | 같음 | 의미 연산마다 각 후보의 적용 여부와 이유 |
-| `selections` | 같음 | 지금 적용할 수 있는 후보를 `prepare_model`의 `official_kernels`·`preserve_ops`로 변환 |
+| `selections` | 같음 | 지금 적용할 수 있는 후보를 `prepare_model`의 `official_kernels`·`preserve_ops`·`rewrites`로 변환 (재작성은 적용 가능한 것을 모두, 나머지는 노드당 첫 후보) |
 
 export가 붙이는 `aten._assert_tensor_metadata`는 값을 쓰지 않으므로 단일 사용 판정에서 뺀다.
 
@@ -44,17 +44,17 @@ prepared = prepare_model(model, inputs, artifact_root=root, **selections(ir))
 | `activation` | Activation | GELU/SiLU/… 와 x·sigmoid(x) | FuryNo5 규칙 |
 | `mlp.swiglu` | SwiGLU | down(silu(gate(x))·up(x)), split 형태 | **공식 `swiglu_mlp`**(bias 없음, BF16), FuryNo5 MLP 영역 융합 |
 | `mlp.geglu` | GeGLU | 같은 구조 + GELU | pending |
-| `layout.cast_roundtrip` | 캐스트 제거 | BF16→FP32→BF16 사이 연산 없음(정확히 항등) | pending |
+| `layout.cast_roundtrip` | 캐스트 제거 | BF16→FP32→BF16 사이 연산 없음(정확히 항등) | **재작성 `cast_roundtrip`** |
 | `layout.chain` | Layout 전파 | 단일 사용 view/reshape/transpose/permute/contiguous 2개 이상 | FuryNo5 `collapse_dense_view_chains` |
 
 ### 2단계 — 모델 핵심 구조
 
 | ID | 의미 연산 | 인식하는 형태 | 구현 후보 |
 | --- | --- | --- | --- |
-| `attention` | Attention | `scaled_dot_product_attention`, matmul→(scale)→(mask)→softmax→(dropout)→matmul | **공식 `sdpa`**(MHA, BF16), **preserve SDPA**, FuryNo5 `static_sdpa`, pending GQA, 분해 |
+| `attention` | Attention | `scaled_dot_product_attention`, matmul→(scale)→(mask)→softmax→(dropout)→matmul | **공식 `sdpa`**(MHA, BF16), **preserve SDPA**, FuryNo5 `static_sdpa`, **재작성 `gqa_kv`**(HF `repeat_kv`의 K/V 복사 제거 → `enable_gqa=True`), 분해 |
 | | | 속성: `kind`(MHA/GQA/MQA, HF `repeat_kv`·`repeat_interleave` 추적), `causal`(is_causal 또는 tril/triu mask), `masked`, `scale` | |
 | `attention.rope` | RoPE | x·cos + rotate_half(x)·sin | FuryNo5 `coarse_rotary`, pending `mrope` |
-| `attention.qkv_projection` | QKV Projection | 같은 입력의 세 linear → 한 attention의 q·k·v(view·RoPE·q/k norm 경유), 한 linear의 split(fused) | pending 가중치 결합 |
+| `attention.qkv_projection` | QKV Projection | 같은 입력의 세 linear → 한 attention의 q·k·v(view·RoPE·q/k norm 경유), 한 linear의 split(fused) | **재작성 `qkv_fusion`**(세 가중치를 하나로 합친 linear + split) |
 | `vision.conv_bn_act` | ConvBNAct | conv → (BN) → 활성화(x·sigmoid 포함) | FuryNo5 `coarse_convolution`, pending `grouped_conv2d` |
 | `vision.depthwise_separable` | DW 분리 합성곱 | groups=C conv → (BN·act) → 1×1 conv | FuryNo5 규칙 |
 | `vision.sppf` | SPP/SPPF | 연쇄 또는 병렬 max pool → cat | FuryNo5 규칙 |
@@ -78,6 +78,22 @@ Transposed GEMM, LoRA, Quantized GEMM, Slice+Concat·Expand+MatMul·Padding+Conv
 Detection Decode·Anchor·NMS, MoE Expert/Combine, KV Cache Read, Quantize/Dequantize·INT4 Unpack,
 Logits·Sampling·Speculative. 레지스트리에 `register(Pattern(...))`로 추가한다.
 
+## 그래프 재작성 (`tplmachine/semantic_rewrites.py`)
+
+`graph_rewrite` 후보는 `prepare_model(..., rewrites=[...])`·`partition_runtime.prepare(..., rewrites=[...])`가
+export 직후(분해 전)에 적용한다. 레지스트리의 매처로 위치를 찾고, 조건이 맞을 때만 바꾼다.
+기본값은 비어 있다. 정책 캐시 키와 파티션 identity에는 비어 있지 않을 때만 들어간다.
+
+| 이름 | 하는 일 | CPU 검증 |
+| --- | --- | --- |
+| `cast_roundtrip` | BF16→FP32→BF16(사이에 연산 없음) 제거 | 비트 단위 동일 |
+| `qkv_fusion` | 같은 입력의 q/k/v linear 셋 → 가중치(·bias)를 합친 linear 하나 + split. 원래 가중치는 신호·state dict에서 지운다 | 단순 모델 1e-6, 실제 Llama(층 2, GQA) 최대 오차 1.5e-7, `run_decompositions` 후에도 유지 |
+| `gqa_kv` | `unsqueeze(2)→expand→reshape`(HF `repeat_kv`) 제거, SDPA를 `enable_gqa=True`로 호출 | 위와 같음 |
+
+CPU에서 확인한 것은 수치 동일성과 그래프 유효성뿐이다. RNGD에서 더 빠른지는 NPU가 필요하다.
+특히 `gqa_kv`는 SDK가 `enable_gqa`를 어떻게 컴파일하는지, `qkv_fusion`은 합친 contraction이
+기존보다 나은지 측정해야 한다. 그때까지 기본값으로 켜지 않는다.
+
 ## 실제 모델 인식 결과
 
 설정만으로 만든 무작위 가중치 모델(BF16, torch 2.10, 층 2개 수준)이다. 괄호는 의미
@@ -85,7 +101,7 @@ Logits·Sampling·Speculative. 레지스트리에 `register(Pattern(...))`로 �
 
 | 모델 | 인식 | 지금 적용 가능한 선택 |
 | --- | --- | --- |
-| Llama (126/188) | GQA attention 2, QKV 2, RoPE 4, SwiGLU 2, AddRMSNorm 4, RMSNorm 1 | 공식 `swiglu_mlp`, preserve `rms_norm`·SDPA |
+| Llama (126/188) | GQA attention 2, QKV 2, RoPE 4, SwiGLU 2, AddRMSNorm 4, RMSNorm 1 | 공식 `swiglu_mlp`, preserve `rms_norm`·SDPA, 재작성 `qkv_fusion`·`gqa_kv` |
 | Qwen3 (146/228) | 위 + q/k RMSNorm | 같음 |
 | Gemma (121/201) | GQA, RoPE, GeGLU 2, AddRMSNorm 4 | preserve `rms_norm`·SDPA |
 | BERT·ViT·DINOv2 | MHA 2, QKV 2, AddNorm 4~5, Linear+Act, Linear+Bias | 공식 `sdpa`·`layer_norm` |

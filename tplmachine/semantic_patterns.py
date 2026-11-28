@@ -648,7 +648,10 @@ ATTENTION = (
     Lowering('preserve_aten', 'aten.scaled_dot_product_attention.default', 'direct SDK route keeps SDPA whole',
              lambda m: None if m.attrs.get('form') == 'aten_sdpa' else 'not an aten SDPA node'),
     Lowering('furyno5_tcl', 'static_sdpa', 'existing FuryNo5 static SDPA rule'),
-    Lowering('pending', 'gqa_attention', 'GQA/MQA without K/V copies (kernels.common.attention.sdpa_bf16_sharded layout)',
+    Lowering('graph_rewrite', 'gqa_kv', 'drop the repeat_kv copies; SDPA(enable_gqa=True) takes the K/V heads',
+             lambda m: None if m.attrs.get('kind') in ('GQA', 'MQA') and m.attrs.get('form') == 'aten_sdpa'
+             and m.attrs.get('kv_expansion') == 'repeat_kv' else 'needs aten SDPA fed by HF repeat_kv'),
+    Lowering('pending', 'gqa_attention', 'GQA/MQA kernel layout (kernels.common.attention.sdpa_bf16_sharded)',
              lambda m: None if m.attrs.get('kind') in ('GQA', 'MQA') else 'not grouped'),
     Lowering('decompose', 'matmul_softmax_matmul'),
 )
@@ -708,7 +711,7 @@ def _register_all():
               (Lowering('pending', 'geglu_mlp', 'no official dense GeGLU kernel; compose einsum_dpe + gelu_pytorch_tanh'),
                Lowering('decompose', 'linear_gelu_mul')), BF16_TOL, priority=80))
     p(Pattern('layout.cast_roundtrip', 'Redundant Cast', 1, 'layout', 'CastElimination', match_cast_roundtrip,
-              (Lowering('pending', 'remove_cast', 'BF16 -> FP32 -> BF16 is exactly the identity'),), {}, priority=20))
+              (Lowering('graph_rewrite', 'cast_roundtrip', 'BF16 -> FP32 -> BF16 is exactly the identity'),), {}, priority=20))
     p(Pattern('layout.chain', 'Layout Chain', 1, 'layout', 'LayoutPropagation', match_layout_chain,
               (Lowering('furyno5_tcl', 'collapse_dense_view_chains'), Lowering('decompose', 'aten')), {}, priority=5))
     # stage 2
@@ -717,7 +720,8 @@ def _register_all():
               (Lowering('furyno5_tcl', 'coarse_rotary'), Lowering('pending', 'mrope', 'kernels.common.mrope'),
                Lowering('decompose', 'aten')), BF16_TOL, priority=85))
     p(Pattern('attention.qkv_projection', 'QKV Projection', 2, 'linear', 'QKVProjection', match_qkv_projection,
-              (Lowering('pending', 'fused_qkv', 'concatenate the three weights into one contraction; keep output order'),
+              (Lowering('graph_rewrite', 'qkv_fusion', 'concatenate the three weights into one contraction; split keeps the output order',
+                        lambda m: None if m.attrs.get('form') == 'three_linears' else 'already one linear'),
                Lowering('decompose', 'three_linears')), BF16_TOL, priority=95))
     p(Pattern('vision.conv_bn_act', 'Conv + BN + Activation', 2, 'vision', 'ConvBNAct', match_conv_bn_act,
               (Lowering('furyno5_tcl', 'coarse_convolution', 'existing conv chain (+SiLU) rule; BN folds in eval'),

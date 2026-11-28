@@ -89,9 +89,12 @@ def recover_rms_norm(exported):
     return changed
 
 
-def apply(exported, preserve_ops):
+def apply(exported, preserve_ops, rewrites=()):
     """Run the semantic recoveries the preserve list makes useful; return a receipt."""
     receipt = {'preserved_ops': list(dict.fromkeys(preserve_ops or ()))}
     if 'aten.rms_norm.default' in receipt['preserved_ops']:
         receipt['rms_norm_recovered'] = len(recover_rms_norm(exported))
+    if rewrites:
+        from .semantic_rewrites import run
+        receipt['rewrites'] = run(exported, tuple(dict.fromkeys(rewrites)))
     return receipt

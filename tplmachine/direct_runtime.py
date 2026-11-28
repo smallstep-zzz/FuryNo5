@@ -17,7 +17,7 @@ def _restore_runnable(raw):
     return ft.ir.Runnable.deserialize(raw)
 
 
-def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', defer_device=False, spatial_convolutions=False, cast_all_activations=False, preserve_ops=(), official_kernels=()):
+def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', defer_device=False, spatial_convolutions=False, cast_all_activations=False, preserve_ops=(), official_kernels=(), rewrites=()):
     import torch
     import furiosa.torch as ft
     from .edf_export import bind_exported
@@ -42,7 +42,7 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
     if frequency_tables:
         exported = torch.export.export(folded, tuple(example_inputs), strict=False)
     from . import semantic_ops
-    semantic=semantic_ops.apply(exported, preserve_ops)
+    semantic=semantic_ops.apply(exported, preserve_ops, rewrites)
     exported = exported.run_decompositions(decompositions)
     boolean_cast_rewrites=lower_boolean_casts(exported)
     convolution_rewrites=0
@@ -61,6 +61,7 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
     policy={'implicit_type_casting':allow_parameter_casts,'implicit_type_casting_all_activation':cast_all_activations}
     if semantic['preserved_ops']:policy['preserved_ops']=semantic['preserved_ops']
     if official_kernels:policy['official_kernels']=sorted(official_kernels)
+    if rewrites:policy['rewrites']=sorted(set(rewrites))
     compatibility=_sdk_versions();compiled=None
     # Reuse only exact source/bindings, SDK and compiler policy; hash every new load.
     for stored in (Path(artifact_root)/'runnable').glob('*/contract.json'):

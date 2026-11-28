@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 STAGES = {1: 'common operation recovery', 2: 'model structure recovery', 3: 'special structures and memory'}
-LOWERING_KINDS = ('official_kernel', 'preserve_aten', 'furyno5_tcl', 'decompose', 'pending')
+LOWERING_KINDS = ('official_kernel', 'preserve_aten', 'graph_rewrite', 'furyno5_tcl', 'decompose', 'pending')
 
 
 @dataclass(frozen=True)
@@ -166,18 +166,21 @@ def plan(ir):
     return result
 
 
-def selections(ir, kinds=('official_kernel', 'preserve_aten')):
+def selections(ir, kinds=('official_kernel', 'preserve_aten', 'graph_rewrite')):
     """Collect the first applicable candidate per node for the routes that can apply it now.
 
-    Returns ``{'official_kernels': [...families], 'preserve_ops': [...aten names]}``
-    for ``official_kernels.route_official_kernels`` and ``inference_decompositions``.
+    Returns ``{'official_kernels': [...], 'preserve_ops': [...], 'rewrites': [...]}`` for
+    ``route_official_kernels``, ``inference_decompositions`` and ``semantic_rewrites.run``.
     """
-    families, preserve = [], []
+    families, preserve, rewrites = [], [], []
     for options in plan(ir):
-        first = next((o for o in options if o['applies'] and o['kind'] in kinds), None)
-        if first is None:
-            continue
-        bucket = families if first['kind'] == 'official_kernel' else preserve
-        if first['target'] not in bucket:
-            bucket.append(first['target'])
-    return {'official_kernels': families, 'preserve_ops': preserve}
+        # Graph rewrites change the graph before the other routes, so every applicable one is taken.
+        for option in options:
+            if option['applies'] and option['kind'] == 'graph_rewrite' and 'graph_rewrite' in kinds and option['target'] not in rewrites:
+                rewrites.append(option['target'])
+        first = next((o for o in options if o['applies'] and o['kind'] in kinds and o['kind'] != 'graph_rewrite'), None)
+        if first is not None:
+            bucket = families if first['kind'] == 'official_kernel' else preserve
+            if first['target'] not in bucket:
+                bucket.append(first['target'])
+    return {'official_kernels': families, 'preserve_ops': preserve, 'rewrites': rewrites}

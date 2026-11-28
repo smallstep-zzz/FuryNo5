@@ -234,3 +234,107 @@ class SpecialStructures(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@unittest.skipIf(torch is None, 'optional PyTorch')
+class GraphRewrites(unittest.TestCase):
+    """Each rewrite changes the graph and keeps the numbers (CPU, original graph as reference)."""
+
+    def export(self, model, *inputs):
+        with torch.no_grad():
+            return torch.export.export(model.eval(), inputs, strict=False)
+
+    def calls(self, exported):
+        return [str(n.target) for n in exported.graph.nodes if n.op == 'call_function']
+
+    def test_cast_roundtrip_is_removed_exactly(self):
+        from tplmachine.semantic_rewrites import remove_cast_roundtrip
+
+        class M(torch.nn.Module):
+            def forward(self, x):
+                return (x.float().to(torch.bfloat16)) * 2
+
+        x = torch.randn(4, 8).bfloat16()
+        ep = self.export(M(), x)
+        reference = ep.module()(x)
+        self.assertEqual(remove_cast_roundtrip(ep)['rewritten'], 1)
+        self.assertFalse([c for c in self.calls(ep) if 'to' in c.split('.')[1]])
+        self.assertTrue(torch.equal(ep.module()(x), reference))
+
+    def test_cast_with_real_work_between_is_kept(self):
+        from tplmachine.semantic_rewrites import remove_cast_roundtrip
+
+        class M(torch.nn.Module):
+            def forward(self, x):
+                return (x.float() * 3).to(torch.bfloat16)
+
+        ep = self.export(M(), torch.randn(4, 8).bfloat16())
+        self.assertEqual(remove_cast_roundtrip(ep)['rewritten'], 0)
+
+    def attention_model(self, heads=4, kv_heads=4, bias=True, repeat=False):
+        class M(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.q = torch.nn.Linear(16, heads * 8, bias=bias)
+                self.k = torch.nn.Linear(16, kv_heads * 8, bias=bias)
+                self.v = torch.nn.Linear(16, kv_heads * 8, bias=bias)
+
+            def forward(self, x):
+                b, s, _ = x.shape
+                q = self.q(x).view(b, s, heads, 8).transpose(1, 2)
+                k = self.k(x).view(b, s, kv_heads, 8).transpose(1, 2)
+                v = self.v(x).view(b, s, kv_heads, 8).transpose(1, 2)
+                if repeat and heads != kv_heads:  # HF repeat_kv
+                    n = heads // kv_heads
+                    k = k[:, :, None].expand(b, kv_heads, n, s, 8).reshape(b, heads, s, 8)
+                    v = v[:, :, None].expand(b, kv_heads, n, s, 8).reshape(b, heads, s, 8)
+                return torch.nn.functional.scaled_dot_product_attention(q, k, v)
+
+        return M()
+
+    def test_qkv_fusion_keeps_numbers_and_replaces_weights(self):
+        from tplmachine.semantic_rewrites import fuse_qkv
+        for bias in (True, False):
+            x = torch.randn(2, 5, 16)
+            ep = self.export(self.attention_model(bias=bias), x)
+            reference = ep.module()(x)
+            names = set(ep.state_dict)
+            self.assertEqual(fuse_qkv(ep)['rewritten'], 1)
+            self.assertEqual(self.calls(ep).count('aten.linear.default'), 1)
+            self.assertEqual(len(ep.state_dict), 2 if bias else 1)  # old parameters are dropped, not shipped twice
+            self.assertTrue(names.isdisjoint(ep.state_dict))
+            torch.testing.assert_close(ep.module()(x), reference, atol=1e-6, rtol=1e-6)
+            ep = ep.run_decompositions({})  # still a valid program for the SDK route
+            torch.testing.assert_close(ep.module()(x), reference, atol=1e-6, rtol=1e-6)
+
+    def test_gqa_repeat_is_replaced_by_enable_gqa(self):
+        from tplmachine.semantic_rewrites import drop_kv_repeat
+        x = torch.randn(2, 5, 16)
+        ep = self.export(self.attention_model(heads=4, kv_heads=2, repeat=True), x)
+        reference = ep.module()(x)
+        self.assertIn('aten.expand.default', self.calls(ep))
+        self.assertEqual(drop_kv_repeat(ep)['rewritten'], 1)
+        self.assertNotIn('aten.expand.default', self.calls(ep))
+        torch.testing.assert_close(ep.module()(x), reference, atol=1e-5, rtol=1e-5)
+
+    def test_mha_is_left_alone_by_gqa_rewrite(self):
+        from tplmachine.semantic_rewrites import drop_kv_repeat
+        ep = self.export(self.attention_model(), torch.randn(2, 5, 16))
+        self.assertEqual(drop_kv_repeat(ep)['rewritten'], 0)
+
+    def test_registry_selects_rewrites_and_run_applies_them(self):
+        from tplmachine.semantic_ir import recognize, selections
+        from tplmachine.semantic_ops import apply
+        x = torch.randn(2, 5, 16)
+        ep = self.export(self.attention_model(heads=4, kv_heads=2, repeat=True), x)
+        reference = ep.module()(x)
+        chosen = selections(recognize(ep))['rewrites']
+        self.assertEqual(set(chosen), {'gqa_kv', 'qkv_fusion'})
+        receipt = apply(ep, (), chosen)
+        self.assertEqual({k: v['rewritten'] for k, v in receipt['rewrites'].items()}, {'qkv_fusion': 1, 'gqa_kv': 1})
+        torch.testing.assert_close(ep.module()(x), reference, atol=1e-5, rtol=1e-5)
+
+    def test_unknown_rewrite_is_rejected(self):
+        from tplmachine.semantic_rewrites import run
+        with self.assertRaisesRegex(ValueError, 'Unknown graph rewrite'):
+            run(None, ['nope'])
