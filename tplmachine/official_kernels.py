@@ -21,14 +21,23 @@ KERNELS = {
 FAMILIES = ('sdpa', 'swiglu_mlp', 'layer_norm')
 
 
-def official_factory(family, constexpr):
-    """Build the real TclModule; needs the installed SDK (furiosa-torch, furiosa-kernels)."""
+def official_kernel(family, constexpr, bindings):
+    """Specialize the official kernel to the node's axis sizes (strict shape checking).
+
+    Needs only ``furiosa-kernels`` (pure Python); some kernels use axis sizes as
+    numbers, so a symbolic build is not enough.
+    """
     import importlib
-    from furiosa.tcl import Kernel
-    from furiosa.torch import TclModule
+    from furiosa.tcl import specialize_kernel
     module, name = KERNELS[family]
     kernel = getattr(importlib.import_module(module), name)
-    return TclModule(Kernel.from_edsl(kernel, constexpr=constexpr) if constexpr else Kernel.from_edsl(kernel))
+    return specialize_kernel(kernel, dict(bindings), constexpr=constexpr or None)
+
+
+def official_factory(family, constexpr, bindings):
+    """Build the real TclModule; needs the installed SDK (furiosa-torch, furiosa-kernels)."""
+    from furiosa.torch import TclModule
+    return TclModule(official_kernel(family, constexpr, bindings))
 
 
 def _val(node):
@@ -133,7 +142,7 @@ def match_layer_norm(node):
 def route_official_kernels(model, example_inputs, families=FAMILIES, *, factory=None):
     """Return (GraphModule, receipt) with qualified nodes replaced by official TCL kernels.
 
-    ``factory(family, constexpr)`` must return a module taking the kernel's tensor
+    ``factory(family, constexpr, bindings)`` must return a module taking the kernel's tensor
     arguments and returning a tuple; the default builds the real SDK TclModule.
     """
     import torch
@@ -146,11 +155,13 @@ def route_official_kernels(model, example_inputs, families=FAMILIES, *, factory=
                                      tuple(example_inputs), strict=False).module()
     graph, receipt, count = module.graph, {'routed': {}, 'skipped': {}}, 0
 
-    def install(family, constexpr):
+    def install(family, constexpr, bindings):
         nonlocal count
         name = f'_fury_official_{family}_{count}'
         count += 1
-        module.add_module(name, factory(family, constexpr))
+        module.add_module(name, factory(family, constexpr, bindings))
+        receipt.setdefault('kernels', []).append({'family': family, 'bindings': dict(bindings),
+                                                  'constexpr': dict(constexpr or {})})
         return name
 
     def call(before, name, args, like=None):
@@ -187,7 +198,8 @@ def route_official_kernels(model, example_inputs, families=FAMILIES, *, factory=
                     kernel_mask = graph.call_function(torch.ops.aten.select.int, (mask, 1, 0))
                     if _val(mask).shape[0] != b:
                         kernel_mask = graph.call_function(torch.ops.aten.expand.default, (kernel_mask, [b, sq, sk]))
-            result = call(node, install('sdpa', {'scale': scale}), (q, k, v, kernel_mask), like=node)
+            result = call(node, install('sdpa', {'scale': scale}, dict(B=b, H=_val(q).shape[1], Sq=sq, Sk=sk, D=_val(q).shape[3])),
+                          (q, k, v, kernel_mask), like=node)
             node.replace_all_uses_with(result)
             graph.erase_node(node)
             receipt['routed']['sdpa'] = receipt['routed'].get('sdpa', 0) + 1
@@ -199,7 +211,9 @@ def route_official_kernels(model, example_inputs, families=FAMILIES, *, factory=
             shape = list(_val(x).shape)
             with graph.inserting_before(node):
                 tokens = graph.call_function(torch.ops.aten.reshape.default, (x, [-1, shape[-1]])) if len(shape) == 3 else x
-            result = call(node, install('swiglu_mlp', None), (tokens, gate_w, up_w, down_w), like=None if len(shape) == 3 else node)
+            tokens_count = shape[0] * shape[1] if len(shape) == 3 else shape[0]
+            result = call(node, install('swiglu_mlp', None, dict(T=tokens_count, D=shape[-1], F=_val(gate_w).shape[0])),
+                          (tokens, gate_w, up_w, down_w), like=None if len(shape) == 3 else node)
             if len(shape) == 3:
                 with graph.inserting_before(node):
                     result = graph.call_function(torch.ops.aten.reshape.default, (result, shape[:-1] + [_val(down_w).shape[0]]))
@@ -213,7 +227,9 @@ def route_official_kernels(model, example_inputs, families=FAMILIES, *, factory=
             if isinstance(found, str):
                 note(found); continue
             x, weight, bias, eps, family = found
-            result = call(node, install(family, {'eps': eps}), (x, weight, bias), like=node)
+            sizes = list(_val(x).shape)
+            axes = dict(zip(('E0', 'E1')[:len(sizes) - 1], sizes[:-1])) | {'N0': sizes[-1]}
+            result = call(node, install(family, {'eps': eps}, axes), (x, weight, bias), like=node)
             node.replace_all_uses_with(result)
             graph.erase_node(node)
             receipt['routed']['layer_norm'] = receipt['routed'].get('layer_norm', 0) + 1

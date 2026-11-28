@@ -1,0 +1,109 @@
+# Semantic Pattern Registry
+
+ATen 그래프는 원래 함수 하나를 여러 작은 연산으로 나눈다. FuryNo5는 이 조각을
+원래 의미 연산으로 다시 묶은 뒤, RNGD에서 어떤 구현이 유리한지 후보를 만든다.
+인식했다고 무조건 하나의 커널로 합치지 않는다.
+
+## 구조
+
+| 요소 | 파일 | 내용 |
+| --- | --- | --- |
+| `Pattern` | `tplmachine/semantic_ir.py` | ID, 이름, 단계, 분류, 복원할 의미 연산, 매처, 하위 구현 후보, 허용오차, 상태 보유 여부, 우선순위 |
+| `Lowering` | 같음 | `official_kernel`·`preserve_aten`·`furyno5_tcl`·`decompose`·`pending` 중 하나와 적용 조건 검사 |
+| 매처 | `tplmachine/semantic_patterns.py` | 연결 관계·단일 사용·shape·dtype·축을 함께 검사. 그래프는 읽기만 한다 |
+| `recognize` | `semantic_ir.py` | Semantic IR(어떤 ATen 노드들이 어떤 의미 연산인지)을 만든다. 큰 블록이 먼저 노드를 차지해 겹치지 않는다 |
+| `plan` | 같음 | 의미 연산마다 각 후보의 적용 여부와 이유 |
+| `selections` | 같음 | 지금 적용할 수 있는 후보를 `prepare_model`의 `official_kernels`·`preserve_ops`로 변환 |
+
+export가 붙이는 `aten._assert_tensor_metadata`는 값을 쓰지 않으므로 단일 사용 판정에서 뺀다.
+
+```python
+from tplmachine.semantic_ir import recognize, selections
+from tplmachine.direct_runtime import prepare_model
+
+ir = recognize(model, inputs)          # 그래프는 바뀌지 않는다
+report = ir.report()                   # JSON: 노드별 의미 연산, 속성, 후보와 이유
+prepared = prepare_model(model, inputs, artifact_root=root, **selections(ir))
+```
+
+## 등록된 패턴
+
+`구현 후보`의 굵은 항목은 지금 바로 적용할 수 있는 경로다. `pending`은 인식만 하고
+하위 구현은 아직 없다.
+
+### 1단계 — 공통 연산
+
+| ID | 의미 연산 | 인식하는 형태 | 구현 후보 |
+| --- | --- | --- | --- |
+| `linear.bias` | GEMM+Bias | `linear`/`addmm` + 1D bias | pending `einsum_dpe_bias`, **preserve `linear`**(FP32), FuryNo5 linear |
+| `linear.activation` | Fused Linear | linear → GELU/SiLU/ReLU/… 단일 사용 | 위와 같음 |
+| `norm.layer` | LayerNorm | `aten.layer_norm`, 모델이 풀어 쓴 mean·sub·pow/var·rsqrt·mul(·w·b) | **공식 `layer_norm`**(BF16 2·3D), preserve(검증 필요), 분해 |
+| `norm.rms` | RMSNorm | `aten.rms_norm`, pow·mean·add·rsqrt·mul(·cast·w) | **preserve `rms_norm`**(FP32 통계를 같은 텐서에 곱할 때만), pending 공식 블록 |
+| `norm.residual_layer` / `norm.residual_rms` | AddNorm / AddRMSNorm | add → (cast) → norm | pending 융합 + 해당 norm의 후보 |
+| `softmax` | Stable Softmax | `softmax`, exp(x−amax)/sum | FuryNo5 softmax, preserve |
+| `activation` | Activation | GELU/SiLU/… 와 x·sigmoid(x) | FuryNo5 규칙 |
+| `mlp.swiglu` | SwiGLU | down(silu(gate(x))·up(x)), split 형태 | **공식 `swiglu_mlp`**(bias 없음, BF16), FuryNo5 MLP 영역 융합 |
+| `mlp.geglu` | GeGLU | 같은 구조 + GELU | pending |
+| `layout.cast_roundtrip` | 캐스트 제거 | BF16→FP32→BF16 사이 연산 없음(정확히 항등) | pending |
+| `layout.chain` | Layout 전파 | 단일 사용 view/reshape/transpose/permute/contiguous 2개 이상 | FuryNo5 `collapse_dense_view_chains` |
+
+### 2단계 — 모델 핵심 구조
+
+| ID | 의미 연산 | 인식하는 형태 | 구현 후보 |
+| --- | --- | --- | --- |
+| `attention` | Attention | `scaled_dot_product_attention`, matmul→(scale)→(mask)→softmax→(dropout)→matmul | **공식 `sdpa`**(MHA, BF16), **preserve SDPA**, FuryNo5 `static_sdpa`, pending GQA, 분해 |
+| | | 속성: `kind`(MHA/GQA/MQA, HF `repeat_kv`·`repeat_interleave` 추적), `causal`(is_causal 또는 tril/triu mask), `masked`, `scale` | |
+| `attention.rope` | RoPE | x·cos + rotate_half(x)·sin | FuryNo5 `coarse_rotary`, pending `mrope` |
+| `attention.qkv_projection` | QKV Projection | 같은 입력의 세 linear → 한 attention의 q·k·v(view·RoPE·q/k norm 경유), 한 linear의 split(fused) | pending 가중치 결합 |
+| `vision.conv_bn_act` | ConvBNAct | conv → (BN) → 활성화(x·sigmoid 포함) | FuryNo5 `coarse_convolution`, pending `grouped_conv2d` |
+| `vision.depthwise_separable` | DW 분리 합성곱 | groups=C conv → (BN·act) → 1×1 conv | FuryNo5 규칙 |
+| `vision.sppf` | SPP/SPPF | 연쇄 또는 병렬 max pool → cat | FuryNo5 규칙 |
+| `vision.fpn_merge` | FPN | upsample → add/cat | FuryNo5 규칙 |
+| `vision.pixel_shuffle` | PixelShuffle | `pixel_shuffle`/`unshuffle` | FuryNo5 규칙 |
+| `vision.msdeform_attn` | MSDeformAttn | grid_sample 여러 개 → stack/view → ×가중치 → sum | FuryNo5 `spatial_sampling`, pending |
+
+### 3단계 — 특수 구조와 메모리
+
+| ID | 의미 연산 | 비고 |
+| --- | --- | --- |
+| `vision.grid_sample` | GridSample | MSDeformAttn에 속하지 않은 것 |
+| `vision.roi_align` | ROIAlign/RoIPool | torchvision 연산 |
+| `memory.gather_reduce` | GatherReduce | gather/index_select/index → (×) → sum |
+| `llm.embedding` | Embedding | 출력 linear와 가중치를 공유하면 `tied_output` |
+| `llm.kv_cache_update` | KV Cache Append | **상태 보유**: 실행 계획의 상태 ABI가 필요 |
+| `llm.moe_routing` | Expert Routing | topk ↔ softmax |
+
+아직 매처가 없는 항목(목록 순서): Sliding Window·Differential Attention, Batched/Reduced/
+Transposed GEMM, LoRA, Quantized GEMM, Slice+Concat·Expand+MatMul·Padding+Conv·Mask 생성,
+Detection Decode·Anchor·NMS, MoE Expert/Combine, KV Cache Read, Quantize/Dequantize·INT4 Unpack,
+Logits·Sampling·Speculative. 레지스트리에 `register(Pattern(...))`로 추가한다.
+
+## 실제 모델 인식 결과
+
+설정만으로 만든 무작위 가중치 모델(BF16, torch 2.10, 층 2개 수준)이다. 괄호는 의미
+연산으로 덮인 ATen 연산 수 / 전체 연산 수.
+
+| 모델 | 인식 | 지금 적용 가능한 선택 |
+| --- | --- | --- |
+| Llama (126/188) | GQA attention 2, QKV 2, RoPE 4, SwiGLU 2, AddRMSNorm 4, RMSNorm 1 | 공식 `swiglu_mlp`, preserve `rms_norm`·SDPA |
+| Qwen3 (146/228) | 위 + q/k RMSNorm | 같음 |
+| Gemma (121/201) | GQA, RoPE, GeGLU 2, AddRMSNorm 4 | preserve `rms_norm`·SDPA |
+| BERT·ViT·DINOv2 | MHA 2, QKV 2, AddNorm 4~5, Linear+Act, Linear+Bias | 공식 `sdpa`·`layer_norm` |
+| GPT-2 | fused QKV 2(Conv1D split), MHA 2, AddNorm 4 | 공식 `sdpa`·`layer_norm` |
+| ResNet (45/51) | ConvBNAct 16 | — |
+| MobileViT (346/380) | 직접 작성한 MHA 9, ConvBNAct 18, DW 분리 7, AddNorm 18 | 공식 `layer_norm` |
+| RT-DETR (218/655) | MSDeformAttn 1(grid_sample 3), ConvBNAct 42, AddNorm 5 | — |
+
+## 테스트 환경과 남은 검증
+
+Mac(Apple Silicon)에서는 작업 폴더의 `envs/furyno5` conda 환경(Python 3.11, torch 2.10.0,
+transformers 5.20.2, `furiosa-kernels` 2026.4.0)으로 실행한다. `furiosa-torch`는 Linux 전용이라
+설치되지 않으므로, 이 환경에서 FuryNo5 기본 그룹의 5개 테스트는 원래부터 실패한다.
+
+- 가능: 그래프 분석, 패턴 인식·계획, 공식 커널의 실제 shape 특수화와 TCL 생성
+  (`furiosa.tcl.specialize_kernel`), 연결 검증(참조 구현 대입)
+- 서버 필요: 공식 커널의 CPU 계산과 NPU 컴파일·실행(`furiosa-torch`), family별 수치 기준,
+  성능 비교
+
+NPU 서버가 돌아오면 패턴별로 작은 모델에서 선택된 후보를 켜고 원래 경로와 수치·trace·지연을
+교차 비교한 뒤, 통과한 후보만 기본값으로 승격한다.

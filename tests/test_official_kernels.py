@@ -6,7 +6,7 @@ except ImportError:
     torch = None
 
 
-def reference_factory(family, constexpr):
+def reference_factory(family, constexpr, bindings):
     """CPU stand-in with each official kernel's argument order; returns a tuple like TclModule."""
     class Reference(torch.nn.Module):
         def forward(self, *args):
@@ -72,6 +72,19 @@ class OfficialKernelRouting(unittest.TestCase):
         _, receipt = route_official_kernels(GQA(), (q, k, v), factory=reference_factory)
         self.assertEqual(receipt['routed'], {})
         self.assertEqual(receipt['skipped'], {'dropout and enable_gqa are not routed': 1})
+
+    def test_every_routed_call_builds_its_official_kernel_at_its_shape(self):
+        try:
+            import furiosa.tcl  # noqa: F401  pure-Python part of furiosa-kernels
+        except ImportError:
+            self.skipTest('furiosa-kernels is not installed')
+        from tplmachine.official_kernels import official_kernel, route_official_kernels
+        model, args = self.block()
+        _, receipt = route_official_kernels(model, args, factory=reference_factory)
+        self.assertEqual(len(receipt['kernels']), 5)
+        for item in receipt['kernels']:
+            kernel = official_kernel(item['family'], item['constexpr'], item['bindings'])
+            self.assertTrue(kernel.dsl.startswith('def '), item)
 
     def test_routed_module_exports_again_for_the_sdk(self):
         from tplmachine.official_kernels import route_official_kernels
