@@ -524,11 +524,15 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
             bag_offsets=lower_single_embedding_bag(ep)
         if getattr(ExecutionFXB,'supports_compact_index_outputs',False):
             ep,return_values=prepare_compact_indices(ep)
+        if not return_values and getattr(ExecutionFXB,'supports_complex_views',False):
+            from .fft_rules import prepare_fft_return
+            ep,return_values=prepare_fft_return(ep)
         if not return_values:
             ep,return_values=prepare_output_boundaries(ep,
                 allow_writeback=getattr(ExecutionFXB,'supports_output_writeback',False),allow_zeroed=zeroed_returns)
     compact_surfaces={record[key] for record in return_values if record['kind']=='compact_indices'
                       for key in ('source','count')}
+    complex_surfaces={record['source'] for record in return_values if record['kind']=='complex_view'}
     capture_s=time.perf_counter()-started
     from .operator_catalog import inventory
     operator_inventory=inventory(ep)
@@ -637,6 +641,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
 
     from .graph_rope import collect_partial_rope
     rope_records,consumed=collect_partial_rope(ep.graph)
+    consumed.update(node.args[0] for node in ep.graph.nodes if node.name in complex_surfaces)
     from .attention_mask import collect_attention_masks
     mask_records,mask_consumed=collect_attention_masks(ep.graph)
     consumed.update(mask_consumed)
@@ -890,6 +895,20 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                     raise ValueError('compact index output contract differs')
                 result['dtype']=program.dtype
                 kind='compact_indices';signature={'kind':kind,'specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':kind,kind:attrs,'operands':[operand.name],'specs':specs,
+                    'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                names[node.name]=node.name
+                continue
+            if node.name in complex_surfaces:
+                from .fft_rules import fft_attributes,geometry
+                operand,attrs=fft_attributes(node.args[0]);specs=[bound_layout_spec(operand)]
+                _,shape=geometry(specs[0],attrs)
+                result=_tensor(node.meta['val'],node.name)
+                if tuple(result['shape'])!=shape or result['dtype']!='float32':
+                    raise ValueError('real FFT physical output contract differs')
+                kind='real_fft';signature={'kind':kind,'specs':specs,'attrs':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
                     'kind':kind,kind:attrs,'operands':[operand.name],'specs':specs,
                     'output':node.name,'output_spec':result})

@@ -55,7 +55,7 @@ def run_cases(cases,out,*,repeats=5,compile_workers=4):
        if expected_words is not None:
         word = {torch.float32: torch.int32, torch.bfloat16: torch.int16}[b.dtype]
         assert torch.equal(a.contiguous().view(word), expected_words[len(times)-1]), 'Payload bits differ'
-       error=(a.float()-b.float()).abs();finite=error[torch.isfinite(error)]
+       error=((a-b) if b.is_complex() else a.float()-b.float()).abs();finite=error[torch.isfinite(error)]
        if finite.numel():maximum=max(maximum,finite.max().item())
     if 'invalid_inputs' in case:
      from fxbex.execution_fxb import ExecutionPlanError

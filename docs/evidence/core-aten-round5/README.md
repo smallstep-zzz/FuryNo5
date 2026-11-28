@@ -5,6 +5,16 @@ with no admitted sample from 64 to 41, then to 15 and 11. No previously admitted
 fully blocked. This is an admission count across sampled contracts. It does
 not qualify all dtypes, shapes, or graph placements for those overloads.
 
+The subsequent complex-return pass qualifies bounded FP32 `_fft_r2c` on the
+last axis with widths 2 through 64.  The physical NPU result is an interleaved
+FP32 tensor and the FXBX CPU boundary exposes it as a zero-copy `complex64`
+view.  Server 5 passed all three PyTorch normalization modes on 4x8 fixtures:
+one-sided backward normalization had maximum absolute error `4.92e-7`, full
+orthonormal normalization `2.41e-7`, and one-sided forward normalization
+`6.15e-8`.  Each trace had one confirmed NPU graph and zero CPU routes.  This
+removes `_fft_r2c` from the fully-blocked sample list once the paired FXBX
+boundary contract is installed.
+
 | Change | Overloads with a newly admitted sample | Verification |
 | --- | ---: | --- |
 | Storage-proven views, zero-size repeat, layout predicate, allocations, scalar return | 11 | Exact view layout and values following FP32/BF16 NPU compute, metadata-only CPU package replay |
@@ -53,7 +63,6 @@ The probe still blocks these 11 overloads in every sampled signature.
 
 | Cause | Overloads | Observed constraint |
 | --- | --- | --- |
-| Complex ABI | `_fft_r2c` | The small direct SDK graph was rejected. |
 | Floating accumulation | `cumsum`, `prod.default`, `prod.dim_int` | FP32 scan still lacks a qualified route. In `prod` both FP32 forms returned NaN for tested inputs where Torch returned zero or infinity. The device also flushed the smallest FP32 subnormal, and the BF16 full reduction missed tolerance. |
 | Dynamic arithmetic | `fmod.Tensor`, `remainder.Tensor`, `pow.Tensor_Tensor` | The direct SDK rejected the tested tensor arithmetic. Scalar rules qualify specific constant divisors or bases. |
 | Random state | `rand`, `randn`, `randperm` | Each direct SDK program replayed the same output in four calls, despite trace-confirmed NPU execution. |

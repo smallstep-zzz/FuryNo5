@@ -160,6 +160,13 @@ def cases(family, dtypes):
                 x[3,-1]=2.**(-149 if dtype==torch.float32 else -133)
             variants=[(x.roll(i,-1),) for i in range(3)]+[(torch.zeros_like(x),),(torch.ones_like(x),)]
             yield item('nonzero-compact',Operator(aten.nonzero.default),variants,normal_replay=True)
+        if family=='real-fft' and dtype==torch.float32:
+            impulse=torch.eye(8)[:4].contiguous()
+            variants=[(v,) for v in (impulse,torch.ones(4,8),torch.zeros(4,8),
+                                    torch.randn(4,8),torch.randn(4,8))]
+            for norm,half in ((0,True),(1,False),(2,True)):
+                yield item(f'fft-norm{norm}-onesided{half}',Operator(aten._fft_r2c.default,([1],norm,half)),
+                           variants,exact=False,normal_replay=True)
         if family == 'rounding' and dtype != torch.bool:
             tiny = 2.**(-149 if dtype == torch.float32 else -133)
             edge = [-float('inf'), -9e20, -2.5, -1.5, -.5, -.75, -tiny, -0., 0., tiny, .5,
@@ -413,7 +420,7 @@ def main():
                                              'inverse-trig', 'indexed-update', 'condensed-distance',
                                              'indexed-pool', 'column-fold', 'bitwise-integer', 'masked-scatter',
                                              'binary-modulus', 'binary-power', 'tangent', 'output-writeback',
-                                             'compact-indices', 'embedding-bag'), required=True)
+                                             'compact-indices', 'embedding-bag','real-fft'), required=True)
     parser.add_argument('--dtype', choices=('float32', 'bfloat16', 'bool'), action='append')
     parser.add_argument('--out', required=True)
     parser.add_argument('--workers', type=int, default=2)
