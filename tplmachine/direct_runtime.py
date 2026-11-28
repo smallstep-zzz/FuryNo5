@@ -17,7 +17,7 @@ def _restore_runnable(raw):
     return ft.ir.Runnable.deserialize(raw)
 
 
-def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', defer_device=False, spatial_convolutions=False, cast_all_activations=False):
+def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', defer_device=False, spatial_convolutions=False, cast_all_activations=False, preserve_ops=()):
     import torch
     import furiosa.torch as ft
     from .edf_export import bind_exported
@@ -28,7 +28,7 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
     started = time.perf_counter()
     from .public_decompositions import inference_decompositions,lower_boolean_casts,fold_static_frequency_tables
     from torch._decomp import get_decompositions
-    decompositions = inference_decompositions()
+    decompositions = inference_decompositions(preserve_ops)
     decompositions.update(get_decompositions([torch.ops.aten.linalg_vector_norm.default]))
     from .public_decompositions import inference_batch_norm
     decompositions[torch.ops.aten._native_batch_norm_legit_no_training.default] = inference_batch_norm
@@ -36,6 +36,8 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
     folded, frequency_tables = fold_static_frequency_tables(exported)
     if frequency_tables:
         exported = torch.export.export(folded, tuple(example_inputs), strict=False)
+    from . import semantic_ops
+    semantic=semantic_ops.apply(exported, preserve_ops)
     exported = exported.run_decompositions(decompositions)
     boolean_cast_rewrites=lower_boolean_casts(exported)
     convolution_rewrites=0
@@ -50,7 +52,9 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
     allow_parameter_casts=any(v.dtype==torch.bfloat16 for v in model.parameters()) and not any(v.dtype==torch.float32 for v in model.parameters())
     if cast_all_activations and not allow_parameter_casts:raise ValueError('activation casting is explicit BF16-model qualification only')
     options = ft.config.CompilerConfig(implicit_type_casting=allow_parameter_casts, implicit_type_casting_all_activation=cast_all_activations)
+    # Preserved ops change the compiled graph without changing bindings: part of the cache key.
     policy={'implicit_type_casting':allow_parameter_casts,'implicit_type_casting_all_activation':cast_all_activations}
+    if semantic['preserved_ops']:policy['preserved_ops']=semantic['preserved_ops']
     compatibility=_sdk_versions();compiled=None
     # Reuse only exact source/bindings, SDK and compiler policy; hash every new load.
     for stored in (Path(artifact_root)/'runnable').glob('*/contract.json'):

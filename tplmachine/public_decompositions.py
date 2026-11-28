@@ -100,9 +100,12 @@ def fold_static_frequency_tables(exported):
     return module, folded
 
 
-def inference_decompositions():
+def inference_decompositions(preserve_ops=()):
+    """Inference table; `preserve_ops` names stay whole (see semantic_ops.CANDIDATES)."""
     import torch
     from torch._decomp import get_decompositions
+    from .semantic_ops import resolve
+    preserved = resolve(preserve_ops)
     table = torch.export.default_decompositions()
     table.update(get_decompositions([torch.ops.aten.native_layer_norm.default,
                                      torch.ops.aten.gelu.default, torch.ops.aten._softmax.default,
@@ -111,6 +114,8 @@ def inference_decompositions():
     table[torch.ops.aten.log1p.default] = stable_log1p
     table[torch.ops.aten.mean.dim] = inference_mean
     table[torch.ops.aten.native_layer_norm.default] = inference_layer_norm
+    for op in preserved:
+        table.pop(op, None)
     return table
 
 
