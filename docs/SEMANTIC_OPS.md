@@ -73,3 +73,45 @@ prepared = prepare_model(model, inputs, artifact_root=root,
 
 `native_layer_norm`과 bias 있는 BF16 `addmm`은 과거 거부 기록이 있으므로 SDK
 버전이 바뀐 경우에만 다시 확인한다.
+
+## 퓨리오사 공식 TCL 커널로 연결
+
+SDK의 `furiosa-kernels`는 퓨리오사가 직접 작성한 TCL 커널 모음이다(attention,
+RMSNorm, Linear, MLP, convolution, softmax 등). 원본 연산을 유지하는 것에서 한 걸음
+더 나가, 조건이 맞는 노드를 이 공식 커널 호출로 바꾼다. FuryNo5는 이 연산의 TCL을
+새로 쓰지 않는다. 치환은 coarse 경로와 같은 방식이다: 노드를 `TclModule` 호출로
+바꾸고 다시 export한다.
+
+| family | ATen 원본 | 공식 커널 | 조건 |
+| --- | --- | --- | --- |
+| `sdpa` | `scaled_dot_product_attention` | `furiosa.tcl.examples.attention.attention_kernel` | BF16 `[B,H,S,D]`, dropout 0, GQA 아님, mask 없음·bool `[B 또는 1,1,Sq,Sk]`·`is_causal`(Sq=Sk) |
+| `swiglu_mlp` | `linear`→`silu`, `linear`, `mul`, `linear` (bias 없음) | `furiosa.kernels.common.naive.dense_mlp_bf16.dense_mlp_bf16_naive` | BF16, 입력 `[T,D]` 또는 `[B,S,D]` |
+| `layer_norm` | `layer_norm`(마지막 축) | `furiosa.kernels.common.layer_norm.layer_norm_{2,3}d_bf16_last_naive` | BF16, weight·bias 있음, 2·3차원 |
+
+```python
+prepared = prepare_model(model, inputs, artifact_root=root,
+                         official_kernels=['sdpa', 'swiglu_mlp', 'layer_norm'])
+```
+
+설정만으로 만든 HF 모델(BF16)에서 연결된 수는 다음과 같다.
+
+| 모델 | 연결 | 남은 이유 |
+| --- | --- | --- |
+| BERT, ViT, DINOv2, Whisper encoder | layer_norm 5, sdpa 2 | 없음 |
+| CLIP·SigLIP vision | layer_norm 6, sdpa 2 | 없음 |
+| SegFormer | layer_norm 19, sdpa 4 | 없음 |
+| Llama, Qwen3 | swiglu_mlp 2 | attention이 GQA |
+| Gemma | 없음 | GQA, MLP가 tanh-GELU(GeGLU) |
+
+로컬 테스트는 공식 커널 자리에 같은 인자 순서의 PyTorch 참조 구현을 넣고, 치환한
+그래프의 출력이 원본과 오차 0으로 같은지 확인한다. 이는 인자 순서·mask 변환·reshape
+같은 연결만 검증한다. 실제 공식 커널은 PyTorch와 계산 방식이 다르다(LayerNorm의
+`E[x²]−E[x]²`, MLP 투영 사이의 BF16 반올림, `erf`·`exp` 근사). 그래서 NPU에서
+family별 수치 기준을 통과해야 기본값이 된다. 아직 SDK가 있는 서버에서 `Kernel.from_edsl`과
+`TclModule` 호출을 실행해 보지 않았다.
+
+다음 후보는 공식 블록이 이미 있는 것들이다: `linear`+bias(+GELU/SiLU) →
+`contract.einsum_dpe_bias(_gelu/_silu)`, RMSNorm → `rms_norm.rms_norm_bf16_naive`,
+grouped `conv2d` → `convolution.grouped_conv2d`. 이들은 `@tcl.tensor_operation`이라
+감싸는 `@tcl.kernel`을 FuryNo5가 써야 하므로 서버에서 바로 확인하며 추가한다. GQA는
+키·값 복제 비용을 측정한 뒤 다룬다.

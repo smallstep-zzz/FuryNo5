@@ -17,7 +17,7 @@ def _restore_runnable(raw):
     return ft.ir.Runnable.deserialize(raw)
 
 
-def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', defer_device=False, spatial_convolutions=False, cast_all_activations=False, preserve_ops=()):
+def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', defer_device=False, spatial_convolutions=False, cast_all_activations=False, preserve_ops=(), official_kernels=()):
     import torch
     import furiosa.torch as ft
     from .edf_export import bind_exported
@@ -32,6 +32,11 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
     decompositions.update(get_decompositions([torch.ops.aten.linalg_vector_norm.default]))
     from .public_decompositions import inference_batch_norm
     decompositions[torch.ops.aten._native_batch_norm_legit_no_training.default] = inference_batch_norm
+    routed_kernels = {}
+    if official_kernels:
+        # Qualified ops become Furiosa's own TCL kernels before the inference table runs.
+        from .official_kernels import route_official_kernels
+        model, routed_kernels = route_official_kernels(model, example_inputs, tuple(official_kernels))
     exported = torch.export.export(model.eval(), tuple(example_inputs), strict=False)
     folded, frequency_tables = fold_static_frequency_tables(exported)
     if frequency_tables:
@@ -55,6 +60,7 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
     # Preserved ops change the compiled graph without changing bindings: part of the cache key.
     policy={'implicit_type_casting':allow_parameter_casts,'implicit_type_casting_all_activation':cast_all_activations}
     if semantic['preserved_ops']:policy['preserved_ops']=semantic['preserved_ops']
+    if official_kernels:policy['official_kernels']=sorted(official_kernels)
     compatibility=_sdk_versions();compiled=None
     # Reuse only exact source/bindings, SDK and compiler policy; hash every new load.
     for stored in (Path(artifact_root)/'runnable').glob('*/contract.json'):
@@ -72,6 +78,7 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
                 'compatibility': compatibility,
                 'cpu_fallback': False, 'npu_execution': 'not_run',
                 'compiler_policy':policy}
+    if routed_kernels:contract['official_kernels']=routed_kernels
     digest = hashlib.sha256(json.dumps(contract, sort_keys=True).encode()).hexdigest()
     root = Path(artifact_root) / 'runnable' / digest
     root.mkdir(parents=True, exist_ok=True)
