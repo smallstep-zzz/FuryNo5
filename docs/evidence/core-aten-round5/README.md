@@ -1,7 +1,7 @@
 # Core ATen output boundaries and shared RNGD rules
 
 The same 192-overload preflight and four dtype selections reduced the count
-with no admitted sample from 64 to 41, then to 15 and 11. No previously admitted overload became
+with no admitted sample from 64 to 41, then to 15, 11, and 10. No previously admitted overload became
 fully blocked. This is an admission count across sampled contracts. It does
 not qualify all dtypes, shapes, or graph placements for those overloads.
 
@@ -59,7 +59,7 @@ For `atan2.out`, the host writes the completed NPU output to the original
 buffer and returns that same object. For a single embedding bag, synthetic
 CPU shape data resolves a BF16 discrepancy in the captured auxiliary ABI.
 
-The probe still blocks these 11 overloads in every sampled signature.
+The probe still blocks these 10 overloads in every sampled signature.
 
 | Cause | Overloads | Observed constraint |
 | --- | --- | --- |
