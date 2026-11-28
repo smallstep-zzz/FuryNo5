@@ -1,7 +1,7 @@
 # Core ATen output boundaries and shared RNGD rules
 
 The same 192-overload preflight and four dtype selections reduced the count
-with no admitted sample from 64 to 41, then to 15, 11, and 10. No previously admitted overload became
+with no admitted sample from 64 to 41, then to 15, 11, 10, and 9. No previously admitted overload became
 fully blocked. This is an admission count across sampled contracts. It does
 not qualify all dtypes, shapes, or graph placements for those overloads.
 
@@ -88,4 +88,5 @@ on the 5×5×5 inventory geometry, with NaN and ±infinity, in FP32 and BF16. Th
 final-axis regressions passed too. All eight were exact over five changed
 inputs with every expected graph confirmed and zero CPU routes. Two BF16 runs
 first lost NPU profiler spans and were rerun serially; only full-trace runs
-count. The static probe has not been rerun for this change yet.
+count. The rerun static probe admits `sort.default` for FP32/BF16 and leaves
+nine fully blocked overloads.

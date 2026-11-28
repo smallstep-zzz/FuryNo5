@@ -103,8 +103,8 @@ contracts.  Do not widen one of these contracts without a new NPU fixture.
 
 ## Current remaining fully blocked overloads
 
-The static report at `round6-after-fft` has ten fully blocked sampled
-overloads.
+The static report at `round7-after-rank-axis` has nine fully blocked sampled
+overloads.  `sort.default` left the list in this round (see the rank-axis follow-up).
 
 | Group | Overloads | Status and next safe step |
 | --- | --- | --- |
@@ -112,7 +112,6 @@ overloads.
 | Dynamic arithmetic | `fmod.Tensor`, `remainder.Tensor`, `pow.Tensor_Tensor` | The public SDK rejected direct tensor forms.  Scalar, static power-of-two routes are already qualified.  A tensor rule must preserve zero, NaN, infinity, signed-zero, and negative-divisor semantics. |
 | Product | `prod.default`, `prod.dim_int` | An experimental NPU route produced NaN where PyTorch returned zero or infinity and flushed FP32 subnormals.  Do not revive it without a stronger IEEE contract. |
 | Random state | `rand.default`, `randn.default`, `randperm.default` | The SDK graph repeated identical output across calls.  A correct solution requires explicit generator state ownership, not a stateless TCL candidate. |
-| Rank selection | `sort.default` | Resolved on NPU by `normalize_rank_axes` plus the fxbX `index64_view` return (see below).  Rerun the static probe to confirm admission. |
 
 ## Rank-axis follow-up
 
@@ -132,9 +131,11 @@ BF16 runs with `--workers 2` lost profiler spans (`invalid trace reference
 time`) and failed the trace gate despite exact numerics.  Use `--workers 1`
 and rerun before treating a trace-gate failure as a route failure.
 
-Not done: the static probe rerun.  It needs torch 2.10 with `expecttest`, and
-neither server 5 (`furiosa02`) nor the Mac envs have it.  CPU unit tests were
-run with plain Python because those envs lack pytest.
+The static probe (`round7-after-rank-axis`) admits `sort.default` for FP32
+and BF16; int64 and bool samples stay unadmitted, so it is `mixed_results`.
+Fully blocked overloads went from 10 to 9 and no admitted overload regressed.
+Server 5 runs it from a separate venv that shares `furiosa02`:
+`/root/.cache/fury/aten-test-venv` (adds `pytest` and `expecttest`).
 
 ## Guardrails
 
