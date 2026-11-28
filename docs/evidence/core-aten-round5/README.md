@@ -59,15 +59,33 @@ For `atan2.out`, the host writes the completed NPU output to the original
 buffer and returns that same object. For a single embedding bag, synthetic
 CPU shape data resolves a BF16 discrepancy in the captured auxiliary ABI.
 
-The probe still blocks these 10 overloads in every sampled signature.
+The probe still blocked these 10 overloads in every sampled signature before the rank-axis pass below.
 
 | Cause | Overloads | Observed constraint |
 | --- | --- | --- |
 | Floating accumulation | `cumsum`, `prod.default`, `prod.dim_int` | FP32 scan still lacks a qualified route. In `prod` both FP32 forms returned NaN for tested inputs where Torch returned zero or infinity. The device also flushed the smallest FP32 subnormal, and the BF16 full reduction missed tolerance. |
 | Dynamic arithmetic | `fmod.Tensor`, `remainder.Tensor`, `pow.Tensor_Tensor` | The direct SDK rejected the tested tensor arithmetic. Scalar rules qualify specific constant divisors or bases. |
 | Random state | `rand`, `randn`, `randperm` | Each direct SDK program replayed the same output in four calls, despite trace-confirmed NPU execution. |
-| Rank selection | `sort.default` | The original probe reduces the first axis. Its 5×5×5 fixture timed out during compiler planning in both dtypes even with aligned packing. Small final-axis NPU sorting passed. |
 
 FP32 `sinh` and `cosh` remain guarded. Near 89, the NPU produced finite
 mathematical values while the tested PyTorch FP32 vector reference returned
 infinity. BF16 passed the fixed comparison and is qualified separately.
+
+## Rank selection on a non-final axis
+
+`normalize_rank_axes` rewrites `sort`/`topk` on a non-final axis as permute,
+contiguous clone, the verified final-axis rule, and an inverse permute. The
+single fused permuted-read kernel had exceeded compiler planning (90–145 s).
+The split graph compiles three kernels in about 80–120 s on server 5.
+
+The inverse permute of the index result is returned as a new `index64_view`
+descriptor: the NPU int32 index is widened on the CPU and then given the exact
+view. It needs fxbX `supports_index64_views`; older consumers get a preflight
+`EXECUTION_RULE_GAP` instead of a broken return record.
+
+[Server 5](rank-axis-5.json) passed `sort` (dim 0) and `topk` (k=3, dim 0)
+on the 5×5×5 inventory geometry, with NaN and ±infinity, in FP32 and BF16. The
+final-axis regressions passed too. All eight were exact over five changed
+inputs with every expected graph confirmed and zero CPU routes. Two BF16 runs
+first lost NPU profiler spans and were rerun serially; only full-trace runs
+count. The static probe has not been rerun for this change yet.

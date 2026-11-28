@@ -1,0 +1,264 @@
+{
+ "server": "furiosa-npu (server 5)",
+ "producer": "FuryNo5 feat/aten-coverage-probe + rank-axis normalization",
+ "consumer": "fxbX feat/native-output-boundaries + index64_view",
+ "passed": [
+  {
+   "case": "sort-first-bfloat16",
+   "status": "passed",
+   "phase": "complete",
+   "tolerance": {
+    "atol": 0,
+    "rtol": 0
+   },
+   "evidence_root": "/root/dongjin/aten-round5/rank-axis-aj-bf16",
+   "compile_and_package_s": 115.22224671579897,
+   "load_s": 0.008043474052101374,
+   "repeats": 5,
+   "coverage": {
+    "expected_compute_graphs": 3,
+    "npu_confirmed_graphs": 3,
+    "unknown_graphs": 0,
+    "static_preparation_steps": [],
+    "npu_compute_status": "confirmed",
+    "numerical_acceptance": "separate_gate",
+    "cpu_fallback": "not_established_by_compute_coverage"
+   },
+   "cpu_routes": 0,
+   "max_abs_error": 0.0,
+   "profiled_call_s": [
+    0.0014006169512867928,
+    0.0009807990863919258,
+    0.000960818026214838,
+    0.0009361277334392071,
+    0.0009360075928270817
+   ],
+   "wall_s": 115.24064963776618
+  },
+  {
+   "case": "sort-first-float32",
+   "status": "passed",
+   "phase": "complete",
+   "tolerance": {
+    "atol": 0,
+    "rtol": 0
+   },
+   "evidence_root": "/root/dongjin/aten-round5/rank-axis-aj",
+   "compile_and_package_s": 76.54230684787035,
+   "load_s": 0.006912851706147194,
+   "repeats": 5,
+   "coverage": {
+    "expected_compute_graphs": 3,
+    "npu_confirmed_graphs": 3,
+    "unknown_graphs": 0,
+    "static_preparation_steps": [],
+    "npu_compute_status": "confirmed",
+    "numerical_acceptance": "separate_gate",
+    "cpu_fallback": "not_established_by_compute_coverage"
+   },
+   "cpu_routes": 0,
+   "max_abs_error": 0.0,
+   "profiled_call_s": [
+    0.0010267491452395916,
+    0.0008920468389987946,
+    0.0009218980558216572,
+    0.0008799657225608826,
+    0.0008589061908423901
+   ],
+   "wall_s": 76.5581436981447
+  },
+  {
+   "case": "sort-last-bfloat16",
+   "status": "passed",
+   "phase": "complete",
+   "tolerance": {
+    "atol": 0,
+    "rtol": 0
+   },
+   "evidence_root": "/root/dongjin/aten-round5/rank-axis-aj",
+   "compile_and_package_s": 34.399568991269916,
+   "load_s": 0.006376880686730146,
+   "repeats": 5,
+   "coverage": {
+    "expected_compute_graphs": 2,
+    "npu_confirmed_graphs": 2,
+    "unknown_graphs": 0,
+    "static_preparation_steps": [],
+    "npu_compute_status": "confirmed",
+    "numerical_acceptance": "separate_gate",
+    "cpu_fallback": "not_established_by_compute_coverage"
+   },
+   "cpu_routes": 0,
+   "max_abs_error": 0.0,
+   "profiled_call_s": [
+    0.000922956969588995,
+    0.0008233161643147469,
+    0.0008069146424531937,
+    0.0007963548414409161,
+    0.0007978952489793301
+   ],
+   "wall_s": 34.41404030704871
+  },
+  {
+   "case": "sort-last-float32",
+   "status": "passed",
+   "phase": "complete",
+   "tolerance": {
+    "atol": 0,
+    "rtol": 0
+   },
+   "evidence_root": "/root/dongjin/aten-round5/rank-axis-aj",
+   "compile_and_package_s": 32.29033927898854,
+   "load_s": 0.07284752232953906,
+   "repeats": 5,
+   "coverage": {
+    "expected_compute_graphs": 2,
+    "npu_confirmed_graphs": 2,
+    "unknown_graphs": 0,
+    "static_preparation_steps": [],
+    "npu_compute_status": "confirmed",
+    "numerical_acceptance": "separate_gate",
+    "cpu_fallback": "not_established_by_compute_coverage"
+   },
+   "cpu_routes": 0,
+   "max_abs_error": 0.0,
+   "profiled_call_s": [
+    0.0010631000623106956,
+    0.0008621667511761189,
+    0.0008201650343835354,
+    0.0008119149133563042,
+    0.0008145151659846306
+   ],
+   "wall_s": 32.37197781680152
+  },
+  {
+   "case": "topk-first-bfloat16",
+   "status": "passed",
+   "phase": "complete",
+   "tolerance": {
+    "atol": 0,
+    "rtol": 0
+   },
+   "evidence_root": "/root/dongjin/aten-round5/rank-axis-aj-bf16-2",
+   "compile_and_package_s": 120.80808911193162,
+   "load_s": 0.06728716706857085,
+   "repeats": 5,
+   "coverage": {
+    "expected_compute_graphs": 3,
+    "npu_confirmed_graphs": 3,
+    "unknown_graphs": 0,
+    "static_preparation_steps": [],
+    "npu_compute_status": "confirmed",
+    "numerical_acceptance": "separate_gate",
+    "cpu_fallback": "not_established_by_compute_coverage"
+   },
+   "cpu_routes": 0,
+   "max_abs_error": 0.0,
+   "profiled_call_s": [
+    0.001410546712577343,
+    0.000991928856819868,
+    0.0009328480809926987,
+    0.000865536741912365,
+    0.0008288160897791386
+   ],
+   "wall_s": 120.88616218604147
+  },
+  {
+   "case": "topk-first-float32",
+   "status": "passed",
+   "phase": "complete",
+   "tolerance": {
+    "atol": 0,
+    "rtol": 0
+   },
+   "evidence_root": "/root/dongjin/aten-round5/rank-axis-aj",
+   "compile_and_package_s": 81.55825275182724,
+   "load_s": 0.007306239102035761,
+   "repeats": 5,
+   "coverage": {
+    "expected_compute_graphs": 3,
+    "npu_confirmed_graphs": 3,
+    "unknown_graphs": 0,
+    "static_preparation_steps": [],
+    "npu_compute_status": "confirmed",
+    "numerical_acceptance": "separate_gate",
+    "cpu_fallback": "not_established_by_compute_coverage"
+   },
+   "cpu_routes": 0,
+   "max_abs_error": 0.0,
+   "profiled_call_s": [
+    0.0011646817438304424,
+    0.0009334180504083633,
+    0.0009078672155737877,
+    0.0008946070447564125,
+    0.0009094979614019394
+   ],
+   "wall_s": 81.57508491305634
+  },
+  {
+   "case": "topk-last-bfloat16",
+   "status": "passed",
+   "phase": "complete",
+   "tolerance": {
+    "atol": 0,
+    "rtol": 0
+   },
+   "evidence_root": "/root/dongjin/aten-round5/rank-axis-aj-bf16",
+   "compile_and_package_s": 60.79023864492774,
+   "load_s": 0.009690245147794485,
+   "repeats": 5,
+   "coverage": {
+    "expected_compute_graphs": 2,
+    "npu_confirmed_graphs": 2,
+    "unknown_graphs": 0,
+    "static_preparation_steps": [],
+    "npu_compute_status": "confirmed",
+    "numerical_acceptance": "separate_gate",
+    "cpu_fallback": "not_established_by_compute_coverage"
+   },
+   "cpu_routes": 0,
+   "max_abs_error": 0.0,
+   "profiled_call_s": [
+    0.0013984069228172302,
+    0.0010008090175688267,
+    0.000929167028516531,
+    0.0009157867170870304,
+    0.0008416557684540749
+   ],
+   "wall_s": 60.81065358500928
+  },
+  {
+   "case": "topk-last-float32",
+   "status": "passed",
+   "phase": "complete",
+   "tolerance": {
+    "atol": 0,
+    "rtol": 0
+   },
+   "evidence_root": "/root/dongjin/aten-round5/rank-axis-aj",
+   "compile_and_package_s": 43.340197576675564,
+   "load_s": 0.007550452835857868,
+   "repeats": 5,
+   "coverage": {
+    "expected_compute_graphs": 2,
+    "npu_confirmed_graphs": 2,
+    "unknown_graphs": 0,
+    "static_preparation_steps": [],
+    "npu_compute_status": "confirmed",
+    "numerical_acceptance": "separate_gate",
+    "cpu_fallback": "not_established_by_compute_coverage"
+   },
+   "cpu_routes": 0,
+   "max_abs_error": 0.0,
+   "profiled_call_s": [
+    0.001055239699780941,
+    0.0007937038317322731,
+    0.0007759840227663517,
+    0.0007111737504601479,
+    0.0006990628316998482
+   ],
+   "wall_s": 43.35590248461813
+  }
+ ],
+ "rejected_attempts": "rank-axis-ai: all four first-axis cases compiled but failed plan assembly on the old index64-over-view return record (fixed by index64_view). rank-axis-aj: three BF16 cases and rank-axis-aj-bf16: topk-first-bfloat16 passed numerics with zero CPU routes but failed the trace gate because the profiler dropped NPU spans (invalid trace reference time). They count only from the later run that confirmed every graph."
+}

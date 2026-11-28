@@ -481,6 +481,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     from .spatial_convolution import lower_bounded_spatial_convolutions
     from .exact_scalar_division import lower_exact_scalar_division
     scalar_divisions=lower_exact_scalar_division(ep)
+    from .extrema_reduction import normalize_rank_axes
+    if normalize_rank_axes(ep):ep=materialize_value_inputs(ep)
     affine_activations=lower_affine_activation(ep)
     from .spatial_convolution import (lower_large_pointwise_convolutions,split_narrow_bf16_conv_padding,
                                       widen_unrouted_bf16_convolutions)
@@ -1487,8 +1489,14 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         if not return_values:
             terminator=next(n for n in ep.graph.nodes if n.op=='output')
             return_values=[{'kind':'tensor','source':value.name} for value in terminator.args[0]]
-        return_values=[record | {'kind':'index64'} if record.get('source') in widened_index_returns
-                       else record for record in return_values]
+        def widened(record):
+            if record.get('source') not in widened_index_returns:return record
+            if record['kind']=='tensor':return record|{'kind':'index64'}
+            if record['kind']=='view' and getattr(ExecutionFXB,'supports_index64_views',False):
+                return record|{'kind':'index64_view'}
+            from .edf_export import EDFExportError
+            raise EDFExportError('EXECUTION_RULE_GAP','index widening needs a direct or view return')
+        return_values=[widened(record) for record in return_values]
         preflight['return_descriptors']=dict(Counter(record['kind'] for record in return_values))
     if confidence_features:
         preflight['confidence_feature_regions']=sum(g['kind']=='confidence_features' for g in groups)

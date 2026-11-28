@@ -183,3 +183,62 @@ def compile_extrema(specs, attrs, *, artifact_root=None):
               'source_identity':{'kind':'ordered-floating-extrema','attributes':attrs},
               'tcl_rule':'ordered_float_extrema_v1'}
     return compile_source(program.dsl,contract,artifact_root=artifact_root).contract
+
+
+def normalize_rank_axes(exported):
+    """Move a non-final sort/topk axis last so the verified final-axis rule applies.
+
+    permute -> contiguous clone -> final-axis rank selection -> inverse permute.
+    The single fused permuted-read kernel exceeded compiler planning on RNGD.
+    """
+    import torch
+    from operator import getitem
+    from torch.export.graph_signature import TensorArgument
+    from dataclasses import replace
+
+    aten, graph, changes = torch.ops.aten, exported.graph, []
+    specs = exported.graph_signature.output_specs
+    for node in list(graph.nodes):
+        if node.op != 'call_function' or str(node.target) not in RANK_TARGETS:
+            continue
+        try:
+            dim = extrema_attributes(node)['dims'][0]
+        except ValueError:
+            continue
+        source, value = node.args[0], node.args[0].meta.get('val')
+        if (not isinstance(value, torch.Tensor) or value.ndim < 2 or not -value.ndim <= dim < value.ndim
+                or _dim(dim, value.ndim) == value.ndim - 1
+                or any(user.target is not getitem for user in node.users)):
+            continue
+        dim = _dim(dim, value.ndim)
+        order = [i for i in range(value.ndim) if i != dim] + [dim]
+        inverse = [order.index(i) for i in range(value.ndim)]
+
+        def emit(op, args, kwargs=None, val=None):
+            out = graph.call_function(op, args, kwargs or {})
+            out.meta = {k: v for k, v in node.meta.items() if k not in ('val', 'tensor_meta')}
+            out.meta['val'] = val
+            return out
+        with graph.inserting_before(node):
+            moved = emit(aten.permute.default, (source, order), val=value.permute(order))
+            dense = emit(aten.clone.default, (moved,), {'memory_format': torch.contiguous_format},
+                         val=value.permute(order).contiguous())
+        fields = ('self', 'k', 'dim', 'largest', 'sorted') if 'topk' in str(node.target) else ('self', 'dim', 'descending')
+        options = {'descending': False, 'largest': True, 'sorted': True} | dict(zip(fields, node.args))
+        options.update(node.kwargs, self=dense, dim=-1)
+        node.args, node.kwargs = tuple(options[field] for field in fields), {}
+        node.meta['val'] = node.target(dense.meta['val'], *node.args[1:])
+        for user in [u for u in node.users if u.users]:  # export keeps unused projections
+            projected = node.meta['val'][user.args[1]]
+            user.meta['val'] = projected
+            with graph.inserting_after(user):
+                back = emit(aten.permute.default, (user, inverse), val=projected.permute(inverse))
+            user.replace_all_uses_with(back, delete_user_cb=lambda consumer: consumer is not back)
+            for index, spec in enumerate(specs):
+                if isinstance(spec.arg, TensorArgument) and spec.arg.name == user.name:
+                    specs[index] = replace(spec, arg=TensorArgument(back.name))
+        changes.append({'node': node.name, 'dim': dim, 'order': order})
+    if changes:
+        graph.lint()
+        exported.graph_module.recompile()
+    return changes

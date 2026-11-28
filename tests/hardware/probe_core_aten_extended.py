@@ -292,6 +292,10 @@ def cases(family, dtypes):
             variants=[(torch.stack((x.roll(i),x.roll(-i))).contiguous(),) for i in range(5)]
             yield item('sort-last',Operator(aten.sort.default,(-1,False)),variants,normal_replay=True)
             yield item('topk-last',Operator(aten.topk.default,(3,-1,True,True)),variants,normal_replay=True)
+            # First axis of the 5x5x5 inventory geometry; stride 25 keeps each column distinct.
+            cubes=[(x.repeat(16)[:125].roll(i).reshape(5,5,5).contiguous(),) for i in range(5)]
+            yield item('sort-first',Operator(aten.sort.default,(0,False)),cubes,normal_replay=True)
+            yield item('topk-first',Operator(aten.topk.default,(3,0,True,True)),cubes,normal_replay=True)
         if family == 'indexed-update' and dtype != torch.bool:
             class Update(torch.nn.Module):
                 def __init__(self,kind):
