@@ -481,7 +481,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     from .group_norm import lower_group_norm
     from .spatial_convolution import lower_bounded_spatial_convolutions
     from .exact_scalar_division import lower_exact_scalar_division
-    scalar_divisions=lower_exact_scalar_division(ep)
+    from .exact_scalar_division import fold_scalar_tensor_operands
+    scalar_divisions=fold_scalar_tensor_operands(ep)+lower_exact_scalar_division(ep)
     from .extrema_reduction import normalize_rank_axes
     if normalize_rank_axes(ep):ep=materialize_value_inputs(ep)
     affine_activations=lower_affine_activation(ep)
