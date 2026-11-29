@@ -65,6 +65,20 @@ class RegionSelection(unittest.TestCase):
         self.assertEqual([idx for idx, _ in selected], [(1, 3)])
         self.assertEqual(selected[0][1]['operands'], ['a', 'pair1'])
 
+    def test_one_output_row_reduction_marked_swallowable_joins_a_region(self):
+        row = {'shape': [4, 1], 'dtype': 'bfloat16', 'stride': [1, 1]}
+        mean = group('m', 'rowwise_sum', 'x', outputs=['m'], scope='m', region_swallowable=True, output_spec=row)
+        groups = [mean, group('c', 'sub', 'x', 'm', specs=[S, row])]
+        selected, _ = select_regions(groups, ['c'], lambda x: x, candidate,
+                                     allowed_kinds={'rowwise_sum', 'sub'})
+        self.assertEqual([idx for idx, _ in selected], [(0, 1)])
+        unmarked = dict(mean); unmarked.pop('region_swallowable')
+        self.assertEqual(select_regions([unmarked, groups[1]], ['c'], lambda x: x, candidate,
+                                        allowed_kinds={'rowwise_sum', 'sub'})[0], [])
+        two = dict(mean, outputs=['m', 'm2'])  # a mark never opens a multi-output fragment
+        self.assertEqual(select_regions([two, groups[1]], ['c'], lambda x: x, candidate,
+                                        allowed_kinds={'rowwise_sum', 'sub'})[0], [])
+
     def test_returned_intermediate_and_edge_stride_are_protected(self):
         groups = [group('a', 'add', 'x', 'y'), group('b', 'relu', 'a')]
         self.assertEqual(self.select(groups, ['a', 'b'])[0], [])

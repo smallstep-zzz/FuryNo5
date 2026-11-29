@@ -173,6 +173,22 @@ class RowAndBroadcastRegions(unittest.TestCase):
         with self.assertRaises(ValueError):
             emit_region(wrong)
 
+    def test_cast_wrapped_bf16_norm_stays_in_one_region(self):
+        f32 = lambda shape: dict(spec(shape), dtype='float32')
+        region = {'tensors': {'x': spec([1, 8, 32]), 'h': f32([1, 8, 32]), 'm': f32([1, 8, 1]), 'c': f32([1, 8, 32]),
+                              'y': spec([1, 8, 32])},
+                  'inputs': ['x'], 'outputs': ['y'], 'nodes': [
+                      {'op': 'cast', 'inputs': ['x'], 'output': 'h', 'attrs': {'dtype': 'float32'}},
+                      {'op': 'row_mean', 'inputs': ['h'], 'output': 'm'},
+                      {'op': 'sub', 'inputs': ['h', 'm'], 'output': 'c'},
+                      {'op': 'cast', 'inputs': ['c'], 'output': 'y', 'attrs': {'dtype': 'bfloat16'}}]}
+        dsl = emit_region(region).dsl
+        self.assertIn('write.to([A3, A4, A5]/f32)', dsl)
+        wrong = copy.deepcopy(region)
+        wrong['nodes'][0]['attrs'] = {'dtype': 'bfloat16'}  # declared output is FP32
+        with self.assertRaises(ValueError):
+            emit_region(wrong)
+
     def test_plan_groups_map_to_region_ops(self):
         from tplmachine.tcl_region import _region_attrs, eligible_group
         s = spec([4, 64])
@@ -187,3 +203,8 @@ class RowAndBroadcastRegions(unittest.TestCase):
         self.assertTrue(all(eligible_group(g) for g in (softmax, mean, eps)))
         self.assertFalse(eligible_group(other_axis))
         self.assertFalse(eligible_group(softmax, extended=False))  # the default 'whole' policy is unchanged
+        plain_sum = {'kind': 'reduction', 'reduction': {'operation': 'sum', 'attributes': {'dims': [1], 'keepdim': True}},
+                     'specs': [s]}
+        cast = {'kind': 'pointwise', 'pointwise': {'operation': 'cast', 'attributes': {'dtype': 'float32'}}, 'specs': [s]}
+        self.assertEqual(_region_attrs(plain_sum), ('row_sum', {}))
+        self.assertEqual(_region_attrs(cast), ('cast', {'dtype': 'float32'}))

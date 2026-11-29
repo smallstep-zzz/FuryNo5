@@ -169,10 +169,14 @@ FuryNo5 실행 계획(연산별 EDF) 안에서 단계 수를 줄이는 데 있�
 | 모델 | 실행 단계 | NPU 태스크 | 지연 | 상대 L2(off / partial) |
 | --- | ---: | ---: | ---: | --- |
 | 어텐션 핵심 bmm→×0.125→softmax→bmm [8,145,64] | 4 → 1 | 8 → 2 | 0.779 → 0.706ms (1.10배) | 3.8e-5 / 6.1e-5 |
-| LayerNorm(affine)+Linear [1,145,384] | 16 → 10 | 32 → 20 | 0.518 → 0.457ms (1.13배) | 같음(비트 단위 동일) |
+| LayerNorm(affine)+Linear [1,145,384] | 16 → 7 | 32 → 14 | 0.473 → 0.410ms (1.16배) | 1.26e-4 / 6.7e-5 |
 
-어텐션은 네 연산이 TCL 하나(`bmm, mul, softmax, bmm`)로 묶였다. LayerNorm은 `mul, add, rsqrt, mul, mul, add`와 `mul, sub` 두
-region이 생겼고, 행 평균(`rowwise_sum`)은 아직 region에 들어가지 않았다(원인 미확인). FuryNo5 실행 계획 경로에서는 region이
+어텐션은 네 연산이 TCL 하나(`bmm, mul, softmax, bmm`)로 묶였다. LayerNorm은 처음에 행 합계가 빠져 16 → 10단계였다.
+원인은 세 가지였다: (1) 이 shape의 마지막 축 합계는 플래너가 `rowwise_sum`이 아닌 `reduction` 그룹으로 분류하고,
+`_closed_region`이 `reduction`을 region 연산으로 바꾸지 않았다. (2) BF16 LayerNorm은 FP32 캐스트로 둘러싸여 있는데 region에
+`cast`가 없어 사슬이 끊겼다. (3) `rowwise_sum`은 상주 조각 표시(`outputs`) 때문에 선택기에서 제외됐다(출력 하나짜리는
+`region_swallowable`로 허용). 고친 뒤 `sub, mul, row_sum, mul, add, rsqrt, mul, mul`(8연산)과 `row_sum, mul`, `cast, add`가 묶였다.
+`cast, add, cast`와 `add, cast` 후보는 SDK 컴파일러가 거부해 원래 단계로 남는다. region이 FP32로 계산해 기준과의 오차가 오히려 줄었다. FuryNo5 실행 계획 경로에서는 region이
 분명히 이득이지만, 같은 연산을 SDK 전체 그래프로 컴파일한 경로(위 표)와 어느 쪽이 빠른지는 모델 단위로 따로 재야 한다.
 
 ## 테스트 환경과 남은 검증

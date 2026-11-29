@@ -89,8 +89,10 @@ def select_regions(groups, outputs, resolve_name, build_region, *, allowed_kinds
                  else lambda group: group['kind'] in allowed_kinds)
     groups = [dict(group, operands=[resolve_name(n) for n in group['operands']]) for group in groups]
     # Multi-output and resident fragments can supply/consume values, but are
-    # never swallowed by a single-output recipe (even one-output fragments).
-    eligible = ['outputs' not in group and predicate(group) for group in groups]
+    # never swallowed by a single-output recipe (even one-output fragments),
+    # unless the planner marks a one-output fragment the region emitter reproduces.
+    eligible = [('outputs' not in group or group.get('region_swallowable') is True
+                 and list(group['outputs']) == [group['output']]) and predicate(group) for group in groups]
     producer = {value: i for i, group in enumerate(groups)
                 for value in (group['outputs'] if 'outputs' in group else (group['output'],))}
     consumers = defaultdict(set)

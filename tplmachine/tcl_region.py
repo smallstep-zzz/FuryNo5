@@ -17,7 +17,8 @@ _BINARY = {'add': '%0 + %1', 'sub': '%0 - %1', 'mul': '%0 * %1', 'div': '%0 / %1
 _UNARY = {'relu': None, 'sigmoid': None, 'neg': 'neg_f %0', 'square': '%0 * %0', 'rsqrt': None}
 # Row ops reduce or normalize the last axis inside one tk.ReduceByVe (FP32 arithmetic).
 _ROW_OPS = frozenset({'row_sum', 'row_mean', 'softmax', 'layer_norm', 'rms_norm'})
-_EXTENDED_OPS = frozenset(_BINARY) | frozenset(_UNARY) | _ROW_OPS
+# cast converts BF16 <-> FP32 through the write dtype (mixed-precision norms are cast-wrapped).
+_EXTENDED_OPS = frozenset(_BINARY) | frozenset(_UNARY) | _ROW_OPS | {'cast'}
 
 
 def _finite(value):
@@ -34,6 +35,8 @@ def _region_attrs(group):
         attrs.pop('alpha', None)
         if op in _BINARY and set(attrs) <= {'scalar'} and all(_finite(v) for v in attrs.values()):
             return op, attrs
+        if op == 'cast' and set(attrs) == {'dtype'} and attrs['dtype'] in ('bfloat16', 'float32'):
+            return 'cast', attrs
         return (op, {}) if op in _UNARY and not attrs else None
     if kind == 'softmax':
         attrs, rank = group['softmax'], len(group['specs'][0]['shape'])
@@ -41,8 +44,8 @@ def _region_attrs(group):
                 and attrs.get('dtype') in (None, group['specs'][0]['dtype'])):
             return 'softmax', {}
         return None
-    if kind == 'rowwise_sum':
-        attrs, rank = group['rowwise_sum'], len(group['specs'][0]['shape'])
+    if kind in ('rowwise_sum', 'reduction'):  # the planner calls a last-axis sum 'reduction' off its row geometry
+        attrs, rank = group[kind], len(group['specs'][0]['shape'])
         inner = attrs['attributes']
         if (list(inner.get('dims') or []) in ([-1], [rank - 1]) and inner.get('keepdim') is True
                 and inner.get('dtype') in (None, group['specs'][0]['dtype'])):
@@ -219,7 +222,11 @@ def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 2
         valid = False
         dtype = specs[out]['dtype']
         same_dtype = all(specs[k]['dtype'] == dtype for k in args)
-        if op in _UNARY:
+        if op == 'cast':
+            valid = (len(shapes) == 1 and shapes[0] == shape and set(attrs) == {'dtype'}
+                     and attrs['dtype'] == dtype)
+            same_dtype = True
+        elif op in _UNARY:
             valid = len(shapes) == 1 and shapes[0] == shape and not attrs
         elif op in _BINARY:
             if 'scalar' in attrs:
@@ -396,6 +403,8 @@ def emit_region(region, *, max_ops=8, max_abi=16, max_intermediate_bytes=64 << 2
             scalar = node['attrs'].get('scalar')
             if scalar is not None:
                 body.append(f'        %1 = ve.exec({_BINARY[op].replace("%1", "f" + repr(float(scalar)))})')
+            elif op == 'cast':
+                pass  # the write dtype converts
             elif op == 'rsqrt':
                 body += ['        %1 = ve.exec(sqrt %0)', '        %2 = ve.exec(f1.0 / %1)']
             elif op in ('neg', 'square', 'div'):
