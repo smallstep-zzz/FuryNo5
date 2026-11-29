@@ -62,7 +62,9 @@ try:
     import os
     official = [f for f in os.environ.get("OFFICIAL", "").split(",") if f]
     res["official_kernels"] = official
-    prepared = prepare_model(model, inputs, artifact_root=root, **({"official_kernels": official} if official else {}))
+    rewrites = [f for f in os.environ.get("REWRITES", "").split(",") if f]
+    res["rewrites"] = rewrites
+    prepared = prepare_model(model, inputs, artifact_root=root, **({"official_kernels": official} if official else {}), **({"rewrites": rewrites} if rewrites else {}))
     res["routed"] = prepared.report.get("official_kernels", {}).get("routed")
     res["prepare_s"] = round(time.perf_counter() - t, 1)
     with torch.no_grad():
