@@ -28,7 +28,9 @@ pd.inference_decompositions = _patched
 from tplmachine.direct_runtime import prepare_model
 
 x = sample_pixels()
-st = Stages()
+import os
+FP32_PARTS = tuple(p for p in os.environ.get("FP32_PARTS", "").split(",") if p)
+st = Stages(fp32=FP32_PARTS)
 
 
 class Chain(torch.nn.Module):
@@ -54,7 +56,7 @@ with torch.no_grad():
         cpu_outputs.append(args)
 cpu_logits, cpu_boxes_t = cpu_outputs[-1]
 
-result = {"units": [u[0] for u in unit_defs]}
+result = {"units": [u[0] for u in unit_defs], "fp32_parts": list(FP32_PARTS)}
 units = []
 for (name, mod), ex in zip(unit_defs, examples):
     t = time.perf_counter()

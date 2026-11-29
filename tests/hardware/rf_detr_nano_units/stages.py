@@ -51,8 +51,24 @@ class FastMSDA(torch.nn.Module):
         return total.view(batch_size, num_heads * hidden_dim, num_queries).transpose(1, 2).contiguous()
 
 
+def fp32_linear(module):
+    """Compute one Linear in FP32 and keep the FP32 output, e.g. sampling offsets.
+
+    The parameters stay BF16 (only upcast inside forward): an FP32 parameter makes prepare_model treat the model as
+    mixed and switch off the SDK's implicit type casting, which then rejects mixed BF16/FP32 adds elsewhere."""
+    module.forward = lambda x: F.linear(x.float(), module.weight.float(),
+                                        None if module.bias is None else module.bias.float())
+
+
+FP32_PARTS = ("pos", "loc", "prop", "box", "boxmlp")  # positional sine, sampling offsets, two-stage proposals, box refinement, whole box MLP
+
+
 class Stages:
-    def __init__(self, dtype=torch.bfloat16, islands=(".cross_attn.attn",), fast_msda=True):
+    def __init__(self, dtype=torch.bfloat16, islands=(".cross_attn.attn",), fast_msda=True, fp32=()):
+        unknown = set(fp32) - set(FP32_PARTS)
+        if unknown:
+            raise ValueError(f"unknown fp32 parts {unknown}")
+        self.fp32 = frozenset(fp32)
         self.det = Detector(dtype, islands=islands)
         self.hf = self.det.model
         self.m = self.hf.model
@@ -61,6 +77,20 @@ class Stages:
             from common import fp32_island
             for layer in self.m.decoder.layers:
                 layer.cross_attn.attn = FastMSDA()
+        if "loc" in self.fp32:
+            for layer in self.m.decoder.layers:
+                fp32_linear(layer.cross_attn.sampling_offsets)
+
+    def reference(self, dec, ref32, valid):
+        """(reference_points_inputs, query_pos); with 'pos' the sine embedding runs in FP32 (the head stays BF16)."""
+        ref = ref32[..., :4]
+        if "pos" not in self.fp32:
+            return dec.get_reference(ref.to(self.dtype), valid.to(self.dtype))
+        from transformers.models.rf_detr.modeling_rf_detr import encode_sinusoidal_position_embedding
+        valid = valid.float()
+        inputs = ref.float()[:, :, None] * torch.cat([valid, valid], -1)[:, None]
+        sine = encode_sinusoidal_position_embedding(inputs[:, :, 0, :], num_pos_feats=dec.config.d_model // 2)
+        return inputs, dec.ref_point_head(sine.to(self.dtype))
 
     def a(self):
         hf, dtype = self.hf, self.dtype
@@ -79,6 +109,8 @@ class Stages:
         mb = copy.copy(self.m)  # drop modules B never uses: unused parameters would be lifted with symbolic shapes
         mb._modules = {k: v for k, v in self.m._modules.items() if k not in ("backbone", "decoder")}
 
+        fp32_prop = "prop" in self.fp32
+
         class B(torch.nn.Module):
             def __init__(s):
                 super().__init__(); s.m = mb
@@ -89,6 +121,8 @@ class Stages:
                 # identity matmul = an exact copy into a fresh row-major [1,576,256] (a plain clone keeps the permuted strides)
                 source = torch.matmul(feats.flatten(2).transpose(1, 2), s.eye)
                 queries, proposals, invalid = mdl.gen_encoder_output_proposals(source, ~mask.flatten(1), [feats.shape[2:]])
+                if fp32_prop:  # proposal coordinates (inverse-sigmoid space) in FP32; queries stay BF16
+                    proposals = mdl.gen_encoder_output_proposals(source.float(), ~mask.flatten(1), [feats.shape[2:]])[1]
                 _, topk_coords, _ = mdl.generate_topk_proposals(0, queries, proposals, invalid, mdl.num_queries)
                 reference = mdl.reference_point_embed.weight[: mdl.num_queries].unsqueeze(0).expand(feats.shape[0], -1, -1)
                 reference = refine_bboxes(topk_coords, reference)
@@ -97,7 +131,7 @@ class Stages:
         return B().eval()
 
     def d(self):
-        hf = self.hf
+        hf, st = self.hf, self
 
         class D(torch.nn.Module):
             def __init__(s):
@@ -111,7 +145,7 @@ class Stages:
             def forward(s, target, ref32, source):
                 # RfDetrDecoder.forward without the per-layer torch.stack (only the last layer's output is used)
                 dec = s.decoder
-                inputs, query_pos = dec.get_reference(ref32[..., :4], s.valid.to(source.dtype))
+                inputs, query_pos = st.reference(dec, ref32, s.valid)
                 hidden = target
                 for layer in dec.layers:
                     hidden = layer(hidden, encoder_hidden_states=source, encoder_attention_mask=s.mask,
@@ -147,6 +181,8 @@ class Stages:
         """Heads with the box math in [1,4,300] layout (a 4-wide last axis cannot be padded): (hidden, ref32) -> (logits, boxes_t)."""
         hf = self.hf
 
+        fp32_box, fp32_mlp = "box" in self.fp32, "boxmlp" in self.fp32
+
         class Fh(torch.nn.Module):
             def __init__(s):
                 super().__init__()
@@ -157,11 +193,14 @@ class Stages:
             def forward(s, hidden, ref32):
                 logits = s.class_embed(hidden)
                 layers = s.bbox_embed.layers
-                x = hidden
+                x = hidden.float() if fp32_mlp else hidden
                 for layer in layers[:-1]:
-                    x = torch.relu(layer(x))
-                delta_t = torch.matmul(layers[-1].weight, x.transpose(-1, -2)) + s.bias_full
-                ref_t = ref32[..., :4].transpose(-1, -2)
+                    x = torch.relu(F.linear(x, layer.weight.float(), layer.bias.float()) if fp32_mlp else layer(x))
+                last_w, bias = layers[-1].weight, s.bias_full
+                if fp32_box or fp32_mlp:  # last box layer and refinement in FP32
+                    x, last_w, bias = x.float(), last_w.float(), bias.float()
+                delta_t = torch.matmul(last_w, x.transpose(-1, -2)) + bias
+                ref_t = ref32[..., :4].to(delta_t.dtype).transpose(-1, -2)
                 xy = delta_t[..., :2, :] * ref_t[..., 2:, :] + ref_t[..., :2, :]
                 wh = delta_t[..., 2:, :].exp() * ref_t[..., 2:, :]
                 return logits.float().contiguous(), torch.cat((xy, wh), -2).float().contiguous()
@@ -169,7 +208,7 @@ class Stages:
 
     def layer(self, index, final_norm=False):
         """One decoder layer (optionally followed by the decoder's final LayerNorm): (hidden, ref32, source) -> hidden."""
-        hf = self.hf
+        hf, st = self.hf, self
 
         class L(torch.nn.Module):
             def __init__(s):
@@ -182,7 +221,7 @@ class Stages:
 
             def forward(s, hidden, ref32, source):
                 dec = s.decoder
-                inputs, query_pos = dec.get_reference(ref32[..., :4], s.valid.to(source.dtype))
+                inputs, query_pos = st.reference(dec, ref32, s.valid)
                 out = dec.layers[index](hidden, encoder_hidden_states=source, encoder_attention_mask=s.mask,
                                         position_embeddings=query_pos, reference_points=inputs, spatial_shapes=s.shapes,
                                         spatial_shapes_list=[(24, 24)], level_start_index=s.start)
@@ -192,7 +231,7 @@ class Stages:
 
     def part(self, kind):
         """Pieces of decoder layer 0 for bisection: 'self' (self-attn+LN), 'cross' (deformable cross-attn+LN), 'mlp' (MLP+LN)."""
-        hf = self.hf
+        hf, st = self.hf, self
 
         class P(torch.nn.Module):
             def __init__(s):
@@ -205,7 +244,7 @@ class Stages:
 
             def forward(s, hidden, ref32, source):
                 dec = s.decoder; layer = dec.layers[0]
-                inputs, query_pos = dec.get_reference(ref32[..., :4], s.valid.to(source.dtype))
+                inputs, query_pos = st.reference(dec, ref32, s.valid)
                 if kind == "self":
                     out, _ = layer.self_attn(hidden, position_embeddings=query_pos)
                     return layer.self_attn_layer_norm(hidden + out).contiguous()

@@ -40,7 +40,9 @@ id2label = json.load(open("/root/dongjin/hf/hub/models--Roboflow--rf-detr-nano/s
 names = {c["id"]: c["name"] for c in coco.loadCats(coco.getCatIds())}
 print("label->COCO name check:", [(k, id2label[k], names.get(int(k))) for k in list(id2label)[:3]], flush=True)
 
-st = Stages()
+import os
+FP32_PARTS = tuple(p for p in os.environ.get("FP32_PARTS", "").split(",") if p)
+st = Stages(fp32=FP32_PARTS)
 
 
 class Chain(torch.nn.Module):
@@ -98,9 +100,10 @@ with torch.no_grad():
             print(f"{i + 1}/{len(ids)} images, {time.time() - t0:.0f}s", flush=True)
 for u in units:
     u.close()
-summary = {"images": len(ids)}
+summary = {"images": len(ids), "fp32_parts": list(FP32_PARTS)}
 for name, res in (("fp32_cpu", res_fp32), ("npu_3unit_bf16", res_npu)):
-    json.dump(res, open(f"/root/dongjin/coco/dets_{name}.json", "w"))
+    tag = "-".join(FP32_PARTS) or "base"
+    json.dump(res, open(f"/root/dongjin/coco/dets_{name}_{tag}.json", "w"))
     ev = COCOeval(coco, coco.loadRes(res), "bbox")
     ev.params.imgIds = ids
     ev.evaluate(); ev.accumulate(); ev.summarize()
