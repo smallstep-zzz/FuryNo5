@@ -5,6 +5,10 @@ FuryCharm은 ATen으로 잘게 쪼개진 그래프에서 원래 의미 연산을
 구성 요소: Semantic IR(`semantic_ir.py`), 패턴(`semantic_patterns.py`), 공식 커널 연결(`official_kernels.py`),
 그래프 재작성(`semantic_rewrites.py`), 보존 연산(`semantic_ops.py`). 코드에서는 `tplmachine.furycharm`으로 모아 부른다.
 
+**선택 원칙:** 퓨리오사 공식 지원 여부에 묶이지 않는다. 공식 커널, SDK 전체 그래프 분해, FuryNo5 자체 TCL
+(`tcl_region` 등)을 같은 입력·같은 기준(수치 게이트 통과 후 첫 호출·워밍업 제외 지연)으로 측정하고 가장 좋은 쪽을 고른다.
+측정 없이 "공식이니까" 또는 "융합이니까" 기본값으로 올리지 않는다.
+
 ATen 그래프는 원래 함수 하나를 여러 작은 연산으로 나눈다. FuryNo5는 이 조각을
 원래 의미 연산으로 다시 묶은 뒤, RNGD에서 어떤 구현이 유리한지 후보를 만든다.
 인식했다고 무조건 하나의 커널로 합치지 않는다.
@@ -139,6 +143,24 @@ Llama 기본 0.304~0.318ms vs 재작성 0.308~0.332ms. 이 크기의 그래프�
 (비영속은 바인딩 불가 상수), 공식 커널 그래프 상수(`._dfg_tensor`)를 런타임 인자에서 제외
 (SDK가 컴파일에 내장). 아직 남은 것: `official_kernels`로 SDPA를 바꾸면 그 뒤의 `qkv_fusion`·`gqa_kv`는
 어텐션을 찾지 못해 적용되지 않는다(재작성을 라우팅 앞으로 옮겨야 함).
+
+## `tcl_region` Softmax·Norm (2026-11-29, 서버 1, SDK 2026.4.0, BF16)
+
+`tcl_region.py`에 행 단위 연산(`row_sum`·`row_mean`·`softmax`·`layer_norm`·`rms_norm`, 마지막 축, FP32 계산)과
+브로드캐스트(`[...,1]` 행 통계, `[W]` 벡터)·스칼라 pointwise(`add/sub/mul/div` + 상수, `neg`·`square`·`rsqrt`)를 넣었다.
+플래너의 `softmax`·`rowwise_sum`·스칼라 pointwise 그룹은 `region_fusion='partial'|'pointwise'`에서만 region에 들어간다
+(기본 `'whole'` 정책은 그대로). `tests/hardware/probe_region_rows.py`로 같은 연산을 SDK 전체 그래프 경로와 비교했다.
+
+| 연산(shape) | `tcl_region` | SDK 직접 | `tcl_region` 상대 L2 |
+| --- | ---: | ---: | ---: |
+| Softmax [8,128,128] | 0.419ms | 0.380ms | 1.3e-7 |
+| LayerNorm+affine [4,145,384] | 0.730ms | 0.706ms | 1.2e-5 |
+| RMSNorm+weight [1,128,2048] | 0.673ms | 0.594ms | 4.8e-7 |
+| 분해된 LayerNorm 7연산 [4,145,384] | 0.490ms | 0.448ms | 3.5e-3 |
+
+네 경우 모두 NPU에서 컴파일·실행되고 수치가 맞는다. 단독 연산에서는 SDK 직접 경로가 3~13% 빠르다.
+분해형은 연산마다 BF16으로 쓰므로 오차가 크다(복합 `layer_norm` 쪽이 정확하다). `tcl_region`의 쓸모는
+FuryNo5 실행 계획(연산별 EDF) 안에서 단계 수를 줄이는 데 있고, 그 비교(`region_fusion` off↔partial)는 아직 하지 않았다.
 
 ## 테스트 환경과 남은 검증
 
