@@ -4,13 +4,17 @@ Same model, inputs, CPU reference and SDK; reports plan steps, numerics and warm
 (measure_pair: unprofiled, host transfer included, NPU trace coverage and no CPU fallback).
 usage: compare_region_rows.py OUTPUT_DIR ARTIFACT_ROOT [CASE ...]
 """
+import functools
 import json
 import sys
 from pathlib import Path
 
 import torch
 
+import fxbx
 from compare_aten_regions import measure_pair
+
+ORIGINAL = fxbx.ExecutionFXB
 
 
 class LayerNormLinear(torch.nn.Module):
@@ -53,13 +57,8 @@ def main():
             reference = [model(*case) for case in examples]
             reference = [r if isinstance(r, tuple) else (r,) for r in reference]
         report = {'case': name}
-        import fxbx
-        weights = dict(model.state_dict())
-
-        class WithWeights(fxbx.ExecutionFXB.__mro__[0]):  # measure_pair opens packages without weights
-            def __init__(self, path, **kw):
-                super().__init__(path, weights=kw.pop('weights', weights) or None, **kw)
-        fxbx.ExecutionFXB = WithWeights
+        # measure_pair opens packages without weights; hand it this model's state dict
+        fxbx.ExecutionFXB = functools.partial(ORIGINAL, weights=dict(model.state_dict()) or None)
         try:
             packages, build = {}, {}
             for policy in ('off', 'partial'):

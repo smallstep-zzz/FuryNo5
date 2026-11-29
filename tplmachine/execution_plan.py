@@ -1076,8 +1076,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                 signature={'kind':kind,'specs':specs,'attributes':attrs}
                 groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],'kind':kind,kind:attrs,
                     'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
-                # tcl_region row_sum/row_mean reproduce a one-output row reduction, so a region may absorb it.
-                if kind=='rowwise_sum':groups[-1].update(outputs=[node.name],scope=node.name,region_swallowable=True)
+                if kind=='rowwise_sum':groups[-1].update(outputs=[node.name],scope=node.name)
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
             if target in ('aten.exp.default','aten.softplus.default'):
