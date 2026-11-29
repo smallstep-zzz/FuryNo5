@@ -125,11 +125,12 @@ def _compile_kernel(request):
             rejected=receipt.with_suffix('.rejected.json')
             if rejected.exists() and os.environ.get('FURYNO5_RETRY_REJECTED') != '1':
                 prior=json.loads(rejected.read_text())
-                if prior.get('deterministic'):
+                if prior.get('deterministic') and not _budget_stop(prior.get('error','')):
                     raise EDFExportError(prior['code'],f'cached exact-contract rejection for {kind} {specs}: '+prior['error'])
             try:return call()
             except EDFExportError as error:
-                if getattr(error, 'deterministic', False) or error.code in ('ABI_ARITY_MISMATCH','ABI_METADATA_MISMATCH'):
+                if (getattr(error, 'deterministic', False) and not _budget_stop(error)
+                        or error.code in ('ABI_ARITY_MISMATCH','ABI_METADATA_MISMATCH')):
                     staged=rejected.with_suffix('.'+str(os.getpid())+'.tmp')
                     staged.write_text(_json({'deterministic':True,'code':error.code,'error':str(error)[-3000:],
                                             'kind':kind,'specs':specs,'attributes':scope.get('attributes')}))
@@ -253,6 +254,11 @@ def _compile_group(request):
         raise wrapped from error
 
 
+def _budget_stop(error):
+    from .compile_job import TIME_EXCEEDED
+    return TIME_EXCEEDED in str(error)
+
+
 def _compile_groups(groups,artifact_root,compile_workers,*,progress_path=None):
     from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
     import multiprocessing
@@ -333,7 +339,8 @@ def _compile_groups(groups,artifact_root,compile_workers,*,progress_path=None):
     save()
     if failure is not None:raise failure
     if rejected:
-        error=next(iter(rejected.values()));error.failed_keys=list(rejected);raise error
+        error=next(iter(rejected.values()));error.failed_keys=list(rejected)
+        error.budget_keys=[k for k,e in rejected.items() if _budget_stop(e)];raise error
     return unique,[results[key] for key in unique]
 
 
@@ -363,11 +370,19 @@ def export_model(model,example_inputs,output,*,strict=False,**options):
 
 
 def _export_model_retrying(model,example_inputs,output,**options):
+    if 'split_levels' in options:return _export_model_once(model,example_inputs,output,**options)
+    levels={};work=Path(output).absolute();work=work.parent/(work.name+'.plan')
+    saved_budget=os.environ.get('FURYNO5_COMPILE_SPLIT_S')
+    try:return _retry_levels(model,example_inputs,output,levels,work,**options)
+    finally:
+        if saved_budget is None:os.environ.pop('FURYNO5_COMPILE_SPLIT_S',None)
+        else:os.environ['FURYNO5_COMPILE_SPLIT_S']=saved_budget
+
+
+def _retry_levels(model,example_inputs,output,levels,work,**options):
     import shutil
     from .edf_export import EDFExportError
     from .split_retry import MAX_LEVEL
-    if 'split_levels' in options:return _export_model_once(model,example_inputs,output,**options)
-    levels={};work=Path(output).absolute();work=work.parent/(work.name+'.plan')
     while True:
         try:
             result=_export_model_once(model,example_inputs,output,split_levels=dict(levels),**options)
@@ -384,6 +399,13 @@ def _export_model_retrying(model,example_inputs,output,**options):
                 continue
             failed=getattr(error,'failed_nodes',None)
             if not failed:raise
+            whole=set(getattr(error,'whole_nodes',()))
+            if whole and os.environ.get('FURYNO5_COMPILE_SPLIT_S')!='0':
+                # The split time budget is a scheduling choice, not a compiler verdict: a kernel it
+                # stopped that has no exact split rule (pointwise, layout copy) compiles whole, unbounded.
+                os.environ['FURYNO5_COMPILE_SPLIT_S']='0'
+                failed=[name for name in failed if name not in whole]
+                print(json.dumps({'furyno5_unbounded_compile':sorted(whole)}),flush=True)
             for name in failed:
                 levels[name]=levels.get(name,0)+1
                 if levels[name]>MAX_LEVEL:raise
@@ -1689,6 +1711,10 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         keys=set(getattr(error,'failed_keys',()))
         outputs=[g['output'] for g in groups if g['key'] in keys and g['output'] in by_name]
         error.failed_nodes=sorted({origin(by_name[name]) for name in outputs})
+        from .split_retry import has_split_rule
+        budget=set(getattr(error,'budget_keys',()))
+        error.whole_nodes=sorted({origin(by_name[g['output']]) for g in groups if g['key'] in budget
+                                  and g['output'] in by_name and not has_split_rule(by_name[g['output']])})
         # A rejected kernel inside a splittable layer (fused projection, attention) splits that layer first.
         error.layer_candidates=owning_layers(ep.graph,outputs)
         return error

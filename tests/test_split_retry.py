@@ -7,7 +7,7 @@ import torch
 
 from tplmachine import execution_plan
 from tplmachine.edf_export import EDFExportError
-from tplmachine.split_retry import lower_large_bf16_linears, split_failed_nodes, _bounds
+from tplmachine.split_retry import has_split_rule, lower_large_bf16_linears, split_failed_nodes, _bounds
 
 
 def exported(module, *inputs, decompose=True):
@@ -176,6 +176,15 @@ class SplitNodes(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'no exact split rule'):
             split_failed_nodes(ep, {name: 1})
 
+    def test_has_split_rule_matches_split_failed_nodes(self):
+        ep = exported(Pad(), torch.randn(1, 2, 3, 4), decompose=False)
+        rules = {str(n.target): has_split_rule(n) for n in ep.graph.nodes if n.op == 'call_function'}
+        self.assertTrue(rules['aten.constant_pad_nd.default'])
+        self.assertFalse(rules['aten.mul.Tensor'])
+        ep = exported(Pool(), torch.randn(1, 4, 8, 8))
+        self.assertTrue(any(has_split_rule(n) for n in ep.graph.nodes if n.target == torch.ops.aten.max_pool2d_with_indices.default)
+                        or any(has_split_rule(n) for n in ep.graph.nodes if n.target == torch.ops.aten.max_pool2d.default))
+
     def test_bounds_prefer_multiples_of_eight(self):
         self.assertEqual(_bounds(197, 2), [(0, 104), (104, 197)])
         self.assertEqual(_bounds(7, 2), [(0, 4), (4, 7)])
@@ -210,6 +219,29 @@ class RetryLoop(unittest.TestCase):
             with self.assertRaises(EDFExportError):
                 execution_plan.export_model(None, (), Path(d) / 'm.fxbx')
         self.assertEqual(len(seen), 4)  # whole, halves, quarters, eighths
+
+
+    def test_budget_stopped_node_without_split_rule_compiles_whole_without_budget(self):
+        import os
+        seen = []
+
+        def once(model, inputs, output, *, split_levels, **options):
+            seen.append((dict(split_levels), os.environ.get('FURYNO5_COMPILE_SPLIT_S')))
+            Path(str(output) + '.plan').mkdir()
+            if len(seen) == 1:
+                error = EDFExportError('TCL_COMPILE_FAILED', 'Compilation failed: compile time budget exceeded (601 > 600 s)')
+                error.failed_nodes = ['pad', 'sigmoid']
+                error.whole_nodes = ['sigmoid']
+                raise error
+            return {'ok': True}
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(execution_plan, '_export_model_once', once), \
+                mock.patch.dict(os.environ, {'FURYNO5_COMPILE_SPLIT_S': '600'}):
+            result = execution_plan.export_model(None, (), Path(d) / 'm.fxbx', compile_workers=1)
+            self.assertEqual(os.environ['FURYNO5_COMPILE_SPLIT_S'], '600')  # restored after the export
+        # pad still splits; sigmoid stays whole and the retry runs without the split time budget
+        self.assertEqual(seen, [({}, '600'), ({'pad': 1}, '0')])
+        self.assertEqual(result['split_levels'], {'pad': 1})
 
 
 if __name__ == '__main__':

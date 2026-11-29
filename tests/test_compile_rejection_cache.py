@@ -77,3 +77,25 @@ class CompileRejectionCache(unittest.TestCase):
    with patch.dict(os.environ,{'FURYNO5_RETRY_REJECTED':'1'}):
     with self.assertRaises(EDFExportError):_compile_kernel(request)
    self.assertEqual(compiler.call_count,2)
+
+ def test_split_time_budget_stop_is_not_a_reusable_rejection(self):
+  # A kernel stopped by the per-kernel split time budget may compile given more time.
+  def budget_stop():
+   error=EDFExportError('TCL_COMPILE_FAILED','Compilation failed: compile time budget exceeded (601 > 600 s)')
+   error.deterministic=True
+   return error
+  with tempfile.TemporaryDirectory() as d,patch('importlib.metadata.version',return_value='test'),patch('subprocess.check_output',return_value='test compiler'),patch('tplmachine.tcl_compiler.compile_source',side_effect=budget_stop()) as compiler:
+   request=('pointwise',[{'shape':[8],'stride':[1],'dtype':'float32'}],d,{'operation':'neg'})
+   for _ in range(2):
+    with self.assertRaises(EDFExportError) as caught:_compile_kernel(request)
+    self.assertTrue(caught.exception.deterministic)  # split retry still sees it
+   self.assertEqual(compiler.call_count,2)
+   self.assertEqual(list((Path(d)/'kernel-index').glob('*.rejected.json')),[])
+   # A budget stop recorded by an older FuryNo5 is not reused either.
+   import json
+   from hashlib import sha256 as _s
+   receipt=next((Path(d)/'kernel-index').glob('*.lock')).with_suffix('.rejected.json')
+   receipt.write_text(json.dumps({'deterministic':True,'code':'TCL_COMPILE_FAILED',
+                                  'error':'Compilation failed: compile time budget exceeded (601 > 600 s)'}))
+   with self.assertRaises(EDFExportError):_compile_kernel(request)
+   self.assertEqual(compiler.call_count,3)

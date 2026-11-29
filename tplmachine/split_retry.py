@@ -335,6 +335,17 @@ def split_node(graph, node, level):
         return _cut(graph, node, 2 ** level)
 
 
+def has_split_rule(node):
+    """Whether split_node has an exact rewrite for this node's kind (shape limits aside)."""
+    if node.op != 'call_function':
+        return False
+    if node.target == torch.ops.aten.conv2d.default and _conv_padding(node):
+        return True
+    if str(node.target) in ('aten.constant_pad_nd.default', 'aten.pad.default'):
+        return True
+    return _independent(node) is not None
+
+
 def split_failed_nodes(exported, levels):
     """levels maps node name -> split level (1..3). Returns applied changes."""
     graph, changes = exported.graph, []
