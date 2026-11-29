@@ -1,4 +1,9 @@
-# Semantic Pattern Registry
+# FuryCharm — Semantic Pattern Registry
+
+FuryCharm은 ATen으로 잘게 쪼개진 그래프에서 원래 의미 연산을 되찾고, 그 연산마다 RNGD에 더 맞는 구현 후보
+(공식 TCL 커널, 원본 ATen 유지, 그래프 재작성, 기존 FuryNo5 규칙)를 만들어 선택하는 계층이다.
+구성 요소: Semantic IR(`semantic_ir.py`), 패턴(`semantic_patterns.py`), 공식 커널 연결(`official_kernels.py`),
+그래프 재작성(`semantic_rewrites.py`), 보존 연산(`semantic_ops.py`). 코드에서는 `tplmachine.furycharm`으로 모아 부른다.
 
 ATen 그래프는 원래 함수 하나를 여러 작은 연산으로 나눈다. FuryNo5는 이 조각을
 원래 의미 연산으로 다시 묶은 뒤, RNGD에서 어떤 구현이 유리한지 후보를 만든다.
