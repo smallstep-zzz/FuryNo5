@@ -86,4 +86,9 @@ CRIU 일시정지(`--pause`)는 이 컨테이너에 criu와 권한이 없어 동
 
 HF `softandsweet/roboflow-rf-detr-nano-bf16-rngd-fxbx`에 릴리스 `2026.4.0-bf16-384-dag3-fxbx1` 추가(커밋 `9a334701`),
 FuryAwesome 카탈로그 갱신(커밋 `88f9c33d`). 공개 URL에서 받은 파일의 sha256이 일치하고 `fxbx run --sample`이 두 번 같은 결과를 냈다.
-기존 릴리스(`merged86`)는 그대로 남아 있다. 남은 것: 웹 사용 예제(`web-usage.json`)와 서빙 HTTP 검증, HF 상위 README 갱신.
+기존 릴리스(`merged86`)는 그대로 남아 있다.
+
+웹 사용 예제: FuryAwesome 커밋 `fc86138`(`web-usage.json`, 소개 문구, 정적 사본). `fxbx serve` HTTP 검증은 통과
+(준비 4.0초, 정상 응답, 잘못된 threshold는 400 거부 후 같은 작업자에서 정상 요청 성공, 25회 중 앞 3회 제외 중앙값 13.03ms).
+HF 모델 카드는 두 릴리스를 설명하도록 갱신했고(HF 커밋 `3ffb54a0`) 검증 기록 두 개를 릴리스 폴더에 추가했다. 공개 사이트에서 새 릴리스의
+소개·실행 명령·성능 문구가 표시되는 것을 확인했다.
