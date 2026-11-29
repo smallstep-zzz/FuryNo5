@@ -37,7 +37,8 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
         # Qualified ops become Furiosa's own TCL kernels before the inference table runs.
         from .official_kernels import route_official_kernels
         model, routed_kernels = route_official_kernels(model, example_inputs, tuple(official_kernels))
-    exported = torch.export.export(model.eval(), tuple(example_inputs), strict=False)
+    # A routed GraphModule is already eval-exported; TclModule refuses eval().
+    exported = torch.export.export(model if routed_kernels else model.eval(), tuple(example_inputs), strict=False)
     folded, frequency_tables = fold_static_frequency_tables(exported)
     if frequency_tables:
         exported = torch.export.export(folded, tuple(example_inputs), strict=False)

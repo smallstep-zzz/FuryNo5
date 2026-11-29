@@ -643,10 +643,14 @@ def _official_sdpa(match):
     return bf16_only('query', 'key', 'value')(match)
 
 
+# Measured on RNGD, SDK 2026.4.0 (2026-11-29): the whole-graph import (npu-torch-common dfg_import/marker_ops)
+# fails on a preserved aten.rms_norm or aten.scaled_dot_product_attention. Re-enable after a newer SDK passes.
+SDK_REFUSES_PRESERVED = 'SDK 2026.4.0 importer refuses this preserved op (NPU-verified); the decomposed form compiles'
+
 ATTENTION = (
     Lowering('official_kernel', 'sdpa', 'tcl.examples.attention.attention_kernel', _official_sdpa),
     Lowering('preserve_aten', 'aten.scaled_dot_product_attention.default', 'direct SDK route keeps SDPA whole',
-             lambda m: None if m.attrs.get('form') == 'aten_sdpa' else 'not an aten SDPA node'),
+             lambda m: SDK_REFUSES_PRESERVED),
     Lowering('furyno5_tcl', 'static_sdpa', 'existing FuryNo5 static SDPA rule'),
     Lowering('graph_rewrite', 'gqa_kv', 'drop the repeat_kv copies; SDPA(enable_gqa=True) takes the K/V heads',
              lambda m: None if m.attrs.get('kind') in ('GQA', 'MQA') and m.attrs.get('form') == 'aten_sdpa'
@@ -667,9 +671,10 @@ LAYER_NORM = (
 )
 RMS_NORM = (
     Lowering('preserve_aten', 'aten.rms_norm.default', 'semantic_ops.recover_rms_norm restores the FP32 core',
-             lambda m: None if m.attrs.get('form') == 'aten' or (m.attrs.get('statistics_dtype') == 'float32'
-                                                               and m.attrs.get('scales_statistics_input'))
-             else 'only h * rsqrt(mean(h**2)) on one FP32 tensor is restored bitwise'),
+             all_checks(lambda m: None if m.attrs.get('form') == 'aten' or (m.attrs.get('statistics_dtype') == 'float32'
+                                                                         and m.attrs.get('scales_statistics_input'))
+                        else 'only h * rsqrt(mean(h**2)) on one FP32 tensor is restored bitwise',
+                        lambda m: SDK_REFUSES_PRESERVED)),
     Lowering('pending', 'rms_norm_bf16_naive', 'kernels.common.rms_norm (tensor_operation; needs a FuryNo5 @tcl.kernel)'),
     Lowering('decompose', 'pow_mean_rsqrt_mul'),
 )

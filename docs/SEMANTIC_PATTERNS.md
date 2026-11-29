@@ -101,7 +101,7 @@ CPU에서 확인한 것은 수치 동일성과 그래프 유효성뿐이다. RNG
 
 | 모델 | 인식 | 지금 적용 가능한 선택 |
 | --- | --- | --- |
-| Llama (126/188) | GQA attention 2, QKV 2, RoPE 4, SwiGLU 2, AddRMSNorm 4, RMSNorm 1 | 공식 `swiglu_mlp`, preserve `rms_norm`·SDPA, 재작성 `qkv_fusion`·`gqa_kv` |
+| Llama (126/188) | GQA attention 2, QKV 2, RoPE 4, SwiGLU 2, AddRMSNorm 4, RMSNorm 1 | 공식 `swiglu_mlp`, 재작성 `qkv_fusion`·`gqa_kv` (preserve는 SDK가 거부) |
 | Qwen3 (146/228) | 위 + q/k RMSNorm | 같음 |
 | Gemma (121/201) | GQA, RoPE, GeGLU 2, AddRMSNorm 4 | preserve `rms_norm`·SDPA |
 | BERT·ViT·DINOv2 | MHA 2, QKV 2, AddNorm 4~5, Linear+Act, Linear+Bias | 공식 `sdpa`·`layer_norm` |
@@ -109,6 +109,31 @@ CPU에서 확인한 것은 수치 동일성과 그래프 유효성뿐이다. RNG
 | ResNet (45/51) | ConvBNAct 16 | — |
 | MobileViT (346/380) | 직접 작성한 MHA 9, ConvBNAct 18, DW 분리 7, AddNorm 18 | 공식 `layer_norm` |
 | RT-DETR (218/655) | MSDeformAttn 1(grid_sample 3), ConvBNAct 42, AddNorm 5 | — |
+
+## NPU 검증 (2026-11-29, RNGD 서버 1, SDK 2026.4.0, BF16)
+
+`tests/hardware/validate_semantic_candidates.py MODEL VARIANT`로 후보를 켜고, 그래프 전체를 SDK 컴파일
+한 번에 넘겨 CPU 기준과 비교했다(첫 호출·워밍업 3회 제외, 300회, 새 프로세스). 모델은 작은 BF16
+(LayerNorm+MHA+GELU MLP 2층 / Llama 1층, GQA 8:4, 길이 64) 이다.
+
+| 후보 | 결과 |
+| --- | --- |
+| 공식 `layer_norm`·`sdpa` (encoder) | **통과.** 커널 6개(LN 4, SDPA 2)를 한 번의 `ft.compiler.compile`에 넣어 컴파일·실행. 상대 L2 오차 0.0028(기본 0.0021) |
+| 공식 `swiglu_mlp` (단독 MLP) | 통과. 오차 0.00406(기본 0.00406). 지연은 0.359 vs 0.329ms로 느림 |
+| 공식 `swiglu_mlp` (Llama 1층 전체) | **컴파일러 `memory explosion`.** 같은 그래프의 기본 경로는 컴파일됨 |
+| 재작성 `qkv_fusion`+`gqa_kv` (Llama) | 통과, 출력 동일(오차 0.00084 그대로) |
+| 재작성 `qkv_fusion` (encoder) | 통과, 오차 0.00209 |
+| preserve `rms_norm` / preserve SDPA | **SDK 가져오기 실패**(`dfg_import/marker_ops`). 두 후보를 선택에서 제외했다 |
+| 큰 모델(Llama 2층, 길이 128) 기본 경로 | `memory explosion` — 이 크기에서는 분할이 필요하다(후보와 무관) |
+
+ABBA 반복 측정에서 지연 차이는 잡음(±8%) 안이다: encoder 기본 0.378~0.404ms vs 공식 0.411~0.413ms,
+Llama 기본 0.304~0.318ms vs 재작성 0.308~0.332ms. 이 크기의 그래프는 호출 오버헤드(약 0.3ms)가
+지배하므로, **정확성과 연결은 확인했지만 속도 이득은 입증하지 못했다.** 실제 모델 크기에서 측정해야 한다.
+
+연결 중 고친 것: 라우팅된 모델에 `eval()` 호출(TclModule이 거부), SDPA 마스크 버퍼를 영속 버퍼로
+(비영속은 바인딩 불가 상수), 공식 커널 그래프 상수(`._dfg_tensor`)를 런타임 인자에서 제외
+(SDK가 컴파일에 내장). 아직 남은 것: `official_kernels`로 SDPA를 바꾸면 그 뒤의 `qkv_fusion`·`gqa_kv`는
+어텐션을 찾지 못해 적용되지 않는다(재작성을 라우팅 앞으로 옮겨야 함).
 
 ## 테스트 환경과 남은 검증
 

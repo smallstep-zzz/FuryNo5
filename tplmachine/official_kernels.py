@@ -192,7 +192,7 @@ def route_official_kernels(model, example_inputs, families=FAMILIES, *, factory=
                     allowed = torch.ones(sq, sk, dtype=torch.bool)
                     allowed = (allowed.tril() if causal else allowed).expand(b, sq, sk).contiguous()
                     buffer = f'_fury_official_mask_{count}'
-                    module.register_buffer(buffer, allowed, persistent=False)
+                    module.register_buffer(buffer, allowed)  # persistent: a non-persistent buffer exports as an unbindable constant
                     kernel_mask = graph.get_attr(buffer)
                 else:
                     kernel_mask = graph.call_function(torch.ops.aten.select.int, (mask, 1, 0))

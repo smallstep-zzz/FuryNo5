@@ -81,9 +81,11 @@ class CommonOps(unittest.TestCase):
         flags = sorted(n.match.attrs['scales_statistics_input'] for n in nodes)
         self.assertEqual(flags, [False, True])
         from tplmachine.semantic_ir import plan
-        preserve = [next(o for o in options if o['kind'] == 'preserve_aten')['applies']
-                    for node, options in zip(ir.nodes, plan(ir)) if node.pattern.id == 'norm.rms']
-        self.assertEqual(sorted(preserve), [False, True])
+        reasons = [next(o for o in options if o['kind'] == 'preserve_aten')['reason']
+                   for node, options in zip(ir.nodes, plan(ir)) if node.pattern.id == 'norm.rms']
+        # T5's form is not restorable; Llama's is, but SDK 2026.4.0 refuses the preserved op on the NPU
+        self.assertEqual(sorted('restored bitwise' in r for r in reasons), [False, True])
+        self.assertTrue(any('SDK 2026.4.0' in r for r in reasons))
 
     def test_residual_norm_keeps_norm_operands(self):
         w, b = torch.ones(8), torch.zeros(8)
