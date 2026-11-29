@@ -160,7 +160,20 @@ Llama 기본 0.304~0.318ms vs 재작성 0.308~0.332ms. 이 크기의 그래프�
 
 네 경우 모두 NPU에서 컴파일·실행되고 수치가 맞는다. 단독 연산에서는 SDK 직접 경로가 3~13% 빠르다.
 분해형은 연산마다 BF16으로 쓰므로 오차가 크다(복합 `layer_norm` 쪽이 정확하다). `tcl_region`의 쓸모는
-FuryNo5 실행 계획(연산별 EDF) 안에서 단계 수를 줄이는 데 있고, 그 비교(`region_fusion` off↔partial)는 아직 하지 않았다.
+FuryNo5 실행 계획(연산별 EDF) 안에서 단계 수를 줄이는 데 있고, 아래가 그 비교다.
+
+### 실행 계획 안에서 (`region_fusion` off ↔ partial, `tests/hardware/compare_region_rows.py`)
+
+같은 모델·입력·CPU 기준, off→partial→partial→off 순서, NPU trace 확인, CPU 폴백 0건.
+
+| 모델 | 실행 단계 | NPU 태스크 | 지연 | 상대 L2(off / partial) |
+| --- | ---: | ---: | ---: | --- |
+| 어텐션 핵심 bmm→×0.125→softmax→bmm [8,145,64] | 4 → 1 | 8 → 2 | 0.779 → 0.706ms (1.10배) | 3.8e-5 / 6.1e-5 |
+| LayerNorm(affine)+Linear [1,145,384] | 16 → 10 | 32 → 20 | 0.518 → 0.457ms (1.13배) | 같음(비트 단위 동일) |
+
+어텐션은 네 연산이 TCL 하나(`bmm, mul, softmax, bmm`)로 묶였다. LayerNorm은 `mul, add, rsqrt, mul, mul, add`와 `mul, sub` 두
+region이 생겼고, 행 평균(`rowwise_sum`)은 아직 region에 들어가지 않았다(원인 미확인). FuryNo5 실행 계획 경로에서는 region이
+분명히 이득이지만, 같은 연산을 SDK 전체 그래프로 컴파일한 경로(위 표)와 어느 쪽이 빠른지는 모델 단위로 따로 재야 한다.
 
 ## 테스트 환경과 남은 검증
 
