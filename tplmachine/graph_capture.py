@@ -653,7 +653,7 @@ def materialize_value_inputs(exported):
             with exported.graph.inserting_after(node):
                 packed=exported.graph.call_function(torch.ops.aten.clone.default,(node,),
                                                     {'memory_format':torch.contiguous_format})
-            packed.meta=dict(node.meta);packed.meta['val']=value.contiguous()
+            packed.meta=dict(node.meta);packed.meta['val']=value.clone(memory_format=torch.contiguous_format)
             packed.meta.pop('tclmachine_layout_skip_reason',None)
             packed.meta['tclmachine_layout_boundary']={'source':node.name,'logical_stride':list(value.stride())}
         redirected=[user for user in users if user is not packed]
@@ -700,12 +700,20 @@ def materialize_value_inputs(exported):
             exported.graph.erase_node(packed);propagator.env.pop(packed,None);order.pop(packed,None)
         return reason,False
     def consumer_reason(node):return _value_consumer_reason(node,value_ops)
+    convolutions={'aten.conv1d.default','aten.conv2d.default','aten.convolution.default'}
+    def dense(node,value):
+        # Torch ignores size-1 strides, but convolution rules bind exact canonical
+        # storage: a channel slice [1,C,H,W] of [1,2C,H,W] is contiguous with offset.
+        if not value.is_contiguous():return False
+        if not any(str(user.target) in convolutions for user in node.users):return True
+        canonical=tuple(int(torch.Size(value.shape[i+1:]).numel()) for i in range(value.ndim))
+        return value.storage_offset()==0 and tuple(value.stride())==canonical
     for node in list(exported.graph.nodes):
         value=node.meta.get('val')
         if (node.op!='call_function' or not isinstance(value,torch.Tensor)
                 or value.layout!=torch.strided or value.device.type!='cpu'
                 or value.dtype not in (torch.bfloat16,torch.float32,torch.int32)
-                or value.requires_grad or value.is_contiguous()
+                or value.requires_grad or dense(node,value)
                 or not node.users or any(type(n) is not int or n<1 for n in value.shape)):
             continue
         users=list(node.users)

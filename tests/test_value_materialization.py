@@ -36,6 +36,17 @@ class ValueMaterialization(unittest.TestCase):
     if hasattr(n,'meta') and not n.meta['val'].is_contiguous():
      self.assertNotIn('tclmachine_layout_boundary',n.meta)
    torch.testing.assert_close(ep.module()(*args),fn(*args),rtol=0,atol=0)
+ def test_channel_slice_into_convolution_gets_canonical_storage(self):
+  # torch calls the second half of a channel split contiguous; the conv rule needs offset 0.
+  weight=torch.randn(4,4,3,3).to(torch.bfloat16)
+  fn=lambda x:torch.nn.functional.conv2d(x.split(4,1)[1],weight,padding=1)
+  args=(torch.randn(1,8,6,6).to(torch.bfloat16),)
+  ep=self.capture(fn,args)
+  conv=next(n for n in ep.graph.nodes if str(n.target)=='aten.conv2d.default')
+  value=conv.args[0].meta['val']
+  self.assertEqual((value.storage_offset(),tuple(value.stride())),(0,(144,36,6,1)))
+  self.assertIn('tclmachine_layout_boundary',conv.args[0].meta)
+  torch.testing.assert_close(ep.module()(*args),fn(*args),rtol=0,atol=0)
  def test_inherited_pointwise_layout_is_recomputed(self):
   fn=lambda x,b:((x.transpose(1,2)+b)+b).contiguous()
   args=(torch.randn(2,8,4),torch.randn(8))

@@ -270,7 +270,9 @@ def layout_boundary_reason(node):
         replay_input = torch.empty_strided(source.shape, source.stride(), dtype=source.dtype, device='meta')
         replay = node.target(replay_input, *node.args[1:], **node.kwargs)
         offset = result.storage_offset()
-        if operation['op'] != 'repeat_interleave':
+        # Only a view keeps the source offset; a materializing op (repeat_interleave,
+        # reshape of a non-viewable slice) starts fresh storage at 0.
+        if operation['op'] != 'repeat_interleave' and replay._is_view():
             offset -= source.storage_offset()
         if (tuple(replay.shape) != tuple(result.shape) or replay.dtype != result.dtype
                 or any(size != 1 and actual != expected for size, actual, expected
