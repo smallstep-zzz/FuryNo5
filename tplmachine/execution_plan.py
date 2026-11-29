@@ -205,11 +205,12 @@ def _closed_region(groups,outputs,*,extended=False):
     try:
         for g in groups:
             args=[names[k] for k in g['operands']]
-            kind=g['kind'];op='linear' if kind.startswith(('linear','batch_linear')) else kind
-            if kind=='pointwise':
-                op=g['pointwise']['operation']
+            kind=g['kind'];op='linear' if kind.startswith(('linear','batch_linear')) else kind;attrs={}
+            if kind in ('pointwise','softmax','rowwise_sum','reduction'):
+                from .tcl_region import _region_attrs
+                op,attrs=_region_attrs(g) or (g.get('pointwise',{}).get('operation',kind),{})
             out=f'v{len(nodes)}';tensors[out]=specs[g['output']]
-            nodes.append({'op':op,'inputs':args,'output':out})
+            nodes.append({'op':op,'inputs':args,'output':out,**({'attrs':attrs} if attrs else {})})
             if kind.endswith('_relu'):
                 rounded=out;out=f'v{len(nodes)}';tensors[out]=specs[g['output']]
                 nodes.append({'op':'relu','inputs':[rounded],'output':out})

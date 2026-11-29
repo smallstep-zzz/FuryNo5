@@ -79,6 +79,8 @@ def bind_exported(exported, user_inputs: tuple) -> BindingPlan:
                 raise EDFExportError('STATE_BINDING_MISSING', f'missing external checkpoint binding: {spec.target}')
             value = state[spec.target]
             binding = {'kind': 'parameter' if spec.kind == InputKind.PARAMETER else 'buffer', 'target': spec.target}
+        elif spec.kind == InputKind.CONSTANT_TENSOR and str(spec.target).endswith('._dfg_tensor'):
+            continue  # an official TclModule's kernel graph: the SDK compiler embeds it, it is not a runtime argument
         elif spec.kind == InputKind.USER_INPUT:
             if user_index >= len(user_inputs):
                 raise EDFExportError('INPUT_ARITY', 'missing user tensor input')

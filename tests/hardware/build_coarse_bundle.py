@@ -30,6 +30,15 @@ def write_json(path, value):
     temporary.replace(path)
 
 
+def default_memory_limit():
+    """cgroup memory.max minus 5 GiB (the container restarts when it is exceeded); 77 GB when no limit is readable."""
+    try:
+        value = Path('/sys/fs/cgroup/memory.max').read_text().strip()
+        return int(value) - 5 * 1024**3 if value.isdigit() else 77_000_000_000
+    except OSError:
+        return 77_000_000_000
+
+
 def tensor_spec(value):
     return dict(shape=list(value.shape), stride=list(value.stride()), dtype=str(value.dtype),
                 storage_offset=value.storage_offset(), requires_grad=value.requires_grad)
@@ -266,7 +275,7 @@ def main(argv=None):
                         help='Explicit fixed diagnostic proposal; omitted starts adaptively at1')
     parser.add_argument('--split-budget', type=int,
                         help='Optional operator split budget; no preset partition-count limit')
-    parser.add_argument('--memory-limit-bytes', type=int, default=77_000_000_000,
+    parser.add_argument('--memory-limit-bytes', type=int, default=default_memory_limit(),
                         help='Adaptive worker cgroup guard; no server reboot or clock deadline')
     parser.add_argument('--conv-chain', action='store_true')
     parser.add_argument('--official-sdk', action='store_true',

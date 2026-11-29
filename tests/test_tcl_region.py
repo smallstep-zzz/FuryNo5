@@ -125,3 +125,86 @@ class TypedRegion(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RowAndBroadcastRegions(unittest.TestCase):
+    """Softmax/Norm vocabulary: row reductions, broadcast/scalar pointwise, composite row ops."""
+
+    def test_layer_norm_affine_then_softmax_is_one_region(self):
+        region = {'tensors': {'x': spec([4, 64]), 'w': spec([64]), 'b': spec([64]), 'n': spec([4, 64]), 's': spec([4, 64])},
+                  'inputs': ['x', 'w', 'b'], 'outputs': ['s'], 'nodes': [
+                      {'op': 'layer_norm', 'inputs': ['x', 'w', 'b'], 'output': 'n', 'attrs': {'eps': 1e-5}},
+                      {'op': 'softmax', 'inputs': ['n'], 'output': 's'}]}
+        dsl = emit_region(region).dsl
+        self.assertEqual(dsl.count('tk.ReduceByVe('), 2)
+        self.assertIn('ve.exec(%6 + f1e-05)', dsl)
+        self.assertIn('ve.exec(max_f t[', dsl)
+        self.assertIn('broadcast_to=[', dsl)
+
+    def test_rms_norm_scales_the_input_not_a_centered_value(self):
+        region = {'tensors': {'x': spec([2, 3, 32]), 'w': spec([32]), 'y': spec([2, 3, 32])},
+                  'inputs': ['x', 'w'], 'outputs': ['y'],
+                  'nodes': [{'op': 'rms_norm', 'inputs': ['x', 'w'], 'output': 'y', 'attrs': {'eps': 1e-6}}]}
+        dsl = emit_region(region).dsl
+        self.assertIn('%4 = ve.exec(%0 * %0)', dsl)
+        self.assertIn('%10 = ve.exec(%0 * %9)', dsl)
+
+    def test_decomposed_norm_pieces_broadcast_rows_and_scalars(self):
+        region = {'tensors': {'x': spec([2, 3, 32]), 'm': spec([2, 3, 1]), 'c': spec([2, 3, 32]), 'e': spec([2, 3, 32])},
+                  'inputs': ['x'], 'outputs': ['e'], 'nodes': [
+                      {'op': 'row_mean', 'inputs': ['x'], 'output': 'm'},
+                      {'op': 'sub', 'inputs': ['x', 'm'], 'output': 'c'},
+                      {'op': 'add', 'inputs': ['c'], 'output': 'e', 'attrs': {'scalar': 1e-6}}]}
+        dsl = emit_region(region).dsl
+        self.assertIn('%1 = ve.exec(%0 + f1e-06)', dsl)
+        self.assertIn('= reshape(n0)', dsl)
+
+    def test_bad_shapes_and_attributes_are_rejected(self):
+        base = {'tensors': {'x': spec([4, 64]), 'y': spec([4, 64])}, 'inputs': ['x'], 'outputs': ['y']}
+        for node in ({'op': 'layer_norm', 'inputs': ['x'], 'output': 'y'},                       # no eps
+                     {'op': 'layer_norm', 'inputs': ['x'], 'output': 'y', 'attrs': {'eps': 0}},
+                     {'op': 'softmax', 'inputs': ['x'], 'output': 'y', 'attrs': {'dim': 0}},
+                     {'op': 'add', 'inputs': ['x'], 'output': 'y', 'attrs': {'scalar': float('inf')}},
+                     {'op': 'row_sum', 'inputs': ['x'], 'output': 'y'}):                         # output not [4,1]
+            with self.assertRaises(ValueError, msg=node):
+                emit_region(dict(base, nodes=[node]))
+        wrong = {'tensors': {'x': spec([4, 64]), 'v': spec([3]), 'y': spec([4, 64])}, 'inputs': ['x', 'v'],
+                 'outputs': ['y'], 'nodes': [{'op': 'mul', 'inputs': ['x', 'v'], 'output': 'y'}]}
+        with self.assertRaises(ValueError):
+            emit_region(wrong)
+
+    def test_cast_wrapped_bf16_norm_stays_in_one_region(self):
+        f32 = lambda shape: dict(spec(shape), dtype='float32')
+        region = {'tensors': {'x': spec([1, 8, 32]), 'h': f32([1, 8, 32]), 'm': f32([1, 8, 1]), 'c': f32([1, 8, 32]),
+                              'y': spec([1, 8, 32])},
+                  'inputs': ['x'], 'outputs': ['y'], 'nodes': [
+                      {'op': 'cast', 'inputs': ['x'], 'output': 'h', 'attrs': {'dtype': 'float32'}},
+                      {'op': 'row_mean', 'inputs': ['h'], 'output': 'm'},
+                      {'op': 'sub', 'inputs': ['h', 'm'], 'output': 'c'},
+                      {'op': 'cast', 'inputs': ['c'], 'output': 'y', 'attrs': {'dtype': 'bfloat16'}}]}
+        dsl = emit_region(region).dsl
+        self.assertIn('write.to([A3, A4, A5]/f32)', dsl)
+        wrong = copy.deepcopy(region)
+        wrong['nodes'][0]['attrs'] = {'dtype': 'bfloat16'}  # declared output is FP32
+        with self.assertRaises(ValueError):
+            emit_region(wrong)
+
+    def test_plan_groups_map_to_region_ops(self):
+        from tplmachine.tcl_region import _region_attrs, eligible_group
+        s = spec([4, 64])
+        softmax = {'kind': 'softmax', 'softmax': {'dim': -1, 'half_to_float': False}, 'specs': [s]}
+        mean = {'kind': 'rowwise_sum', 'rowwise_sum': {'operation': 'mean', 'attributes': {'dims': [-1], 'keepdim': True}},
+                'specs': [s]}
+        eps = {'kind': 'pointwise', 'pointwise': {'operation': 'add', 'attributes': {'scalar': 1e-5}}, 'specs': [s]}
+        other_axis = {'kind': 'softmax', 'softmax': {'dim': 0}, 'specs': [s]}
+        self.assertEqual(_region_attrs(softmax), ('softmax', {}))
+        self.assertEqual(_region_attrs(mean), ('row_mean', {}))
+        self.assertEqual(_region_attrs(eps), ('add', {'scalar': 1e-5}))
+        self.assertTrue(all(eligible_group(g) for g in (softmax, mean, eps)))
+        self.assertFalse(eligible_group(other_axis))
+        self.assertFalse(eligible_group(softmax, extended=False))  # the default 'whole' policy is unchanged
+        plain_sum = {'kind': 'reduction', 'reduction': {'operation': 'sum', 'attributes': {'dims': [1], 'keepdim': True}},
+                     'specs': [s]}
+        cast = {'kind': 'pointwise', 'pointwise': {'operation': 'cast', 'attributes': {'dtype': 'float32'}}, 'specs': [s]}
+        self.assertEqual(_region_attrs(plain_sum), ('row_sum', {}))
+        self.assertEqual(_region_attrs(cast), ('cast', {'dtype': 'float32'}))

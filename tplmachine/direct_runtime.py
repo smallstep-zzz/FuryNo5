@@ -17,7 +17,7 @@ def _restore_runnable(raw):
     return ft.ir.Runnable.deserialize(raw)
 
 
-def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', defer_device=False, spatial_convolutions=False, cast_all_activations=False):
+def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', defer_device=False, spatial_convolutions=False, cast_all_activations=False, preserve_ops=(), official_kernels=(), rewrites=()):
     import torch
     import furiosa.torch as ft
     from .edf_export import bind_exported
@@ -28,14 +28,22 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
     started = time.perf_counter()
     from .public_decompositions import inference_decompositions,lower_boolean_casts,fold_static_frequency_tables
     from torch._decomp import get_decompositions
-    decompositions = inference_decompositions()
+    decompositions = inference_decompositions(preserve_ops)
     decompositions.update(get_decompositions([torch.ops.aten.linalg_vector_norm.default]))
     from .public_decompositions import inference_batch_norm
     decompositions[torch.ops.aten._native_batch_norm_legit_no_training.default] = inference_batch_norm
-    exported = torch.export.export(model.eval(), tuple(example_inputs), strict=False)
+    routed_kernels = {}
+    if official_kernels:
+        # Qualified ops become Furiosa's own TCL kernels before the inference table runs.
+        from .official_kernels import route_official_kernels
+        model, routed_kernels = route_official_kernels(model, example_inputs, tuple(official_kernels))
+    # A routed GraphModule is already eval-exported; TclModule refuses eval().
+    exported = torch.export.export(model if routed_kernels else model.eval(), tuple(example_inputs), strict=False)
     folded, frequency_tables = fold_static_frequency_tables(exported)
     if frequency_tables:
         exported = torch.export.export(folded, tuple(example_inputs), strict=False)
+    from . import semantic_ops
+    semantic=semantic_ops.apply(exported, preserve_ops, rewrites)
     exported = exported.run_decompositions(decompositions)
     boolean_cast_rewrites=lower_boolean_casts(exported)
     convolution_rewrites=0
@@ -50,7 +58,11 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
     allow_parameter_casts=any(v.dtype==torch.bfloat16 for v in model.parameters()) and not any(v.dtype==torch.float32 for v in model.parameters())
     if cast_all_activations and not allow_parameter_casts:raise ValueError('activation casting is explicit BF16-model qualification only')
     options = ft.config.CompilerConfig(implicit_type_casting=allow_parameter_casts, implicit_type_casting_all_activation=cast_all_activations)
+    # Preserved ops change the compiled graph without changing bindings: part of the cache key.
     policy={'implicit_type_casting':allow_parameter_casts,'implicit_type_casting_all_activation':cast_all_activations}
+    if semantic['preserved_ops']:policy['preserved_ops']=semantic['preserved_ops']
+    if official_kernels:policy['official_kernels']=sorted(official_kernels)
+    if rewrites:policy['rewrites']=sorted(set(rewrites))
     compatibility=_sdk_versions();compiled=None
     # Reuse only exact source/bindings, SDK and compiler policy; hash every new load.
     for stored in (Path(artifact_root)/'runnable').glob('*/contract.json'):
@@ -68,6 +80,7 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
                 'compatibility': compatibility,
                 'cpu_fallback': False, 'npu_execution': 'not_run',
                 'compiler_policy':policy}
+    if routed_kernels:contract['official_kernels']=routed_kernels
     digest = hashlib.sha256(json.dumps(contract, sort_keys=True).encode()).hexdigest()
     root = Path(artifact_root) / 'runnable' / digest
     root.mkdir(parents=True, exist_ok=True)
@@ -124,6 +137,11 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
             result = program(*values)
             if not isinstance(result, (list, tuple)): result = [result]
             return tuple(x.cpu() for x in result)
+        def export_parts(self):
+            """What a package builder needs: the SDK Runnable bytes, the ordered input bindings and the CPU tensors
+            of every input in Runnable argument order (weights/buffers; user inputs are placeholders to replace)."""
+            if self.closed:raise RuntimeError('direct model is closed')
+            return {'runnable':raw,'bindings':bindings.contract,'runtime_args':tuple(bindings.runtime_args)}
         def close(self):
             nonlocal program, resident, compiled, bindings, example_inputs
             resident = []; program = None; compiled = None; bindings = None; example_inputs = (); self.closed = True

@@ -3,7 +3,7 @@ import hashlib,json,time
 from pathlib import Path
 
 
-def prepare(model,inputs,*,artifact_root,device,partition_size,spatial_convolutions=False,defer_device=False):
+def prepare(model,inputs,*,artifact_root,device,partition_size,spatial_convolutions=False,defer_device=False,preserve_ops=(),rewrites=()):
     import operator
     import torch,furiosa.torch as ft
     from torch.fx.passes.split_module import split_module
@@ -14,10 +14,12 @@ def prepare(model,inputs,*,artifact_root,device,partition_size,spatial_convoluti
     from .direct_runtime import _sdk_versions
     if type(partition_size)!=int or not 1<=partition_size<=256:raise ValueError('partition_size must be 1..256')
     ft.set_fusion(8);ft.set_mesh_kind(ft.MeshKind.Single());ft.config.set_cpu_fallback(False)
-    table=inference_decompositions()
+    table=inference_decompositions(preserve_ops)
     table.update(torch._decomp.get_decompositions([torch.ops.aten.linalg_vector_norm.default]))
     table[torch.ops.aten._native_batch_norm_legit_no_training.default]=inference_batch_norm
-    started=time.monotonic();ep=torch.export.export(model.eval(),tuple(inputs),strict=False).run_decompositions(table)
+    from . import semantic_ops
+    started=time.monotonic();ep=torch.export.export(model.eval(),tuple(inputs),strict=False)
+    semantic=semantic_ops.apply(ep,preserve_ops,rewrites);ep=ep.run_decompositions(table)
     lower_boolean_casts(ep)
     if spatial_convolutions:
         from .spatial_convolution import lower_spatial_convolutions
@@ -38,7 +40,7 @@ def prepare(model,inputs,*,artifact_root,device,partition_size,spatial_convoluti
             calls[target]=args;return super().call_module(target,args,kwargs)
     with torch.inference_mode():Capture(graph).run(*binding.runtime_args)
     if len(calls)>256:raise ValueError('partition count exceeds bounded diagnostic budget')
-    identity=hashlib.sha256(json.dumps({'bindings':binding.contract,'sdk':_sdk_versions(),'partition_size':partition_size},sort_keys=True).encode()).hexdigest()
+    identity=hashlib.sha256(json.dumps({'bindings':binding.contract,'sdk':_sdk_versions(),'partition_size':partition_size,**({'preserved_ops':semantic['preserved_ops']} if semantic['preserved_ops'] else {}),**({'rewrites':sorted(set(rewrites))} if rewrites else {})},sort_keys=True).encode()).hexdigest()
     root=Path(artifact_root)/'runnable_plans'/identity;root.mkdir(parents=True,exist_ok=True)
     programs={};trees={};parts=[];export_s=time.monotonic()-started;started=time.monotonic()
     allow_casts=any(p.dtype==torch.bfloat16 for p in model.parameters()) and not any(p.dtype==torch.float32 for p in model.parameters())
