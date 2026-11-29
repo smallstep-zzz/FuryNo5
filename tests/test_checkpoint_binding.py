@@ -107,6 +107,21 @@ if __name__ == '__main__':
 
 
 class ExactScalarDivision(unittest.TestCase):
+    def test_direct_output_keeps_its_export_signature(self):
+        from tplmachine.edf_export import bind_exported
+        from tplmachine.exact_scalar_division import lower_exact_scalar_division
+
+        class Model(torch.nn.Module):
+            def forward(self, x):
+                return torch.ops.aten.div.Scalar(x, -4)
+
+        inputs = (torch.arange(8, dtype=torch.float32),)
+        ep = torch.export.export(Model(), inputs, strict=False)
+        name = ep.graph_signature.output_specs[0].arg.name
+        self.assertEqual(len(lower_exact_scalar_division(ep)), 1)
+        self.assertEqual(bind_exported(ep, inputs).contract['outputs'][0]['name'], name)
+        torch.testing.assert_close(ep.module()(*inputs), Model()(*inputs), atol=0, rtol=0)
+
     def test_power_of_two_division_becomes_the_same_multiplication(self):
         from tplmachine.exact_scalar_division import lower_exact_scalar_division
 

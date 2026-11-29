@@ -4,6 +4,16 @@ from tplmachine.tcl_layout import build_layout
 
 
 class StaticLayout(unittest.TestCase):
+    def test_affine_gather_proves_both_address_extrema(self):
+        flip = {'op': 'affine', 'shape': [2, 4], 'strides': [-4, -1], 'offset': 7, 'copy': True}
+        result = build_layout((2, 4), 'float32', [flip])
+        self.assertEqual(result.output_stride, (4, 1))
+        self.assertTrue(result.logical_contiguous)
+        self.assertIn('gather(', result.dsl)
+        for offset in (6, 8):
+            with self.assertRaisesRegex(ValueError, 'addresses'):
+                build_layout((2, 4), 'float32', [flip | {'offset': offset}])
+
     def test_tile_pads_repeat_dimensions_and_checks_allocation_before_compiling(self):
         program = build_layout((2, 4), 'float32', [{'op': 'tile', 'repeats': (3, 2, 5)}])
         self.assertEqual(program.output_shape, (3, 4, 20))

@@ -5,7 +5,10 @@ import torch
 
 from tplmachine.graph_capture import capture_for_export
 from tplmachine.public_decompositions import checked_int32_token_ids
-from tplmachine.row_gather import build_row_gather, compile_row_gather, row_gather_index_range, row_gather_request
+from tplmachine.row_gather import (
+    advanced_index_request, build_row_gather, checked_index_spec, compile_row_gather, element_gather_request, index_select_request,
+    row_gather_index_range, row_gather_request,
+)
 
 
 def get_request(model, table, indices, *, decompose=False):
@@ -18,6 +21,39 @@ def get_request(model, table, indices, *, decompose=False):
 
 
 class RowGatherTest(unittest.TestCase):
+    def test_index_select_uses_one_vector_on_the_selected_axis(self):
+        class Select(torch.nn.Module):
+            def forward(self, x, index):
+                return x.index_select(-2, index)
+
+        x = torch.ones(3, 4, 5)
+        ids = torch.tensor([3, 0, 3])
+        ep = capture_for_export(Select(), (x, ids))
+        node = next(n for n in ep.graph.nodes if n.target == torch.ops.aten.index_select.default)
+        (_, index), attrs, consumed = index_select_request(node)
+        self.assertEqual(attrs, {'dim': 1, 'vector': True})
+        self.assertEqual(consumed, set())
+        spec = {'kind': 'user_input', 'shape': [3], 'stride': [1], 'dtype': 'int64'}
+        self.assertEqual(checked_index_spec(index, spec, {node}, 4, supports_int64=True)['value_range'],
+                         {'min': 0, 'max_exclusive': 4})
+
+    def test_single_advanced_index_wraps_within_the_checked_axis(self):
+        class Index(torch.nn.Module):
+            def forward(self, table, ids):
+                return table[ids]
+
+        table = torch.arange(16, dtype=torch.float32).reshape(4, 4)
+        indices = torch.tensor([-4, -1, 0, 3])
+        ep = capture_for_export(Index(), (table, indices))
+        node = next(n for n in ep.graph.nodes if n.target == torch.ops.aten.index.Tensor)
+        (_, index), attrs, consumed = advanced_index_request(node)
+        self.assertEqual(consumed, set())
+        self.assertEqual(attrs, {'wrap_negative': True})
+        spec = {'kind': 'user_input', 'shape': [4], 'stride': [1], 'dtype': 'int64'}
+        self.assertEqual(checked_index_spec(index, spec, {node}, 4, supports_int64=True, **attrs)['value_range'],
+                         {'min': -4, 'max_exclusive': 4})
+        torch.testing.assert_close(Index()(table, indices), table.index_select(0, indices % 4))
+
     def test_batched_graph_uses_one_checked_index_per_row(self):
         class Gather(torch.nn.Module):
             def forward(self, table, indices):
@@ -39,6 +75,19 @@ class RowGatherTest(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, 'exclusive index expand'):
             get_request(Gather(), torch.ones(1, 6, 4), torch.zeros(1, 3, 4, dtype=torch.int64))
+        ep = capture_for_export(Gather(), (torch.ones(1, 6, 4), torch.zeros(1, 3, 4, dtype=torch.int64)))
+        node = next(n for n in ep.graph.nodes if n.target == torch.ops.aten.gather.default)
+        (_, ids), attrs, consumed = element_gather_request(node)
+        self.assertEqual(attrs, {'dim': 1})
+        self.assertEqual(consumed, set())
+        original = {'kind': 'user_input', 'shape': [1, 3, 4], 'stride': [12, 4, 1], 'dtype': 'int64'}
+        with self.assertRaisesRegex(ValueError, 'compatible consumer'):
+            checked_index_spec(ids, original, {node}, 6)
+        with self.assertRaisesRegex(ValueError, 'exclusive'):
+            checked_index_spec(ids, original, set(), 6, supports_int64=True)
+        self.assertEqual(checked_index_spec(ids, original, {node}, 6, supports_int64=True),
+                         original | {'dtype': 'int32', 'index_input_dtype': 'int64',
+                                     'value_range': {'min': 0, 'max_exclusive': 6}})
 
     def test_clamps_negative_external_indices_before_lookup(self):
         class Gather(torch.nn.Module):

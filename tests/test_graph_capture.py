@@ -21,6 +21,23 @@ class GraphCapture(unittest.TestCase):
    def forward(self,x):return torch.nn.functional.dropout(x,p=.7,training=True)
   ep=capture_for_export(Model(),(torch.randn(2,4),))
   self.assertTrue(any(n.target==torch.ops.aten.dropout.default for n in ep.graph.nodes))
+ def test_native_eval_dropout_rewrites_only_when_mask_is_unobserved(self):
+  class Model(torch.nn.Module):
+   def __init__(self, return_mask):
+    super().__init__()
+    self.return_mask = return_mask
+   def forward(self, x):
+    value, mask = torch.ops.aten.native_dropout.default(x, .75, False)
+    return (value, mask) if self.return_mask else value
+
+  x = torch.randn(2, 4)
+  values = capture_for_export(Model(False), (x,))
+  actual = values.module()(x)
+  self.assertTrue(torch.equal(actual, x))
+  self.assertNotEqual(actual.data_ptr(), x.data_ptr())
+  self.assertFalse(any(n.target == torch.ops.aten.native_dropout.default for n in values.graph.nodes))
+  both = capture_for_export(Model(True), (x,))
+  self.assertTrue(any(n.target == torch.ops.aten.native_dropout.default for n in both.graph.nodes))
  def fixture(self):
   class Model(torch.nn.Module):
    def __init__(self):

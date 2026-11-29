@@ -7,10 +7,10 @@ import struct
 from .tcl_layout import _strides
 
 _DTYPES = {'bfloat16': ('bf16', 2), 'float32': ('f32', 4),
-           'int32': ('i32', 4), 'int64': ('i64', 8)}
+           'int32': ('i32', 4), 'int64': ('i64', 8), 'bool': ('bool', 1)}
 METADATA_FULL_TARGETS = frozenset('aten.' + name + '.default' for name in (
     'zeros', 'ones', 'full', 'new_zeros', 'new_ones', 'new_full',
-    'zeros_like', 'ones_like', 'full_like'))
+    'zeros_like', 'ones_like', 'full_like')) | {'aten.fill.Scalar'}
 _MAX_LITERAL_RUNS = 256
 
 
@@ -82,13 +82,13 @@ def metadata_full_request(node):
     factories = {getattr(torch.ops.aten, name).default: name for name in
                  ('zeros', 'ones', 'full', 'new_zeros', 'new_ones', 'new_full',
                   'zeros_like', 'ones_like', 'full_like')}
-    if node.op != 'call_function' or node.target not in factories:
+    if node.op != 'call_function' or node.target not in factories and node.target != torch.ops.aten.fill.Scalar:
         raise ValueError('not a qualified uniform constructor')
-    name = factories[node.target]
+    name = factories.get(node.target, 'fill_like')
     expected = node.meta.get('val')
     if (not isinstance(expected, torch.Tensor) or expected.layout != torch.strided
             or expected.device.type != 'cpu' or expected.requires_grad
-            or expected.dtype not in (torch.bfloat16, torch.float32)
+            or str(expected.dtype).removeprefix('torch.') not in _DTYPES
             or not expected.is_contiguous() or expected.is_conj() or expected.is_neg()
             or expected.ndim > 5 or any(type(n) is not int or n <= 0 for n in expected.shape)):
         raise ValueError('uniform constructor needs frozen dense CPU BF16/FP32 metadata')
@@ -114,7 +114,8 @@ def metadata_full_request(node):
     if (not isinstance(shape, (list, tuple)) or any(type(n) is not int or n <= 0 for n in shape)
             or tuple(shape) != tuple(expected.shape)):
         raise ValueError('constructor size differs from frozen output metadata')
-    value = take('fill_value') if 'full' in name else (1 if 'ones' in name else 0)
+    value = (take('value') if name == 'fill_like' else take('fill_value') if 'full' in name
+             else (1 if 'ones' in name else 0))
     allowed = {'dtype', 'layout', 'device', 'pin_memory'}
     if name.endswith('_like'):allowed.add('memory_format')
     pin, layout, memory = (options.get(key) for key in ('pin_memory', 'layout', 'memory_format'))
@@ -138,8 +139,16 @@ def metadata_full_request(node):
         raise ValueError('uniform constructor requires a literal CPU device') from exc
     if device.type != 'cpu':raise ValueError('uniform constructor requires a literal CPU device')
     dtype_name = str(dtype).removeprefix('torch.')
+    if dtype == torch.bool:
+        if type(value) not in (int, float, bool):
+            raise ValueError('boolean fill needs a static scalar')
+        value = bool(value)
+    elif dtype_name in ('bfloat16', 'float32'):
+        if type(value) not in (int, float) or not isfinite(value):
+            raise ValueError('floating fill needs a finite static scalar')
+        value = torch.scalar_tensor(value, dtype=dtype, device='cpu').item()
     _scalar(value, dtype_name)
-    attrs = {'mode': 'full', 'shape': list(shape), 'dtype': dtype_name, 'value': float(value)}
+    attrs = {'mode': 'full', 'shape': list(shape), 'dtype': dtype_name, 'value': value}
     build_prepared_constant([], attrs)
     return attrs
 
@@ -282,6 +291,10 @@ def _literal_runs(vector):
 
 
 def _scalar(value, dtype):
+    if dtype == 'bool':
+        if type(value) is not bool:
+            raise ValueError('prepared boolean requires a boolean literal')
+        return
     if dtype in ('int32', 'int64'):
         # shortcut: qualify signed int32 values even for i64 output until larger literals have runtime evidence.
         if type(value) is not int or not -(1 << 31) <= value < 1 << 31:
@@ -345,7 +358,17 @@ def build_prepared_constant(specs, attrs):
     def typed(names):
         return '[' + ', '.join(names) + ']/' + _DTYPES[dtype][0]
 
-    if mode == 'full':
+    if mode == 'full' and dtype == 'bool':
+        storage = axes or ['One']
+        if not axes:
+            sizes['One'] = 1
+        geometry = '[' + ', '.join(storage) + ']'
+        encoded = 'y' if axes else 'encoded'
+        lines = [f'    raw: {geometry}/i8 = full({int(attrs["value"])})',
+                 f'    {encoded}: {geometry}/bool = transmute(raw)']
+        if not axes:
+            lines.append(f'    y: {typed(axes)} = reshape(encoded)')
+    elif mode == 'full':
         if axes:
             lines = [f'    y: {typed(axes)} = full({attrs["value"]!r})']
         else:

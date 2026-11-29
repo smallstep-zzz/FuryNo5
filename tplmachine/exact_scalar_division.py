@@ -25,12 +25,16 @@ def lower_exact_scalar_division(exported):
         source = node.args[0]
         if not isinstance(source, torch.fx.Node) or source.meta.get('val') is None or not source.meta['val'].is_floating_point():
             continue
-        with exported.graph.inserting_before(node):
-            product = exported.graph.call_function(aten.mul.Tensor, (source, 1.0 / node.args[1]))
-        product.meta.update(node.meta)
-        node.replace_all_uses_with(product)
-        exported.graph.erase_node(node)
-        changed.append({'node': node.name, 'divisor': node.args[1]})
+        divisor = node.args[1]
+        reciprocal = 1.0 / divisor
+        normal_min, maximum = 2.0**-126, torch.finfo(torch.float32).max
+        if not (normal_min <= abs(divisor) <= maximum and normal_min <= abs(reciprocal) <= maximum):
+            continue
+        # Output signature entries also refer to this FX node by name.
+        node.target = aten.mul.Scalar
+        node.args = (source, reciprocal)
+        changed.append({'node': node.name, 'divisor': divisor})
     if changed:
         exported.graph.lint()
+        exported.graph_module.recompile()
     return changed

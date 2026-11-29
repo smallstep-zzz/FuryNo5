@@ -1,0 +1,82 @@
+{
+  "output-writeback-z": {
+    "receipt": 0,
+    "cases": [
+      {
+        "case": "atan2-out-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 1
+      }
+    ]
+  },
+  "compact-indices-aa": {
+    "receipt": 0,
+    "cases": [
+      {
+        "case": "nonzero-compact-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0,
+        "tolerance": {
+          "atol": 0,
+          "rtol": 0
+        },
+        "npu_compute_graphs": 2
+      }
+    ]
+  },
+  "embedding-bag-ad": {
+    "receipt": 0,
+    "cases": [
+      {
+        "case": "embedding-bag-width4-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0078125,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 2
+      },
+      {
+        "case": "embedding-bag-width8-bfloat16",
+        "phase": "complete",
+        "status": "passed",
+        "repeats": 5,
+        "cpu_routes": 0,
+        "max_abs_error": 0.0078125,
+        "tolerance": {
+          "atol": 0.01,
+          "rtol": 0.01
+        },
+        "npu_compute_graphs": 2
+      }
+    ]
+  },
+  "rng_stream": {
+    "randperm": {
+      "receipt": 0,
+      "result": {
+        "operator": "randperm",
+        "phase": "replay",
+        "tasks": 8,
+        "cpu_routes": 0,
+        "distinct_outputs": 1,
+        "error": "AssertionError: "
+      }
+    }
+  }
+}

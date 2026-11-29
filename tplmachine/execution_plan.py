@@ -408,8 +408,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     Model-level context length is not inferred from these tensor annotations.
     preflight_only writes admission diagnostics without compiling, packaging or
     loading the NPU. Admission is not numerical/runtime qualification.
-    output_layout='contiguous' opts into value-preserving copies of rank-4
-    channels-last BF16/FP32 user outputs to contiguous strides for stateless exports.
+    output_layout='contiguous' opts into value-preserving copies of channels-last
+    and proven static BF16/FP32 view outputs to contiguous strides for stateless exports.
     preserve_layer_norm retains native ATen semantics. The planner still needs
     a qualified device rule for every preserved operator.
     ordered_layer_norm opts into the fixture-qualified finite FP32 staged recipe.
@@ -426,7 +426,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     import torch
     from fxbx import ExecutionFXB  # Resolve the matching consumer before expensive work.
     from tplmachine.fxb_export.execution_fxb import export_execution_plan
-    from .graph_capture import capture_for_export,canonicalize_channels_last_outputs,materialize_value_inputs
+    from .graph_capture import capture_for_export,canonicalize_contiguous_outputs,materialize_value_inputs
     from .graph_layout import collect_layout
     from .nearest_resize import (TARGETS as NEAREST, lower_channels_last_nearest_resize,
                                  lower_large_nearest_resize, nearest_resize_request)
@@ -458,9 +458,16 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     artifact_root=Path(artifact_root or os.environ.get('TCLMACHINE_ARTIFACT_ROOT',Path.home()/'.local/share/tclmachine/artifacts'))
     started=time.perf_counter()
     ep=capture_for_export(model,tuple(example_inputs),preserve_layer_norm=preserve_layer_norm)
-    normalized=normalize_vision_inference(ep)
+    output_boundaries = (getattr(ExecutionFXB, 'supports_output_boundaries', False)
+                         and not (state_inputs or state_updates) and user_output_indices is None)
+    if getattr(ExecutionFXB, 'supports_zero_input_kernels', False):
+        from .graph_capture import _eval_dropout
+        ep=_eval_dropout(ep, include_native_mask=True)
+    normalized=normalize_vision_inference(ep,native_layer_norm=not preserve_layer_norm,empty_outputs=output_boundaries)
     if normalized is not ep:
         ep=materialize_value_inputs(normalized)
+    from .pooling_rules import lower_padded_average_pool
+    lower_padded_average_pool(ep)
     applied_layer_splits=[]
     if layer_splits:
         from .layer_split import split_layers
@@ -475,6 +482,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     from .spatial_convolution import lower_bounded_spatial_convolutions
     from .exact_scalar_division import lower_exact_scalar_division
     scalar_divisions=lower_exact_scalar_division(ep)
+    from .extrema_reduction import normalize_rank_axes
+    if normalize_rank_axes(ep):ep=materialize_value_inputs(ep)
     affine_activations=lower_affine_activation(ep)
     from .spatial_convolution import (lower_large_pointwise_convolutions,split_narrow_bf16_conv_padding,
                                       widen_unrouted_bf16_convolutions)
@@ -487,7 +496,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     nearest_resizes=lower_channels_last_nearest_resize(ep)+lower_large_nearest_resize(ep)
     from .spatial_sampling import lower_large_spatial_resize
     spatial_resizes=lower_large_spatial_resize(ep)
-    group_norms=lower_group_norm(ep) if lower_fp32_group_norm else []
+    group_norms=lower_group_norm(ep, native_only=not lower_fp32_group_norm)
     mask_projections=lower_mask_projections(ep,working_set_bytes=fp32_tile_mib<<20)
     if any((affine_activations,nearest_resizes,spatial_resizes,group_norms,mask_projections)):
         ep=materialize_value_inputs(ep)
@@ -502,7 +511,31 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     if split_levels:
         from .split_retry import split_failed_nodes
         if split_failed_nodes(ep,split_levels):ep=materialize_value_inputs(ep)
-    if output_layout=='contiguous':ep,layout_changes=canonicalize_channels_last_outputs(ep)
+    from .mask_predicate import materialize_cross_comparisons,materialize_pair_broadcasts
+    cross_comparisons=materialize_cross_comparisons(ep)
+    angle_broadcasts=materialize_pair_broadcasts(ep,lambda node: str(node.target)=='aten.atan2.default')
+    from .graph_layout import align_atan2_slabs
+    angle_slabs=align_atan2_slabs(ep)
+    if output_layout=='contiguous':ep,layout_changes=canonicalize_contiguous_outputs(ep)
+    return_values=[]
+    bag_offsets=set()
+    zeroed_returns=getattr(ExecutionFXB,'supports_zeroed_output_returns',False)
+    if output_boundaries:
+        from .output_boundaries import prepare_output_boundaries,prepare_compact_indices
+        if zeroed_returns and getattr(ExecutionFXB,'supports_checked_int64_indices',False):
+            from .embedding_bag_rules import lower_single_embedding_bag
+            bag_offsets=lower_single_embedding_bag(ep)
+        if getattr(ExecutionFXB,'supports_compact_index_outputs',False):
+            ep,return_values=prepare_compact_indices(ep)
+        if not return_values and getattr(ExecutionFXB,'supports_complex_views',False):
+            from .fft_rules import prepare_fft_return
+            ep,return_values=prepare_fft_return(ep)
+        if not return_values:
+            ep,return_values=prepare_output_boundaries(ep,
+                allow_writeback=getattr(ExecutionFXB,'supports_output_writeback',False),allow_zeroed=zeroed_returns)
+    compact_surfaces={record[key] for record in return_values if record['kind']=='compact_indices'
+                      for key in ('source','count')}
+    complex_surfaces={record['source'] for record in return_values if record['kind']=='complex_view'}
     capture_s=time.perf_counter()-started
     from .operator_catalog import inventory
     operator_inventory=inventory(ep)
@@ -513,6 +546,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                'fp32_tile_mib':fp32_tile_mib,
                'consumer_capabilities':{name:bool(getattr(ExecutionFXB,name,False)) for name in
                    ('supports_zero_input_kernels','supports_frozen_buffer_guards')}}
+    if angle_broadcasts:preflight['angle_broadcasts']=angle_broadcasts
+    if angle_slabs:preflight['aligned_angle_slabs']=angle_slabs
     if affine_activations:
         preflight['affine_activations']=affine_activations
     if spatial_convolutions:
@@ -531,6 +566,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         preflight['group_norms']=group_norms
     if scalar_divisions:
         preflight['exact_scalar_divisions']=len(scalar_divisions)
+    if cross_comparisons:
+        preflight['materialized_cross_comparisons']=cross_comparisons
     if pointwise_slabs:
         preflight['pointwise_slabs']=pointwise_slabs
     if spatial_resizes:
@@ -545,7 +582,9 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         preflight['layer_splits']=applied_layer_splits
     if output_layout=='contiguous':
         preflight['output_layout']={'policy':output_layout,'copies':layout_changes}
-    try:binding=bind_exported(ep,tuple(example_inputs))
+    if return_values:
+        preflight['return_descriptors'] = dict(Counter(record['kind'] for record in return_values))
+    try:binding=bind_exported(ep,tuple(example_inputs),allow_empty_outputs=bool(return_values))
     except EDFExportError as exc:
         (work/'preflight.json').write_text(_json(preflight|{'status':'blocked','code':exc.code,'error':str(exc)[:1000]}))
         raise
@@ -565,7 +604,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     if (preflight['decoder_attention'] or preflight.get('static_sdpa')
             or preflight['materialized_fp32_contractions'] or late_splits):
         ep=materialize_value_inputs(ep)
-        binding=bind_exported(ep,tuple(example_inputs))
+        binding=bind_exported(ep,tuple(example_inputs),allow_empty_outputs=bool(return_values))
         if output_layout=='contiguous':
             binding.contract['source_identity']['output_layout']=preflight['output_layout']
         operator_inventory=inventory(ep)
@@ -583,7 +622,9 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     output_count=len(binding.contract['outputs'])
     if any(type(i)!=int or not 0<=i<output_count for i in state_updates.values()):raise ValueError('state output index out of range')
     visible=list(user_output_indices) if user_output_indices is not None else [i for i in range(output_count) if i not in state_updates.values()]
-    if not visible or any(type(i)!=int or not 0<=i<output_count for i in visible) or len(set(visible))!=len(visible):raise ValueError('declare unique valid user-visible outputs')
+    if ((not visible and not return_values) or any(type(i)!=int or not 0<=i<output_count for i in visible)
+            or len(set(visible))!=len(visible)):
+        raise ValueError('declare unique valid user-visible outputs')
     names={n.name:n.name for n in ep.graph.nodes if n.op=='placeholder'};states={}
     for i,state in state_inputs.items():
         if not isinstance(state,str) or not state or state in {n.name for n in ep.graph.nodes}:raise ValueError('state ID collides with graph tensor')
@@ -603,35 +644,92 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
 
     from .graph_rope import collect_partial_rope
     rope_records,consumed=collect_partial_rope(ep.graph)
+    consumed.update(node.args[0] for node in ep.graph.nodes if node.name in complex_surfaces)
     from .attention_mask import collect_attention_masks
     mask_records,mask_consumed=collect_attention_masks(ep.graph)
     consumed.update(mask_consumed)
     from .structured_matrix import TARGETS as STRUCTURED,structured_request,build_structured,numeric_masked_fill_request
-    from .row_gather import row_gather_request,row_gather_index_range
+    from .row_gather import (advanced_index_request, checked_index_spec, element_gather_request,
+                             exclusive_int32_index_source, index_select_request, row_gather_request)
+    checked_int64 = getattr(ExecutionFXB, 'supports_checked_int64_indices', False)
+    for node in ep.graph.nodes:
+        if node.name in bag_offsets:
+            tensors[node.name]=checked_index_spec(node,tensors[node.name],set(),1,supports_int64=checked_int64)
     confidence_records,confidence_consumed={},set()
     if confidence_features:
         from .graph_confidence import collect_confidence_features
         confidence_records,confidence_consumed=collect_confidence_features(ep.graph)
     structured_records={}
     row_gathers={}
+    indexed_updates={}
+    lookup_indices={}
     proposal_indices={}
-    internal_gathers={}
     if stable_topk and getattr(ExecutionFXB,'supports_zero_input_kernels',False):
         from .proposal_selection import collect_proposal_indices
         proposal_indices,internal_gathers,internal_nodes=collect_proposal_indices(ep.graph)
         row_gathers.update(internal_gathers)
         consumed.update(internal_nodes)
+    lookup_requests = {
+        'aten.gather.default': (row_gather_request, element_gather_request),
+        'aten.index.Tensor': (advanced_index_request,),
+        'aten.index_select.default': (index_select_request,),
+    }
+    from .indexed_updates import TARGETS as INDEXED_UPDATES, request as indexed_update_request, build as build_indexed_update
     for node in ep.graph.nodes:
         if node in row_gathers:continue
-        if node.op=='call_function' and str(node.target)=='aten.gather.default':
+        target = str(node.target) if node.op == 'call_function' else None
+        if target in INDEXED_UPDATES:
             try:
-                operands,attrs,index_nodes=row_gather_request(node)
-                index=tensors[names[operands[1].name]]
-                limits=row_gather_index_range(index,operands[0].meta['val'].shape[-2],**attrs)
-            except (ValueError,KeyError):continue
-            index['value_range']=limits
-            row_gathers[node]=(operands,attrs)
+                operands, attrs = indexed_update_request(node)
+                base, index = operands[:2]
+                checked = None
+                if not attrs.get('mask'):
+                    original = tensors[names[index.name]]
+                    extent = base.meta['val'].shape[attrs['dim']]
+                    checked = checked_index_spec(index, original, {node}, extent,
+                                                 wrap_negative=attrs['vector'], supports_int64=checked_int64)
+                specs = [_tensor(operand.meta['val'],operand.name) for operand in operands]
+                if checked is not None:specs[1]['dtype'] = checked['dtype']
+                specs = [{k:s[k] for k in ('shape','dtype','stride')} for s in specs]
+                program = build_indexed_update(specs,attrs)
+                result = _tensor(node.meta['val'],node.name)
+                if (tuple(result['shape']),tuple(result['stride']),result['dtype']) != (
+                    program.shape,program.output_stride,program.dtype):
+                    raise ValueError('indexed update result differs from its captured ABI')
+            except (ValueError, KeyError, IndexError, TypeError, RuntimeError):
+                pass
+            else:
+                if checked is not None:tensors[names[index.name]] = checked
+                indexed_updates[node] = (operands,attrs,specs,result)
+            continue
+        for request in lookup_requests.get(target, ()):
+            try:
+                operands, attrs, index_nodes = request(node)
+                index = operands[1]
+                name = names[index.name]
+                rows = operands[0].meta['val'].shape[attrs.get('dim', -2)]
+                spec = checked_index_spec(index, tensors[name], index_nodes | {node}, rows,
+                                          clamp_zero=attrs.get('clamp_zero', False),
+                                          wrap_negative=attrs.get('wrap_negative', False),
+                                          supports_int64=checked_int64)
+            except (ValueError, KeyError):
+                continue
+            tensors[name] = spec
+            row_gathers[node] = (operands, attrs)
             consumed.update(index_nodes)
+            break
+        if node in row_gathers:
+            continue
+        if target in ('aten.embedding.default', 'aten.index_select.default'):
+            position = 1 if target == 'aten.embedding.default' else 2
+            if len(node.args) > position:
+                index = node.args[position]
+                source = exclusive_int32_index_source(index, node)
+                if source is not None and source.name in names and tensors[names[source.name]]['kind'] in (
+                        'user_input', 'parameter', 'buffer'):
+                    lookup_indices[node] = source
+                    consumed.add(index)
+        if target in ('aten.gather.default', 'aten.index.Tensor'):
             continue
         if node.op!='call_function' or str(node.target) not in STRUCTURED:continue
         try:operands,attrs,static_nodes=structured_request(node)
@@ -658,7 +756,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     has_trig=any(n.op=='call_function' and str(n.target) in TRIG for n in ep.graph.nodes)
     static_values,static_provenance=collect_static_values(
         ep,binding,with_provenance=True,include_buffer_leaves=has_trig)
-    from .mask_predicate import collect_mask_predicates, build_mask_predicate
+    from .mask_predicate import (collect_mask_predicates,build_mask_predicate,
+                                 integer_scalar_request,build_integer_scalar_bitwise)
     predicate_records,predicate_consumed=collect_mask_predicates(
         ep.graph,set(structured_records)|set(mask_records)|consumed,
         static_provenance=static_provenance)
@@ -727,7 +826,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         'consumer_capability_deferrals':dict(consumer_deferrals),
         'scope':'compile-time constants; not NPU compute coverage'}
     preflight['bounded_trig']={'proved_nodes':len(trig_records),'scope':'static or graph-bounded FP32 phases; ancestors still require executable rules'}
-    groups=[];gaps=[];value_aliases=[]
+    groups=[];gaps=[];value_aliases=[];widened_index_returns=set()
     ordered_regions=0
     from .rowwise_pointwise import rowwise_geometry
     for node in ep.graph.nodes:
@@ -770,8 +869,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                 continue
             if node in row_gathers:
                 operands,attrs=row_gathers[node]
-                bound=([tensors[names[v.name]] for v in operands] if node in internal_gathers
-                       else [_tensor(v.meta['val'],v.name) for v in operands])
+                bound=[tensors[names[v.name]] for v in operands]
                 specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in bound]
                 result=_tensor(node.meta['val'],node.name)
                 signature={'kind':'row_gather','specs':specs,'attrs':attrs}
@@ -780,6 +878,65 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                     'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
                 names[node.name]=node.name
+                continue
+            if node in indexed_updates:
+                operands,attrs,specs,result=indexed_updates[node]
+                signature={'kind':'indexed_update','specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':'indexed_update','indexed_update':attrs,'operands':[v.name for v in operands],
+                    'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                names[node.name]=node.name
+                continue
+            if node.name in compact_surfaces:
+                from .compact_indices import build as build_compact
+                operand=node.args[0];specs=[bound_layout_spec(operand)]
+                attrs={'mode':'coordinates' if target=='aten.nonzero_static.default' else 'count'}
+                program=build_compact(specs,attrs)
+                result=_tensor(node.meta['val'],node.name)
+                if tuple(result['shape'])!=program.shape or result['dtype']!='int64':
+                    raise ValueError('compact index output contract differs')
+                result['dtype']=program.dtype
+                kind='compact_indices';signature={'kind':kind,'specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':kind,kind:attrs,'operands':[operand.name],'specs':specs,
+                    'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                names[node.name]=node.name
+                continue
+            if node.name in complex_surfaces:
+                from .fft_rules import fft_attributes,geometry
+                operand,attrs=fft_attributes(node.args[0]);specs=[bound_layout_spec(operand)]
+                _,shape=geometry(specs[0],attrs)
+                result=_tensor(node.meta['val'],node.name)
+                if tuple(result['shape'])!=shape or result['dtype']!='float32':
+                    raise ValueError('real FFT physical output contract differs')
+                kind='real_fft';signature={'kind':kind,'specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':kind,kind:attrs,'operands':[operand.name],'specs':specs,
+                    'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                names[node.name]=node.name
+                continue
+            scalar_integer = integer_scalar_request(node)
+            if scalar_integer is not None:
+                operand=node.args[0];specs=[bound_layout_spec(operand)]
+                program=build_integer_scalar_bitwise(specs,scalar_integer)
+                result=_tensor(node.meta['val'],node.name)
+                widen=specs[0]['dtype']=='bool'
+                if widen and (not output_boundaries or not node.users or any(user.op!='output' for user in node.users)):
+                    raise ValueError('promoted boolean bitwise requires an int64 CPU return')
+                if (tuple(result['shape'])!=program.shape or result['dtype']!=('int64' if widen else program.dtype)
+                        or tuple(result['stride'])!=_strides(program.shape)):
+                    raise ValueError('scalar bitwise output contract differs')
+                result['dtype']=program.dtype
+                kind='mask_predicate';signature={'kind':kind,'specs':specs,'attrs':scalar_integer}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':kind,kind:scalar_integer,'operands':[operand.name],'specs':specs,
+                    'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                names[node.name]=node.name
+                if widen:widened_index_returns.add(node.name)
                 continue
             if node in prepared:
                 attrs=prepared[node]['attributes']
@@ -822,13 +979,13 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                     'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
-            if target in TRIG and len(node.args)==1 and not node.kwargs:
+            if (target in TRIG or target=='aten.tan.default') and len(node.args)==1 and not node.kwargs:
                 record=trig_records.get(node)
                 operands=[node.args[0]]
                 specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
                 if record is None:
                     from .fp32_trig import trig_geometry
-                    kind='fp32_trig';attrs={'operation':TRIG[target]}
+                    kind='fp32_trig';attrs={'operation':TRIG.get(target,'tan')}
                     shape=trig_geometry(specs,attrs)
                 else:
                     kind='bounded_trig';attrs=record['attributes']
@@ -960,6 +1117,25 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                     'batched_matmul':{},'operands':[v.name for v in operands],'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
+            from .pooling_rules import AVERAGE_TARGETS, average_pool_request, build_average_pool
+            if target in AVERAGE_TARGETS:
+                operands, attrs = average_pool_request(node)
+                specs = [bound_layout_spec(operands[0])]
+                program = build_average_pool(specs, attrs)
+                result = _tensor(node.meta['val'], node.name)
+                if (tuple(result['shape']) != program.shape or result['dtype'] != program.dtype
+                        or not all(n == 1 or a == b for n,a,b in
+                                   zip(program.shape, result['stride'], _strides(program.shape)))):
+                    raise ValueError('average pooling output contract differs')
+                result['stride'] = list(_strides(program.shape))
+                kind = 'average_pool'
+                signature = {'kind': kind, 'specs': specs, 'attrs': attrs}
+                groups.append({'key': sha256(_json(signature).encode()).hexdigest()[:24],
+                               'kind': kind, kind: attrs, 'operands': [operands[0].name],
+                               'specs': specs, 'output': node.name, 'output_spec': result})
+                tensors[node.name] = {k: v for k,v in result.items() if k != 'name'} | {'kind': 'intermediate'}
+                names[node.name] = node.name
+                continue
             if target=='aten.max_pool2d.default':
                 from .pooling_rules import max_pool2d_request,validate_max_pool2d
                 operands,attrs=max_pool2d_request(node)
@@ -975,8 +1151,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                     'specs':specs,'output':node.name,'output_spec':result})
                 tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[node.name]=node.name
                 continue
-            if target in ('aten.softmax.int','aten._softmax.default','aten._safe_softmax.default'):
-                from .softmax_rules import softmax_request,build_softmax
+            from .softmax_rules import TARGETS as SOFTMAX_TARGETS,softmax_request,build_softmax
+            if target in SOFTMAX_TARGETS:
                 operands,attrs=softmax_request(node)
                 specs=[{k:s[k] for k in ('shape','dtype','stride')} for s in (_tensor(v.meta['val'],v.name) for v in operands)]
                 program=build_softmax(specs,attrs);result=_tensor(node.meta['val'],node.name)
@@ -1063,7 +1239,96 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                     'output':last.name,'output_spec':result,'layout':{'operations':layout['operations']}})
                 consumed.update(layout['consumed']);tensors[last.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'};names[last.name]=last.name
                 continue
+            if target=='aten.cumsum.default':
+                from .prefix_scan import build_int32_prefix_scan
+                if (len(node.args)!=2 or set(node.kwargs)-{'dtype'}
+                        or node.kwargs.get('dtype') != torch.int32):
+                    raise ValueError('only explicit int32 cumsum is qualified for dynamic inputs')
+                operand,dim=node.args
+                specs=[bound_layout_spec(operand)]
+                attrs={'dim':dim}
+                program=build_int32_prefix_scan(specs,attrs)
+                result=_tensor(node.meta['val'],node.name)
+                if (tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype
+                        or tuple(result['stride'])!=_strides(program.shape)):
+                    raise ValueError('int32 cumsum output contract differs')
+                kind='int32_prefix_scan'
+                signature={'kind':kind,'specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':kind,kind:attrs,'operands':[operand.name],
+                    'specs':specs,'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                names[node.name]=node.name
+                continue
             from .reduction_rules import TARGETS as REDUCTIONS,attributes as reduction_attributes,build_reduction
+            if target in ('aten._pdist_forward.default','aten.col2im.default'):
+                if target=='aten.col2im.default':
+                    from .fold_rules import build as build_window_reduction, request as fold_request
+                    operand,attrs=fold_request(node)
+                    kind='column_fold'
+                else:
+                    from .pairwise_distance import build as build_window_reduction
+                    from .proposal_selection import _arguments
+                    operand,p=_arguments(node,('self','p'),{'p':2.0})
+                    attrs={'p':p};kind='condensed_distance'
+                specs=[bound_layout_spec(operand)]
+                program=build_window_reduction(specs,attrs)
+                result=_tensor(node.meta['val'],node.name)
+                if (tuple(result['shape'])!=program.shape or result['dtype']!=program.dtype
+                        or tuple(result['stride'])!=_strides(program.shape)):
+                    raise ValueError('window reduction output contract differs')
+                signature={'kind':kind,'specs':specs,'attrs':attrs}
+                groups.append({'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                    'kind':kind,kind:attrs,'operands':[operand.name],'specs':specs,
+                    'output':node.name,'output_spec':result})
+                tensors[node.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                names[node.name]=node.name
+                continue
+            from .extrema_reduction import (TARGETS as EXTREMA_REDUCTIONS, PAIR_TARGETS,
+                                            extrema_attributes, build_extrema)
+            from .indexed_pool import TARGETS as INDEX_POOL_TARGETS, request as pool_indices_request, build as build_pool_indices
+            if target in EXTREMA_REDUCTIONS or target in INDEX_POOL_TARGETS:
+                from operator import getitem
+                operand=node.args[0]
+                specs=[bound_layout_spec(operand)]
+                pool=target in INDEX_POOL_TARGETS
+                attrs=pool_indices_request(node) if pool else extrema_attributes(node)
+                builder=build_pool_indices if pool else build_extrema
+                pair=pool or target in PAIR_TARGETS
+                surfaces=[(node,attrs['result'])]
+                if pair:
+                    if any(user.target is not getitem or len(user.args)!=2 or user.args[0] is not node
+                           or type(user.args[1]) is not int or user.args[1] not in (0,1)
+                           for user in node.users):
+                        raise ValueError('indexed extrema require static result projections')
+                    surfaces=[(user,'value' if user.args[1]==0 else 'index')
+                              for user in node.users if user.users]
+                steps=[]
+                for last, mode in surfaces:
+                    if mode=='index' and (not output_boundaries or not last.users
+                                          or any(user.op!='output' for user in last.users)):
+                        raise ValueError('indexed extrema need a compatible CPU return contract')
+                    options=attrs | {'result':mode}
+                    program=builder(specs,options)
+                    result=_tensor(last.meta['val'],last.name)
+                    expected_dtype='int64' if mode=='index' else program.dtype
+                    if tuple(result['shape'])!=program.shape or result['dtype']!=expected_dtype:
+                        raise ValueError('extrema output contract differs')
+                    result.update(stride=list(_strides(program.shape)),dtype=program.dtype)
+                    kind='indexed_pool' if pool else 'extrema_reduction'
+                    signature={'kind':kind,'specs':specs,'attrs':options}
+                    steps.append((last,mode,result,{'key':sha256(_json(signature).encode()).hexdigest()[:24],
+                         'kind':kind,kind:options,'operands':[operand.name],'specs':specs,
+                         'output':last.name,'output_spec':result}))
+                for last, mode, result, group in steps:
+                    groups.append(group)
+                    tensors[last.name]={k:v for k,v in result.items() if k!='name'}|{'kind':'intermediate'}
+                    names[last.name]=last.name
+                    if mode=='index':
+                        widened_index_returns.add(last.name)
+                if pair:
+                    consumed.update(node.users)
+                continue
             if target in REDUCTIONS:
                 from .tcl_layout import _strides
                 operand=node.args[0];operands=[operand]
@@ -1185,23 +1450,27 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                 kind='embedding'
             else:raise ValueError('no public EDF region rule')
             operands=([node.args[0],node.args[2]] if target=='aten.index_select.default' else list(node.args[:2])) if kind=='embedding' else [v for v in node.args if v is not None]
+            if node in lookup_indices:
+                operands[1] = lookup_indices[node]
             if target=='aten.index.Tensor':operands=[node.args[0],node.args[1][0]]
             if not operands or any(not isinstance(v,torch.fx.Node) for v in operands):raise ValueError('only tensor operands are supported')
             specs=[_tensor(v.meta['val'],v.name) for v in operands];result=_tensor(last.meta['val'],last.name)
             if kind=='embedding':
+                index = operands[1]
+                index_name = names[index.name]
                 if operands[1] in prepared:
-                    specs[1]=dict(tensors[names[operands[1].name]],name=operands[1].name)
+                    index_tensor = tensors[index_name]
+                    value=prepared[index]['value']
+                    if value.numel() and (value.min().item()<0 or value.max().item()>=specs[0]['shape'][0]):raise ValueError('prepared embedding indices outside table range')
+                else:
+                    index_tensor = checked_index_spec(index, tensors[index_name], {node}, specs[0]['shape'][0],
+                                                      supports_int64=checked_int64)
+                specs[1]=dict(index_tensor,name=index.name)
                 weight,indices=specs
                 if (len(weight['shape'])!=2 or weight['dtype'] not in ('bfloat16','float32') or indices['dtype']!='int32'
                         or len(indices['shape']) not in (1,2) or result['dtype']!=weight['dtype']
                         or result['shape']!=indices['shape']+[weight['shape'][1]]):raise ValueError('embedding requires a BF16/FP32 table and 1D/2D int32 indices')
-                index_tensor=tensors[names[operands[1].name]]
-                if operands[1] in prepared:
-                    value=prepared[operands[1]]['value']
-                    if value.numel() and (value.min().item()<0 or value.max().item()>=weight['shape'][0]):raise ValueError('prepared embedding indices outside table range')
-                else:
-                    if index_tensor['kind'] not in ('user_input','parameter','buffer'):raise ValueError('embedding indices require an externally checked value range')
-                    index_tensor['value_range']=row_gather_index_range(index_tensor,weight['shape'][0])
+                tensors[index_name] = index_tensor
             elif any(s['dtype']!='bfloat16' for s in [*specs,result]) or len(specs[0]['shape']) not in (2,3) or len(result['shape'])!=len(specs[0]['shape']):
                 raise ValueError('qualified region requires BF16 tensors and 2D/3D activations')
             if kind=='add' and (len(specs)!=2 or specs[0]['shape']!=specs[1]['shape']):raise ValueError('broadcast add is not qualified')
@@ -1217,6 +1486,19 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                          'module_stack':str(node.meta.get('nn_module_stack',{}))[-500:],
                          'source':str(node.meta.get('stack_trace',''))[-800:]})
     preflight['noncomputational_value_aliases']=value_aliases
+    if widened_index_returns:
+        if not return_values:
+            terminator=next(n for n in ep.graph.nodes if n.op=='output')
+            return_values=[{'kind':'tensor','source':value.name} for value in terminator.args[0]]
+        def widened(record):
+            if record.get('source') not in widened_index_returns:return record
+            if record['kind']=='tensor':return record|{'kind':'index64'}
+            if record['kind']=='view' and getattr(ExecutionFXB,'supports_index64_views',False):
+                return record|{'kind':'index64_view'}
+            from .edf_export import EDFExportError
+            raise EDFExportError('EXECUTION_RULE_GAP','index widening needs a direct or view return')
+        return_values=[widened(record) for record in return_values]
+        preflight['return_descriptors']=dict(Counter(record['kind'] for record in return_values))
     if confidence_features:
         preflight['confidence_feature_regions']=sum(g['kind']=='confidence_features' for g in groups)
     if ordered_layer_norm:
@@ -1426,8 +1708,11 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
         if 'fragment' in record:continue
         kernels[key]={k:record[k] for k in ('edf_path','edf_sha256','abi','expected_num_fusion')}
         kernels[key]['execution_kind']='static_value_preparation' if record.get('source_identity',{}).get('operation') in ('iota','prepared_constant') else 'npu_compute'
-    if not records:raise ValueError('graph has no executable regions')
-    first=records[0]
+    if not records and not return_values:raise ValueError('graph has no executable regions')
+    if not records and any(spec['kind']!='user_input' for spec in tensors.values()):
+        raise ValueError('Metadata-only graphs may reference request inputs only')
+    first=records[0] if records else {
+        'compatibility': {},'compiler_identity': {'version':'not_applicable','revision':'metadata_only'}}
     if any(r['compatibility']!=first['compatibility'] or r['compiler_identity']!=first['compiler_identity'] for r in records):raise ValueError('mixed SDK/compiler outputs')
     steps=[]
     for g in groups:
@@ -1451,11 +1736,21 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     updates={state:outputs[i] for state,i in state_updates.items()}
     for state,target in updates.items():
         if any(states[state][k]!=tensors[target][k] for k in ('shape','dtype','stride')):raise ValueError('state update metadata differs')
-    plan={'schema':'tclmachine.execution-plan.v2' if buffer_guards else 'tclmachine.execution-plan.v1','source_metadata':metadata,
+    schema = 4 if return_values else 3 if any('index_input_dtype' in spec for spec in tensors.values()) else 2 if buffer_guards else 1
+    plan={'schema':f'tclmachine.execution-plan.v{schema}','source_metadata':metadata,
           'source_identity':binding.contract['source_identity'],'compatibility':first['compatibility'],
           'compiler_identity':first['compiler_identity'],'device_config':{'fusion':8,'mesh':'single'},
           'tensors':tensors,'kernels':kernels,'entries':{'forward':{'inputs':[s['name'] for i,s in enumerate(user) if i not in state_inputs],
               'steps':steps,'outputs':[outputs[i] for i in visible],'state_updates':updates}}}
+    if return_values:
+        actual=[]
+        for record in return_values:
+            record=record | {key:names[record[key]] for key in ('source','count','target') if key in record}
+            actual.append(record)
+        # Two logical returns may share the same dense physical base.
+        entry=plan['entries']['forward']
+        entry['outputs']=list(dict.fromkeys(entry['outputs']))
+        entry['return_values']=actual
     if ordered_regions:
         plan['source_identity']=dict(plan['source_identity'],ordered_layer_norm='finite_fp32_opt_in')
     if confidence_records:
@@ -1492,8 +1787,9 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     package_started=time.perf_counter()
     package_options={'merged_groups':merged_groups} if merged_groups else {}
     result=export_execution_plan(plan,output,extra_members=extra_members or None,**package_options)
-    from .inspector.mapping import retain_mapping
-    retain_mapping(output,plan,ep,groups,names,by_key)
+    if kernels:
+        from .inspector.mapping import retain_mapping
+        retain_mapping(output,plan,ep,groups,names,by_key)
     if merged_groups:
         merged_count=result.get('merged_regions',0)
         partial_report['sdk_merged_regions']=merged_count

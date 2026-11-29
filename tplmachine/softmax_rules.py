@@ -13,7 +13,8 @@ from .tcl_layout import _strides
 
 
 TARGETS = {"aten.softmax.int": "softmax", "aten._softmax.default": "softmax",
-           "aten._safe_softmax.default": "softmax"}
+           "aten._safe_softmax.default": "softmax", "aten.log_softmax.int": "log_softmax",
+           "aten._log_softmax.default": "log_softmax"}
 DTYPES = {"bfloat16": "bf16", "float32": "f32"}
 
 
@@ -30,7 +31,7 @@ def attributes(node):
     if target not in TARGETS or not 1 <= len(node.args) <= 3:
         raise ValueError("unsupported softmax overload/arity")
     safe = target == "aten._safe_softmax.default"
-    precision = "half_to_float" if target == "aten._softmax.default" else "dtype"
+    precision = "half_to_float" if target in ("aten._softmax.default", "aten._log_softmax.default") else "dtype"
     positional = dict(zip(("dim", precision), node.args[1:]))
     if set(node.kwargs) - {"dim", precision} or set(positional) & set(node.kwargs):
         raise ValueError("unknown or duplicate softmax attributes")
@@ -41,6 +42,8 @@ def attributes(node):
         attrs["dtype"] = str(attrs["dtype"]).removeprefix("torch.")
     if safe:
         attrs["safe"] = True
+    if TARGETS[target] == "log_softmax":
+        attrs["log"] = True
     return attrs
 
 
@@ -58,7 +61,7 @@ def build_softmax(specs, attrs):
     which has no qualified ABI in this family.
     """
     if (len(specs) != 1 or not isinstance(attrs, dict)
-            or set(attrs) - {"dim", "dtype", "half_to_float", "safe"}
+            or set(attrs) - {"dim", "dtype", "half_to_float", "safe", "log"}
             or "dim" not in attrs or {"dtype", "half_to_float"} <= set(attrs)):
         raise ValueError("unqualified softmax attributes/arity")
     spec = specs[0]
@@ -81,9 +84,15 @@ def build_softmax(specs, attrs):
         if type(attrs["half_to_float"]) is not bool or attrs["half_to_float"]:
             raise ValueError("softmax half_to_float requires a separately qualified float16 input ABI")
     safe = attrs.get("safe", False)
+    log = attrs.get("log", False)
+    if type(log) is not bool or (log and safe):
+        raise ValueError("log-softmax and safe-softmax are distinct contracts")
     if type(safe) is not bool or safe and (input_dtype != "float32" or dtype != "float32" or len(shape) < 2):
         raise ValueError("safe softmax needs FP32 input and output of rank two or greater")
     dim %= len(shape)
+    if log and dtype == "bfloat16" and dim == len(shape) - 1:
+        # PyTorch rounds the sum and its logarithm in this CPU path.
+        raise ValueError("BF16 last-axis log-softmax needs verified intermediate rounding")
     rounding = input_dtype == "float32" and dtype == "bfloat16"
     elements = prod(shape)
     itemsize = {"bfloat16": 2, "float32": 4}
@@ -107,13 +116,14 @@ def build_softmax(specs, attrs):
 """
         value = "rounded"
     softmax = "normalized" if safe else "y"
+    final = "        %5 = ve.exec(log %4)\n        %6 = ve.exec(%2 - %5)" if log else "        %5 = ve.exec(%3 / %4)"
     source += f"""    {softmax}: {typed(dtype)} = tk.ReduceByVe(
         %0 = read({value}, typecast_to=f32)
         %1 = ve.exec(max_f t[{axes[dim]}] %0)
         %2 = ve.exec(%0 - %1)
         %3 = ve.exec(exp %2)
         %4 = ve.exec(+ t[{axes[dim]}] %3)
-        %5 = ve.exec(%3 / %4)
+{final}
         write.to({typed(dtype)})
     )
 """

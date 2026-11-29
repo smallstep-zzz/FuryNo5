@@ -1,4 +1,4 @@
-"""Unregistered public-TCL prefix-scan candidates.
+"""Public TCL prefix scans.
 
 PyTorch's CPU FP32 cumsum accumulates in FP64, left to right. Neither a TCL
 ``f64`` type nor successful compilation proves that contract on the device.
@@ -7,7 +7,7 @@ These factories require a separate exact numerical and execution gate.
 from dataclasses import dataclass
 from math import prod
 
-from .tcl_layout import _strides
+from .tcl_layout import _dim, _shape, _strides
 
 
 @dataclass(frozen=True)
@@ -51,3 +51,55 @@ def build_prefix_scan(spec, attrs):
     source += f'        %1 = ve.exec(cumsum t[{axes[dim]}] %0)\n'
     source += f'        write.to({typed})\n    )\n    return _t0'
     return PrefixScanProgram(source, tuple(shape), dim, strategy)
+
+
+def build_int32_prefix_scan(specs, attrs):
+    """Scan unsigned low and signed high limbs, then reconstruct modulo 2**32."""
+    if len(specs) != 1 or set(attrs) != {'dim'}:
+        raise ValueError('int32 cumsum requires a tensor and a static dimension')
+    spec = specs[0]
+    shape = _shape(spec['shape'])
+    if (spec['dtype'] != 'int32' or not 1 <= len(shape) <= 5
+            or tuple(spec['stride']) != _strides(shape)):
+        raise ValueError('int32 cumsum requires a dense rank 1..5 int32 input')
+    dim = _dim(attrs['dim'], len(shape))
+    if shape[dim] > 32768 or prod(shape) * 4 > 32 << 20:
+        raise ValueError('int32 cumsum exceeds the exact limb or working-set bound')
+    axes = [f'A{i}' for i in range(len(shape))]
+    typed = '[' + ', '.join(axes) + ']/i32'
+    sizes = dict(zip(axes, shape))
+    bindings = ', '.join(f'{axis}={size}' for axis, size in sizes.items())
+    lines = [f'def int32_cumsum<{bindings}>(x: {typed}) -> {typed}:']
+    lines += [f'    assert {axis} == {size}' for axis, size in sizes.items()]
+
+    def emit(name, values, expression, tactic='Elementwise'):
+        lines.append(f'    {name}: {typed} = tk.{tactic}(')
+        lines.extend(f'        %{i} = read({value})' for i, value in enumerate(values))
+        lines.extend([f'        %{len(values)} = ve.exec({expression})', f'        write.to({typed})', '    )'])
+
+    emit('low', ['x'], '%0 &_i i65535')
+    emit('high', ['x'], '%0 >>> i16')
+    for limb in ('low', 'high'):
+        # Both signed accumulators stay in range for every prefix.
+        emit(limb + '_sum', [limb], f'cumsum t[{axes[dim]}] %0', 'ReduceByVe')
+    emit('carry', ['low_sum'], '%0 >>> i16')
+    emit('high_carry', ['high_sum', 'carry'], '%0 +_fxp %1')
+    emit('upper', ['high_carry'], '%0 << i16')
+    emit('lower', ['low_sum'], '%0 &_i i65535')
+    emit('y', ['upper', 'lower'], '%0 |_i %1')
+    return PrefixScanProgram('\n'.join(lines) + '\n    return y\n',
+                             shape, dim, 'modular_limbs', dtype='int32', qualified=True)
+
+
+def compile_int32_prefix_scan(specs, attrs, *, artifact_root):
+    from .tcl_compiler import compile_source
+
+    program = build_int32_prefix_scan(specs, attrs)
+    contract = {
+        'inputs': [dict(specs[0], name='p0', kind='user_input', user_index=0)],
+        'outputs': [{'name': 'y', 'shape': list(program.shape), 'dtype': program.dtype,
+                     'stride': list(_strides(program.shape))}],
+        'source_identity': {'kind': 'int32-cumsum', 'dim': program.dim},
+        'tcl_rule': 'modular_int32_prefix_scan_v1',
+    }
+    return compile_source(program.dsl, contract, artifact_root=artifact_root).contract

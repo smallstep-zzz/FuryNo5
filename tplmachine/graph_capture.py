@@ -61,19 +61,42 @@ def prune_unused_lifted_constants(exported):
     return _with_graph(exported, graph, signature, constants=constants)
 
 
-def _eval_dropout(exported):
+def _eval_dropout(exported, *, include_native_mask=False):
     """Eliminate only statically proven eval dropout through the public exporter."""
     import torch
-    nodes=[n for n in exported.graph.nodes if n.op=='call_function' and n.target==torch.ops.aten.dropout.default]
-    if not nodes:return exported
-    for n in nodes:
-        if n.kwargs or len(n.args)!=3 or n.args[2] is not False or type(n.args[1]) not in (int,float) or not 0<=n.args[1]<=1:
-            return exported
+    from operator import getitem
+
     def identity(input,p,train):
         if train is not False:raise ValueError('eval dropout requires static train=False')
         return input
+
+    def native_identity(input, p, train):
+        if train is not False:
+            raise ValueError('eval dropout requires static train=False')
+        return input.clone(), torch.ones_like(input, dtype=torch.bool)
+
+    def eligible(node):
+        return (not node.kwargs and len(node.args) == 3 and node.args[2] is False
+                and type(node.args[1]) in (int, float) and 0 <= node.args[1] <= 1)
+
+    def values_only(node):
+        return all(user.op == 'call_function' and user.target is getitem and len(user.args) == 2
+                   and user.args[0] is node and type(user.args[1]) is int
+                   and (user.args[1] == 0 or user.args[1] == 1 and not user.users)
+                   for user in node.users)
+
+    replacements = {}
+    aten = torch.ops.aten
+    for target, replacement in ((aten.dropout.default, identity), (aten.native_dropout.default, native_identity)):
+        nodes = [n for n in exported.graph.nodes if n.op == 'call_function' and n.target == target]
+        if nodes and all(eligible(node) and (target == aten.dropout.default or values_only(node)
+                or include_native_mask and node.args[0].meta['val'].dtype in (torch.float32, torch.bfloat16))
+                for node in nodes):
+            replacements[target] = replacement
+    if not replacements:
+        return exported
     # ExportedProgram updates both graph and output signatures, including aliases.
-    normalized=exported.run_decompositions({torch.ops.aten.dropout.default:identity})
+    normalized=exported.run_decompositions(replacements)
     from .export import normalize_metadata_assertions
     normalize_metadata_assertions(normalized)
     normalize_integer_identities(normalized)
@@ -114,6 +137,8 @@ def normalize_exported(exported, *, preserve_layer_norm=False):
     normalize_tensor_casts(exported)
     normalize_static_splits(exported)
     if not preserve_layer_norm:exported=normalize_layer_norm(exported)
+    from .vision_normalization import normalize_eval_batch_norm_schema
+    normalize_eval_batch_norm_schema(exported)
     attrs=[n for n in exported.graph.nodes if n.op=='get_attr']
     mutable=any(n.op=='call_function' and getattr(getattr(n.target,'_schema',None),'is_mutable',False)
                 for n in exported.graph.nodes)
@@ -210,12 +235,18 @@ def capture_for_export(model,inputs,*,preserve_layer_norm=False):
 
 
 def canonicalize_channels_last_outputs(exported):
-    """Return a graph with explicit contiguous copies of channels-last outputs."""
+    """The original channels-last-only normalization for external diagnostics."""
+    return canonicalize_contiguous_outputs(exported, include_static_views=False)
+
+
+def canonicalize_contiguous_outputs(exported, *, include_static_views=True):
+    """Pack channels-last and proven static view outputs under explicit opt-in."""
     from dataclasses import replace
 
     import torch
     from torch._subclasses.fake_tensor import FakeTensor
     from torch.export.graph_signature import OutputKind, TensorArgument
+    from .graph_layout import layout_boundary_reason
 
     output = next(node for node in exported.graph.nodes if node.op == 'output')
     specs = exported.graph_signature.output_specs
@@ -232,10 +263,12 @@ def canonicalize_channels_last_outputs(exported):
     def needs_copy(node):
         value = node.meta.get('val')
         return (isinstance(value, FakeTensor) and value.layout == torch.strided
-                and value.device.type == 'cpu' and not value.requires_grad and value.ndim == 4
+                and value.device.type == 'cpu' and not value.requires_grad
                 and value.dtype in (torch.bfloat16, torch.float32)
                 and all(type(size) is int and size > 0 for size in value.shape)
-                and not value.is_contiguous() and value.is_contiguous(memory_format=torch.channels_last))
+                and not value.is_contiguous()
+                and (value.ndim == 4 and value.is_contiguous(memory_format=torch.channels_last)
+                     or include_static_views and layout_boundary_reason(node) is None))
 
     indices = [index for index, node in enumerate(values) if needs_copy(node)]
     if not indices:

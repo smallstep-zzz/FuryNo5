@@ -3,7 +3,10 @@
 No tensor values, implicit BF16 downcasts, model names or host arithmetic.
 """
 from dataclasses import dataclass
-from math import prod,isfinite
+from math import frexp,prod,isfinite
+from .floating_bits import HYPERBOLIC, INVERSE_TRIG
+
+_ROUNDING = {'ceil', 'floor', 'round', 'trunc'}
 
 TARGETS = {"aten.add.Tensor": "add", "aten.sub.Tensor": "sub",
            "aten.mul.Tensor": "mul", "aten.neg.default": "neg",
@@ -12,9 +15,17 @@ TARGETS = {"aten.add.Tensor": "add", "aten.sub.Tensor": "sub",
            "aten.rsub.Scalar": "rsub", "aten.abs.default": "abs", "aten.sign.default": "sign",
            "aten.clamp.default": "clamp", "aten.clamp_min.default": "clamp",
            "aten.clamp_max.default": "clamp", "aten.log.default": "log", "aten.log2.default": "log2",
+           "aten.log10.default": "log10",
+           "aten.expm1.default": "expm1", "aten.log1p.default": "log1p",
+           "aten.fmod.Scalar":"fmod", "aten.remainder.Scalar":"remainder",
+           "aten.sqrt.default": "sqrt", "aten.erf.default": "erf", "aten.reciprocal.default": "reciprocal",
+           "aten.tanh.default": "tanh", "aten.hardtanh.default": "clamp",
+           "aten.leaky_relu.default": "leaky_relu", "aten.elu.default": "elu",
            "aten.relu.default": "relu", "aten.silu.default":"silu", "aten.sigmoid.default":"sigmoid", "aten.rsqrt.default":"rsqrt",
            "aten.gelu.default":"gelu", "aten.pow.Tensor_Scalar":"square",
+           "aten.pow.Scalar":"exp2",
            "aten.add.Scalar":"add", "aten.sub.Scalar":"sub", "aten.mul.Scalar":"mul", "aten._to_copy.default": "cast", "aten.to.dtype": "cast", "aten.type_as.default":"cast"}
+TARGETS.update({f'aten.{op}.default': op for op in sorted(_ROUNDING | HYPERBOLIC | INVERSE_TRIG)})
 DTYPES = {"bfloat16": "bf16", "float32": "f32"}
 _FP32_MAX = 3.4028234663852886e38
 _FP32_TINY = 2**-126
@@ -28,7 +39,9 @@ INTEGER_DTYPES = {"int32": "i32"}
 RESEARCH_TARGETS = {"aten.exp.default":"exp", "aten.sin.default":"sin", "aten.cos.default":"cos"}
 
 _UNARY = frozenset(("neg", "relu", "cast", "rsqrt", "gelu", "square", "silu",
-                    "sigmoid", "exp", "sin", "cos", "abs", "sign", "clamp", "log", "log2"))
+                    "sigmoid", "exp", "sin", "cos", "abs", "sign", "clamp", "log", "log2", "log10",
+                    "sqrt", "erf", "reciprocal", "tanh", "leaky_relu", "elu",
+                    "expm1", "log1p", "exp2")) | _ROUNDING | HYPERBOLIC | (INVERSE_TRIG-{'atan2'})
 
 
 def _finite_fp32_literal(value):
@@ -69,12 +82,23 @@ def build_pointwise(operation, specs, attrs=None):
             raise ValueError("clamp needs static scalar bounds")
         for value in attrs.values():
             _floating_literal(value)
-    elif operation in ('log', 'log2'):
-        if set(attrs) != {'proved_positive'} or attrs['proved_positive'] is not True:
-            raise ValueError('log needs a graph-proved positive normal FP32 input')
+    elif operation in ('log', 'log2', 'log10'):
+        if (attrs != {'guarded_log': True}
+                and (operation == 'log10' or attrs != {'proved_positive': True})):
+            raise ValueError('log requires IEEE guards or a graph-proved positive normal FP32 input')
+    elif operation in ('leaky_relu', 'elu'):
+        if set(attrs) != {'coefficient'}:
+            raise ValueError('activation needs a static coefficient')
+        _floating_literal(attrs['coefficient'])
+    elif operation in ('fmod','remainder'):
+        if (set(attrs)!={'scalar'} or not _finite_fp32_literal(scalar) or not 2.**-100<=scalar<=2.**100
+                or frexp(scalar)[0] != .5):
+            raise ValueError('scalar modulus needs a bounded positive power-of-two divisor')
     else:
         allowed={"alpha"} if operation in ("add","sub","rsub") else set()
         if operation in ("add","sub","rsub","mul","div"):allowed.add("scalar")
+        if operation == "div" and attrs.get("rounding_mode") == "trunc":
+            allowed.add("rounding_mode")
         if set(attrs)-allowed or attrs.get("alpha",1)!=1:
             raise ValueError("unqualified pointwise attributes")
         if has_scalar:
@@ -91,7 +115,13 @@ def build_pointwise(operation, specs, attrs=None):
     if (any(s["dtype"] not in DTYPES | INTEGER_DTYPES for s in specs)
             or integers and not (operation == "cast" or integer_promotion)):
         raise ValueError("pointwise requires BF16/FP32; int32 needs an explicit cast or nonscalar mixed add/sub/mul")
-    if operation in ('sin','cos','div','rsub','clamp','log','log2','abs','sign') and any(s['dtype']!='float32' for s in specs):
+    if operation=='atan2' and specs[0]['dtype']!=specs[1]['dtype']:
+        raise ValueError('atan2 requires explicitly matched floating operand dtypes')
+    if operation=='atan2' and shapes[0]!=shapes[1]:
+        raise ValueError('atan2 requires explicit packing to a common shape')
+    if operation in ('sinh','cosh') and specs[0]['dtype']=='float32':
+        raise ValueError('FP32 hyperbolic overflow differs from Torch vector semantics')
+    if (operation in ('sin','cos','div','rsub','abs','sign') or attrs.get('proved_positive')) and any(s['dtype']!='float32' for s in specs):
         raise ValueError('operation currently requires explicit FP32 input/output')
     for s, shape in zip(specs, shapes):
         expected = 1
@@ -157,8 +187,18 @@ def build_pointwise(operation, specs, attrs=None):
             "mul":f"{lhs} * {rhs}", "div":f"{lhs} / {rhs}",
             "square":"%0 * %0", "rsqrt":"%0",
             "gelu":"%0", "silu":"%0", "sigmoid":"%0", "cast":"%0", "exp":"exp %0", "sin":"sin %0", "cos":"cos %0", "neg":"neg_f %0", "relu":"if %0 < f0.0 { f0.0 } else { %0 }",
+            "sqrt":"sqrt %0", "erf":"erf %0", "reciprocal":"f1.0 / %0", "tanh":"tanh %0",
             }.get(operation)
-    if has_scalar:expr=expr.replace('%1',_floating_literal(scalar))
+    if operation == 'clamp' and 'min' in attrs and 'max' in attrs:
+        bound = _floating_literal(attrs['min'])
+        clamp_type = typed(target, dtype)
+        lines.append(f'    lower: {clamp_type} = tk.Elementwise(\n'
+                     f'        %0 = read({values[0]})\n'
+                     f'        %1 = ve.exec(if %0 < {bound} {{ {bound} }} else {{ %0 }})\n'
+                     f'        write.to({clamp_type})\n    )')
+        body = ['        %0 = read(lower)']
+        attrs = {'max': attrs['max']}
+    if has_scalar and expr is not None:expr=expr.replace('%1',_floating_literal(scalar))
     if operation in ('gelu','silu'):
         body.append(f'        %1 = read({values[0]})')
         # The VE's erf branch uses mainstream1; retain two VE reads
@@ -177,6 +217,16 @@ def build_pointwise(operation, specs, attrs=None):
                  '        %3 = ve.exec(%2 + f1.0)','        %4 = ve.exec(f1.0 / %3)']
     elif operation=='rsqrt':
         body += ['        %1 = ve.exec(sqrt %0)','        %2 = ve.exec(f1.0 / %1)']
+    elif operation == 'leaky_relu':
+        coefficient = _floating_literal(attrs['coefficient'])
+        body += [f'        %1 = ve.exec(%0 * {coefficient})',
+                 '        %2 = ve.exec(if %0 > f0.0 { %0 } else { %1 })']
+    elif operation == 'elu':
+        coefficient = _floating_literal(attrs['coefficient'])
+        body += ['        %1 = ve.exec(exp %0)',
+                 '        %2 = ve.exec(%1 - f1.0)',
+                 f'        %3 = ve.exec(%2 * {coefficient})',
+                 '        %4 = ve.exec(if %0 <= f0.0 { %3 } else { %0 })']
     elif operation == 'abs':
         body += ['        %1 = ve.exec(neg_f %0)',
                  '        %2 = ve.exec(if %0 < f0.0 { %1 } else { %0 })',
@@ -184,7 +234,7 @@ def build_pointwise(operation, specs, attrs=None):
     elif operation == 'sign':
         body += ['        %1 = ve.exec(if %0 > f0.0 { f1.0 } else { f0.0 })',
                  '        %2 = ve.exec(if %0 < f0.0 { f-1.0 } else { %1 })']
-    elif operation in ('log', 'log2'):
+    elif operation in ('log', 'log2') and attrs.get('proved_positive'):
         body += ['        %1 = ve.exec(if %0 < finf { %0 } else { f1.0 })',
                  '        %2 = ve.exec(log %1)',
                  '        %3 = ve.exec(if %0 < finf { %2 } else { %0 })']
@@ -209,11 +259,45 @@ def build_pointwise(operation, specs, attrs=None):
     else:
         tactic="Interleaving" if operation in ("gelu","silu") else "Elementwise"
     value = "packed" if drop else "y"
-    lines.append(f"    {value}: {typed(target,dtype)} = tk.{tactic}(\n" + "\n".join(body) + "\n    )")
+    if operation in _ROUNDING:
+        from .floating_bits import rounding_body
+        instructions, value = rounding_body(operation, values[0], target, DTYPES[dtype])
+        lines.extend(instructions)
+    elif operation=='exp2':
+        from .floating_bits import exp2_body
+        instructions,value=exp2_body(values[0],target,DTYPES[dtype])
+        lines.extend(instructions)
+    elif attrs.get('guarded_log'):
+        from .floating_bits import logarithm_body
+        instructions, value = logarithm_body(operation, values[0], target, DTYPES[dtype])
+        lines.extend(instructions)
+    elif operation in ('expm1', 'log1p'):
+        from .floating_bits import near_one_body
+        instructions, value = near_one_body(operation, values[0], target, DTYPES[dtype])
+        lines.extend(instructions)
+    elif operation in HYPERBOLIC:
+        from .floating_bits import hyperbolic_body
+        instructions,value=hyperbolic_body(operation,values[0],target,DTYPES[dtype])
+        lines.extend(instructions)
+    elif operation in INVERSE_TRIG:
+        from .floating_bits import inverse_trig_body
+        instructions,value=inverse_trig_body(operation,values,target,DTYPES[dtype])
+        lines.extend(instructions)
+    elif operation in ('fmod','remainder'):
+        from .floating_bits import power_of_two_modulus
+        instructions,value=power_of_two_modulus(operation,values[0],target,DTYPES[dtype],scalar)
+        lines.extend(instructions)
+    else:
+        lines.append(f"    {value}: {typed(target,dtype)} = tk.{tactic}(\n" + "\n".join(body) + "\n    )")
+        if operation == 'div' and attrs.get('rounding_mode') == 'trunc':
+            from .floating_bits import rounding_body
+            instructions, value = rounding_body('trunc', value, target, DTYPES[dtype])
+            lines.extend(instructions)
     if drop:
-        lines.append(f"    y: {typed(output_axes,dtype)} = reshape(packed)")
+        lines.append(f"    y: {typed(output_axes,dtype)} = reshape({value})")
+        value = 'y'
     source = "def pointwise<" + ", ".join(f"{a}={n}" for a,n in sizes.items()) + ">(\n" + ",\n".join(parameters) + f"\n) -> {typed(output_axes,dtype)}:\n"
-    source += "".join(f"    assert {a} == {n}\n" for a,n in sizes.items()) + "\n".join(lines) + "\n    return y\n"
+    source += "".join(f"    assert {a} == {n}\n" for a,n in sizes.items()) + "\n".join(lines) + f"\n    return {value}\n"
     return PointwiseProgram(source, output, dtype)
 
 
@@ -267,7 +351,8 @@ def _same_device_cast_attributes(node, attributes):
 def _clamp_attributes(node):
     names = {'aten.clamp.default': ('min', 'max'),
              'aten.clamp_min.default': ('min',),
-             'aten.clamp_max.default': ('max',)}[str(node.target)]
+             'aten.clamp_max.default': ('max',),
+             'aten.hardtanh.default': ('min_val', 'max_val')}[str(node.target)]
     positional = dict(zip(names, node.args[1:]))
     if (not 1 <= len(node.args) <= 1 + len(names)
             or set(node.kwargs) - set(names) or positional.keys() & node.kwargs.keys()):
@@ -335,6 +420,10 @@ def _proved_positive_log_input(operation, source):
 def pointwise_request(node):
     """Canonicalize equivalent Torch overloads before generating one TCL family."""
     operation=(TARGETS|RESEARCH_TARGETS)[str(node.target)]
+    if operation=='exp2':
+        if len(node.args)!=2 or type(node.args[0]) not in (int,float) or node.args[0]!=2 or node.kwargs:
+            raise ValueError('scalar power requires the exact base two')
+        return [node.args[1]],{}
     if operation=='square':
         if len(node.args)!=2 or type(node.args[1]) not in (int,float) or node.args[1]!=2 or node.kwargs:
             raise ValueError('pow family currently qualifies exponent two only')
@@ -346,20 +435,42 @@ def pointwise_request(node):
             raise ValueError('GELU requires exact-mode contract')
         return [node.args[0]],{}
     if operation == 'clamp':
-        return [node.args[0]], _clamp_attributes(node)
-    if operation in ('log', 'log2'):
-        if len(node.args) != 1 or node.kwargs or not _proved_positive_log_input(operation, node.args[0]):
-            raise ValueError('log needs a graph-proved positive normal FP32 input')
-        return [node.args[0]], {'proved_positive': True}
+        attrs = _clamp_attributes(node)
+        if str(node.target) == 'aten.hardtanh.default':
+            attrs = {'min': attrs.get('min_val', -1.), 'max': attrs.get('max_val', 1.)}
+            if (any(not _finite_fp32_literal(value) for value in attrs.values())
+                    or attrs['min'] > attrs['max']):
+                raise ValueError('hardtanh needs ordered finite bounds')
+        return [node.args[0]], attrs
+    if operation in ('leaky_relu', 'elu'):
+        keys = ('negative_slope',) if operation == 'leaky_relu' else ('alpha', 'scale', 'input_scale')
+        if not 1 <= len(node.args) <= len(keys)+1 or set(node.kwargs)-set(keys):
+            raise ValueError('unqualified activation arguments')
+        positionals = dict(zip(keys, node.args[1:]))
+        if positionals.keys() & node.kwargs.keys():
+            raise ValueError('duplicate activation arguments')
+        values = positionals | dict(node.kwargs)
+        if any(type(values.get(key, 1)) not in (int, float) or values.get(key, 1) != 1
+               for key in ('scale', 'input_scale')):
+            raise ValueError('ELU requires default input and output scales')
+        return [node.args[0]], {'coefficient': values.get(keys[0], .01 if operation == 'leaky_relu' else 1.)}
+    if operation in ('log', 'log2', 'log10'):
+        if len(node.args) != 1 or node.kwargs:
+            raise ValueError('log expects one dense tensor')
+        bounded = operation != 'log10' and _proved_positive_log_input(operation, node.args[0])
+        return [node.args[0]], {'proved_positive' if bounded else 'guarded_log': True}
     if operation!='cast':
         attrs=dict(node.kwargs)
         operands = list(node.args)
         if operation == 'div' and str(node.target).endswith('_mode'):
             if len(operands) == 3 and 'rounding_mode' not in attrs:
                 attrs['rounding_mode'] = operands.pop()
-            if attrs.pop('rounding_mode', None) is not None:
-                raise ValueError('dynamic division with rounding mode requires a separate rule')
-        if operation in ('add','sub','rsub','mul','div') and len(operands)==2 and type(operands[1]) in (int,float):
+            mode = attrs.pop('rounding_mode', None)
+            if mode not in (None, 'trunc'):
+                raise ValueError('floor division needs its separate remainder semantics')
+            if mode == 'trunc':
+                attrs['rounding_mode'] = mode
+        if operation in ('add','sub','rsub','mul','div','fmod','remainder') and len(operands)==2 and type(operands[1]) in (int,float):
             attrs['scalar']=operands.pop()
         return operands,attrs
     attrs=dict(node.kwargs)

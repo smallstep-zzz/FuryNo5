@@ -209,8 +209,9 @@ class Producer(unittest.TestCase):
 
   with tempfile.TemporaryDirectory() as directory, patch('tplmachine.execution_plan._compile_groups') as compile:
    options = {'source_metadata': {'architecture': 'ChannelsLast'}, 'preflight_only': True}
-   with self.assertRaises(EDFExportError) as rejected:
-    export_model(exported, inputs, Path(directory)/'preserve.fxb', **options)
+   with patch('fxbex.execution_fxb.ExecutionFXB.supports_output_boundaries', False, create=True):
+    with self.assertRaises(EDFExportError) as rejected:
+     export_model(exported, inputs, Path(directory)/'preserve.fxb', **options)
    self.assertEqual(rejected.exception.code, 'LAYOUT_UNSUPPORTED')
    report = export_model(exported, inputs, Path(directory)/'contiguous.fxb',
                          output_layout='contiguous', **options)
@@ -237,7 +238,7 @@ class Producer(unittest.TestCase):
   self.assertTrue(canonical.module()(*inputs).is_contiguous())
   torch.testing.assert_close(canonical.module()(*inputs), exported.module()(*inputs))
 
- def test_contiguous_output_opt_in_rejects_other_strides_and_state_updates(self):
+ def test_contiguous_output_opt_in_accepts_proved_transpose_but_rejects_state_updates(self):
   from tclmachine import export_model
   from tplmachine.edf_export import EDFExportError
 
@@ -248,9 +249,12 @@ class Producer(unittest.TestCase):
   inputs = (torch.empty(1, 3, 4, 6),)
   with tempfile.TemporaryDirectory() as directory, patch('tplmachine.execution_plan._compile_groups') as compile:
    options = {'output_layout': 'contiguous', 'preflight_only': True}
-   with self.assertRaises(EDFExportError) as rejected:
-    export_model(Transpose(), inputs, Path(directory)/'transpose.fxb', **options)
+   with patch('fxbex.execution_fxb.ExecutionFXB.supports_output_boundaries', False, create=True):
+    with self.assertRaises(EDFExportError) as rejected:
+     export_model(Transpose(), inputs, Path(directory)/'preserve.fxb', preflight_only=True)
    self.assertEqual(rejected.exception.code, 'LAYOUT_UNSUPPORTED')
+   result = export_model(Transpose(), inputs, Path(directory)/'transpose.fxb', **options)
+   self.assertEqual(result['output_layout']['copies'][0]['output_stride'], [72,24,4,1])
    with self.assertRaisesRegex(ValueError, 'stateless export'):
     export_model(Transpose(), inputs, Path(directory)/'state.fxb', state_inputs={0: 'state'},
                  state_updates={'state': 0}, **options)
@@ -295,6 +299,25 @@ class Producer(unittest.TestCase):
    self.assertEqual(plan['tensors'][index]['value_range'],{'min':0,'max_exclusive':17})
    self.assertEqual([s['inputs'][1] for s in entry['steps']],[index,index])
    self.assertEqual([c.args[0][0] for c in compile.call_args_list],['embedding','embedding'])
+
+ def test_lookup_reuses_external_int32_abi_through_exclusive_widening(self):
+  from tplmachine.execution_plan import export_model
+
+  class Lookup(torch.nn.Module):
+   def __init__(self):
+    super().__init__()
+    self.weight=torch.nn.Parameter(torch.randn(16,8),requires_grad=False)
+   def forward(self,ids):
+    return torch.ops.aten.embedding.default(self.weight,ids.to(torch.int64))
+
+  ids=torch.tensor([0,8,15],dtype=torch.int32)
+  with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_kernel',side_effect=self.compile) as compile,patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
+   export_model(Lookup(),(ids,),Path(d)/'m.fxb',compile_workers=1)
+   plan=writer.call_args.args[0];entry=plan['entries']['forward'];index=entry['inputs'][0]
+   self.assertEqual(plan['tensors'][index]['dtype'],'int32')
+   self.assertEqual(plan['tensors'][index]['value_range'],{'min':0,'max_exclusive':16})
+   self.assertEqual(entry['steps'][0]['inputs'][1],index)
+   self.assertEqual(compile.call_args_list[0].args[0][0],'embedding')
  def test_residual_state_fuses_and_preserves_shared_user_state_output(self):
   from tplmachine.execution_plan import export_model
   class Cell(torch.nn.Module):
