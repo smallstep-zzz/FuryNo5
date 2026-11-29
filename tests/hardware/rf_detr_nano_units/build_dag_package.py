@@ -126,6 +126,6 @@ manifest = {
 save("manifest.json", manifest)
 from tplmachine.fxb_export.package import build
 output = work / "RF-DETR-Nano-BF16.fxbx"
-build(source, output, source_url="https://huggingface.co/Roboflow/rf-detr-nano", source_revision=REV)
+build(source, output, standalone=True, source_url="https://huggingface.co/Roboflow/rf-detr-nano", source_revision=REV)
 digest = hashlib.sha256(output.read_bytes()).hexdigest()
 print(json.dumps({"package": str(output), "bytes": output.stat().st_size, "sha256": digest}))

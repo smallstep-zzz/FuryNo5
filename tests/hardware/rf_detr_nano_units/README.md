@@ -68,7 +68,7 @@ AP 차이 +0.014로 원본과 같은 수준이고, 게시본보다 정확하며 
 
 | 항목 | 값 |
 | --- | --- |
-| 패키지 | 76.05MB, sha256 `3cfc2737…52f4` (Runnable 7.6MB + BF16 가중치 67.5MB) |
+| 패키지 | 76.02MB, sha256 `e265ea22…09f5`, standalone (Runnable 7.6MB + BF16 가중치 67.5MB) |
 | 새 프로세스 소비자 검증 | `forge_fxbex.runtime_checks` 통과, 컴파일 호출 0, 의존성 일치 |
 | 신경망 지연 (번갈아 측정 2회) | 3.947 / 4.082ms (약 250 FPS) — 공개 BF16 패키지 18.976 / 18.996ms (52.7 FPS), 약 4.7배 |
 | 호스트를 거치는 이전 구성 | 5.8ms (171 FPS) |
@@ -81,3 +81,9 @@ AP 차이 +0.014로 원본과 같은 수준이고, 게시본보다 정확하며 
 `jobrun.py`는 무거운 작업을 `/root/.cache/<사용자>/<날짜_작업요약>/`에 기록하며 실행한다(`job.json`, `resume.sh`, `criu/`).
 CRIU 일시정지(`--pause`)는 이 컨테이너에 criu와 권한이 없어 동작하지 않고(실행 시 사유를 알리고 아무것도 멈추지 않는다),
 재개(`--resume`)는 SDK 컴파일 캐시 덕분에 컴파일 단위에서 이어진다. `peak_memory_bytes`는 작업별이 아니라 컨테이너 전체 최대치다.
+
+### 게시 (2026-11-29)
+
+HF `softandsweet/roboflow-rf-detr-nano-bf16-rngd-fxbx`에 릴리스 `2026.4.0-bf16-384-dag3-fxbx1` 추가(커밋 `9a334701`),
+FuryAwesome 카탈로그 갱신(커밋 `88f9c33d`). 공개 URL에서 받은 파일의 sha256이 일치하고 `fxbx run --sample`이 두 번 같은 결과를 냈다.
+기존 릴리스(`merged86`)는 그대로 남아 있다. 남은 것: 웹 사용 예제(`web-usage.json`)와 서빙 HTTP 검증, HF 상위 README 갱신.
