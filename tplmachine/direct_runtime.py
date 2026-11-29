@@ -137,6 +137,11 @@ def prepare_model(model, example_inputs, *, artifact_root, device='furiosa:0', d
             result = program(*values)
             if not isinstance(result, (list, tuple)): result = [result]
             return tuple(x.cpu() for x in result)
+        def export_parts(self):
+            """What a package builder needs: the SDK Runnable bytes, the ordered input bindings and the CPU tensors
+            of every input in Runnable argument order (weights/buffers; user inputs are placeholders to replace)."""
+            if self.closed:raise RuntimeError('direct model is closed')
+            return {'runnable':raw,'bindings':bindings.contract,'runtime_args':tuple(bindings.runtime_args)}
         def close(self):
             nonlocal program, resident, compiled, bindings, example_inputs
             resident = []; program = None; compiled = None; bindings = None; example_inputs = (); self.closed = True

@@ -60,3 +60,24 @@ NPU COCO val2017 5000장(같은 서버, 고정 processor, top300, maxDets 100):
 | 게시된 BF16(86그룹) | 47.9804 | 67.0972 | — | 18.8~19.0ms |
 
 AP 차이 +0.014로 원본과 같은 수준이고, 게시본보다 정확하며 약 3.3배 빠르다.
+
+## 배포용 패키지: runnable-dag-v1 (2026-11-29)
+
+세 SDK Runnable을 fxbX의 `RunnableDAG`로 장치 위에서 이어 붙인 `.fxbx` 하나로 묶었다
+(`build_dag_package.py`, 어댑터 `adapter.py`, `DirectModel.export_parts()`). 단위 사이 텐서가 호스트를 거치지 않는다.
+
+| 항목 | 값 |
+| --- | --- |
+| 패키지 | 76.05MB, sha256 `3cfc2737…52f4` (Runnable 7.6MB + BF16 가중치 67.5MB) |
+| 새 프로세스 소비자 검증 | `forge_fxbex.runtime_checks` 통과, 컴파일 호출 0, 의존성 일치 |
+| 신경망 지연 (번갈아 측정 2회) | 3.947 / 4.082ms (약 250 FPS) — 공개 BF16 패키지 18.976 / 18.996ms (52.7 FPS), 약 4.7배 |
+| 호스트를 거치는 이전 구성 | 5.8ms (171 FPS) |
+| COCO val2017 5000장 AP | 48.0377 (원본 FP32 48.0233) |
+
+측정 범위는 기존과 같다: CPU 픽셀 텐서 → 완료된 CPU logits/boxes, 이미지 전처리·후처리 제외, 첫 호출과 워밍업 3회 제외.
+이전 패키지와 달리 변환한 가중치를 패키지에 담는다(Apache-2.0, `licenses/NOTICE.txt`에 명시). 게시에는 이 정확한 해시에 대한
+사람의 재배포 승인이 필요하다.
+
+`jobrun.py`는 무거운 작업을 `/root/.cache/<사용자>/<날짜_작업요약>/`에 기록하며 실행한다(`job.json`, `resume.sh`, `criu/`).
+CRIU 일시정지(`--pause`)는 이 컨테이너에 criu와 권한이 없어 동작하지 않고(실행 시 사유를 알리고 아무것도 멈추지 않는다),
+재개(`--resume`)는 SDK 컴파일 캐시 덕분에 컴파일 단위에서 이어진다. `peak_memory_bytes`는 작업별이 아니라 컨테이너 전체 최대치다.
