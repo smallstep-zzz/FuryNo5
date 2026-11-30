@@ -1,6 +1,6 @@
 import unittest
 
-from tplmachine.merging.maxmerge import localize, plan_groups, window_signature
+from tplmachine.merging.maxmerge import WorkerFailure, localize, main, plan_groups, run_worker, window_signature
 from tplmachine.merging.plan import boundary, live_steps
 
 
@@ -57,6 +57,44 @@ class SignatureTests(unittest.TestCase):
         khash = [s['kernel'] for s in live]
         self.assertEqual(window_signature(live, khash, 0, 2), window_signature(live, khash, 2, 4))
         self.assertNotEqual(window_signature(live, khash, 0, 2), window_signature(live, khash, 4, 6))  # wiring differs
+
+
+class WorkerTests(unittest.TestCase):
+    @staticmethod
+    def result(code, out='', err=''):
+        import subprocess
+        return lambda *a, **k: subprocess.CompletedProcess(a, code, out, err)
+
+    def test_sdk_verdicts_are_returned(self):
+        self.assertEqual(run_worker('r', 0, 2, 'o', 0, runner=self.result(0, '{"ok": "x"}'), pause=0), (True, '{"ok": "x"}'))
+        self.assertEqual(run_worker('r', 0, 2, 'o', 0, runner=self.result(2, '{"error": "e"}'), pause=0), (False, '{"error": "e"}'))
+
+    def test_a_broken_environment_is_not_an_incompatibility(self):
+        # A missing module exits 1; storing it as "cannot be merged" would poison the shared rules file.
+        calls = []
+        runner = lambda *a, **k: (calls.append(1), self.result(1, '', "ModuleNotFoundError: No module named 'torch'")())[1]
+        with self.assertRaisesRegex(WorkerFailure, "No module named 'torch'"):
+            run_worker('r', 3, 5, 'o', 0, runner=runner, attempts=3, pause=0)
+        self.assertEqual(len(calls), 3)
+
+    def test_timeout_is_a_verdict(self):
+        import subprocess
+
+        def slow(*a, **k):
+            raise subprocess.TimeoutExpired('c', 1)
+        ok, detail = run_worker('r', 0, 2, 'o', 1, runner=slow, pause=0)
+        self.assertFalse(ok)
+        self.assertIn('timeout', detail)
+
+    def test_every_option_is_a_real_argument(self):
+        # One of them once sat inside a comment and main() crashed after hours of compiling.
+        import io
+        from contextlib import redirect_stdout
+        buffer = io.StringIO()
+        with self.assertRaises(SystemExit), redirect_stdout(buffer):
+            main(['--help'])
+        for option in ('--cap', '--workers', '--timeout', '--coalesce-rounds', '--reserve-gib', '--rules', '--model'):
+            self.assertIn(option, buffer.getvalue())
 
 
 if __name__ == '__main__':

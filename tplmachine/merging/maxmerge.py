@@ -94,13 +94,48 @@ def free_bytes():
         return 1 << 62
 
 
+def wait_for_memory(reserve_gib):
+    while free_bytes() < reserve_gib << 30:
+        time.sleep(5)
+
+
+class WorkerFailure(RuntimeError):
+    """The compile worker died without an SDK verdict (missing module, signal, kill), so nothing is known about mergeability."""
+
+
+def run_worker(root, start, end, out, timeout, *, runner=subprocess.run, attempts=4, pause=30, wait=lambda: None,
+               note=lambda **fields: None):
+    """Compile one window in a child process. Returns (ok, detail) for an SDK verdict (exit 0, 2, 3) or a timeout.
+
+    Any other exit is retried and, if it keeps happening, raises WorkerFailure: it must never be stored as an
+    incompatibility, because a rule learned from a broken environment (for example a missing torch) blocks merges for
+    every later model that shares the rules file.
+    """
+    for attempt in range(attempts):
+        wait()
+        try:
+            p = runner([sys.executable, '-m', 'tplmachine.merging.compile_worker', str(root), str(start), str(end), str(out)],
+                       capture_output=True, text=True, timeout=timeout or None)
+        except subprocess.TimeoutExpired:
+            return False, json.dumps({'error': f'timeout {timeout}s'})
+        detail = (p.stdout.strip().splitlines() or [p.stderr.strip()[-300:]])[-1]
+        if p.returncode == 0:
+            return True, detail
+        if p.returncode in (2, 3):
+            return False, detail
+        note(event='retry', start=start, end=end, returncode=p.returncode, attempt=attempt, detail=detail[-200:])
+        time.sleep(pause)
+    raise WorkerFailure(f'window {start}-{end}: worker exited {p.returncode} {attempts} times without a verdict: {detail[-300:]}')
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('root'); ap.add_argument('out', type=Path)
     ap.add_argument('--rules', type=Path, required=True); ap.add_argument('--model', required=True)
     ap.add_argument('--cap', type=int, default=64)  # 256-step neighbours hit HAL PXI-122 on RNGD
     ap.add_argument('--workers', type=int, default=6)
-    ap.add_argument('--timeout', type=int, default=0)  # seconds; 0 = no limit; ap.add_argument('--coalesce-rounds', type=int, default=3)
+    ap.add_argument('--timeout', type=int, default=0)  # seconds; 0 = no limit
+    ap.add_argument('--coalesce-rounds', type=int, default=3)
     ap.add_argument('--reserve-gib', type=int, default=24)
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
@@ -129,21 +164,7 @@ def main(argv=None):
         with lock:
             if (s, e) in results:
                 return results[(s, e)][0]
-        for attempt in range(4):
-            while free_bytes() < a.reserve_gib << 30:
-                time.sleep(5)
-            try:
-                p = subprocess.run([sys.executable, '-m', 'tplmachine.merging.compile_worker', a.root, str(s), str(e), str(a.out)],
-                                   capture_output=True, text=True, timeout=a.timeout or None)
-                ok = p.returncode == 0
-                detail = (p.stdout.strip().splitlines() or [p.stderr.strip()[-300:]])[-1]
-                transient = p.returncode < 0 or p.returncode in (137, 143) or (not ok and p.returncode not in (2, 3))
-            except subprocess.TimeoutExpired:
-                ok, detail, transient = False, json.dumps({'error': f'timeout {a.timeout}s'}), False
-            if not transient:
-                break
-            note(event='retry', start=s, end=e, returncode=p.returncode, attempt=attempt, detail=detail[-200:])
-            time.sleep(30)
+        ok, detail = run_worker(a.root, s, e, a.out, a.timeout, wait=lambda: wait_for_memory(a.reserve_gib), note=note)
         with lock:
             results[(s, e)] = (ok, detail)
             resfile.write(json.dumps({'start': s, 'end': e, 'ok': ok, 'detail': detail}) + '\n'); resfile.flush()
