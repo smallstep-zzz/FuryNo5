@@ -42,3 +42,13 @@ class SourceDependencies(unittest.TestCase):
    (root/'fp32_compensation.py').write_text('changed rounding compensation')
    self.assertNotEqual(before['exp_family'],_compiler_source_identity('exp_family',root))
    self.assertEqual(before['pointwise'],_compiler_source_identity('pointwise',root))
+ def test_ordered_norm_precision_and_plan_sources_are_tracked(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);self.tree(root)
+   for name in ('research/ordered_layer_norm_plan.py','accurate_layer_norm.py','prepared_constants.py'):
+    path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(name)
+   for name in ('research/ordered_layer_norm_plan.py','accurate_layer_norm.py','fp32_compensation.py'):
+    before={kind:_compiler_source_identity(kind,root) for kind in ('ordered_norm','pointwise')}
+    (root/name).write_text('changed '+name)
+    self.assertNotEqual(before['ordered_norm'],_compiler_source_identity('ordered_norm',root))
+    self.assertEqual(before['pointwise'],_compiler_source_identity('pointwise',root))
