@@ -291,3 +291,43 @@ class Conv2dGeometry(unittest.TestCase):
                                          (x, w, bias, [2, 2], [1, 1], [1, 1], True, [0, 0], 1))
         with self.assertRaisesRegex(ValueError, 'ordinary convolution'):
             conv2d_request(transposed)
+
+
+class RowColumnPatches(unittest.TestCase):
+    def source(self, shape, weight, stride, padding, groups=1):
+        from math import prod
+        spec = lambda s: dict(shape=list(s), dtype='bfloat16', stride=[prod(s[i + 1:]) for i in range(len(s))])
+        dims, _ = conv2d_geometry([spec(shape), spec(weight), spec((weight[0],))],
+                                  dict(stride=[stride] * 2, padding=[padding] * 2, dilation=[1, 1], groups=groups))
+        return build_conv2d(dims, bias=True)
+
+    def test_large_filters_gather_whole_rows_then_columns(self):
+        source = self.source((1, 3, 642, 642), (16, 3, 3, 3), 2, 0)
+        self.assertIn('gather(rows, row_index, H)', source)
+        self.assertIn('gather(row_taps_t, col_index, W)', source)
+        self.assertNotIn('gather(pixels, indices, S)', source)
+        self.assertIn('Q=960', source)
+        self.assertIn('packed: [B, P, C, R]/bf16 = reshape(ordered)', source)
+
+    def test_small_outputs_keep_the_pixel_gather_where_it_is_faster(self):
+        for source in (self.source((1, 64, 62, 62), (64, 64, 3, 3), 1, 0),  # 3600 positions, measured 0.67x
+                       self.source((1, 64, 20, 20), (64, 64, 3, 3), 1, 1)):
+            self.assertIn('gather(pixels, indices, S)', source)
+            self.assertNotIn('gather(rows', source)
+
+    def test_depthwise_uses_it_from_a_smaller_size_and_keeps_its_axis_order(self):
+        source = self.source((1, 128, 40, 40), (128, 1, 3, 3), 1, 1, groups=128)
+        self.assertIn('gather(rows', source)
+        self.assertIn('packed: [C, B, P, R]/bf16 = reshape(ordered)', source)
+        self.assertIn('gather(pixels, indices, S)', self.source((1, 128, 20, 20), (128, 1, 3, 3), 1, 1, groups=128))
+
+    def test_pointwise_and_single_row_filters_are_not_rewritten(self):
+        self.assertNotIn('gather(rows', self.source((1, 16, 160, 160), (16, 16, 1, 1), 1, 0))
+
+    def test_switch_restores_the_pixel_gather(self):
+        from tplmachine import tcl_conv2d
+        tcl_conv2d.ROW_COLUMN_PATCHES = False
+        try:
+            self.assertIn('gather(pixels, indices, S)', self.source((1, 3, 642, 642), (16, 3, 3, 3), 2, 0))
+        finally:
+            tcl_conv2d.ROW_COLUMN_PATCHES = True
