@@ -1,0 +1,93 @@
+{
+  "status": "passed",
+  "calls": [
+    {
+      "entry": "prefill",
+      "position": 0,
+      "trace": "0-prefill.json",
+      "npu_steps": [
+        "execution_plan::prefill::0::ee955802c7bb097e884bf0a2",
+        "execution_plan::prefill::1::f52d83e016123733cb2fa31c",
+        "execution_plan::prefill::2::ee955802c7bb097e884bf0a2",
+        "execution_plan::prefill::3::f52d83e016123733cb2fa31c",
+        "execution_plan::prefill::4::e8e0726eeb728dc089aeed53",
+        "execution_plan::prefill::5::f0ef4b83948dcc590d9b89a1",
+        "execution_plan::prefill::6::e8e0726eeb728dc089aeed53"
+      ],
+      "constant_steps_without_task": [],
+      "cpu_routes": 0,
+      "npu_task_events": 14,
+      "max_abs_logits": 0.0,
+      "state_device": "furiosa:0",
+      "max_abs_state": 0.0
+    },
+    {
+      "entry": "decode",
+      "position": 1,
+      "trace": "1-decode.json",
+      "npu_steps": [
+        "execution_plan::decode::0::ee955802c7bb097e884bf0a2",
+        "execution_plan::decode::1::f52d83e016123733cb2fa31c",
+        "execution_plan::decode::2::ee955802c7bb097e884bf0a2",
+        "execution_plan::decode::3::f52d83e016123733cb2fa31c",
+        "execution_plan::decode::4::e8e0726eeb728dc089aeed53",
+        "execution_plan::decode::5::f0ef4b83948dcc590d9b89a1",
+        "execution_plan::decode::6::e8e0726eeb728dc089aeed53"
+      ],
+      "constant_steps_without_task": [],
+      "cpu_routes": 0,
+      "npu_task_events": 14,
+      "max_abs_logits": 0.0,
+      "state_device": "furiosa:0",
+      "max_abs_state": 0.0
+    },
+    {
+      "entry": "decode",
+      "position": 2,
+      "trace": "2-decode.json",
+      "npu_steps": [
+        "execution_plan::decode::0::ee955802c7bb097e884bf0a2",
+        "execution_plan::decode::1::f52d83e016123733cb2fa31c",
+        "execution_plan::decode::2::ee955802c7bb097e884bf0a2",
+        "execution_plan::decode::3::f52d83e016123733cb2fa31c",
+        "execution_plan::decode::4::e8e0726eeb728dc089aeed53",
+        "execution_plan::decode::5::f0ef4b83948dcc590d9b89a1",
+        "execution_plan::decode::6::e8e0726eeb728dc089aeed53"
+      ],
+      "constant_steps_without_task": [],
+      "cpu_routes": 0,
+      "npu_task_events": 14,
+      "max_abs_logits": 0.0,
+      "state_device": "furiosa:0",
+      "max_abs_state": 0.0
+    },
+    {
+      "entry": "decode",
+      "position": 3,
+      "trace": "3-decode.json",
+      "npu_steps": [
+        "execution_plan::decode::0::ee955802c7bb097e884bf0a2",
+        "execution_plan::decode::1::f52d83e016123733cb2fa31c",
+        "execution_plan::decode::2::ee955802c7bb097e884bf0a2",
+        "execution_plan::decode::3::f52d83e016123733cb2fa31c",
+        "execution_plan::decode::4::e8e0726eeb728dc089aeed53",
+        "execution_plan::decode::5::f0ef4b83948dcc590d9b89a1",
+        "execution_plan::decode::6::e8e0726eeb728dc089aeed53"
+      ],
+      "constant_steps_without_task": [],
+      "cpu_routes": 0,
+      "npu_task_events": 14,
+      "max_abs_logits": 0.0,
+      "state_device": "furiosa:0",
+      "max_abs_state": 0.0
+    }
+  ],
+  "sdk_cpu_fallback_enabled": false,
+  "generated_ids": [
+    3,
+    4,
+    5,
+    6
+  ],
+  "warm_request_ms": 69.00257663801312
+}

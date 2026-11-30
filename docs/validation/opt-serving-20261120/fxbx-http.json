@@ -1,0 +1,61 @@
+{
+  "status": "passed",
+  "run": "/root/fury/opt-serving/validation.C2kunh/fxbx-http-1795181829666380782",
+  "sha256": "a5b82f52e93f9718cb0be60b033125a97a14a652c6dba87c8ce29f95007ae6fe",
+  "port": 44627,
+  "requests": [
+    {
+      "prompt": "Reply with the sum of 7 and 5. /no_think",
+      "answer": "The sum of 7 and 5 is 12.",
+      "expected": "The sum of 7 and 5 is 12.",
+      "metrics": {
+        "output_tokens": 14,
+        "prompt_tokens": 27
+      },
+      "expected_prompt_tokens": 27,
+      "expected_output_tokens": 14,
+      "fxbex_finish_reason": "stop",
+      "elapsed_s": 1.4028653227724135,
+      "match": true
+    },
+    {
+      "prompt": "Extract the order number only: Order F-028 has shipped. /no_think",
+      "answer": "Order number: F-028",
+      "expected": "Order number: F-028",
+      "metrics": {
+        "output_tokens": 9,
+        "prompt_tokens": 31
+      },
+      "expected_prompt_tokens": 31,
+      "expected_output_tokens": 9,
+      "fxbex_finish_reason": "stop",
+      "elapsed_s": 0.45297259697690606,
+      "match": true
+    }
+  ],
+  "ready_s": 36.056009678170085,
+  "models": {
+    "object": "list",
+    "data": [
+      {
+        "id": "Qwen/Qwen3-1.7B",
+        "object": "model"
+      }
+    ],
+    "loaded": true,
+    "context_limit": 40960,
+    "memory": {
+      "schema": 1,
+      "phase": "after_load",
+      "time_unix": 1795181864.9146678,
+      "source": "furiosa-smi status --format json",
+      "physical_allocated_bytes": null,
+      "note": "SMI-reported counters are not allocator proof; zero does not establish zero HBM use.",
+      "error_type": "FileNotFoundError"
+    }
+  },
+  "smi_loaded": "+-------+-------------+------------------+\n| PID   | NPU core    | CMD              |\n+-------+-------------+------------------+\n| 12724 | npu2:[0, 7] | VLLM::EngineCore |\n+-------+-------------+------------------+\n",
+  "stop_method": "SIGINT to fxbX HTTP frontend",
+  "launcher_exitcode": 0,
+  "smi_after": "+-----+----------+-----+\n| PID | NPU core | CMD |\n+-----+----------+-----+\n"
+}
