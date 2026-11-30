@@ -218,7 +218,7 @@ class BuildTests(unittest.TestCase):
                 candidate.write_bytes(b'package')
                 return {}
             with patch('tplmachine.execution_plan.export_model', side_effect=export), patch('fxbex.execution_fxb.read_execution_plan', return_value={'tensors': {}}):
-                with self.assertRaisesRegex(VerifiedBuildError, 'read-only input/state'):
+                with self.assertRaisesRegex(VerifiedBuildError, 'read-only input/state|state mutation'):  # main's export check may refuse first
                     build_verified_model(Mutates().eval(), (torch.ones(1, 2),), output,
                                          validation_inputs=[(torch.zeros(1, 2),)], atol=0, rtol=0)
             self.assertFalse(output.exists())
