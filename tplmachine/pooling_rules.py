@@ -191,6 +191,15 @@ def _official_pool_source(shape, kernel_size, stride, padding):
         return tcl.commit(tcl.fetch.broadcast(value,[A,B,C,D]))
 
     @tcl.tensor_operation
+    def sign_extend16(value):
+        # The 16 BF16 bits as a signed 32-bit value, so the narrowing below never saturates.
+        return tcl.commit.typecast(tcl.operation.shr_arith(tcl.operation.shl(value,16),16),tcl.i32)
+
+    @tcl.tensor_operation
+    def narrow16(value):
+        return tcl.commit.typecast(tcl.fetch.typecast(value,tcl.i16),tcl.i16)
+
+    @tcl.tensor_operation
     def reduce_window(value,Win):
         return tcl.commit.typecast(tcl.operation.reduce(value,axes=[Win],op=tcl.Maxi),tcl.i32)
 
@@ -215,8 +224,6 @@ def _official_pool_source(shape, kernel_size, stride, padding):
         Output=tcl.Axis(u*v)
         Window=tcl.Axis(kh*kw)
         Gathered=tcl.Axis(u*v*kh*kw)
-        One=tcl.Axis(1)
-        Two=tcl.Axis(2)
 
         original:tcl.i16[B,C,H,W]=tcl.transmute(value)
         bits=widen(original)
@@ -255,9 +262,11 @@ def _official_pool_source(shape, kernel_size, stride, padding):
 
         rank=rank_part(winner,Shift=shift)
         raw=restore_nan(rank,restore_zero(rank,recover_sign(winner),order(rank)))
-        expanded:tcl.i32[B,C,U,V,One]=tcl.reshape(raw)
-        paired:tcl.bf16[B,C,U,V,Two]=tcl.transmute(expanded)
-        result:tcl.bf16[B,C,U,V]=tcl.slice(paired,Two,0)
+        # Narrow the 16 result bits with a typecast. Slicing the low half out of a bf16[...,2] view of each i32
+        # looked equivalent but cost 3.6 ms of the 4.1 ms this kernel took for [1,128,20,20] on the NPU
+        # (tests/hardware/probe_pool_decode.py); widening and narrowing with typecast costs nothing measurable.
+        narrowed=narrow16(sign_extend16(raw))
+        result:tcl.bf16[B,C,U,V]=tcl.transmute(narrowed)
         return copy(result)
 
     return tcl.specialize_kernel(max_pool,dict(B=b,C=c,H=h,W=w,U=u,V=v)).dsl

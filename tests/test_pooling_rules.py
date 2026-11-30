@@ -53,3 +53,5 @@ class MaxPool2dTests(unittest.TestCase):
         self.assertIn('gather(', program.dsl)
         self.assertIn('max_i t[Window]', program.dsl)
         self.assertIn('transmute(', program.dsl)
+        # The result bits are narrowed with a typecast; a bf16[...,2] view sliced to its low half is 10x slower.
+        self.assertNotIn('slice(', program.dsl.split('winner')[-1])
