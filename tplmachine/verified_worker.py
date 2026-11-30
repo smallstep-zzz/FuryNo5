@@ -2,6 +2,7 @@
 import hashlib
 import importlib.abc
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -19,15 +20,47 @@ def file_sha(path):
     return h.hexdigest()
 
 
-def trace_evidence(events, entry_name, entry):
+def trace_evidence(events, entry_name, entry, *, kernels=None, call_label=None):
+    if call_label is not None:
+        def bounds(event):
+            ts, duration = event.get('ts'), event.get('dur', 0)
+            if (type(ts) not in (int, float) or type(duration) not in (int, float)
+                    or not math.isfinite(ts) or not math.isfinite(duration) or duration < 0):
+                return None
+            return ts, ts + duration
+        frames = [e for e in events if e.get('name') == call_label and e.get('ph') == 'X']
+        if len(frames) != 1:
+            raise ValueError('Missing or ambiguous qualification call span: ' + call_label)
+        frame = frames[0]
+        interval = bounds(frame)
+        if interval is None or 'dur' not in frame:
+            raise ValueError('Invalid qualification call duration')
+        low, high = interval
+        events = [e for e in events if (interval := bounds(e)) is not None
+                  and low <= interval[0] <= interval[1] <= high]
     expected = {f"execution_plan::{entry_name}::{i}::{s['kernel']}" for i, s in enumerate(entry['steps'])}
-    constant = {f"execution_plan::{entry_name}::{i}::{s['kernel']}" for i, s in enumerate(entry['steps']) if not s['inputs']}
+    constant = {f"execution_plan::{entry_name}::{i}::{s['kernel']}"
+                for i, s in enumerate(entry['steps']) if not s['inputs']
+                and (kernels or {}).get(s['kernel'], {}).get('execution_kind') == 'static_value_preparation'}
     spans = {e['name'] for e in events if e.get('name', '').startswith('execution_plan::')}
     tasks = {e['name'].split('::Task::', 1)[1] for e in events if '::Task::execution_plan::' in e.get('name', '')}
     cpu = sum('run_by_cpu' in e.get('name', '') for e in events)
     if cpu or spans != expected or not (expected - constant) <= tasks or not tasks <= expected:
         raise ValueError(f'Execution evidence incomplete: expected={sorted(expected)}, spans={sorted(spans)}, tasks={sorted(tasks)}, cpu_routes={cpu}')
     return {'npu_steps': sorted(tasks), 'constant_steps_without_task': sorted(constant - tasks), 'cpu_routes': cpu}
+
+
+def _snapshot(tensor):
+    import torch
+    # Hash one CPU tensor at a time; do not retain a second full checkpoint.
+    cpu = tensor.detach().cpu()
+    raw = cpu.contiguous().reshape(-1).view(torch.uint8).numpy()
+    return {'shape': list(tensor.shape), 'stride': list(tensor.stride()), 'dtype': str(tensor.dtype),
+            'sha256': hashlib.sha256(memoryview(raw)).hexdigest()}
+
+
+def _unchanged(tensor, before, torch):
+    return _snapshot(tensor) == before
 
 
 class ProducerBlocker(importlib.abc.MetaPathFinder):
@@ -75,6 +108,10 @@ def replay(spec_path):
         import importlib.metadata
         report['runtime_versions'] = {n: importlib.metadata.version(n) for n in ('torch', 'fxbx', 'furiosa-torch')}
         report['runtime_source_sha256'] = file_sha(Path(__file__))
+        from fxbex.qualification import qualification_bindings
+        weights = fxbx.SafeTensorWeights(root / 'weights') if any(
+            s['kind'] in ('parameter', 'buffer') for s in plan['tensors'].values()) else {}
+        report['qualification_bindings'] = qualification_bindings(root / spec['fxb'], plan, weights)
         def forbidden(*args, **kwargs):
             report['compile_attempts'].append('compiler_or_subprocess')
             raise RuntimeError('Compilation and subprocesses are forbidden during replay')
@@ -138,6 +175,8 @@ def replay(spec_path):
 
 
 if __name__ == '__main__':
+    # The official SDK's collector level must be selected before SDK import.
+    os.environ['FURIOSA_TORCH_PROFILE'] = 'info'
     os.environ['FXBX_TRACE_STEPS'] = '1'
     os.environ['FURIOSA_REQUIRE_NPU'] = '1'
     result = replay(Path(sys.argv[1]).absolute())
