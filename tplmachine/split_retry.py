@@ -361,6 +361,47 @@ def split_failed_nodes(exported, levels):
         changes.append({'node': node.name, 'target': str(node.target), 'level': level})
     if changes:
         graph.eliminate_dead_code()
+        _lift_parameter_row_slices(exported)
         graph.lint()
         exported.graph_module.recompile()
     return changes
+
+
+def _lift_parameter_row_slices(exported):
+    """Turn leading-axis slices of parameters into parameters of their own.
+
+    A cut conv/matmul weight then needs no NPU slice kernel over the whole weight (TCC
+    cannot lower that for SDXL's 1280x2560x3x3 conv), and checkpoint binding loads the
+    row block straight from the original checkpoint (checkpoint_key + checkpoint_slice).
+    """
+    from torch.export.graph_signature import InputKind, InputSpec, TensorArgument
+    graph, signature = exported.graph, exported.graph_signature
+    specs = {s.arg.name: s for s in signature.input_specs if isinstance(s.arg, TensorArgument)}
+    for node in list(graph.nodes):
+        if node.op != 'call_function' or node.target != torch.ops.aten.slice.Tensor:
+            continue
+        source, dim, begin, end = (list(node.args) + [0, None, None, 1])[:4]
+        step = node.args[4] if len(node.args) > 4 else 1
+        spec = specs.get(getattr(source, 'name', None))
+        if (spec is None or spec.kind != InputKind.PARAMETER or dim != 0 or step != 1
+                or type(begin) is not int or type(end) is not int):
+            continue
+        weight = exported.state_dict[spec.target]
+        if not 0 <= begin < end <= weight.shape[0] or (begin, end) == (0, weight.shape[0]):
+            continue
+        target = f'{spec.target}__rows_{begin}_{end}'
+        if target not in exported.state_dict:
+            exported.state_dict[target] = torch.nn.Parameter(weight.detach()[begin:end].clone(), requires_grad=False)
+        name = 'p_' + target.replace('.', '_')
+        if name not in specs:
+            with graph.inserting_after(source):
+                lifted = graph.placeholder(name)
+            lifted.meta = {k: v for k, v in source.meta.items() if k not in ('val', 'tensor_meta')}
+            lifted.meta['val'] = node.meta['val']
+            new_spec = InputSpec(kind=InputKind.PARAMETER, arg=TensorArgument(name=name), target=target)
+            signature.input_specs.insert(signature.input_specs.index(spec) + 1, new_spec)
+            specs[name] = new_spec
+        lifted = next(n for n in graph.nodes if n.op == 'placeholder' and n.name == name)
+        node.replace_all_uses_with(lifted)
+        graph.erase_node(node)
+    graph.eliminate_dead_code()

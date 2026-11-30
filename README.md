@@ -223,6 +223,14 @@ Optimizer experiments are isolated in [Optimization Playground](optimization_pla
 outside the installed FuryNo5 package. Convert verified observations, train
 rankers and compare strategies there; results never auto-update serving.
 
+### TCL 정적 비용 점검
+
+`furyNo5 audit-tcl --sources ./tcl -o ./audit`로 모든 TCL의 공식 예상 사이클을 한 번에 평가하고
+한국어 `REPORT.md`·전체 JSON을 생성합니다. EDF·NPU 없이 실행하며, 여러 모델의 중복 TCL은 재사용합니다.
+컴파일 전 후보 선별의 보조 수단입니다. 실제 병목은 실행 추적·반복 실측으로 판단합니다.
+`--plan`으로 호출 횟수·사용 위치, `--baseline`으로 이전 대비 증가 후보를 확인합니다.
+[사용법과 예상 비용의 한계](docs/TCL_PERFORMANCE_AUDIT.md)를 참고하세요.
+
 ### Opt-in adaptive candidate optimization
 
 `tplmachine adaptive-optimize --spec spec.json --output new-report [--cache previous/compile-cache.json]`

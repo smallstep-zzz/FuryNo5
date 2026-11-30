@@ -1,0 +1,245 @@
+{
+  "status": "passed",
+  "port": 44517,
+  "run": "/root/fury/opt-serving/validation.C2kunh/http-1795181707779154045",
+  "requests": [
+    {
+      "prompt": "Reply with the sum of 7 and 5. /no_think",
+      "latency_s": 0.9580704648979008,
+      "text": "The sum of 7 and 5 is 12.",
+      "expected_text": "The sum of 7 and 5 is 12.",
+      "token_ids": [
+        785,
+        2629,
+        315,
+        220,
+        22,
+        323,
+        220,
+        20,
+        374,
+        220,
+        16,
+        17,
+        13,
+        151645
+      ],
+      "reference_token_ids": [
+        785,
+        2629,
+        315,
+        220,
+        22,
+        323,
+        220,
+        20,
+        374,
+        220,
+        16,
+        17,
+        13,
+        151645
+      ],
+      "finish": "stop",
+      "prompt_ids_match": true,
+      "text_match": true,
+      "token_ids_match": true,
+      "usage": {
+        "prompt_tokens": 27,
+        "total_tokens": 41,
+        "completion_tokens": 14,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "prompt": "Extract the order number only: Order F-028 has shipped. /no_think",
+      "latency_s": 0.43620066111907363,
+      "text": "Order number: F-028",
+      "expected_text": "Order number: F-028",
+      "token_ids": [
+        4431,
+        1372,
+        25,
+        434,
+        12,
+        15,
+        17,
+        23,
+        151645
+      ],
+      "reference_token_ids": [
+        4431,
+        1372,
+        25,
+        434,
+        12,
+        15,
+        17,
+        23,
+        151645
+      ],
+      "finish": "stop",
+      "prompt_ids_match": true,
+      "text_match": true,
+      "token_ids_match": true,
+      "usage": {
+        "prompt_tokens": 31,
+        "total_tokens": 40,
+        "completion_tokens": 9,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    }
+  ],
+  "cpu_affinity": "85,86",
+  "vllm_launcher": [
+    "taskset",
+    "-c",
+    "85,86",
+    "nice",
+    "-n",
+    "12",
+    "/root/fury/opt-serving/validation.C2kunh/guest.sh",
+    "env",
+    "HF_HUB_OFFLINE=1",
+    "FURIOSA_VISIBLE_CHIPS=2",
+    "PYTHONPATH=/work/src",
+    "PATH=/cache/http/vllm/bin:/usr/bin:/bin",
+    "VLLM_NO_USAGE_STATS=1",
+    "DO_NOT_TRACK=1",
+    "OMP_NUM_THREADS=2",
+    "OPENBLAS_NUM_THREADS=1",
+    "RAYON_NUM_THREADS=2",
+    "TOKENIZERS_PARALLELISM=false",
+    "VLLM_LOGGING_LEVEL=INFO",
+    "FXBEX_NPU_LOCK=/root/.cache/fxbex/npu.lock",
+    "/cache/http/vllm/bin/python",
+    "/work/examples/fury-opt-serving/serve_recipe.py",
+    "/work/examples/fury-opt-serving/qwen3-1.7b-opt.fxbx",
+    "--port",
+    "44517"
+  ],
+  "ready_s": 36.014687959104776,
+  "models": {
+    "object": "list",
+    "data": [
+      {
+        "id": "Qwen/Qwen3-1.7B",
+        "object": "model",
+        "created": 1795181743,
+        "owned_by": "vllm",
+        "root": "Qwen/Qwen3-1.7B",
+        "parent": null,
+        "max_model_len": 40960,
+        "permission": [
+          {
+            "id": "modelperm-a13829ca4d62e8e3",
+            "object": "model_permission",
+            "created": 1795181743,
+            "allow_create_engine": false,
+            "allow_sampling": true,
+            "allow_logprobs": true,
+            "allow_search_indices": false,
+            "allow_view": true,
+            "allow_fine_tuning": false,
+            "organization": "*",
+            "group": null,
+            "is_blocking": false
+          }
+        ]
+      }
+    ]
+  },
+  "smi_ps": "+-------+-------------+------------------+\n| PID   | NPU core    | CMD              |\n+-------+-------------+------------------+\n| 12219 | npu2:[0, 7] | VLLM::EngineCore |\n+-------+-------------+------------------+\n",
+  "concurrent": [
+    {
+      "prompt": "Reply with the sum of 7 and 5. /no_think",
+      "latency_s": 0.5826643551699817,
+      "text": "The sum of 7 and 5 is 12.",
+      "expected_text": "The sum of 7 and 5 is 12.",
+      "token_ids": [
+        785,
+        2629,
+        315,
+        220,
+        22,
+        323,
+        220,
+        20,
+        374,
+        220,
+        16,
+        17,
+        13,
+        151645
+      ],
+      "reference_token_ids": [
+        785,
+        2629,
+        315,
+        220,
+        22,
+        323,
+        220,
+        20,
+        374,
+        220,
+        16,
+        17,
+        13,
+        151645
+      ],
+      "finish": "stop",
+      "prompt_ids_match": true,
+      "text_match": true,
+      "token_ids_match": true,
+      "usage": {
+        "prompt_tokens": 27,
+        "total_tokens": 41,
+        "completion_tokens": 14,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    },
+    {
+      "prompt": "Extract the order number only: Order F-028 has shipped. /no_think",
+      "latency_s": 0.44233254017308354,
+      "text": "Order number: F-028",
+      "expected_text": "Order number: F-028",
+      "token_ids": [
+        4431,
+        1372,
+        25,
+        434,
+        12,
+        15,
+        17,
+        23,
+        151645
+      ],
+      "reference_token_ids": [
+        4431,
+        1372,
+        25,
+        434,
+        12,
+        15,
+        17,
+        23,
+        151645
+      ],
+      "finish": "stop",
+      "prompt_ids_match": true,
+      "text_match": true,
+      "token_ids_match": true,
+      "usage": {
+        "prompt_tokens": 31,
+        "total_tokens": 40,
+        "completion_tokens": 9,
+        "prompt_tokens_details": null,
+        "completion_tokens_details": null
+      }
+    }
+  ]
+}

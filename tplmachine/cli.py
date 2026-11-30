@@ -87,6 +87,17 @@ def main(argv=None):
     p.add_argument('--workers', type=int, default=4)
     p.add_argument('--train-surrogate', action='store_true', help='Optional compiler-cost prior, not hardware predictor')
     p.add_argument('-o','--output', required=True, help='New durable report directory; keep trained models here')
+    p = sub.add_parser('audit-tcl', help='Estimate every written TCL once and generate a model-independent cost report; no EDF/NPU')
+    p.add_argument('--sources', action='append', default=[], help='TCL file/directory; repeat for multiple models')
+    p.add_argument('--plan', action='append', default=[], help='Optional .plan directory/execution-plan.json for contracts and call counts')
+    p.add_argument('--data-root', help='Shared source/estimate cache; identical TCL is evaluated once')
+    p.add_argument('--baseline', help='Previous report.json for declared-contract comparisons')
+    p.add_argument('--workers', type=int, default=2)
+    p.add_argument('--total-threads', type=int, default=16)
+    p.add_argument('--timeout', type=float, default=120)
+    p.add_argument('--slowdown-ratio', type=float, default=1.5)
+    p.add_argument('--target', default='renegade-8pe')
+    p.add_argument('-o', '--output', required=True)
     p = sub.add_parser('improvement-report', help='Deduplicated issue summary and minimal owner-routed packets')
     p.add_argument('--data-root', required=True)
     p.add_argument('--failures', help='Optional JSON list of structured failures from compiler/NPU workers')
@@ -100,6 +111,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
     exitcode = 0
     try:
+        if args.command == 'audit-tcl':
+            from .tcl_audit import audit
+            result = audit(sources=args.sources, plans=args.plan, output=args.output, data_root=args.data_root,
+                           baseline=args.baseline, workers=args.workers, total_threads=args.total_threads,
+                           timeout=args.timeout, target=args.target, slowdown_ratio=args.slowdown_ratio)
+            print(json.dumps({k: result[k] for k in ('status','estimated','new_tool_calls','reused_evaluations','npu_calls')}))
+            return 0 if result['estimated'] else 2
         if args.command=='adaptive-optimize':
             from .research.adaptive_lab import run
             result=run(read_json(args.spec),args.output,cache=read_json(args.cache) if args.cache else None)

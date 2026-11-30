@@ -1,0 +1,415 @@
+{
+  "state": "completed_diagnostic",
+  "timer": "perf_counter_ns /1e9; pre/post documented stream synchronization",
+  "scope": "Resident operands, direct official SDK Runnable calls; excludes compilation, loading, H2D and final D2H. Includes SDK dispatch/allocation and synchronization.",
+  "comparison": "sync_each is completed-call timing; batch_end_sync is amortized throughput, not independent request latency",
+  "static_zero_cause": "unknown; static Noop schedule is not assumed to be timer underflow",
+  "whole_model_acceptance": false,
+  "server": 19,
+  "cases": [
+    {
+      "name": "concat-4",
+      "output_bytes": 4096,
+      "source_sha256": "5a0f9382fad1b20fcd980274d74912abafa03820de6525a192c50c0c78efe64d",
+      "raw_estimated_cycles": "0",
+      "state": "repeated_execution_completed",
+      "edf_sha256": "fcb2ab3a8524c2d22ab4d58d5dd2ecd2235e2a2d8f3f6a387d034b09745f8feb",
+      "numerics": "bitwise equal on both distinct operand pairs",
+      "trace": {
+        "npu_task_events": 6,
+        "required_markers": 3,
+        "matched_markers": 3,
+        "cpu_execution_events": 0,
+        "sha256": "a95b8f80c41c1455a5c6652db4cadfcf5c14798aaa95ca4a59c264e910a166d4",
+        "compute_evidence": "all marked calls have official Tasks"
+      },
+      "timing": [
+        {
+          "mode": "sync_each",
+          "repetitions": 1,
+          "median_per_call_seconds": 0.000147062,
+          "sample_total_ns": [
+            127662,
+            148362,
+            147062
+          ]
+        },
+        {
+          "mode": "sync_each",
+          "repetitions": 10,
+          "median_per_call_seconds": 9.37663e-05,
+          "sample_total_ns": [
+            938853,
+            937663,
+            886592
+          ]
+        },
+        {
+          "mode": "sync_each",
+          "repetitions": 100,
+          "median_per_call_seconds": 8.230604000000001e-05,
+          "sample_total_ns": [
+            8271704,
+            8230604,
+            8126183
+          ]
+        },
+        {
+          "mode": "sync_each",
+          "repetitions": 1000,
+          "median_per_call_seconds": 8.2007608e-05,
+          "sample_total_ns": [
+            82007608,
+            81195047,
+            83517949
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 1,
+          "median_per_call_seconds": 0.000117252,
+          "sample_total_ns": [
+            121742,
+            117252,
+            110982
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 10,
+          "median_per_call_seconds": 4.9088699999999996e-05,
+          "sample_total_ns": [
+            490887,
+            490037,
+            495367
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 100,
+          "median_per_call_seconds": 3.762172e-05,
+          "sample_total_ns": [
+            4101487,
+            3762172,
+            2507954
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 1000,
+          "median_per_call_seconds": 2.4214296e-05,
+          "sample_total_ns": [
+            24076824,
+            24214296,
+            24264267
+          ]
+        }
+      ]
+    },
+    {
+      "name": "add-4",
+      "output_bytes": 4096,
+      "source_sha256": "8b03c849431dd3b53fc0fb64ca1d35810c9b31d579f4d2651ccf527de48f279c",
+      "raw_estimated_cycles": "1166",
+      "state": "repeated_execution_completed",
+      "edf_sha256": "e5bf7a94a52e84e379ead12e287aba79b9157b904a72cf3c0423265223370578",
+      "numerics": "bitwise equal on both distinct operand pairs",
+      "trace": {
+        "npu_task_events": 6,
+        "required_markers": 3,
+        "matched_markers": 3,
+        "cpu_execution_events": 0,
+        "sha256": "d89464d1adc63602832494b0324e50392f85c9724ec06b386809ff8e57dec7b3",
+        "compute_evidence": "all marked calls have official Tasks"
+      },
+      "timing": [
+        {
+          "mode": "sync_each",
+          "repetitions": 1,
+          "median_per_call_seconds": 0.000137542,
+          "sample_total_ns": [
+            127162,
+            149172,
+            137542
+          ]
+        },
+        {
+          "mode": "sync_each",
+          "repetitions": 10,
+          "median_per_call_seconds": 8.636120000000001e-05,
+          "sample_total_ns": [
+            876182,
+            856061,
+            863612
+          ]
+        },
+        {
+          "mode": "sync_each",
+          "repetitions": 100,
+          "median_per_call_seconds": 7.776458e-05,
+          "sample_total_ns": [
+            7733057,
+            7776458,
+            7777458
+          ]
+        },
+        {
+          "mode": "sync_each",
+          "repetitions": 1000,
+          "median_per_call_seconds": 7.7025659e-05,
+          "sample_total_ns": [
+            77019409,
+            77104861,
+            77025659
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 1,
+          "median_per_call_seconds": 0.000116792,
+          "sample_total_ns": [
+            132591,
+            116792,
+            116621
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 10,
+          "median_per_call_seconds": 4.80007e-05,
+          "sample_total_ns": [
+            477467,
+            492857,
+            480007
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 100,
+          "median_per_call_seconds": 3.947234e-05,
+          "sample_total_ns": [
+            3947234,
+            3993015,
+            2331412
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 1000,
+          "median_per_call_seconds": 2.2456582e-05,
+          "sample_total_ns": [
+            22164178,
+            22456582,
+            22462612
+          ]
+        }
+      ]
+    },
+    {
+      "name": "concat-16384",
+      "output_bytes": 16777216,
+      "source_sha256": "79ce7c7bd39e33bcd1a39478e90fd6c741006a53e6e8aec96b6b865162a5140c",
+      "raw_estimated_cycles": "0",
+      "state": "repeated_execution_completed",
+      "edf_sha256": "59fd95836b2774f069a4940059f26391395b837e21e015a01b875d1e4a737772",
+      "numerics": "bitwise equal on both distinct operand pairs",
+      "trace": {
+        "npu_task_events": 6,
+        "required_markers": 3,
+        "matched_markers": 3,
+        "cpu_execution_events": 0,
+        "sha256": "1904eaa2c73c7333d6f4551c2087813b9d95649f654cf2cbace40ee8cb7a2143",
+        "compute_evidence": "all marked calls have official Tasks"
+      },
+      "timing": [
+        {
+          "mode": "sync_each",
+          "repetitions": 1,
+          "median_per_call_seconds": 0.000163172,
+          "sample_total_ns": [
+            132422,
+            163172,
+            163923
+          ]
+        },
+        {
+          "mode": "sync_each",
+          "repetitions": 10,
+          "median_per_call_seconds": 0.0001128016,
+          "sample_total_ns": [
+            1169526,
+            1111195,
+            1128016
+          ]
+        },
+        {
+          "mode": "sync_each",
+          "repetitions": 100,
+          "median_per_call_seconds": 0.00010193002,
+          "sample_total_ns": [
+            10189852,
+            10193002,
+            10206302
+          ]
+        },
+        {
+          "mode": "sync_each",
+          "repetitions": 1000,
+          "median_per_call_seconds": 0.000109215276,
+          "sample_total_ns": [
+            100990442,
+            109215276,
+            110782739
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 1,
+          "median_per_call_seconds": 0.000167932,
+          "sample_total_ns": [
+            167932,
+            184843,
+            164842
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 10,
+          "median_per_call_seconds": 6.55249e-05,
+          "sample_total_ns": [
+            606019,
+            669989,
+            655249
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 100,
+          "median_per_call_seconds": 5.187682e-05,
+          "sample_total_ns": [
+            5179642,
+            5227182,
+            5187682
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 1000,
+          "median_per_call_seconds": 4.0036326e-05,
+          "sample_total_ns": [
+            47890695,
+            40036326,
+            39318736
+          ]
+        }
+      ]
+    },
+    {
+      "name": "add-16384",
+      "output_bytes": 16777216,
+      "source_sha256": "e8b113779ace4af9cbab995fddc6db72140b2b5463eb13cc473cb55ae49fdec1",
+      "raw_estimated_cycles": "39188",
+      "state": "repeated_execution_completed",
+      "edf_sha256": "52da57efc823353d3fd85647df254510e97f7a825277310ce77e5777a96d6850",
+      "numerics": "bitwise equal on both distinct operand pairs",
+      "trace": {
+        "npu_task_events": 6,
+        "required_markers": 3,
+        "matched_markers": 3,
+        "cpu_execution_events": 0,
+        "sha256": "d75973137824d1315bea04802cf5509a5cb1357febd4caaf900239b64d0e2ae3",
+        "compute_evidence": "all marked calls have official Tasks"
+      },
+      "timing": [
+        {
+          "mode": "sync_each",
+          "repetitions": 1,
+          "median_per_call_seconds": 0.000173353,
+          "sample_total_ns": [
+            154712,
+            175252,
+            173353
+          ]
+        },
+        {
+          "mode": "sync_each",
+          "repetitions": 10,
+          "median_per_call_seconds": 0.00011365660000000001,
+          "sample_total_ns": [
+            1136566,
+            1119055,
+            1299528
+          ]
+        },
+        {
+          "mode": "sync_each",
+          "repetitions": 100,
+          "median_per_call_seconds": 0.00010740499,
+          "sample_total_ns": [
+            10625727,
+            10740499,
+            10793840
+          ]
+        },
+        {
+          "mode": "sync_each",
+          "repetitions": 1000,
+          "median_per_call_seconds": 0.00014132999299999998,
+          "sample_total_ns": [
+            121424046,
+            141696968,
+            141329993
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 1,
+          "median_per_call_seconds": 0.000208033,
+          "sample_total_ns": [
+            222083,
+            208033,
+            204173
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 10,
+          "median_per_call_seconds": 7.3015e-05,
+          "sample_total_ns": [
+            748301,
+            712150,
+            730150
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 100,
+          "median_per_call_seconds": 5.259693e-05,
+          "sample_total_ns": [
+            5290823,
+            5259693,
+            5230453
+          ]
+        },
+        {
+          "mode": "batch_end_sync",
+          "repetitions": 1000,
+          "median_per_call_seconds": 5.1046419000000005e-05,
+          "sample_total_ns": [
+            51312792,
+            51046419,
+            50714914
+          ]
+        }
+      ]
+    }
+  ],
+  "raw_receipt": {
+    "workspace_path": "reports/active-porting-20261125/tcl-precision/repeated-real-timing.json",
+    "sha256": "5f8841578c145c0f95665d6dd9f6e73053d200043e90e90c6ef701968fb71920"
+  },
+  "script": {
+    "workspace_path": "tools/measure_zero_cycle_tcl_repeats.py",
+    "sha256": "4f335ef940ff254a547ba58d4a995762855ca4ff1f98e2aa7837be1113a8806f"
+  }
+}

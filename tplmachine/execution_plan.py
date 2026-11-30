@@ -1801,7 +1801,8 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
     extra_members=None
     if original_checkpoint is not None:
         from .checkpoint_binding import bind_original_checkpoint,model_values
-        plan,extra_members=bind_original_checkpoint(plan,model_values(model),original_checkpoint)
+        # Split retry may lift weight row blocks into new parameters of the exported program.
+        plan,extra_members=bind_original_checkpoint(plan,model_values(model)|model_values(ep),original_checkpoint)
     (work/'execution-plan.json').write_text(_json(plan))
     from .io import write_json
     recipes = {
