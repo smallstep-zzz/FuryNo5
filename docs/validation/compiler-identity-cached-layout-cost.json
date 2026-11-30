@@ -1,0 +1,46 @@
+{
+  "status": "exact_cache_reuse_measured",
+  "request_key": "b8be815c58114e9a4b1491a3",
+  "samples": [
+    0.10869113495573401,
+    0.1067160596139729,
+    0.10563618084415793,
+    0.11042282497510314,
+    0.10954501014202833,
+    0.11108453571796417,
+    0.11048899590969086,
+    0.10967095103114843,
+    0.11102040577679873,
+    0.11038867384195328
+  ],
+  "median_total_seconds": 0.11002981243655086,
+  "version_subprocess_calls_per_sample": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "version_subprocess_seconds": [
+    0.10243957489728928,
+    0.1027778023853898,
+    0.10127715487033129,
+    0.10128484480082989,
+    0.10036256862804294,
+    0.1019683382473886,
+    0.10136993695050478,
+    0.10052408324554563,
+    0.1020009289495647,
+    0.101254525128752
+  ],
+  "median_version_subprocess_seconds": 0.10132739087566733,
+  "new_compile_calls": 0,
+  "cache_checks_not_disabled": true,
+  "npu_execution": false,
+  "caution": "One exact layout cache contract only; not the whole 241.87-second compile phase"
+}

@@ -17,6 +17,7 @@ class OrderedLayerNormPlan:
     steps: tuple
     inputs: tuple
     outputs: tuple
+    epsilon: float = 1e-5
 
 
 def _fp32(number):
@@ -85,8 +86,8 @@ def build_ordered_layer_norm_plan(shape, eps=1e-5, *, surrounding=False):
     compensated FMA and corrected sqrt. Shape matching alone cannot qualify it.
     """
     shape = _shape(shape)
-    if not 2 <= len(shape) <= 5 or type(eps) not in (int, float) or eps != 1e-5:
-        raise ValueError('ordered plan requires rank 2..5 and epsilon 1e-5')
+    if not 2 <= len(shape) <= 5 or type(eps) not in (int, float) or eps not in (1e-5, 1e-6):
+        raise ValueError('ordered plan requires rank 2..5 and epsilon 1e-5 or 1e-6')
     rows, width = prod(shape[:-1]), shape[-1]
     if rows < 32 or not 128 <= width <= 1024 or width % 128 or rows * width * 4 > 64 << 20:
         raise ValueError('ordered plan requires >=32 rows, width128..1024 aligned to128 and <=64 MiB')
@@ -144,7 +145,8 @@ def build_ordered_layer_norm_plan(shape, eps=1e-5, *, surrounding=False):
         length, = dims(addend)
         if any(dims(n) != (length,) for n in (left, right)):
             raise ValueError('FMA requires packed operands of one length')
-        kind = 'compensated_odd' if site == 'chunk_mean' else 'compensated'
+        # Lane-mean cancellation can hit the same double-rounding boundary as chunk means.
+        kind = 'compensated_odd' if site in ('chunk_mean', 'lane_mean') else 'compensated'
         return stage('fma', [left, right, addend], (length,), {'candidate': kind})
 
     x = binding('x', shape, 'user_input')
@@ -227,7 +229,7 @@ def build_ordered_layer_norm_plan(shape, eps=1e-5, *, surrounding=False):
     outputs = (y, reshape(mean, stats), reshape(rstd, stats))
     if surrounding:
         outputs += (unary(y, '%0', dtype='bfloat16'),)
-    return OrderedLayerNormPlan(tensors, kernels, tuple(steps), inputs, outputs)
+    return OrderedLayerNormPlan(tensors, kernels, tuple(steps), inputs, outputs, float(eps))
 
 
 def _source(spec):

@@ -1,0 +1,43 @@
+{
+  "status": "matched_cached_builds_same_plan",
+  "variants": {
+    "baseline": {
+      "returncode": 0,
+      "wall_seconds": 224.1018097801134,
+      "guard_source_sha256": "a6c36d9c0ae2a165291f3846ed365fa9c6b192db550d36386f788ec791f17e0d",
+      "fresh_tcl_compilation_forbidden": true,
+      "package_sha256": "867156d9672f426e40da8516070bed0c308c0199f52035fd291f01549e9188bf",
+      "build_timings": {
+        "capture": 1.529516028240323,
+        "binding_and_preflight": 0.9734576758928597,
+        "parallel_compile": 216.21419457299635,
+        "package": 1.4665037831291556,
+        "total": 220.2491020169109
+      },
+      "execution_steps": 7276,
+      "unique_kernels": 959
+    },
+    "identity": {
+      "returncode": 0,
+      "wall_seconds": 20.099663320928812,
+      "guard_source_sha256": "a6c36d9c0ae2a165291f3846ed365fa9c6b192db550d36386f788ec791f17e0d",
+      "fresh_tcl_compilation_forbidden": true,
+      "package_sha256": "32515c83197b1a2b2d2c68ccb01cf5b851267aff6d524550162ff8234f795bbd",
+      "build_timings": {
+        "capture": 1.5406054849736392,
+        "binding_and_preflight": 0.9709529033862054,
+        "parallel_compile": 12.224136672914028,
+        "package": 1.4599156840704381,
+        "total": 16.264682861976326
+      },
+      "execution_steps": 7276,
+      "unique_kernels": 959
+    }
+  },
+  "same_execution_plan": true,
+  "same_weights": true,
+  "source_cache_integrity_and_abi_checks_preserved": true,
+  "wall_speedup": 11.149530527049524,
+  "inference_performance": "unchanged semantics; not remeasured by this build-only comparison",
+  "scope": "One cached rebuild per variant, same host/SDK/frozen940 requests/weights; initial uncached compile not measured"
+}

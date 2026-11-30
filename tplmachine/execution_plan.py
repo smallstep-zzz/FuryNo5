@@ -77,6 +77,7 @@ def _compile_kernel(request):
     """Compile metadata fixtures, never copy/checkpoint model weights to workers."""
     import fcntl,subprocess
     from importlib.metadata import version
+    from .compiler_identity import compiler_version_text
     import torch
     from .edf_export import export_edf
     kind,specs,root,*extra=request
@@ -89,9 +90,9 @@ def _compile_kernel(request):
         layout=build_layout(specs[0]['shape'],specs[0]['dtype'],extra[0]['operations'])
     elif extra and not value_kind:raise ValueError('unexpected region payload')
     root=Path(root);index=root/'kernel-index';index.mkdir(parents=True,exist_ok=True)
+    sdk_versions={p:version(p) for p in ('torch','furiosa-torch','furiosa-tcc')}
     scope={'kind':kind,'specs':specs,'sources':_compiler_source_identity(kind),
-           'sdk':{p:version(p) for p in ('torch','furiosa-torch','furiosa-tcc')},
-           'compiler':subprocess.check_output(['furiosa-tcc','--version'],text=True,timeout=15).strip()}
+           'sdk':sdk_versions,'compiler':compiler_version_text(sdk_versions)}
     if region is not None:scope['semantic_region']=region.semantic_digest
     if layout is not None:scope['layout_sha256']=sha256(layout.dsl.encode()).hexdigest()
     if value_kind:scope['attributes']=extra[0]
@@ -242,7 +243,10 @@ def _compile_group(request):
                     'compiler_identity':fragment['compiler_identity'],'compile_reused':False}
         if kind!='ordered_norm':return _compile_kernel(request)
         from .research.ordered_layer_norm_plan import build_ordered_layer_norm_plan,compile_ordered_layer_norm_plan
-        program=build_ordered_layer_norm_plan(specs[0]['shape'])
+        attrs=details[0] if details else {'epsilon':1e-5}
+        if not isinstance(attrs,dict) or set(attrs)!={'epsilon'}:
+            raise ValueError('ordered LayerNorm requires its captured epsilon')
+        program=build_ordered_layer_norm_plan(specs[0]['shape'],eps=attrs['epsilon'])
         fragment=compile_ordered_layer_norm_plan(program,artifact_root=Path(root))
         return {'fragment':fragment,'compatibility':fragment['compatibility'],
                 'compiler_identity':fragment['compiler_identity'],'compile_reused':False}
@@ -278,7 +282,7 @@ def _compile_groups(groups,artifact_root,compile_workers,*,progress_path=None):
     if order=='reverse':ordered.reverse()
     elif order.startswith('shuffle:'):
         import random;random.Random(order).shuffle(ordered)
-    requests=[(g['kind'],g['specs'],str(artifact_root),g[g['kind']]) if g['kind'] in _VALUE_KINDS|{'region','layout','proposal_indices','rowwise_pointwise','rowwise_sum'}
+    requests=[(g['kind'],g['specs'],str(artifact_root),g[g['kind']]) if g['kind'] in _VALUE_KINDS|{'region','layout','proposal_indices','rowwise_pointwise','rowwise_sum','ordered_norm'}
               else (g['kind'],g['specs'],str(artifact_root)) for g in ordered]
     results = {}
     from .io import write_json
@@ -870,8 +874,9 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                 for name,local in zip(outputs,program.outputs):
                     tensors[name]=program.tensors[local]
                     names[name]=name
-                key=sha256(_json({'kind':'ordered_norm','specs':specs}).encode()).hexdigest()[:24]
-                groups.append({'key':key,'kind':'ordered_norm','specs':specs,
+                attrs={'epsilon':program.epsilon}
+                key=sha256(_json({'kind':'ordered_norm','specs':specs,'attributes':attrs}).encode()).hexdigest()[:24]
+                groups.append({'key':key,'kind':'ordered_norm','specs':specs,'ordered_norm':attrs,
                     'operands':[v.name for v in operands],'output':outputs[0],'outputs':outputs,
                     'scope':f'ln{ordered_regions:x}','steps':len(program.steps)})
                 ordered_regions+=1
