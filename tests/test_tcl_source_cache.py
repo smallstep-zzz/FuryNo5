@@ -32,6 +32,8 @@ class TclSourceCache(unittest.TestCase):
         sdk.ir = SimpleNamespace(Runnable=SimpleNamespace(from_serialized_edf=self.loader))
         sdk.set_fusion = Mock();sdk.set_mesh_kind = Mock();sdk.MeshKind = SimpleNamespace(Single=lambda:'single')
         self.stack = ExitStack();self.addCleanup(self.stack.close)
+        # These tests supply a mock CLI, including mutable version responses.
+        self.stack.enter_context(patch('tplmachine.compiler_identity.shutil.which', return_value=None))
         self.stack.enter_context(patch.dict(sys.modules, {'furiosa':parent,'furiosa.torch':sdk}))
         self.version = self.stack.enter_context(patch('tplmachine.tcl_compiler.version', return_value='sdk-test'))
         self.compiler_version = self.stack.enter_context(patch('tplmachine.tcl_compiler.subprocess.check_output',
