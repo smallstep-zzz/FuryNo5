@@ -450,6 +450,76 @@ def _fp32_depthwise_source(dims, *, bias, coarse=False):
             + checks + '\n'.join(lines) + '\n')
 
 
+def _row_column_patches(dims, sizes):
+    """Patches by two gathers of long rows instead of one gather of 6-byte pixels.
+
+    Linear indexing gathers every (patch, tap) pixel as its own row of C elements. For a 3x3 filter over BF16
+    that is nine tiny rows per output pixel, and the gather dominates the kernel. Here the filter-row taps are
+    gathered first as whole image rows (stride-aligned), then the filter-column taps as whole columns of that
+    result; both gathers move rows of hundreds of elements. The result is the same [P, C, R] packing.
+    """
+    sh, sw, ph, pw = (dims[key] for key in ('SH', 'SW', 'PH', 'PW'))
+    height, width = ('HP' if ph else 'H'), ('WP' if pw else 'W')
+    lines, pixels = [], 'x'
+    if pw:
+        sizes.update(WP=dims['WP'], PW=pw)
+        lines += ['    left_right: [B, C, H, PW]/bf16 = full(0.0)',
+                  '    padded_w: [B, C, H, WP]/bf16 = concat([left_right, x, left_right])']
+        pixels = 'padded_w'
+    if ph:
+        sizes.update(HP=dims['HP'], PH=ph)
+        lines += [f'    top_bottom: [B, C, PH, {width}]/bf16 = full(0.0)',
+                  f'    padded_h: [B, C, HP, {width}]/bf16 = concat([top_bottom, {pixels}, top_bottom])']
+        pixels = 'padded_h'
+    sizes.update(Q=dims['KH'] * dims['U'], Z=dims['KW'] * dims['V'])
+    lines.append(f'    rows: [C, {height}, {width}]/bf16 = reshape({pixels})')
+
+    def index(name, row, col, flat, col_step):  # flat order (filter tap, output position): tap + stride * position
+        lines.extend([
+            f'    {name}_tap: [{row}]/i32 = arange(start=0, {dims[row]}, step=1)',
+            f'    {name}_pos: [{col}]/i32 = arange(start=0, {dims[col] * col_step}, step={col_step})',
+            f'    {name}_tap_rows: [{row}, {col}]/i32 = tk.TensorOperation(\n'
+            f'        %0 = read({name}_tap, broadcast_to=[{row}, {col}])\n        write.to([{row}, {col}]/i32)\n    )',
+            f'    {name}_grid: [{row}, {col}]/i32 = tk.Elementwise(\n'
+            f'        %0 = read({name}_tap_rows)\n        %1 = read({name}_pos)\n'
+            f'        %2 = ve.exec(%0 +_fxp %1)\n        write.to([{row}, {col}]/i32)\n    )',
+            f'    {name}: [{flat}]/i32 = reshape({name}_grid)'])
+
+    index('row_index', 'KH', 'U', 'Q', sh)
+    lines += [f'    row_taps: [C, Q, {width}]/bf16 = gather(rows, row_index, {height})',
+              f'    row_taps_t: [C, {width}, Q]/bf16 = tk.TensorOperation(\n'
+              f'        %0 = read(row_taps)\n        write.to([C, {width}, Q]/bf16)\n    )']
+    index('col_index', 'KW', 'V', 'Z', sw)
+    lines += [f'    col_taps: [C, Z, Q]/bf16 = gather(row_taps_t, col_index, {width})',
+              '    split: [C, KW, V, KH, U]/bf16 = reshape(col_taps)']
+    if 'Groups' in dims:
+        lines += ['    ordered: [C, U, V, KH, KW]/bf16 = tk.TensorOperation(\n'
+                  '        %0 = read(split)\n        write.to([C, U, V, KH, KW]/bf16)\n    )',
+                  '    packed: [C, B, P, R]/bf16 = reshape(ordered)']
+    else:
+        lines += ['    ordered: [U, V, C, KH, KW]/bf16 = tk.TensorOperation(\n'
+                  '        %0 = read(split)\n        write.to([U, V, C, KH, KW]/bf16)\n    )',
+                  '    packed: [B, P, C, R]/bf16 = reshape(ordered)']
+    return lines
+
+
+def _row_column_applies(dims):
+    """Where two row gathers beat one pixel gather, measured on the NPU (tests/hardware/probe_conv_rows_cols.py).
+
+    Dense: 0.54-0.67x at 1600-3600 output positions, 1.35x at 6400, 1.55x at 10000, 2.5-7x from 25600 up.
+    Depthwise: 0.9x at 400 positions, 1.15x at 1600, and the pixel gather no longer compiles at 6400 (80x80).
+    Requires BF16, batch one and a filter larger than 1x1 in both axes.
+    """
+    minimum = DEPTHWISE_MIN_POSITIONS if 'Groups' in dims else DENSE_MIN_POSITIONS
+    return (ROW_COLUMN_PATCHES and dims['B'] == 1 and dims['KH'] > 1 and dims['KW'] > 1
+            and dims['U'] * dims['V'] >= minimum)
+
+
+ROW_COLUMN_PATCHES = True
+DENSE_MIN_POSITIONS = 6400
+DEPTHWISE_MIN_POSITIONS = 1600
+
+
 def build_conv2d(dims, *, bias, dtype='bfloat16', coarse=False):
     if coarse and dtype != 'float32':
         raise ValueError('Coarse Conv2d requires ordinary FP32 or multiplier-one depthwise geometry')
@@ -481,8 +551,12 @@ def build_conv2d(dims, *, bias, dtype='bfloat16', coarse=False):
                  '    packed: [B, U, V, C, KH, KW]/bf16 = tk.TensorOperation(\n'
                  '        %0 = read(split)\n        write.to([B, U, V, C, KH, KW]/bf16)\n    )']
     else:
-        sizes.update({name: dims[name] for name in ('R', 'S', 'G')})
-        lines = _indexed_patches(dims, sizes)
+        sizes['R'] = dims['R']
+        if _row_column_applies(dims):
+            lines = _row_column_patches(dims, sizes)
+        else:
+            sizes.update({name: dims[name] for name in ('S', 'G')})
+            lines = _indexed_patches(dims, sizes)
     parameters += [f'    {name}: Axis' for name in sizes if name not in input_axes]
     if depthwise:
         values = 'packed'
