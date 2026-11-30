@@ -163,6 +163,23 @@ class SplitNodes(unittest.TestCase):
         half = [specs[0], spec([640, 2560, 3, 3]), spec([640])]
         self.assertLessEqual(sum(prod(s['shape']) * 8 for s in half), 128 << 20)
 
+    def test_cut_conv_weights_become_row_block_parameters(self):
+        conv = torch.nn.Conv2d(64, 96, 3, 1, 1).bfloat16()
+        x = torch.randn(1, 64, 12, 12).bfloat16()
+        ep = exported(conv, x, decompose=False)
+        name, = named(ep, torch.ops.aten.conv2d.default)
+        split_failed_nodes(ep, {name: 3})
+        slices = [n for n in ep.graph.nodes if n.target == torch.ops.aten.slice.Tensor
+                  and n.args[0].name.startswith('p_')]  # parameters, not the user input
+        self.assertEqual(slices, [])
+        self.assertEqual(sorted(k for k in ep.state_dict if '__rows_' in k),
+                         sorted(f'{p}__rows_{a}_{b}' for p in ('weight', 'bias')
+                                for a, b in ((0, 24), (24, 48), (48, 72), (72, 96))))
+        torch.testing.assert_close(ep.state_dict['weight__rows_24_48'], conv.weight[24:48], rtol=0, atol=0)
+        from tplmachine.checkpoint_binding import model_values
+        self.assertIn('weight__rows_24_48', model_values(ep))  # what checkpoint binding reads
+        torch.testing.assert_close(ep.module()(x), conv(x), rtol=0, atol=0)
+
     def test_grouped_conv_is_not_cut(self):
         conv = torch.nn.Conv2d(64, 64, 3, 1, 0, groups=64)
         ep = exported(conv, torch.randn(1, 64, 8, 8), decompose=False)
