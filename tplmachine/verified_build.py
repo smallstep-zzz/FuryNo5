@@ -81,25 +81,66 @@ def write_plan_weights(plan, model, destination):
 
 
 def _run_worker(spec, timeout):
+    lease = None
+    if os.environ.get('FXBEX_NPU_LOCK_FD') is not None:
+        from fxbex.settings import inherited_lease_fd
+        lease = inherited_lease_fd()
     worker = Path(__file__).with_name('verified_worker.py')
     with (spec.parent / 'replay.log').open('w') as log:
         process = subprocess.Popen([sys.executable, str(worker), str(spec)], stdout=log, stderr=subprocess.STDOUT,
-                                   start_new_session=True)
+                                   start_new_session=True, pass_fds=() if lease is None else (lease,))
         try:
             code = process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            os.killpg(process.pid, signal.SIGTERM)
+            failure = TimeoutError('Independent FXB replay timed out')
+            failure.completion_known = False
             try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
-                process.wait()
-            raise TimeoutError('Independent FXB replay timed out')
+                try:os.killpg(process.pid, signal.SIGTERM)
+                except ProcessLookupError:pass
+                try:process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    try:os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:pass
+                    process.wait(timeout=5)
+            except BaseException as cleanup:
+                failure.worker_reaped = process.poll() is not None
+                raise failure from cleanup
+            failure.worker_reaped = True
+            raise failure
     path = spec.parent / 'replay.json'
     result = json.loads(path.read_text()) if path.exists() else {}
     if code or result.get('status') != 'verified':
         raise RuntimeError('Independent FXB replay failed: ' + str(result.get('error', f'exit={code}')))
     return result
+
+
+def _qualification_receipt(root, candidate, plan, files, replay, atol, rtol):
+    """Publish a bounded receipt from producer evidence, not a second validator.
+
+    The receipt says where the package was verified (artifact and platform bindings) and over what scope.
+    A consumer on another platform still runs the package; the receipt only tells it where it was verified."""
+    from fxbex.checkpoint import SafeTensorWeights
+    from fxbex.qualification import SCHEMA, qualification_bindings
+    from . import __version__
+    external = any(s['kind'] in ('parameter', 'buffer') for s in plan['tensors'].values())
+    bindings = qualification_bindings(candidate, plan, SafeTensorWeights(root / 'weights') if external else {})
+    calls = replay.get('calls', [])
+    if (replay.get('qualification_bindings') != bindings or not calls
+            or any(c.get('cpu_routes') != 0 or not isinstance(c.get('trace_sha256'), str) for c in calls)):
+        raise ValueError('Independent replay did not supply matching qualification evidence')
+    traces = {c['trace']: c['trace_sha256'] for c in calls}
+    for name, digest in traces.items():
+        if not (root / name).is_file() or _sha(root / name) != digest:
+            raise ValueError('Independent replay did not supply matching qualification evidence')
+    canonical = lambda value: hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()).hexdigest()
+    return {'schema': SCHEMA, 'status': 'verified', 'route': 'tcl_static',
+            'producer': {'name': 'TCLMachine', 'version': __version__, 'source_sha256': _sha(__file__)},
+            'bindings': bindings,
+            'scope': {'kind': 'fixed_shape_fixtures', 'entries': ['forward'], 'output_devices': ['cpu'], 'atol': atol, 'rtol': rtol,
+                      'fixtures_sha256': canonical({n: d for n, d in files.items() if n.startswith(('input-', 'expected-'))}),
+                      'effects': 'outputs compared with the CPU reference for the provided fixtures; no alias or mutation proof'},
+            'evidence': {'replay_sha256': _sha(root / 'replay.json'), 'traces_sha256': canonical(traces),
+                         'call_count': len(calls), 'cpu_routes': 0}}
 
 
 def build_verified_model(model, example_inputs, output, *, validation_inputs, atol, rtol,
@@ -160,6 +201,8 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
             raise ValueError('State examples must match the zero-initialized runtime contract')
     external = tuple(t for i, t in enumerate(examples) if i not in state_inputs)
     variants = [tuple(item) for item in validation_inputs]
+    if len(variants) + repeats + 2 > 256:
+        raise ValueError('Qualification batch is limited to 256 calls')
     changed = False
     for variant in variants:
         check_inputs(variant)
@@ -277,8 +320,11 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
                 state = {name: torch.zeros_like(examples[index]) for index, name in state_inputs.items()}
             iterator = iter(inputs)
             args = tuple(state[state_inputs[j]] if j in state_inputs else next(iterator).clone() for j in range(len(examples)))
+            input_versions = [t._version for t in args]
             with torch.no_grad():
                 raw = model(*args)
+            if any(t._version != version for t, version in zip(args, input_versions)):
+                raise ValueError('CPU reference changed a read-only input/state tensor')
             raw = (raw,) if isinstance(raw, torch.Tensor) else tuple(raw)
             raw = tuple(t.contiguous() if j in packed_outputs and isinstance(t, torch.Tensor) else t
                         for j, t in enumerate(raw))
@@ -310,7 +356,10 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
                 raise ValueError('Artifact changed during validation: ' + name)
         if _sha(spec_path) != report['replay_spec_sha256'] or _sha(worker) != report['worker_sha256']:
             raise ValueError('Replay specification/worker changed')
+        receipt = _qualification_receipt(root, candidate, plan, files, replay, atol, rtol)
+        receipt_path = root / 'qualification.json'; _write(receipt_path, receipt)
         report.update(status='verified', stage='complete', replay=replay, fxb_sha256=files[candidate.name],
+                      qualification=str(receipt_path), qualification_sha256=_sha(receipt_path),
                       seconds=time.monotonic() - started)
         _write(report_path, report)
         # link is atomic and never overwrites an existing published output.
@@ -321,5 +370,7 @@ def build_verified_model(model, example_inputs, output, *, validation_inputs, at
             report['prepared_validation']['status'] = 'failed'
         report.update(status='failed', error_type=type(exc).__name__, error=str(exc),
                       error_code=getattr(exc, 'code', None), seconds=time.monotonic() - started)
+        for field in ('completion_known', 'worker_reaped'):
+            if hasattr(exc, field):report[field] = getattr(exc, field)
         _write(report_path, report)
         raise VerifiedBuildError(str(exc), report_path) from exc
