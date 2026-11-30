@@ -4,6 +4,12 @@ from tplmachine.cost_provider import CostEstimator
 from tplmachine.public_decompositions import inference_decompositions
 
 
+def audit_tcl(**options):
+    """Static candidate screening; use runtime traces to determine real bottlenecks."""
+    from tplmachine.tcl_audit import audit
+    return audit(**options)
+
+
 def export_program(entries,output,**options):
     """Compile named calls sharing immutable weights and explicit state slots."""
     from tplmachine.execution_program import export_program as export

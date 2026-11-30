@@ -1,0 +1,278 @@
+{
+  "schema": "furyno5.tcl-precision-validation.v1",
+  "tool_sha256": "7c070ecba7e59dbd8346e445b62356273bf996d2e02bad94365883cedb8e1a82",
+  "tool_version": "tcc v2026.4.0 (b1baffa75), furiosa-compiler 2026.4.0 (ae27d44cd8)",
+  "server9_same_tool_sha256": true,
+  "rows": [
+    {
+      "name": "concat-4",
+      "output_logical_bytes": 4096,
+      "stdout_repr": "b'0\\n'",
+      "stdout_hex": "300a",
+      "decimal_value": "0",
+      "returncode": 0,
+      "elapsed_ns": 110237391,
+      "elapsed_seconds": 0.110237391
+    },
+    {
+      "name": "add-4",
+      "output_logical_bytes": 4096,
+      "stdout_repr": "b'1166\\n'",
+      "stdout_hex": "313136360a",
+      "decimal_value": "1166",
+      "returncode": 0,
+      "elapsed_ns": 110352973,
+      "elapsed_seconds": 0.110352973
+    },
+    {
+      "name": "concat-512",
+      "output_logical_bytes": 524288,
+      "stdout_repr": "b'0\\n'",
+      "stdout_hex": "300a",
+      "decimal_value": "0",
+      "returncode": 0,
+      "elapsed_ns": 108524525,
+      "elapsed_seconds": 0.108524525
+    },
+    {
+      "name": "add-512",
+      "output_logical_bytes": 524288,
+      "stdout_repr": "b'2343\\n'",
+      "stdout_hex": "323334330a",
+      "decimal_value": "2343",
+      "returncode": 0,
+      "elapsed_ns": 111060774,
+      "elapsed_seconds": 0.111060774
+    },
+    {
+      "name": "concat-4096",
+      "output_logical_bytes": 4194304,
+      "stdout_repr": "b'0\\n'",
+      "stdout_hex": "300a",
+      "decimal_value": "0",
+      "returncode": 0,
+      "elapsed_ns": 110710068,
+      "elapsed_seconds": 0.110710068
+    },
+    {
+      "name": "add-4096",
+      "output_logical_bytes": 4194304,
+      "stdout_repr": "b'10664\\n'",
+      "stdout_hex": "31303636340a",
+      "decimal_value": "10664",
+      "returncode": 0,
+      "elapsed_ns": 113533303,
+      "elapsed_seconds": 0.113533303
+    },
+    {
+      "name": "concat-16384",
+      "output_logical_bytes": 16777216,
+      "stdout_repr": "b'0\\n'",
+      "stdout_hex": "300a",
+      "decimal_value": "0",
+      "returncode": 0,
+      "elapsed_ns": 111654063,
+      "elapsed_seconds": 0.111654063
+    },
+    {
+      "name": "add-16384",
+      "output_logical_bytes": 16777216,
+      "stdout_repr": "b'39188\\n'",
+      "stdout_hex": "33393138380a",
+      "decimal_value": "39188",
+      "returncode": 0,
+      "elapsed_ns": 111355429,
+      "elapsed_seconds": 0.111355429
+    },
+    {
+      "name": "actual-unmodeled",
+      "output_logical_bytes": null,
+      "stdout_repr": "b'0\\n'",
+      "stdout_hex": "300a",
+      "decimal_value": "0",
+      "returncode": 0,
+      "elapsed_ns": 110293343,
+      "elapsed_seconds": 0.110293343
+    },
+    {
+      "name": "actual-estimated",
+      "output_logical_bytes": null,
+      "stdout_repr": "b'2402\\n'",
+      "stdout_hex": "323430320a",
+      "decimal_value": "2402",
+      "returncode": 0,
+      "elapsed_ns": 189976663,
+      "elapsed_seconds": 0.189976663
+    }
+  ],
+  "plots": {
+    "concat-16mib": {
+      "sha256": "122ddaef4035a5361b7e1756082de0b729735b96ed8d94e0f320e5d8bb555847",
+      "instructions": [
+        {
+          "contexts": [
+            "Noop"
+          ],
+          "lifetime": {
+            "begin": 0,
+            "end": 0
+          },
+          "description": [
+            "Void",
+            "cycles: 0",
+            "contexts: [Noop]"
+          ]
+        },
+        {
+          "contexts": [
+            "Noop"
+          ],
+          "lifetime": {
+            "begin": 0,
+            "end": 0
+          },
+          "description": [
+            "Void",
+            "cycles: 0",
+            "contexts: [Noop]"
+          ]
+        },
+        {
+          "contexts": [
+            "Noop"
+          ],
+          "lifetime": {
+            "begin": 0,
+            "end": 0
+          },
+          "description": [
+            "Void",
+            "cycles: 0",
+            "contexts: [Noop]"
+          ]
+        },
+        {
+          "contexts": [
+            "Noop"
+          ],
+          "lifetime": {
+            "begin": 0,
+            "end": 0
+          },
+          "description": [
+            "Void",
+            "cycles: 0",
+            "contexts: [Noop]"
+          ]
+        }
+      ]
+    },
+    "add-16mib": {
+      "sha256": "200855bd2ecdffc65ce57b36c3c715f1d1c04bb219d31d87d8f85bbcfa970295",
+      "instructions": [
+        {
+          "contexts": [
+            "Noop"
+          ],
+          "lifetime": {
+            "begin": 0,
+            "end": 0
+          },
+          "description": [
+            "Void",
+            "cycles: 0",
+            "contexts: [Noop]"
+          ]
+        },
+        {
+          "contexts": [
+            "Noop"
+          ],
+          "lifetime": {
+            "begin": 0,
+            "end": 0
+          },
+          "description": [
+            "Void",
+            "cycles: 0",
+            "contexts: [Noop]"
+          ]
+        },
+        {
+          "contexts": [
+            "DmaEngine"
+          ],
+          "lifetime": {
+            "begin": 0,
+            "end": 12636
+          },
+          "description": [
+            "Void",
+            "cycles: 12636",
+            "contexts: [DmaEngine]"
+          ]
+        },
+        {
+          "contexts": [
+            "DmaEngine"
+          ],
+          "lifetime": {
+            "begin": 12636,
+            "end": 25272
+          },
+          "description": [
+            "Void",
+            "cycles: 12636",
+            "contexts: [DmaEngine]"
+          ]
+        },
+        {
+          "contexts": [
+            "MainContext"
+          ],
+          "lifetime": {
+            "begin": 25272,
+            "end": 26552
+          },
+          "description": [
+            "Void",
+            "cycles: 1280",
+            "contexts: [MainContext]"
+          ]
+        },
+        {
+          "contexts": [
+            "DmaEngine"
+          ],
+          "lifetime": {
+            "begin": 26552,
+            "end": 39188
+          },
+          "description": [
+            "Void",
+            "cycles: 12636",
+            "contexts: [DmaEngine]"
+          ]
+        },
+        {
+          "contexts": [
+            "Noop"
+          ],
+          "lifetime": {
+            "begin": 39188,
+            "end": 39188
+          },
+          "description": [
+            "Void",
+            "cycles: 0",
+            "contexts: [Noop]"
+          ]
+        }
+      ]
+    }
+  },
+  "our_parser": "Decimal stdout is rejected as unsupported format, never truncated; literal0 is retained separately and cost remains None",
+  "timer": "perf_counter/monotonic floating seconds; independent raw experiment uses perf_counter_ns/1e9",
+  "conclusion": "Zero originates in evaluator output/schedule in these cases. Do not infer that physical copy is absent or all hardware costs are modeled.",
+  "tests": "22 focused regressions passed; 0.0004/0.9/1.9 stdout never converted to0/1"
+}
