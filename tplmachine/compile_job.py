@@ -71,8 +71,21 @@ def _die_with_parent():
 
 
 def _cgroup_memory():
+    """Container usage without reclaimable page cache (inactive file pages).
+
+    The kernel drops these under pressure, so counting them stopped compiles on a
+    shared host whose cgroup was full of cache while anonymous memory was tiny.
+    """
     root = Path('/sys/fs/cgroup')
     used = int((root/'memory.current').read_text())
+    try:
+        for line in (root/'memory.stat').read_text().splitlines():
+            key, _, value = line.partition(' ')
+            if key == 'inactive_file':
+                used = max(0, used-int(value))
+                break
+    except (OSError, ValueError):
+        pass
     maximum = (root/'memory.max').read_text().strip()
     return used, None if maximum == 'max' else int(maximum)
 

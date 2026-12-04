@@ -192,3 +192,17 @@ class StrictMode(unittest.TestCase):
         self.assertEqual(seen, {'FURYNO5_COMPILE_SPLIT_S': '0', 'FURYNO5_COMPILE_MEM_BYTES': '0'})
         self.assertTrue(result['strict'])
 
+
+
+class CgroupMemoryExcludesReclaimableCache(unittest.TestCase):
+    def test_inactive_file_pages_do_not_count_toward_the_guard(self):
+        from tplmachine import compile_job
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'memory.current').write_text('1000\n')
+            (root/'memory.max').write_text('2000\n')
+            (root/'memory.stat').write_text('anon 100\nfile 900\ninactive_file 800\nactive_file 100\n')
+            with patch('tplmachine.compile_job.Path', side_effect=lambda *a: root if a == ('/sys/fs/cgroup',) else Path(*a)):
+                self.assertEqual(compile_job._cgroup_memory(), (200, 2000))
+                (root/'memory.stat').unlink()
+                self.assertEqual(compile_job._cgroup_memory(), (1000, 2000))
