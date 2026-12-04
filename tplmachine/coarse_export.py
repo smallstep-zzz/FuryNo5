@@ -66,21 +66,30 @@ def capture_stage(model, cases, output, *, threads=2, ports=None):
 
 
 def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, ports=None,
-                official_sdk=True, bf16_parameter_casts=False, materialize_state=False,
+                official_sdk=True, bf16_parameter_casts=None, materialize_state=False,
                 threads=2, runner=None):
     """Capture ``model`` under ``output/captured`` and run the adaptive whole→bisect build.
+
+    ``bf16_parameter_casts=None`` enables the existing BF16 casting policy when every
+    floating parameter is BF16.
 
     Returns the process-style status of ``run_adaptive`` (0 = compiled bundle);
     read ``output/build/result.json`` and ``history.json`` for the leaf tree.
     """
     from .coarse_adaptive import run_adaptive
+    if bf16_parameter_casts is None:
+        # SDK BF16 softmax/division needs implicit casting; the builder requires every floating parameter to be BF16.
+        import torch
+        floating = [p.dtype for p in model.parameters() if p.is_floating_point()]
+        bf16_parameter_casts = bool(floating) and all(d == torch.bfloat16 for d in floating)
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
     capture_stage(model, cases, output/'captured', threads=threads, ports=ports)
     flags = [flag for on, flag in ((official_sdk, '--official-sdk'),
                                    (bf16_parameter_casts, '--bf16-parameter-casts'),
                                    (materialize_state, '--materialize-state')) if on]
-    options = {} if memory_limit is None else {'memory_limit': memory_limit}
+    from .coarse_build import default_memory_limit
+    options = {'memory_limit': default_memory_limit() if memory_limit is None else memory_limit}
     return run_adaptive(output/'captured', output/'build',
                         [sys.executable, '-m', 'tplmachine.coarse_build', *flags],
                         split_budget=split_budget, runner=runner, **options)

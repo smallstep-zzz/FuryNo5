@@ -495,6 +495,10 @@ def main(argv=None):
                             rotations = lower_coarse_rotary_layout(graph)
                             if rotations:
                                 rewrites['rotary_layout'] = rotations
+                    from tplmachine.coarse_layout import materialize_reshape_inputs
+                    reshape_copies = materialize_reshape_inputs(graph)
+                    if reshape_copies:
+                        rewrites['reshape_inputs'] = reshape_copies
                     normalize_metadata_assertions(graph)
                     torch.export.save(graph,unit/'prepared.pt2')
                     (unit/'prepared.py').write_text(graph.graph_module.code)
