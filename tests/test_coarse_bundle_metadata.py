@@ -100,5 +100,23 @@ class CoarseBundleMetadataTests(unittest.TestCase):
         self.assertEqual(value.fake_mode.allow_fallback_kernels,old_fallback)
 
 
+    def test_size_one_axis_stride_difference_keeps_recorded_abi(self):
+        import torch
+
+        class Expand(torch.nn.Module):
+            def forward(self,x):
+                return x.expand(1,4,8)
+
+        x = torch.zeros(1,4,8)
+        _,loaded = self.export_reload(Expand(),x)
+        node = next(n for n in loaded.graph.nodes if n.op == 'call_function')
+        recorded = node.meta['val']
+        with recorded.fake_mode:
+            node.meta['val'] = torch.empty_strided(recorded.shape,(999,*recorded.stride()[1:]),dtype=recorded.dtype)
+        before = tuple(node.meta['val'].stride())
+        _helper.refresh_prepared_metadata(loaded,[_helper.tensor_spec(x)])
+        self.assertEqual(tuple(node.meta['val'].stride()),before)
+
+
 if __name__ == '__main__':
     unittest.main()
