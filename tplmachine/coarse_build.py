@@ -177,12 +177,17 @@ def refresh_prepared_metadata(exported, input_metadata):
                 raise ValueError('Tensor metadata kind changed: ' + path)
             a, b = tensor_spec(old), tensor_spec(new)
             ao, bo = a.pop('storage_offset'), b.pop('storage_offset')
+            # A size-1 axis never addresses memory; export and reload may disagree on its stride.
+            inert = a['shape'] == b['shape'] and a['stride'] != b['stride'] and all(
+                x == y or n == 1 for x, y, n in zip(a['stride'], b['stride'], a['shape'], strict=True))
+            if inert:
+                b['stride'] = a['stride']
             if (a != b or old.device != new.device or old.layout != new.layout
                     or old.is_conj() != new.is_conj() or old.is_neg() != new.is_neg()):
                 raise ValueError('Metadata refresh changed non-offset tensor ABI: ' + path)
             if ao != bo:
                 changes.append(dict(node=path, before=ao, after=bo))
-            return new
+            return old if inert else new
         elif isinstance(old, (tuple, list)):
             if not isinstance(new, (tuple, list)) or len(old) != len(new):
                 raise ValueError('Metadata container changed: ' + path)
