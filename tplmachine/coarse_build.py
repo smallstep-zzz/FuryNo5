@@ -272,6 +272,24 @@ def refresh_prepared_metadata(exported, input_metadata):
         mode.allow_fallback_kernels = old_fallback
 
 
+def verify_fresh_reload(unit, input_metadata, config, sdk, torch, replay):
+    """Reload the saved prepared module and require one exact replay hit on the captured Runnable.
+
+    Cheap (no compile): it catches a request key that only matched in memory before
+    the long compile's result is shipped, e.g. stride differences after export reload.
+    """
+    reloaded = torch.export.load(unit/'prepared.pt2')
+    refresh_prepared_metadata(reloaded, input_metadata)
+    try:
+        with replay(unit/'capture', guard_native=True) as stats:
+            sdk.CompileModule.from_exported(reloaded, compiler_config=config)
+    except Exception as error:
+        raise ValueError('Fresh-reload replay differs from the captured request: '+str(error)) from error
+    if stats.replay_hits != 1 or stats.compile_calls:
+        raise ValueError('Fresh-reload replay did not produce exactly one hit without compiling')
+    return stats
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--captured', type=Path, required=True)
@@ -545,6 +563,9 @@ def main(argv=None):
                         fresh_calls = stats.compile_calls
                         if fresh_calls != 1:
                             raise ValueError('One dispatch unit must produce one captured compiler request')
+                        phase = 'roundtrip:'+name
+                        from fxbex.replay import replay
+                        verify_fresh_reload(unit, input_metadata, config, sdk, torch, replay)
                     plan = json.loads((unit/'capture/execution_plan.json').read_text())
                     if len(plan['steps']) != 1:
                         raise ValueError('One dispatch unit must retain one Runnable')
