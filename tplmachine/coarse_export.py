@@ -1,0 +1,95 @@
+"""One-call porting entry: capture a model, compile it whole, bisect only failed leaves.
+
+``build_whole`` is the default porting route. It never falls back to one kernel
+per operation; when no complete semantic boundary exists it stops with
+``semantic_boundary_repair_required``. The result is a compiled, NPU-unrun bundle.
+"""
+from hashlib import sha256
+import json
+import sys
+from pathlib import Path
+
+
+def _digest(path):
+    value = sha256()
+    with Path(path).open('rb') as stream:
+        for block in iter(lambda: stream.read(1 << 20), b''):
+            value.update(block)
+    return value.hexdigest()
+
+
+def capture_stage(model, cases, output, *, threads=2, ports=None):
+    """Write the captured-stage directory the coarse builder consumes.
+
+    ``cases`` maps exactly two names to input tuples. Reference outputs come from
+    the exported module itself so the builder's bitwise CPU replay holds.
+    """
+    import torch
+    from safetensors.torch import save_file
+    if len(cases) != 2 or not all(isinstance(name, str) for name in cases):
+        raise ValueError('Exactly two named input cases are required')
+    if type(threads) is not int or not 1 <= threads <= 16:
+        raise ValueError('threads must be an integer from 1 to 16')
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=False)
+    names = list(cases)
+    previous = torch.get_num_threads()
+    torch.set_num_threads(threads)
+    try:
+        first = tuple(cases[names[0]])
+        exported = torch.export.export(model.eval(), first, strict=False)
+        torch.export.save(exported, output/'stage.pt2')
+        module = exported.module()
+        tensors, arity = {}, {}
+        with torch.no_grad():
+            for name in names:
+                inputs = tuple(cases[name])
+                result = module(*inputs)
+                outputs = (result,) if isinstance(result, torch.Tensor) else tuple(result)
+                if not outputs or not all(isinstance(t, torch.Tensor) for t in outputs):
+                    raise ValueError('Model output must be a Tensor or a flat Tensor tuple')
+                arity = dict(inputs=len(inputs), outputs=len(outputs))
+                for i, t in enumerate(inputs):
+                    tensors[f'{name}_x{i}'] = t.detach().contiguous().clone()
+                for i, t in enumerate(outputs):
+                    tensors[f'{name}_y{i}'] = t.detach().contiguous().clone()
+    finally:
+        torch.set_num_threads(previous)
+    save_file(tensors, str(output/'samples.safetensors'))
+    contract = {'cases': names, 'arity': arity, 'cpu_threads': threads,
+                'stage.pt2_sha256': _digest(output/'stage.pt2'),
+                'samples.safetensors_sha256': _digest(output/'samples.safetensors')}
+    if ports is not None:
+        contract['ports'] = ports
+    (output/'contract.json').write_text(json.dumps(contract, indent=2)+'\n')
+    return contract
+
+
+def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, ports=None,
+                official_sdk=True, bf16_parameter_casts=None, materialize_state=False,
+                threads=2, runner=None):
+    """Capture ``model`` under ``output/captured`` and run the adaptive whole→bisect build.
+
+    ``bf16_parameter_casts=None`` enables the existing BF16 casting policy when every
+    floating parameter is BF16.
+
+    Returns the process-style status of ``run_adaptive`` (0 = compiled bundle);
+    read ``output/build/result.json`` and ``history.json`` for the leaf tree.
+    """
+    from .coarse_adaptive import run_adaptive
+    if bf16_parameter_casts is None:
+        # SDK BF16 softmax/division needs implicit casting; the builder requires every floating parameter to be BF16.
+        import torch
+        floating = [p.dtype for p in model.parameters() if p.is_floating_point()]
+        bf16_parameter_casts = bool(floating) and all(d == torch.bfloat16 for d in floating)
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=False)
+    capture_stage(model, cases, output/'captured', threads=threads, ports=ports)
+    flags = [flag for on, flag in ((official_sdk, '--official-sdk'),
+                                   (bf16_parameter_casts, '--bf16-parameter-casts'),
+                                   (materialize_state, '--materialize-state')) if on]
+    from .coarse_build import default_memory_limit
+    options = {'memory_limit': default_memory_limit() if memory_limit is None else memory_limit}
+    return run_adaptive(output/'captured', output/'build',
+                        [sys.executable, '-m', 'tplmachine.coarse_build', *flags],
+                        split_budget=split_budget, runner=runner, **options)
