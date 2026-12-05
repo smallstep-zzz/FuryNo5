@@ -84,10 +84,19 @@ def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, p
         bf16_parameter_casts = bool(floating) and all(d == torch.bfloat16 for d in floating)
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
-    capture_stage(model, cases, output/'captured', threads=threads, ports=ports)
+    try:
+        capture_stage(model, cases, output/'captured', threads=threads, ports=ports)
+    except Exception as error:
+        # No build/ history exists before run_adaptive; keep the reason beside the output.
+        import traceback
+        (output/'capture_failure.json').write_text(json.dumps(dict(
+            status='capture_failed', error_type=type(error).__name__, error=str(error)[-3000:],
+            traceback=traceback.format_exc()[-6000:]), indent=2)+'\n')
+        raise
     flags = [flag for on, flag in ((official_sdk, '--official-sdk'),
                                    (bf16_parameter_casts, '--bf16-parameter-casts'),
                                    (materialize_state, '--materialize-state')) if on]
+    flags += ['--compile-cache', str(output/'.compile_cache')]
     from .coarse_build import default_memory_limit
     options = {'memory_limit': default_memory_limit() if memory_limit is None else memory_limit}
     return run_adaptive(output/'captured', output/'build',

@@ -272,12 +272,32 @@ def refresh_prepared_metadata(exported, input_metadata):
         mode.allow_fallback_kernels = old_fallback
 
 
+def verify_fresh_reload(unit, input_metadata, config, sdk, torch, replay):
+    """Reload the saved prepared module and require one exact replay hit on the captured Runnable.
+
+    Cheap (no compile): it catches a request key that only matched in memory before
+    the long compile's result is shipped, e.g. stride differences after export reload.
+    """
+    reloaded = torch.export.load(unit/'prepared.pt2')
+    refresh_prepared_metadata(reloaded, input_metadata)
+    try:
+        with replay(unit/'capture', guard_native=True) as stats:
+            sdk.CompileModule.from_exported(reloaded, compiler_config=config)
+    except Exception as error:
+        raise ValueError('Fresh-reload replay differs from the captured request: '+str(error)) from error
+    if stats.replay_hits != 1 or stats.compile_calls:
+        raise ValueError('Fresh-reload replay did not produce exactly one hit without compiling')
+    return stats
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--captured', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--parts', type=int,
                         help='Explicit fixed diagnostic proposal; omitted starts adaptively at1')
+    parser.add_argument('--compile-cache', type=Path,
+                        help='Private SDK compiler cache directory for this job; omitted keeps the shared default cache')
     parser.add_argument('--split-budget', type=int,
                         help='Optional operator split budget; no preset partition-count limit')
     parser.add_argument('--memory-limit-bytes', type=int, default=default_memory_limit(),
@@ -347,6 +367,11 @@ def main(argv=None):
 
         torch.set_num_threads(2)
         sdk.config.set_cpu_fallback(False)
+        if args.compile_cache:
+            # A cached failure re-read can panic the shared cache; a per-job cache keeps jobs from poisoning each other.
+            args.compile_cache.mkdir(parents=True, exist_ok=True)
+            cache_scope = sdk.config.cache_context(root_dir=str(args.compile_cache.resolve()))
+            cache_scope.__enter__()  # shortcut: scoped for the rest of this worker process, which exits after the build
         sdk.set_fusion(8)
         sdk.set_mesh_kind(sdk.MeshKind.Single())
         contract, samples, references = capture_data(args.captured, torch)
@@ -545,6 +570,9 @@ def main(argv=None):
                         fresh_calls = stats.compile_calls
                         if fresh_calls != 1:
                             raise ValueError('One dispatch unit must produce one captured compiler request')
+                        phase = 'roundtrip:'+name
+                        from fxbex.replay import replay
+                        verify_fresh_reload(unit, input_metadata, config, sdk, torch, replay)
                     plan = json.loads((unit/'capture/execution_plan.json').read_text())
                     if len(plan['steps']) != 1:
                         raise ValueError('One dispatch unit must retain one Runnable')
