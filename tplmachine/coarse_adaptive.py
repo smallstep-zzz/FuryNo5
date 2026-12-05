@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 
+from .compile_failure import UNCLASSIFIED, classify, excerpt, read_tail
 from .io import write_json
 
 
@@ -118,7 +119,15 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
             graph_sha256=graph_hash, tree=tree, attempts=history, splits_used=len(regions)-1,
             split_budget=split_budget, whole_model_optimization_complete=False))
         from .fragmentation_review import review_fragmentation
+        failed = [row for row in history if row.get('failure_class')]
+        counts = {}
+        for row in failed:
+            counts[row['failure_class']] = counts.get(row['failure_class'], 0)+1
+        last = failed[-1] if failed else None
         write_json(output/'result.json', dict(status=status, region_count=len(regions),
+            failure_counts=counts, last_failure=None if last is None else dict(
+                attempt=last['attempt'], failure_class=last['failure_class'],
+                failure_classes=last['failure_classes'], error_excerpt=last['error_excerpt']),
             partition_policy='whole_then_bisect_failed_leaf', graph_sha256=graph_hash,
             fragmentation_review=review_fragmentation(compiler_units=len(regions), runtime_calls=None),
             npu_execution='not_run', optimization_complete=False, **extra))
@@ -151,6 +160,12 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
         memory_guard = MEMORY_EXCEEDED in _tail(folder/'worker.log')
         record.update(returncode=code, status=report.get('status', 'worker_failed'),
                       report=str(bundle/'result.json'), memory_guard=memory_guard)
+        if code != 0:
+            text = '\n'.join([read_tail(folder/'worker.log'), read_tail(bundle/'traceback.log'),
+                              str(report.get('error', ''))[-7000:]])
+            labels = classify(text)
+            record.update(failure_class=labels[0], failure_classes=labels,
+                          error_excerpt='' if labels[0] == UNCLASSIFIED else excerpt(text, labels[0]))
         for name, row in report.get('units', {}).items():
             if row.get('status') != 'compiled_not_executed':
                 continue
