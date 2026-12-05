@@ -296,6 +296,8 @@ def main(argv=None):
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--parts', type=int,
                         help='Explicit fixed diagnostic proposal; omitted starts adaptively at1')
+    parser.add_argument('--compile-cache', type=Path,
+                        help='Private SDK compiler cache directory for this job; omitted keeps the shared default cache')
     parser.add_argument('--split-budget', type=int,
                         help='Optional operator split budget; no preset partition-count limit')
     parser.add_argument('--memory-limit-bytes', type=int, default=default_memory_limit(),
@@ -365,6 +367,11 @@ def main(argv=None):
 
         torch.set_num_threads(2)
         sdk.config.set_cpu_fallback(False)
+        if args.compile_cache:
+            # A cached failure re-read can panic the shared cache; a per-job cache keeps jobs from poisoning each other.
+            args.compile_cache.mkdir(parents=True, exist_ok=True)
+            cache_scope = sdk.config.cache_context(root_dir=str(args.compile_cache.resolve()))
+            cache_scope.__enter__()  # shortcut: scoped for the rest of this worker process, which exits after the build
         sdk.set_fusion(8)
         sdk.set_mesh_kind(sdk.MeshKind.Single())
         contract, samples, references = capture_data(args.captured, torch)

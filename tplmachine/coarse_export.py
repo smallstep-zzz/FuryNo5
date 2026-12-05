@@ -96,6 +96,7 @@ def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, p
     flags = [flag for on, flag in ((official_sdk, '--official-sdk'),
                                    (bf16_parameter_casts, '--bf16-parameter-casts'),
                                    (materialize_state, '--materialize-state')) if on]
+    flags += ['--compile-cache', str(output/'.compile_cache')]
     from .coarse_build import default_memory_limit
     options = {'memory_limit': default_memory_limit() if memory_limit is None else memory_limit}
     return run_adaptive(output/'captured', output/'build',

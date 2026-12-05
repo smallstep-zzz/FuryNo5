@@ -70,5 +70,18 @@ class CaptureFailure(unittest.TestCase):
             self.assertIn('same dtype', record['error'])
 
 
+class PerJobCache(unittest.TestCase):
+    def test_build_whole_hands_the_worker_a_cache_inside_the_job_output(self):
+        from unittest.mock import patch
+        from tplmachine.coarse_export import build_whole
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)/'out'
+            with patch('tplmachine.coarse_export.capture_stage'), \
+                    patch('tplmachine.coarse_adaptive.run_adaptive', return_value=0) as run:
+                build_whole(None, {}, out, bf16_parameter_casts=False, memory_limit=1)
+            command = run.call_args.args[2]
+            self.assertEqual(command[command.index('--compile-cache')+1], str(out/'.compile_cache'))
+
+
 if __name__ == '__main__':
     unittest.main()
