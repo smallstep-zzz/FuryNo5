@@ -13,7 +13,9 @@ GitHub CI는 결제·지출 한도로 시작되지 못해 사용자 지시에 �
 
 ## 경로를 구분하기
 
-- `execution_plan.export_model`: 연산을 지원 규칙으로 낮춘 뒤 EDF 실행 계획을
+- `execution_plan.export_model`(개별 커널 컴파일, 기본 차단): 국소 수정 확인·성능 측정에만
+  `per_kernel=True` 또는 `FURYNO5_ALLOW_PER_KERNEL=1`로 허용합니다. `preflight_only=True`는 제한 없습니다.
+  연산을 지원 규칙으로 낮춘 뒤 EDF 실행 계획을
   만듭니다. `region_fusion="whole"`도 `tcl_region.emit_region`의 최대 8연산
   제한을 받으므로 큰 YOLO 전체를 컴파일러에 제공했다는 뜻이 아닙니다.
 - `tclmachine.prepare_model_direct` / `direct_runtime.prepare_model`: export된
