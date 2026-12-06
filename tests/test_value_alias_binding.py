@@ -37,6 +37,29 @@ class AliasBinding(unittest.TestCase):
                 with self.assertRaises(ValueError):_bind_value_alias(alias, names, tensors)
                 self.assertNotIn(alias.name, names)
 
+    def prepared_clone(self, source_stride=(1, 128), spec_stride=(16, 1)):
+        graph = torch.fx.Graph()
+        source = graph.placeholder('x')
+        clone = graph.call_function(torch.ops.aten.clone.default, (source,), {'memory_format': torch.contiguous_format})
+        source.meta['val'] = torch.empty_strided((128, 16), source_stride)
+        clone.meta['val'] = torch.ops.aten.clone.default(source.meta['val'], memory_format=torch.contiguous_format)
+        return source, clone, {'x': 'bound_x'}, {
+            'bound_x': {'shape': [128, 16], 'stride': list(spec_stride), 'dtype': 'float32', 'kind': 'intermediate'}}
+
+    def test_contiguous_clone_of_a_prepared_constant_reuses_its_binding(self):
+        from tplmachine.execution_plan import _bind_value_alias
+        source, clone, names, tensors = self.prepared_clone()
+        self.assertTrue(_bind_value_alias(clone, names, tensors, {source: {}}))
+        self.assertEqual(names[clone.name], 'bound_x')
+
+    def test_clone_is_not_aliased_unless_the_source_is_prepared_and_contiguous(self):
+        from tplmachine.execution_plan import _bind_value_alias
+        source, clone, names, tensors = self.prepared_clone()
+        self.assertFalse(_bind_value_alias(clone, names, tensors))
+        source, clone, names, tensors = self.prepared_clone(spec_stride=(1, 128))
+        self.assertFalse(_bind_value_alias(clone, names, tensors, {source: {}}))
+        self.assertNotIn(clone.name, names)
+
 
 if __name__ == '__main__':
     unittest.main()

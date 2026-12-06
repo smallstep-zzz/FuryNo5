@@ -35,9 +35,23 @@ def _merge_buffer_guards(destination,dependencies):
         if old!=guard:raise ValueError('static buffer changed during preparation')
 
 
-def _bind_value_alias(node,names,tensors):
+def _bind_value_alias(node,names,tensors,prepared=()):
     """Reuse ATen aliases or static views with the same physical indexing."""
     import torch
+    if node.target==torch.ops.aten.clone.default:
+        # A prepared constant is materialized contiguously, so a contiguous clone of it is the same value. Without
+        # this, the static-value budget can prepare a transpose but not its clone, which then has no rule.
+        source=node.args[0] if len(node.args)==1 and isinstance(node.args[0],torch.fx.Node) else None
+        after=node.meta.get('val')
+        if (source is None or source not in prepared or not isinstance(after,torch.Tensor)
+                or set(node.kwargs)-{'memory_format'} or node.kwargs.get('memory_format',torch.contiguous_format)!=torch.contiguous_format):
+            return False
+        target=names[source.name];spec=tensors[target]
+        if (spec['shape']!=list(after.shape) or spec['dtype']!=str(after.dtype).removeprefix('torch.')
+                or spec['stride']!=list(after.stride()) or after.storage_offset()!=0):
+            return False
+        names[node.name]=target
+        return True
     explicit=node.target in (torch.ops.aten.alias.default,torch.ops.aten.detach.default)
     internal_alias = node.target == torch.ops.aten.alias.default and all(user.op != 'output' for user in node.users)
 
@@ -881,7 +895,7 @@ def _export_model_once(model,example_inputs,output,*,source_metadata=None,artifa
                     'scope':f'ln{ordered_regions:x}','steps':len(program.steps)})
                 ordered_regions+=1
                 continue
-            if _bind_value_alias(node,names,tensors):
+            if _bind_value_alias(node,names,tensors,prepared):
                 value_aliases.append(node.name)
                 continue
             if node in confidence_records:
