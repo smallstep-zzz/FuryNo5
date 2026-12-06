@@ -31,7 +31,9 @@ _FP32_MAX = 3.4028234663852886e38
 _FP32_TINY = 2**-126
 _FP32_EPSILON = 2**-23
 # Public to_f31 consumes i32; i64 needs a separate verified conversion.
-INTEGER_DTYPES = {"int32": "i32"}
+# int8 is the stored form of weight-only int8 quantization (q.to(bf16) * scale in the graph);
+# its cast to BF16/FP32 was checked on NPU against the CPU reference (Qwen4-35B-A3B experts, bench in FuryFast).
+INTEGER_DTYPES = {"int32": "i32", "int8": "i8"}
 # SDK2026.4 exp flushes subnormal outputs in the strict NPU probe. Keep its
 # candidate callable for research, but never select it in normal graph lowering.
 # Standalone sin/cos also failed finite-input NPU accuracy; range/port behavior
