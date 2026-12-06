@@ -372,6 +372,14 @@ def export_model(model,example_inputs,output,*,strict=False,**options):
     only rule-check rejections and real compiler rejections cause splits.
     """
     import os
+    # Whole-graph compilation (coarse_export.build_whole) is the default route. This per-kernel
+    # planner is for fixing a suspect region or local performance measurement, so it is opt-in.
+    if not options.get('preflight_only') and not options.pop('per_kernel',False) \
+            and os.environ.get('FURYNO5_ALLOW_PER_KERNEL')!='1':
+        raise RuntimeError('export_model compiles per kernel (legacy). Use tplmachine.coarse_export.build_whole '
+                           'for whole-graph compilation; for a local fix check or performance measurement pass '
+                           'per_kernel=True or set FURYNO5_ALLOW_PER_KERNEL=1. preflight_only=True needs neither.')
+    options.pop('per_kernel',None)
     if strict:
         saved={k:os.environ.get(k) for k in ('FURYNO5_COMPILE_SPLIT_S','FURYNO5_COMPILE_MEM_BYTES')}
         os.environ.update(FURYNO5_COMPILE_SPLIT_S='0',FURYNO5_COMPILE_MEM_BYTES='0')

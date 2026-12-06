@@ -263,3 +263,12 @@ class RetryLoop(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PerKernelGuardTest(unittest.TestCase):
+    def test_export_model_requires_opt_in(self):
+        import os
+        from unittest import mock
+        with mock.patch.dict(os.environ, {'FURYNO5_ALLOW_PER_KERNEL': '0'}):
+            with self.assertRaisesRegex(RuntimeError, 'build_whole'):
+                execution_plan.export_model(None, (), 'x.fxbx')
