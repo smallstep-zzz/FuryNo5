@@ -78,16 +78,24 @@ def replace_failed(regions, failed, children):
 
 
 def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=77_000_000_000,
-                 nodes=None, runner=None, process_memory_limit=0):
+                 nodes=None, runner=None, process_memory_limit=0, thread_schedule=(), initial_regions=None):
     """Durable 1→2→3… control; successful payloads require exact replay.
 
     Explicit fixed-partition CLI calls remain diagnostic overrides. An explicit
     split-budget stop leaves the whole-model task pending. Existing output is never overwritten
     or silently used to reset the issue's attempt count.
+
+    ``thread_schedule`` (opt-in) lists compiler thread counts (RAYON_NUM_THREADS) to try on
+    the same partition: when an attempt is stopped by the memory guard, the next count is
+    tried before the failed leaf is split. Each new partition starts again from the first.
+    ``initial_regions`` (opt-in) starts from an earlier run's partition instead of the whole.
     """
     from .compile_job import MEMORY_EXCEEDED, run_compiler
     if split_budget is not None and (type(split_budget) is not int or split_budget < 0):
         raise ValueError('An explicit split budget must be a nonnegative integer')
+    thread_schedule = tuple(thread_schedule)
+    if any(type(t) is not int or t < 1 for t in thread_schedule):
+        raise ValueError('Thread counts must be positive integers')
     captured, output = Path(captured), Path(output)
     contract = json.loads((captured/'contract.json').read_text())
     value = sha256()
@@ -107,10 +115,17 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
     names = [node['name'] for node in nodes]
     if not names or len(names) != len(set(names)):
         raise ValueError('A nonempty graph with unique source operation IDs is required')
+    if initial_regions is not None:
+        initial_regions = [list(region) for region in initial_regions]
+        if not initial_regions or any(not r for r in initial_regions) or sum(initial_regions, []) != names:
+            raise ValueError('Initial regions must cover the graph exactly once in source order')
     output.mkdir(parents=True, exist_ok=False)
-    regions, history, previous = [names], [], None
+    regions, history, previous = initial_regions or [names], [], None
     tree = dict(id='root', node_ids=names, status='pending')
-    leaves = [tree]
+    leaves = [tree] if len(regions) == 1 else [dict(id=f'r{i}', node_ids=r, status='pending') for i, r in enumerate(regions)]
+    if len(leaves) > 1:
+        tree['children'] = leaves
+    try_index = 0
     run = runner or run_compiler
 
     def save(status, **extra):
@@ -124,7 +139,7 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
             npu_execution='not_run', optimization_complete=False, **extra))
 
     # Every split increases the leaf count; no per-op fallback means this is finite.
-    for attempt in range((len(nodes) if split_budget is None else split_budget)+1):
+    for attempt in range((len(nodes) if split_budget is None else split_budget)+1+len(nodes)*len(thread_schedule)):
         folder = output/f'attempt-{attempt+1}'
         folder.mkdir()
         bundle = folder/'bundle'
@@ -134,12 +149,16 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
             args += ['--regions', str(folder/'regions.json')]
         if previous is not None:
             args += ['--reuse', str(previous)]
-        record = dict(attempt=attempt+1, regions=len(regions), argv=args, status='running')
+        env = dict(os.environ)
+        if thread_schedule:
+            env['RAYON_NUM_THREADS'] = str(thread_schedule[try_index])
+        record = dict(attempt=attempt+1, regions=len(regions), argv=args, status='running',
+                      threads=env.get('RAYON_NUM_THREADS'))
         history.append(record)
         save('compiling', current_attempt=attempt+1)
         try:
             with (folder/'worker.log').open('xb') as log:
-                code = run(args, log=log, env=dict(os.environ), timeout=None, memory_limit=0,
+                code = run(args, log=log, env=env, timeout=None, memory_limit=0,
                            split_seconds=0, cgroup_memory_limit=memory_limit,
                            tree_memory_limit=process_memory_limit)
         except (OSError, ValueError, RuntimeError) as error:
@@ -170,9 +189,14 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
         except ValueError as error:
             save('repair_required', reason=str(error), failed_report=record['report'])
             return 1
+        if memory_guard and try_index+1 < len(thread_schedule):
+            try_index += 1  # same partition, fewer compiler threads
+            previous = bundle
+            save('retrying_with_fewer_threads', next_threads=thread_schedule[try_index])
+            continue
         leaf = next(leaf for leaf in leaves if leaf['node_ids'] == failed)
         leaf.update(status='compiler_rejected', evidence=record['report'], memory_guard=memory_guard)
-        if attempt == split_budget:
+        if split_budget is not None and len(regions)-len(initial_regions or [names]) >= split_budget:
             leaf['next_action'] = 'Existing repair budget exhausted; preserve evidence and request review'
             save('repair_budget_exhausted', next_action=leaf['next_action'])
             return 1
@@ -187,6 +211,7 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
         leaf.update(split_reason=reason, children=[dict(id=leaf['id']+str(i), node_ids=child, status='pending')
                                                  for i, child in enumerate(children)])
         regions = replace_failed(regions, failed, children)
+        try_index = 0
         leaves[index:index+1] = leaf['children']
         previous = bundle
         save('repartitioning_failed_leaf')

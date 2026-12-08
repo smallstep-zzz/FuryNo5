@@ -94,6 +94,42 @@ class AdaptiveControl(unittest.TestCase):
             history=json.loads((output/'history.json').read_text())
             self.assertEqual(len(history['attempts']),1);self.assertFalse(history['whole_model_optimization_complete'])
 
+    def test_memory_guard_retries_fewer_threads_before_splitting(self):
+        nodes=blocks([4,4]);names=[n['name'] for n in nodes];calls=[]
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);capture=root/'capture';capture.mkdir();(capture/'stage.pt2').write_bytes(b'graph')
+            (capture/'contract.json').write_text(json.dumps({'stage.pt2_sha256':hashlib.sha256(b'graph').hexdigest()}))
+            def compiler(argv,log,env,**kwargs):
+                threads=env['RAYON_NUM_THREADS'];calls.append((int(argv[argv.index('--parts')+1]),threads))
+                out=Path(argv[argv.index('--output')+1]);out.mkdir()
+                if threads=='2':
+                    (out/'result.json').write_text(json.dumps({'status':'compiled_not_executed','units':{'u0':{'status':'compiled_not_executed'}}}))
+                    (out/'stage.json').write_text(json.dumps({'source_regions':{'u0':names}}));return 0
+                from tplmachine.compile_job import MEMORY_EXCEEDED;log.write(MEMORY_EXCEEDED.encode()+b'\n');log.flush()
+                (out/'result.json').write_text(json.dumps({'status':'compile:u0','units':{'u0':{'status':'compiling'}}}))
+                (out/'stage.partial.json').write_text(json.dumps({'source_regions':{'u0':names}}));return 1
+            output=root/'out'
+            self.assertEqual(run_adaptive(capture,output,['builder'],nodes=nodes,runner=compiler,thread_schedule=(8,4,2),split_budget=0),0)
+            self.assertEqual(calls,[(1,'8'),(1,'4'),(1,'2')])
+            history=json.loads((output/'history.json').read_text())
+            self.assertEqual([a['threads'] for a in history['attempts']],['8','4','2'])
+
+    def test_initial_regions_start_from_an_earlier_partition(self):
+        nodes=blocks([4,4]);names=[n['name'] for n in nodes];seen=[]
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);capture=root/'capture';capture.mkdir();(capture/'stage.pt2').write_bytes(b'graph')
+            (capture/'contract.json').write_text(json.dumps({'stage.pt2_sha256':hashlib.sha256(b'graph').hexdigest()}))
+            def compiler(argv,**kwargs):
+                regions=json.loads(Path(argv[argv.index('--regions')+1]).read_text());seen.append(regions)
+                out=Path(argv[argv.index('--output')+1]);out.mkdir();mapping={f'u{i}':r for i,r in enumerate(regions)}
+                (out/'result.json').write_text(json.dumps({'status':'compiled_not_executed','units':{k:{'status':'compiled_not_executed'} for k in mapping}}))
+                (out/'stage.json').write_text(json.dumps({'source_regions':mapping}));return 0
+            split=[names[:4],names[4:]]
+            self.assertEqual(run_adaptive(capture,root/'out',['builder'],nodes=nodes,runner=compiler,initial_regions=split),0)
+            self.assertEqual(seen,[split])
+            with self.assertRaises(ValueError):
+                run_adaptive(capture,root/'bad',['builder'],nodes=nodes,runner=compiler,initial_regions=[names[4:],names[:4]])
+
     def test_one_two_three_reuses_successful_prefix_and_ends_compiled_only(self):
         nodes=blocks([4,4,4]);names=[n['name'] for n in nodes];calls=[]
         with tempfile.TemporaryDirectory() as temp:
