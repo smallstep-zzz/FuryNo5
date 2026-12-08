@@ -539,7 +539,7 @@ def main(argv=None):
                         old_plan = json.loads((old_capture/'execution_plan.json').read_text())
                         for relative in ['execution_plan.json']+[step['path'] for step in old_plan['steps']]:
                             source_path = checked_path(old_capture,relative)
-                            if str(source_path.relative_to(args.reuse.resolve())) not in previous['files']:
+                            if str(source_path.relative_to(args.reuse)) not in previous['files']:
                                 raise ValueError('Reusable capture payload is not bound by the manifest')
                             destination = checked_path(unit/'capture',relative)
                             destination.parent.mkdir(parents=True,exist_ok=True)
