@@ -6,7 +6,7 @@ from pathlib import Path
 import torch
 
 from tplmachine.coarse_export import capture_stage
-from tplmachine.split_plan import applied_split_plan, load_split_plan
+from tplmachine.split_plan import applied_split_plan, load_split_plan, sink_mask_row_slices
 
 
 class BiasedAttention(torch.nn.Module):
@@ -50,7 +50,7 @@ class SplitPlanTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             cases = {'a': self.args, 'b': tuple(torch.randn(1, 2, 256, 8) for _ in range(3))}
             contract = capture_stage(self.model, cases, Path(root)/'captured', split_plan=plan(8))
-            self.assertEqual(contract['split_plan'], {'hits': {'scaled_dot_product_attention [1, 2, 256, 8]x[1, 2, 256, 8]': 1}})
+            self.assertEqual(contract['split_plan'], {'hits': {'scaled_dot_product_attention [1, 2, 256, 8]x[1, 2, 256, 8]': 1}, 'mask_slices_moved': 0})
             saved = torch.export.load(Path(root)/'captured'/'stage.pt2')
             self.assertEqual(len(sdpa_nodes(saved)), 8)
 
@@ -96,6 +96,32 @@ class SplitPlanTest(unittest.TestCase):
         self.assertEqual(torch.Tensor.__matmul__.__name__, '__matmul__')
         with self.assertRaisesRegex(ValueError, 'unsupported'):
             load_split_plan(dict(schema='furyfast.split-plan.v1', rules=[dict(rules[0], split=dict(axis='query', chunks=4))]))
+
+    def test_decomposed_bias_rows_are_built_per_chunk(self):
+        class DecomposedBias(torch.nn.Module):
+            """SAM global attention: bias = (rel_h + rel_w).view(B, H, N, N) over an h x w grid."""
+            def __init__(self, heads=2, side=16):
+                super().__init__()
+                self.rh = torch.nn.Parameter(torch.randn(heads, side, side))
+                self.rw = torch.nn.Parameter(torch.randn(heads, side, side))
+                self.heads, self.side = heads, side
+            def forward(self, q, k, v):
+                n, s = q.shape[-2], self.side
+                rel_h = q.view(1, self.heads, s, s, -1).sum(-1, keepdim=True) * self.rh[None, :, :, None, :]    # (q_h, q_w, k_h)
+                rel_w = q.view(1, self.heads, s, s, -1).mean(-1, keepdim=True) * self.rw[None, :, None, :, :]   # (q_h, q_w, k_w)
+                bias = (rel_h.reshape(1, self.heads, n, s, 1) + rel_w.reshape(1, self.heads, n, 1, s)).view(1, self.heads, n, n)
+                return torch.nn.functional.scaled_dot_product_attention(q, k, v, attn_mask=bias)
+        model = DecomposedBias().eval()
+        args = tuple(torch.randn(1, 2, 256, 8) for _ in range(3))
+        with applied_split_plan(plan(4), {}):
+            exported = torch.export.export(model, args, strict=False)
+        self.assertEqual(sink_mask_row_slices(exported), 4)
+        adds = [n for n in exported.graph.nodes if n.target is torch.ops.aten.add.Tensor]
+        self.assertEqual(len(adds), 4)
+        self.assertTrue(all(list(n.meta['val'].shape) == [1, 2, 64, 16, 16] for n in adds))
+        self.assertTrue(all('nn_module_stack' in n.meta for n in adds))
+        torch.testing.assert_close(exported.module()(*args), model(*args), rtol=1e-5, atol=1e-5)
+        self.assertEqual(sink_mask_row_slices(exported), 0)
 
 
 if __name__ == '__main__':

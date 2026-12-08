@@ -99,3 +99,69 @@ def applied_split_plan(plan, hits):
             setattr(owner, name, patched)
             stack.callback(setattr, owner, name, original)
         yield rules
+
+
+def sink_mask_row_slices(exported):
+    """Move row slices of a materialized additive mask above the broadcast add that builds it.
+
+    A query-chunked attention slices its rows out of a mask such as SAM's decomposed relative
+    position bias, ``(rel_h + rel_w).view(B, H, N, N)``. Sliced after the add, the whole N x N mask
+    is still built once; sliced before it, each chunk builds only its own rows. This rewrites
+    ``slice(view(add(a, b)), d)`` into ``view(add(slice(a), slice(b)), ...)`` in place when the view
+    leaves dims up to ``d`` alone and each operand either has the full row axis or broadcasts it.
+    Same values; returns the number of slices moved."""
+    import torch
+    from torch._guards import detect_fake_mode
+    aten = torch.ops.aten
+    graph = exported.graph_module.graph
+    moved = 0
+    for node in list(graph.nodes):
+        if node.target is not aten.slice.Tensor or not node.users:
+            continue
+        src, dim, start, end, step = (list(node.args) + [0, None, None, 1][len(node.args) - 1:])[:5]
+        if step != 1 or getattr(src, 'target', None) not in (aten.view.default, aten.reshape.default):
+            continue
+        add = src.args[0]
+        if getattr(add, 'target', None) is not aten.add.Tensor or add.kwargs or len(add.args) != 2 \
+                or not all(isinstance(x, torch.fx.Node) for x in add.args):
+            continue
+        whole, out = list(add.meta['val'].shape), list(src.meta['val'].shape)
+        dim = dim % len(out)
+        if dim >= len(whole) or whole[:dim + 1] != out[:dim + 1]:
+            continue
+        size = whole[dim]
+        start, end = (start or 0), min(size if end is None else end, size)
+        plans = []
+        for x in add.args:
+            shape = list(x.meta['val'].shape)
+            axis = dim - (len(whole) - len(shape))
+            if axis < 0 or shape[axis] == 1:
+                plans.append((x, None))
+            elif shape[axis] == size:
+                plans.append((x, axis))
+            else:
+                break
+        if len(plans) != 2 or all(axis is None for _, axis in plans):
+            continue
+        fake = detect_fake_mode([add.meta['val']])
+
+        def made(target, args):
+            new = graph.call_function(target, tuple(args))
+            new.meta.update({k: v for k, v in node.meta.items() if k != 'val'})
+            vals = [a.meta['val'] if isinstance(a, torch.fx.Node) else a for a in args]
+            with fake:
+                new.meta['val'] = target(*vals)
+            return new
+
+        with graph.inserting_before(node):
+            parts = [x if axis is None else made(aten.slice.Tensor, [x, axis, start, end]) for x, axis in plans]
+            shape = out[:dim] + [end - start] + out[dim + 1:]
+            replacement = made(aten.view.default, [made(aten.add.Tensor, parts), shape])
+        node.replace_all_uses_with(replacement)
+        graph.erase_node(node)
+        moved += 1
+    if moved:
+        graph.eliminate_dead_code()
+        graph.lint()
+        exported.graph_module.recompile()
+    return moved
