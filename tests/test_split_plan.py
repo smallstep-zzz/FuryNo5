@@ -41,7 +41,7 @@ class SplitPlanTest(unittest.TestCase):
         with applied_split_plan(plan(4), hits):
             exported = torch.export.export(self.model, self.args, strict=False)
         self.assertEqual(len(sdpa_nodes(exported)), 4)
-        self.assertEqual(hits, {'[1, 2, 256, 8]x[1, 2, 256, 8]': 1})
+        self.assertEqual(hits, {'scaled_dot_product_attention [1, 2, 256, 8]x[1, 2, 256, 8]': 1})
         torch.testing.assert_close(exported.module()(*self.args), self.model(*self.args), rtol=1e-5, atol=1e-6)
         # the patch is gone after the block
         self.assertEqual(len(sdpa_nodes(torch.export.export(self.model, self.args, strict=False))), 1)
@@ -50,7 +50,7 @@ class SplitPlanTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             cases = {'a': self.args, 'b': tuple(torch.randn(1, 2, 256, 8) for _ in range(3))}
             contract = capture_stage(self.model, cases, Path(root)/'captured', split_plan=plan(8))
-            self.assertEqual(contract['split_plan'], {'hits': {'[1, 2, 256, 8]x[1, 2, 256, 8]': 1}})
+            self.assertEqual(contract['split_plan'], {'hits': {'scaled_dot_product_attention [1, 2, 256, 8]x[1, 2, 256, 8]': 1}})
             saved = torch.export.load(Path(root)/'captured'/'stage.pt2')
             self.assertEqual(len(sdpa_nodes(saved)), 8)
 
@@ -72,7 +72,30 @@ class SplitPlanTest(unittest.TestCase):
         self.assertEqual(load_split_plan(whole), {})
         with tempfile.TemporaryDirectory() as root:
             path = Path(root)/'split_plan.json'; path.write_text(json.dumps(plan(4)))
-            self.assertEqual(load_split_plan(str(path)), {((1, 2, 256, 8), (1, 2, 256, 8)): 4})
+            self.assertEqual(load_split_plan(str(path)), {('scaled_dot_product_attention', (1, 2, 256, 8), (1, 2, 256, 8)): 4})
+
+    def test_linear_and_matmul_run_in_row_chunks(self):
+        class Mlp(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.fc = torch.nn.Linear(8, 32)
+            def forward(self, x):
+                h = self.fc(x)
+                return h @ h.transpose(-1, -2)
+        model, x = Mlp().eval(), torch.randn(1, 3, 64, 8)
+        rules = [dict(op='linear', x_shape=[1, 3, 64, 8], w_shape=[32, 8], split=dict(axis='rows', chunks=4), why={}),
+                 dict(op='matmul', a_shape=[1, 3, 64, 32], b_shape=[1, 3, 32, 64], split=dict(axis='rows', chunks=2), why={})]
+        hits = {}
+        with applied_split_plan(dict(schema='furyfast.split-plan.v1', budget_bytes=1, rules=rules), hits):
+            exported = torch.export.export(model, (x,), strict=False)
+        self.assertEqual(hits, {'linear [1, 3, 64, 8]x[32, 8]': 1, 'matmul [1, 3, 64, 32]x[1, 3, 32, 64]': 1})
+        targets = [str(n.target) for n in exported.graph.nodes]
+        self.assertEqual(sum('linear' in t for t in targets), 4)
+        self.assertEqual(sum('matmul' in t for t in targets), 2)
+        torch.testing.assert_close(exported.module()(x), model(x), rtol=1e-5, atol=1e-5)
+        self.assertEqual(torch.Tensor.__matmul__.__name__, '__matmul__')
+        with self.assertRaisesRegex(ValueError, 'unsupported'):
+            load_split_plan(dict(schema='furyfast.split-plan.v1', rules=[dict(rules[0], split=dict(axis='query', chunks=4))]))
 
 
 if __name__ == '__main__':
