@@ -6,7 +6,7 @@ from pathlib import Path
 import torch
 
 from tplmachine.coarse_export import capture_stage
-from tplmachine.split_plan import applied_split_plan, load_split_plan, sink_mask_row_slices
+from tplmachine.split_plan import applied_split_plan, load_split_plan, sink_mask_row_slices, tag_split_chunks
 
 
 class BiasedAttention(torch.nn.Module):
@@ -50,7 +50,7 @@ class SplitPlanTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             cases = {'a': self.args, 'b': tuple(torch.randn(1, 2, 256, 8) for _ in range(3))}
             contract = capture_stage(self.model, cases, Path(root)/'captured', split_plan=plan(8))
-            self.assertEqual(contract['split_plan'], {'hits': {'scaled_dot_product_attention [1, 2, 256, 8]x[1, 2, 256, 8]': 1}, 'mask_slices_moved': 0})
+            self.assertEqual(contract['split_plan'], {'hits': {'scaled_dot_product_attention [1, 2, 256, 8]x[1, 2, 256, 8]': 1}, 'mask_slices_moved': 0, 'chunks_tagged': 8})
             saved = torch.export.load(Path(root)/'captured'/'stage.pt2')
             self.assertEqual(len(sdpa_nodes(saved)), 8)
 
@@ -122,6 +122,23 @@ class SplitPlanTest(unittest.TestCase):
         self.assertTrue(all('nn_module_stack' in n.meta for n in adds))
         torch.testing.assert_close(exported.module()(*args), model(*args), rtol=1e-5, atol=1e-5)
         self.assertEqual(sink_mask_row_slices(exported), 0)
+
+    def test_chunks_become_module_boundaries_for_bisection(self):
+        from tplmachine.coarse_adaptive import semantic_bisection
+        with applied_split_plan(plan(4), {}):
+            exported = torch.export.export(self.model, self.args, strict=False)
+        self.assertEqual(tag_split_chunks(exported), 4)
+        with tempfile.TemporaryDirectory() as root:   # tags survive save/load, which the builder reads
+            torch.export.save(exported, Path(root)/'s.pt2')
+            graph = torch.export.load(Path(root)/'s.pt2').module().graph
+        nodes = [dict(name=n.name, modules=[str(v[0]) for v in n.meta.get('nn_module_stack', {}).values()])
+                 for n in graph.nodes if n.op == 'call_function']
+        chunk = [n['modules'][-1] for n in nodes if 'scaled_dot_product' in n['name']]
+        self.assertEqual(len(set(chunk)), 4)
+        self.assertTrue(all(c.endswith(f'split_chunk_{i}') for i, c in enumerate(chunk)))
+        halves, reason = semantic_bisection(nodes, [n['name'] for n in nodes])
+        self.assertEqual(sum('scaled_dot_product' in name for name in halves[0]), 2)
+        self.assertEqual(tag_split_chunks(exported), 0)
 
 
 if __name__ == '__main__':

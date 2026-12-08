@@ -31,7 +31,7 @@ def capture_stage(model, cases, output, *, threads=2, ports=None, fold_constants
     """
     import torch
     from contextlib import nullcontext
-    from .split_plan import applied_split_plan, sink_mask_row_slices
+    from .split_plan import applied_split_plan, sink_mask_row_slices, tag_split_chunks
     from safetensors.torch import save_file
     if len(cases) != 2 or not all(isinstance(name, str) for name in cases):
         raise ValueError('Exactly two named input cases are required')
@@ -53,6 +53,7 @@ def capture_stage(model, cases, output, *, threads=2, ports=None, fold_constants
         if fold_constants:
             from .constant_fold import fold_weight_constants
             exported, folded = fold_weight_constants(exported, first)
+        tagged = tag_split_chunks(exported) if split_plan is not None else 0
         torch.export.save(exported, output/'stage.pt2')
         module = exported.module()
         tensors, arity = {}, {}
@@ -79,7 +80,7 @@ def capture_stage(model, cases, output, *, threads=2, ports=None, fold_constants
     if folded is not None:
         contract['folded_constants'] = folded
     if split_plan is not None:
-        contract['split_plan'] = dict(hits=split_hits, mask_slices_moved=sunk)
+        contract['split_plan'] = dict(hits=split_hits, mask_slices_moved=sunk, chunks_tagged=tagged)
     (output/'contract.json').write_text(json.dumps(contract, indent=2)+'\n')
     return contract
 

@@ -101,6 +101,47 @@ def applied_split_plan(plan, hits):
         yield rules
 
 
+CHUNK = 'split_chunk_'
+
+
+def tag_split_chunks(exported):
+    """Give each row chunk its own module scope so the builder can cut between chunks.
+
+    A split call becomes ``cat([op(rows_0), ..., op(rows_n)])`` inside one module, which has no
+    module boundary below it; when that module alone is too big to compile, bisection stops. Every
+    node that feeds exactly one chunk (and the chunk itself) gets the call's module stack plus
+    ``<module>.split_chunk_<i>``; shared nodes keep theirs. Returns the number of chunks tagged."""
+    import torch
+    tagged = 0
+    for cat in list(exported.graph.nodes):
+        if cat.target is not torch.ops.aten.cat.default or not isinstance(cat.args[0], (list, tuple)):
+            continue
+        roots = cat.args[0]
+        if len(roots) < 2 or not all(isinstance(r, torch.fx.Node) and r.op == 'call_function' for r in roots) \
+                or len({r.target for r in roots}) != 1:
+            continue
+        stack = dict(roots[0].meta.get('nn_module_stack') or {})
+        if stack and str(list(stack.values())[-1][0]).rsplit('.', 1)[-1].startswith(CHUNK):
+            continue   # already tagged
+        owners = {}
+        for i, root in enumerate(roots):
+            seen, todo = set(), [root]
+            while todo:
+                node = todo.pop()
+                if node in seen:
+                    continue
+                seen.add(node)
+                owners.setdefault(node, set()).add(i)
+                todo.extend(node.all_input_nodes)
+        base = str(list(stack.values())[-1][0]) if stack else ''
+        for node, owner in owners.items():
+            if len(owner) == 1 and node.op == 'call_function':
+                path = f'{base}.{CHUNK}{next(iter(owner))}' if base else f'{CHUNK}{next(iter(owner))}'
+                node.meta['nn_module_stack'] = dict(stack, **{path: (path, 'furyno5.SplitChunk')})
+        tagged += len(roots)
+    return tagged
+
+
 def sink_mask_row_slices(exported):
     """Move row slices of a materialized additive mask above the broadcast add that builds it.
 
