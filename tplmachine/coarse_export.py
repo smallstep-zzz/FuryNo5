@@ -78,7 +78,7 @@ def capture_stage(model, cases, output, *, threads=2, ports=None, fold_constants
 def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, ports=None,
                 official_sdk=True, bf16_parameter_casts=None, materialize_state=False,
                 threads=2, runner=None, process_memory_limit=0, fold_constants=False,
-                thread_schedule=()):
+                thread_schedule=(), unit_per_process=False):
     """Capture ``model`` under ``output/captured`` and run the adaptive whole→bisect build.
 
     ``bf16_parameter_casts=None`` enables the existing BF16 casting policy when every
@@ -90,7 +90,7 @@ def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, p
     shared host where only part of the machine is this build's.
     ``fold_constants`` folds weight-only regions before capture (see ``capture_stage``).
     ``thread_schedule`` retries a memory-guarded attempt with fewer compiler threads before
-    splitting (see ``run_adaptive``).
+    splitting (see ``run_adaptive``). ``unit_per_process`` compiles each unit in a new process.
 
     Returns the process-style status of ``run_adaptive`` (0 = compiled bundle);
     read ``output/build/result.json`` and ``history.json`` for the leaf tree.
@@ -112,4 +112,5 @@ def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, p
     return run_adaptive(output/'captured', output/'build',
                         [sys.executable, '-m', 'tplmachine.coarse_build', *flags],
                         split_budget=split_budget, runner=runner,
-                        process_memory_limit=process_memory_limit, thread_schedule=thread_schedule, **options)
+                        process_memory_limit=process_memory_limit, thread_schedule=thread_schedule,
+                        unit_per_process=unit_per_process, **options)

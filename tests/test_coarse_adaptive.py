@@ -114,6 +114,27 @@ class AdaptiveControl(unittest.TestCase):
             history=json.loads((output/'history.json').read_text())
             self.assertEqual([a['threads'] for a in history['attempts']],['8','4','2'])
 
+    def test_unit_per_process_continues_in_new_processes_without_reset(self):
+        nodes=blocks([4,4,4]);names=[n['name'] for n in nodes];calls=[]
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);capture=root/'capture';capture.mkdir();(capture/'stage.pt2').write_bytes(b'graph')
+            (capture/'contract.json').write_text(json.dumps({'stage.pt2_sha256':hashlib.sha256(b'graph').hexdigest()}))
+            split=[names[:4],names[4:8],names[8:]];mapping={f'u{i}':r for i,r in enumerate(split)}
+            def compiler(argv,log,env,**kwargs):
+                self.assertEqual(argv[argv.index('--stop-after-fresh')+1],'1')
+                calls.append(('--reuse' in argv,env['RAYON_NUM_THREADS']))
+                out=Path(argv[argv.index('--output')+1]);out.mkdir();done=len(calls)
+                units={f'u{i}':{'status':'compiled_not_executed'} for i in range(done)}
+                if done<3:
+                    (out/'result.json').write_text(json.dumps({'status':'paused_after_fresh_units','units':units}))
+                    (out/'stage.partial.json').write_text(json.dumps({'source_regions':mapping}));return 3
+                (out/'result.json').write_text(json.dumps({'status':'compiled_not_executed','units':units}))
+                (out/'stage.json').write_text(json.dumps({'source_regions':mapping}));return 0
+            output=root/'out'
+            self.assertEqual(run_adaptive(capture,output,['builder'],nodes=nodes,runner=compiler,thread_schedule=(12,8),
+                                          split_budget=0,initial_regions=split,unit_per_process=True),0)
+            self.assertEqual(calls,[(False,'12'),(True,'12'),(True,'12')])
+
     def test_initial_regions_start_from_an_earlier_partition(self):
         nodes=blocks([4,4]);names=[n['name'] for n in nodes];seen=[]
         with tempfile.TemporaryDirectory() as temp:

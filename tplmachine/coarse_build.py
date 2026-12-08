@@ -294,6 +294,9 @@ def main(argv=None):
                         help='Experimental exact FP32 RoPE transpose normalization; needs frozen CPU/NPU qualification')
     parser.add_argument('--spatial-sampling', action='store_true',
                         help='Embed existing FP32 sampling TCL in each complete graph; frozen NPU gates required')
+    parser.add_argument('--stop-after-fresh', type=int, default=0, metavar='N',
+                        help='Exit (code 3, status paused_after_fresh_units) once N units were freshly compiled and more remain; '
+                             'a rerun with --reuse continues in a new process, so compiler memory does not carry over between units')
     parser.add_argument('--keep-going', action='store_true',
                         help='Retain compiler rejections and compile other independent units; never qualify a partial bundle')
     parser.add_argument('--materialize-state', action='store_true',
@@ -467,7 +470,12 @@ def main(argv=None):
             decompositions = inference_decompositions()
             config = sdk.config.CompilerConfig(implicit_type_casting=args.bf16_parameter_casts, implicit_type_casting_all_activation=False)
             failed_units = {}
+            fresh_done = 0
             for name, exported in exports.items():
+                if args.stop_after_fresh and fresh_done >= args.stop_after_fresh:
+                    report.update(status='paused_after_fresh_units', units_count=len(manifest['units']))
+                    write_json(args.output/'result.json',report)
+                    return 3
                 try:
                     phase = 'prepare:'+name
                     unit = args.output/'units'/name
@@ -559,6 +567,7 @@ def main(argv=None):
                         input_metadata=input_metadata,rewrites=rewrites,
                         compile_seconds=perf_counter()-started,compiler_requests=1,fresh_compiler_calls=fresh_calls,reused=reused)
                     manifest['units'][name] = descriptor
+                    fresh_done += reused is None
                     report['units'][name] = dict(status='compiled_not_executed',**descriptor)
                     compiled = graph = exported = inputs = None
                     gc.collect()

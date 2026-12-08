@@ -78,7 +78,7 @@ def replace_failed(regions, failed, children):
 
 
 def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=77_000_000_000,
-                 nodes=None, runner=None, process_memory_limit=0, thread_schedule=(), initial_regions=None):
+                 nodes=None, runner=None, process_memory_limit=0, thread_schedule=(), initial_regions=None, unit_per_process=False):
     """Durable 1→2→3… control; successful payloads require exact replay.
 
     Explicit fixed-partition CLI calls remain diagnostic overrides. An explicit
@@ -89,6 +89,8 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
     the same partition: when an attempt is stopped by the memory guard, the next count is
     tried before the failed leaf is split. Each new partition starts again from the first.
     ``initial_regions`` (opt-in) starts from an earlier run's partition instead of the whole.
+    ``unit_per_process`` (opt-in) compiles one new unit per worker process and continues in a
+    fresh process with ``--reuse``, so one unit's compiler memory is not carried into the next.
     """
     from .compile_job import MEMORY_EXCEEDED, run_compiler
     if split_budget is not None and (type(split_budget) is not int or split_budget < 0):
@@ -139,7 +141,7 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
             npu_execution='not_run', optimization_complete=False, **extra))
 
     # Every split increases the leaf count; no per-op fallback means this is finite.
-    for attempt in range((len(nodes) if split_budget is None else split_budget)+1+len(nodes)*len(thread_schedule)):
+    for attempt in range((len(nodes) if split_budget is None else split_budget)+1+len(nodes)*(len(thread_schedule)+unit_per_process)):
         folder = output/f'attempt-{attempt+1}'
         folder.mkdir()
         bundle = folder/'bundle'
@@ -149,6 +151,8 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
             args += ['--regions', str(folder/'regions.json')]
         if previous is not None:
             args += ['--reuse', str(previous)]
+        if unit_per_process:
+            args += ['--stop-after-fresh', '1']
         env = dict(os.environ)
         if thread_schedule:
             env['RAYON_NUM_THREADS'] = str(thread_schedule[try_index])
@@ -184,6 +188,10 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
                 return 1
             save('compiled_not_executed', final_bundle=str(bundle))
             return 0
+        if unit_per_process and code == 3 and report.get('status') == 'paused_after_fresh_units':
+            previous = bundle  # same partition and thread count, next unit in a new process
+            save('continuing_in_new_process')
+            continue
         try:
             failed = failed_region(report, manifest, memory_guard=memory_guard)
         except ValueError as error:
