@@ -78,7 +78,7 @@ def replace_failed(regions, failed, children):
 
 
 def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=77_000_000_000,
-                 nodes=None, runner=None):
+                 nodes=None, runner=None, process_memory_limit=0):
     """Durable 1→2→3… control; successful payloads require exact replay.
 
     Explicit fixed-partition CLI calls remain diagnostic overrides. An explicit
@@ -140,7 +140,8 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
         try:
             with (folder/'worker.log').open('xb') as log:
                 code = run(args, log=log, env=dict(os.environ), timeout=None, memory_limit=0,
-                           split_seconds=0, cgroup_memory_limit=memory_limit)
+                           split_seconds=0, cgroup_memory_limit=memory_limit,
+                           tree_memory_limit=process_memory_limit)
         except (OSError, ValueError, RuntimeError) as error:
             record.update(status='worker_control_failed', error=str(error))
             save('worker_control_failed', reason=str(error))

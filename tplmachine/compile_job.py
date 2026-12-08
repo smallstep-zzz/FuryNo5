@@ -49,6 +49,52 @@ def _group_rss(pgid):
     return total
 
 
+def _tree(root):
+    """PIDs of ``root`` and all its descendants (Linux /proc), whatever session or group they moved to.
+
+    furiosa-tcc starts its own session, so a process-group sum misses the compiler itself.
+    """
+    parent = {}
+    try:
+        entries = os.listdir('/proc')
+    except OSError:
+        return [root]
+    for entry in entries:
+        if entry.isdigit():
+            try:
+                with open(f'/proc/{entry}/stat') as f:
+                    parent[int(entry)] = int(f.read().rsplit(')', 1)[1].split()[1])
+            except (OSError, ValueError, IndexError):
+                continue
+    found, frontier = [root], [root]
+    while frontier:
+        frontier = [pid for pid, ppid in parent.items() if ppid in frontier and pid not in found]
+        found += frontier
+    return found
+
+
+def _tree_rss(root):
+    """Resident bytes of ``root`` and all its descendants (Linux /proc; 0 elsewhere)."""
+    total, page = 0, os.sysconf('SC_PAGE_SIZE') if hasattr(os, 'sysconf') else 4096
+    for pid in _tree(root):
+        try:
+            with open(f'/proc/{pid}/statm') as f:
+                total += int(f.read().split()[1]) * page
+        except (OSError, ValueError, IndexError):
+            continue
+    return total
+
+
+def _kill_tree(root):
+    """SIGKILL ``root``'s descendants (any session) and its own process group."""
+    for pid in reversed(_tree(root)[1:]):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    os.killpg(root, signal.SIGKILL)
+
+
 def compile_memory_limit():
     """Per-compile resident-memory budget (FURYNO5_COMPILE_MEM_BYTES, default 40 GB; 0 disables).
 
@@ -91,8 +137,15 @@ def _cgroup_memory():
 
 
 def run_compiler(command, *, log, env, timeout, memory_limit=None, split_seconds=None,
-                 cgroup_memory_limit=None):
-    """Own one process group so a timeout or memory/time budget also stops compiler children."""
+                 cgroup_memory_limit=None, tree_memory_limit=0):
+    """Own one process group so a timeout or memory/time budget also stops compiler children.
+
+    ``cgroup_memory_limit`` guards the whole container (other users included);
+    ``tree_memory_limit`` caps this command's own process tree, furiosa-tcc children in
+    their own sessions included (0 disables). Over either, the run stops with MEMORY_EXCEEDED.
+    """
+    if type(tree_memory_limit) is not int or tree_memory_limit < 0:
+        raise ValueError('Process-tree memory limit must be a nonnegative integer')
     import time
     limit = compile_memory_limit() if memory_limit is None else memory_limit
     budget = compile_split_seconds() if split_seconds is None else split_seconds
@@ -130,6 +183,14 @@ def run_compiler(command, *, log, env, timeout, memory_limit=None, split_seconds
                     os.killpg(process.pid, signal.SIGKILL)
                     process.wait()
                     log.write(f'\n{MEMORY_EXCEEDED} (cgroup {used} >= {cgroup_memory_limit} bytes)\n'.encode())
+                    log.flush()
+                    return 1
+            if tree_memory_limit:
+                used = _tree_rss(process.pid)
+                if used > tree_memory_limit:
+                    _kill_tree(process.pid)
+                    process.wait()
+                    log.write(f'\n{MEMORY_EXCEEDED} (process tree {used} > {tree_memory_limit} bytes)\n'.encode())
                     log.flush()
                     return 1
             used = _group_rss(process.pid) if limit > 0 else 0
