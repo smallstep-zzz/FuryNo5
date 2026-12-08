@@ -91,10 +91,14 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
     ``initial_regions`` (opt-in) starts from an earlier run's partition instead of the whole.
     ``unit_per_process`` (opt-in) compiles one new unit per worker process and continues in a
     fresh process with ``--reuse``, so one unit's compiler memory is not carried into the next.
+    An integer N compiles up to N new units per process: for many small units, where restarting
+    (loading, partitioning, replaying reused units) costs more than the compiles themselves.
     """
     from .compile_job import MEMORY_EXCEEDED, run_compiler
     if split_budget is not None and (type(split_budget) is not int or split_budget < 0):
         raise ValueError('An explicit split budget must be a nonnegative integer')
+    if type(unit_per_process) is not bool and (type(unit_per_process) is not int or unit_per_process < 1):
+        raise ValueError('unit_per_process must be a bool or a positive integer')
     thread_schedule = tuple(thread_schedule)
     if any(type(t) is not int or t < 1 for t in thread_schedule):
         raise ValueError('Thread counts must be positive integers')
@@ -152,7 +156,7 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
         if previous is not None:
             args += ['--reuse', str(previous)]
         if unit_per_process:
-            args += ['--stop-after-fresh', '1']
+            args += ['--stop-after-fresh', str(int(unit_per_process))]
         env = dict(os.environ)
         if thread_schedule:
             env['RAYON_NUM_THREADS'] = str(thread_schedule[try_index])

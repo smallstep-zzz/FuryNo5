@@ -135,6 +135,23 @@ class AdaptiveControl(unittest.TestCase):
                                           split_budget=0,initial_regions=split,unit_per_process=True),0)
             self.assertEqual(calls,[(False,'12'),(True,'12'),(True,'12')])
 
+    def test_unit_per_process_count_is_passed_and_checked(self):
+        nodes=blocks([4,4]);names=[n['name'] for n in nodes];seen=[]
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);capture=root/'capture';capture.mkdir();(capture/'stage.pt2').write_bytes(b'graph')
+            (capture/'contract.json').write_text(json.dumps({'stage.pt2_sha256':hashlib.sha256(b'graph').hexdigest()}))
+            split=[names[:4],names[4:]]
+            def compiler(argv,log,env,**kwargs):
+                seen.append(argv[argv.index('--stop-after-fresh')+1])
+                out=Path(argv[argv.index('--output')+1]);out.mkdir()
+                (out/'result.json').write_text(json.dumps({'status':'compiled_not_executed','units':{'u0':{'status':'compiled_not_executed'},'u1':{'status':'compiled_not_executed'}}}))
+                (out/'stage.json').write_text(json.dumps({'source_regions':{'u0':split[0],'u1':split[1]}}));return 0
+            self.assertEqual(run_adaptive(capture,root/'out',['builder'],nodes=nodes,runner=compiler,split_budget=0,
+                                          initial_regions=split,unit_per_process=8),0)
+            self.assertEqual(seen,['8'])
+            with self.assertRaises(ValueError):
+                run_adaptive(capture,root/'bad',['builder'],nodes=nodes,runner=compiler,unit_per_process=0)
+
     def test_initial_regions_start_from_an_earlier_partition(self):
         nodes=blocks([4,4]);names=[n['name'] for n in nodes];seen=[]
         with tempfile.TemporaryDirectory() as temp:
