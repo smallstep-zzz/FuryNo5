@@ -10,7 +10,7 @@ the compiler schedules ``chunks`` small pieces instead of one large one:
 - ``linear`` / ``matmul`` (axis ``rows``): each chunk of the left operand's rows (dim -2) is
   multiplied by the whole weight / right operand.
 - ``einsum`` (axis ``rows``, two operands, explicit output): chunks of the output's second-to-last
-  index, sliced from the one operand that carries it.
+  index (or the nearest one before it) that only one operand carries, sliced from that operand.
 - ``conv2d`` (axis ``rows``): chunks of output rows; the input is zero-padded in height once and each
   chunk reads its rows plus the kernel overlap, so the values are the same.
 """
@@ -45,10 +45,11 @@ def _einsum_rows(equation):
     ins = ins.split(',')
     if len(ins) != 2 or len(out) < 2:
         return None
-    has = [i for i, s in enumerate(ins) if out[-2] in s]
-    if len(has) != 1 or ins[has[0]].count(out[-2]) != 1:
-        return None
-    return has[0], ins[has[0]].index(out[-2]), len(out) - 2
+    for at in range(len(out) - 2, -1, -1):   # same choice as FuryFast's split.py
+        has = [i for i, s in enumerate(ins) if out[at] in s]
+        if len(has) == 1 and ins[has[0]].count(out[at]) == 1:
+            return has[0], ins[has[0]].index(out[at]), at
+    return None
 
 
 def _conv_rows(x_shape, w_shape, stride, padding, dilation):

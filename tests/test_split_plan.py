@@ -173,5 +173,12 @@ class EinsumConvTest(unittest.TestCase):
         self.assertEqual(tag_split_chunks(exported), 6)
         with self.assertRaisesRegex(ValueError, 'do not divide'):
             load_split_plan(dict(schema='furyfast.split-plan.v1', rules=[dict(rules[1], split=dict(axis='rows', chunks=3))]))
-        with self.assertRaisesRegex(ValueError, 'do not divide'):   # w is in both operands: no split axis
-            load_split_plan(dict(schema='furyfast.split-plan.v1', rules=[dict(rules[1], equation='bhwc,hwc->bhw')]))
+        with self.assertRaisesRegex(ValueError, 'do not divide'):   # h and w are in both operands: no split axis
+            load_split_plan(dict(schema='furyfast.split-plan.v1', rules=[dict(rules[1], equation='hwc,hwc->hw', a_shape=[8, 8, 4])]))
+        # SAM's w term: w is in both operands, so h (first operand only) is split
+        a, rw = torch.randn(2, 8, 6, 4), torch.randn(6, 5, 4)
+        rule = dict(op='einsum', equation='bhwc,wkc->bhwk', a_shape=[2, 8, 6, 4], b_shape=[6, 5, 4], split=dict(axis='rows', chunks=4), why={})
+        with applied_split_plan(dict(schema='furyfast.split-plan.v1', rules=[rule]), hits := {}):
+            y = torch.einsum('bhwc,wkc->bhwk', a, rw)
+        self.assertEqual(len(hits), 1)
+        torch.testing.assert_close(y, torch.einsum('bhwc,wkc->bhwk', a, rw))
