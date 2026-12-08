@@ -58,6 +58,26 @@ class CoarseExport(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             code=build_whole(self.model(),self.cases(),Path(temp)/'run',runner=compiler)
             self.assertEqual(code,0);self.assertEqual(parts,[1,2])
+            settings=json.loads((Path(temp)/'run'/'porting_settings.json').read_text())
+            self.assertEqual(settings['build']['process_memory_limit'],0)
+            self.assertEqual(settings['cases']['a'],[{'shape':[3,4],'dtype':'float32'}])
+            self.assertIn('torch',settings['environment']['packages'])
+
+    def test_porting_settings_keep_limits_plan_and_furyfast_snapshot(self):
+        from tplmachine.coarse_export import build_whole
+        def compiler(argv,**kwargs):
+            out=Path(argv[argv.index('--output')+1]);out.mkdir()
+            (out/'result.json').write_text(json.dumps({'status':'compiled_not_executed','units':{'u0':{'status':'compiled_not_executed'}}}))
+            (out/'stage.json').write_text(json.dumps({'source_regions':{'u0':[]}}));return 0
+        plan={'schema':'furyfast.split-plan.v1','budget_bytes':1,'rules':[]}
+        snap={'schema':'furyfast.settings-snapshot.v1','quant':{'settings':{'avail_gib':100}}}
+        with tempfile.TemporaryDirectory() as temp:
+            build_whole(self.model(),self.cases(),Path(temp)/'run',runner=compiler,process_memory_limit=100*2**30,
+                        thread_schedule=(12,),split_budget=0,split_plan=plan,furyfast=snap)
+            s=json.loads((Path(temp)/'run'/'porting_settings.json').read_text())
+            self.assertEqual((s['build']['process_memory_limit'],s['build']['thread_schedule'],s['build']['split_budget']),(100*2**30,[12],0))
+            self.assertEqual(s['split_plan'],plan);self.assertEqual(len(s['split_plan_sha256']),64)
+            self.assertEqual(s['furyfast'],snap)
 
 
 if __name__=='__main__':unittest.main()

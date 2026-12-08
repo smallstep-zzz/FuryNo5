@@ -85,10 +85,46 @@ def capture_stage(model, cases, output, *, threads=2, ports=None, fold_constants
     return contract
 
 
+def _environment():
+    """What the build ran on: versions, CPUs, the container memory ceiling, compiler threads."""
+    import os, platform
+    from importlib import metadata
+    packages = {}
+    for dist in metadata.distributions():
+        name = (dist.metadata.get('Name') or '').lower()
+        if name.startswith('furiosa') or name in ('torch', 'transformers', 'safetensors'):
+            packages[name] = dist.version
+    try:
+        ceiling = Path('/sys/fs/cgroup/memory.max').read_text().strip()
+    except OSError:
+        ceiling = None
+    return dict(python=platform.python_version(), platform=platform.platform(), cpu_count=os.cpu_count(),
+                container_memory_max=ceiling, packages=dict(sorted(packages.items())),
+                env={k: os.environ[k] for k in ('RAYON_NUM_THREADS', 'OMP_NUM_THREADS', 'FURIOSA_DEVICES') if k in os.environ})
+
+
+def write_porting_settings(output, *, build, cases, split_plan=None, furyfast=None):
+    """``porting_settings.json``: everything needed to rerun this port the same way (FuryLab keeps it).
+
+    ``build`` holds the builder options (memory limits, threads, partitioning), ``split_plan`` the
+    plan that was applied (copied whole, with its digest), ``furyfast`` the FuryFast settings
+    snapshot the person chose (quantization and split screens), as given."""
+    import time
+    plan = json.loads(Path(split_plan).read_text()) if isinstance(split_plan, (str, Path)) else split_plan
+    record = dict(schema='furyno5.porting-settings.v1', created_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+                  build=build, cases={name: [dict(shape=list(t.shape), dtype=str(t.dtype).removeprefix('torch.'))
+                                             for t in inputs] for name, inputs in cases.items()},
+                  split_plan=plan, split_plan_sha256=None if plan is None else
+                  sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest(),
+                  furyfast=furyfast, environment=_environment())
+    (Path(output)/'porting_settings.json').write_text(json.dumps(record, ensure_ascii=False, indent=1)+'\n')
+    return record
+
+
 def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, ports=None,
                 official_sdk=True, bf16_parameter_casts=None, materialize_state=False,
                 threads=2, runner=None, process_memory_limit=0, fold_constants=False,
-                thread_schedule=(), unit_per_process=False, split_plan=None):
+                thread_schedule=(), unit_per_process=False, split_plan=None, furyfast=None):
     """Capture ``model`` under ``output/captured`` and run the adaptive whole→bisect build.
 
     ``bf16_parameter_casts=None`` enables the existing BF16 casting policy when every
@@ -102,6 +138,8 @@ def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, p
     ``thread_schedule`` retries a memory-guarded attempt with fewer compiler threads before
     splitting (see ``run_adaptive``). ``unit_per_process`` compiles each unit in a new process.
     ``split_plan`` applies a FuryFast split plan at capture (see ``capture_stage``).
+    ``furyfast`` (a FuryFast settings snapshot, e.g. its ``GET /api/snapshot``) is stored with the
+    builder options and environment in ``output/porting_settings.json`` for reproducing the port.
 
     Returns the process-style status of ``run_adaptive`` (0 = compiled bundle);
     read ``output/build/result.json`` and ``history.json`` for the leaf tree.
@@ -121,6 +159,11 @@ def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, p
                                    (materialize_state, '--materialize-state')) if on]
     from .coarse_build import default_memory_limit
     options = {'memory_limit': default_memory_limit() if memory_limit is None else memory_limit}
+    write_porting_settings(output, cases=cases, split_plan=split_plan, furyfast=furyfast, build=dict(
+        memory_limit=options['memory_limit'], process_memory_limit=process_memory_limit,
+        thread_schedule=list(thread_schedule), unit_per_process=unit_per_process, split_budget=split_budget,
+        fold_constants=fold_constants, threads=threads, official_sdk=official_sdk,
+        bf16_parameter_casts=bf16_parameter_casts, materialize_state=materialize_state, ports=ports))
     return run_adaptive(output/'captured', output/'build',
                         [sys.executable, '-m', 'tplmachine.coarse_build', *flags],
                         split_budget=split_budget, runner=runner,
