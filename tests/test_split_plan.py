@@ -143,3 +143,35 @@ class SplitPlanTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class EinsumConvTest(unittest.TestCase):
+    def test_einsum_and_conv2d_run_in_row_chunks(self):
+        class Net(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.conv = torch.nn.Conv2d(3, 4, 3, stride=2, padding=(1, 2), dilation=(2, 1))
+                self.rel = torch.nn.Parameter(torch.randn(8, 8, 4))
+            def forward(self, x):
+                h = self.conv(x).permute(0, 2, 3, 1)[:, :8, :8]          # b h w c
+                return torch.einsum('bhwc,hkc->bhwk', h, self.rel)
+        torch.manual_seed(0)
+        model, x = Net().eval(), torch.randn(1, 3, 18, 20)
+        conv_rows = (18 + 2 - 2*2 - 1) // 2 + 1   # 8
+        rules = [dict(op='conv2d', x_shape=[1, 3, 18, 20], w_shape=[4, 3, 3, 3], stride=[2, 2], padding=[1, 2],
+                      dilation=[2, 1], groups=1, split=dict(axis='rows', chunks=4), why={}),
+                 dict(op='einsum', equation='bhwc,hkc->bhwk', a_shape=[1, 8, 8, 4], b_shape=[8, 8, 4],
+                      split=dict(axis='rows', chunks=2), why={})]
+        self.assertEqual(conv_rows, 8)
+        hits = {}
+        with applied_split_plan(dict(schema='furyfast.split-plan.v1', budget_bytes=1, rules=rules), hits):
+            exported = torch.export.export(model, (x,), strict=False)
+        self.assertEqual(hits, {'conv2d [1, 3, 18, 20]x[4, 3, 3, 3] stride[2, 2]': 1,
+                                'einsum [1, 8, 8, 4]x[8, 8, 4] bhwc,hkc->bhwk': 1})
+        self.assertEqual(sum('conv2d' in str(n.target) for n in exported.graph.nodes), 4)
+        torch.testing.assert_close(exported.module()(x), model(x), rtol=1e-5, atol=1e-5)
+        self.assertEqual(tag_split_chunks(exported), 6)
+        with self.assertRaisesRegex(ValueError, 'do not divide'):
+            load_split_plan(dict(schema='furyfast.split-plan.v1', rules=[dict(rules[1], split=dict(axis='rows', chunks=3))]))
+        with self.assertRaisesRegex(ValueError, 'do not divide'):   # w is in both operands: no split axis
+            load_split_plan(dict(schema='furyfast.split-plan.v1', rules=[dict(rules[1], equation='bhwc,hwc->bhw')]))

@@ -9,6 +9,10 @@ the compiler schedules ``chunks`` small pieces instead of one large one:
   with its own rows of the mask (softmax runs per query row).
 - ``linear`` / ``matmul`` (axis ``rows``): each chunk of the left operand's rows (dim -2) is
   multiplied by the whole weight / right operand.
+- ``einsum`` (axis ``rows``, two operands, explicit output): chunks of the output's second-to-last
+  index, sliced from the one operand that carries it.
+- ``conv2d`` (axis ``rows``): chunks of output rows; the input is zero-padded in height once and each
+  chunk reads its rows plus the kernel overlap, so the values are the same.
 """
 import json
 from contextlib import ExitStack, contextmanager
@@ -18,7 +22,47 @@ SCHEMA = 'furyfast.split-plan.v1'
 # op -> (shape names in a rule, split axis)
 OPS = {'scaled_dot_product_attention': (('q_shape', 'k_shape'), 'query'),
        'linear': (('x_shape', 'w_shape'), 'rows'),
-       'matmul': (('a_shape', 'b_shape'), 'rows')}
+       'matmul': (('a_shape', 'b_shape'), 'rows'),
+       'einsum': (('a_shape', 'b_shape'), 'rows'),
+       'conv2d': (('x_shape', 'w_shape'), 'rows')}
+# op -> rule fields besides the shapes that tell calls apart
+EXTRA = {'einsum': ('equation',), 'conv2d': ('stride', 'padding', 'dilation', 'groups')}
+
+
+def _frozen(v):
+    return tuple(_frozen(x) for x in v) if isinstance(v, (list, tuple)) else v
+
+
+def _pair(v):
+    return tuple(v) * (2 // len(v)) if isinstance(v, (list, tuple)) else (v, v)
+
+
+def _einsum_rows(equation):
+    """(operand, operand axis, output axis) of the output's second-to-last index, or None."""
+    if '->' not in equation or '.' in equation:
+        return None
+    ins, out = equation.split('->')
+    ins = ins.split(',')
+    if len(ins) != 2 or len(out) < 2:
+        return None
+    has = [i for i, s in enumerate(ins) if out[-2] in s]
+    if len(has) != 1 or ins[has[0]].count(out[-2]) != 1:
+        return None
+    return has[0], ins[has[0]].index(out[-2]), len(out) - 2
+
+
+def _conv_rows(x_shape, w_shape, stride, padding, dilation):
+    return (x_shape[-2] + 2*padding[0] - dilation[0]*(w_shape[-2]-1) - 1) // stride[0] + 1
+
+
+def _split_rows(op, left, right, extra):
+    if op == 'einsum':
+        where = _einsum_rows(extra[0])
+        return None if where is None else (left, right)[where[0]][where[1]]
+    if op == 'conv2d':
+        stride, padding, dilation, _ = extra
+        return None if isinstance(padding, str) else _conv_rows(left, right, stride, padding, dilation)
+    return left[-2] if len(left) >= 2 else None
 
 
 def load_split_plan(plan):
@@ -37,14 +81,16 @@ def load_split_plan(plan):
         if split.get('axis') != axis or type(chunks) is not int or chunks < 1:
             raise ValueError(f'unsupported split {split} for {op}')
         left, right = tuple(rule[left_name]), tuple(rule[right_name])
-        if not all(type(n) is int and n > 0 for n in left + right) or len(left) < 2 or left[-2] % chunks:
-            raise ValueError(f'row count of {list(left)} does not divide into {chunks} chunks')
-        rules[(op, left, right)] = chunks
+        extra = tuple(_frozen(rule[n]) for n in EXTRA.get(op, ()))
+        rows = _split_rows(op, left, right, extra) if all(type(n) is int and n > 0 for n in left + right) else None
+        if not rows or rows % chunks:
+            raise ValueError(f'{op} rows of {list(left)} do not divide into {chunks} chunks')
+        rules[(op, left, right) + extra] = chunks
     return rules
 
 
-def _hit(hits, op, left, right):
-    rule = f'{op} {list(left.shape)}x{list(right.shape)}'
+def _hit(hits, op, left, right, note=''):
+    rule = f'{op} {list(left.shape)}x{list(right.shape)}' + (f' {note}' if note else '')
     hits[rule] = hits.get(rule, 0) + 1
 
 
@@ -59,7 +105,7 @@ def applied_split_plan(plan, hits):
     import torch.nn.functional as F
     rules = load_split_plan(plan)
     originals = dict(sdpa=F.scaled_dot_product_attention, linear=F.linear, matmul=torch.matmul,
-                     dunder=torch.Tensor.__matmul__)
+                     dunder=torch.Tensor.__matmul__, einsum=torch.einsum, conv2d=F.conv2d)
 
     def sdpa(query, key, value, attn_mask=None, dropout_p=0.0, is_causal=False, **kw):
         original = originals['sdpa']
@@ -91,7 +137,36 @@ def applied_split_plan(plan, hits):
             return torch.cat([original(_rows(a, i, rows), b) for i in range(chunks)], dim=-2)
         return matmul
 
+    def einsum(equation, *operands):
+        ops = tuple(operands[0]) if len(operands) == 1 and isinstance(operands[0], (list, tuple)) else operands
+        eq = equation.replace(' ', '') if isinstance(equation, str) else equation
+        chunks = rules.get(('einsum', tuple(ops[0].shape), tuple(ops[1].shape), eq)) \
+            if len(ops) == 2 and all(torch.is_tensor(t) for t in ops) else None
+        if not chunks or chunks == 1:
+            return originals['einsum'](equation, *operands)
+        which, axis, out_axis = _einsum_rows(eq)
+        rows = ops[which].shape[axis] // chunks
+        _hit(hits, 'einsum', ops[0], ops[1], eq)
+        return torch.cat([originals['einsum'](eq, *(t.narrow(axis, i*rows, rows) if j == which else t for j, t in enumerate(ops)))
+                          for i in range(chunks)], dim=out_axis)
+
+    def conv2d(x, w, b=None, stride=1, padding=0, dilation=1, groups=1):
+        original = originals['conv2d']
+        if isinstance(padding, str):
+            return original(x, w, b, stride, padding, dilation, groups)
+        stride, padding, dilation = _pair(stride), _pair(padding), _pair(dilation)
+        chunks = rules.get(('conv2d', tuple(x.shape), tuple(w.shape), stride, padding, dilation, int(groups)))
+        if not chunks or chunks == 1:
+            return original(x, w, b, stride, padding, dilation, groups)
+        rows = _conv_rows(tuple(x.shape), tuple(w.shape), stride, padding, dilation) // chunks
+        xp = F.pad(x, (0, 0, padding[0], padding[0]))   # height padding once; each chunk pads width only
+        reach = dilation[0] * (w.shape[-2] - 1) + 1
+        _hit(hits, 'conv2d', x, w, f'stride{list(stride)}')
+        return torch.cat([original(xp[..., i*rows*stride[0]:(i*rows + rows - 1)*stride[0] + reach, :], w, b,
+                                   stride, (0, padding[1]), dilation, groups) for i in range(chunks)], dim=-2)
+
     patches = ((F, 'scaled_dot_product_attention', sdpa, originals['sdpa']), (F, 'linear', linear, originals['linear']),
+               (torch, 'einsum', einsum, originals['einsum']), (F, 'conv2d', conv2d, originals['conv2d']),
                (torch, 'matmul', matmul_with(originals['matmul']), originals['matmul']),
                (torch.Tensor, '__matmul__', matmul_with(originals['dunder']), originals['dunder']))
     with ExitStack() as stack:
