@@ -8,11 +8,11 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import zipfile
 
-from tplmachine.inspector.catalog import Catalog, context_text
-from tplmachine.inspector.mapping import digest, plan_identity
-from tplmachine.inspector.server import App, handler
-from tplmachine.inspector.worker import trace_summary, union_us
-from tplmachine.inspector.context import compact, delta, detail
+from furyno5.inspector.catalog import Catalog, context_text
+from furyno5.inspector.mapping import digest, plan_identity
+from furyno5.inspector.server import App, handler
+from furyno5.inspector.worker import trace_summary, union_us
+from furyno5.inspector.context import compact, delta, detail
 
 
 def fixture(root):

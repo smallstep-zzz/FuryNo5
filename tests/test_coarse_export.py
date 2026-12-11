@@ -27,8 +27,8 @@ class CoarseExport(unittest.TestCase):
 
     def test_capture_satisfies_the_builder_checksum_and_bitwise_contract(self):
         import torch
-        from tplmachine.coarse_build import capture_data
-        from tplmachine.coarse_export import capture_stage
+        from furyno5.coarse_build import capture_data
+        from furyno5.coarse_export import capture_stage
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)/'captured'
             capture_stage(self.model(),self.cases(),root)
@@ -40,7 +40,7 @@ class CoarseExport(unittest.TestCase):
 
     def test_build_whole_bisects_only_the_failed_leaf_and_never_goes_per_op(self):
         import torch
-        from tplmachine.coarse_export import build_whole
+        from furyno5.coarse_export import build_whole
         parts=[]
         def compiler(argv,**kwargs):
             out=Path(argv[argv.index('--output')+1]);out.mkdir()
@@ -64,7 +64,7 @@ class CoarseExport(unittest.TestCase):
             self.assertIn('torch',settings['environment']['packages'])
 
     def test_porting_settings_keep_limits_plan_and_furyfast_snapshot(self):
-        from tplmachine.coarse_export import build_whole
+        from furyno5.coarse_export import build_whole
         def compiler(argv,**kwargs):
             out=Path(argv[argv.index('--output')+1]);out.mkdir()
             (out/'result.json').write_text(json.dumps({'status':'compiled_not_executed','units':{'u0':{'status':'compiled_not_executed'}}}))

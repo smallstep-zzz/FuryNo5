@@ -1,6 +1,6 @@
 import tempfile,unittest
 from pathlib import Path
-from tplmachine.io import write_sample_index,iter_sample_index,read_json,write_json,InputError
+from furyno5.io import write_sample_index,iter_sample_index,read_json,write_json,InputError
 class SampleIndex(unittest.TestCase):
  def test_shards_preserve_rows_and_strict_reader(self):
   with tempfile.TemporaryDirectory() as d:

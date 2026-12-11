@@ -4,10 +4,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from tplmachine.softmax_rules import (
+from furyno5.softmax_rules import (
     TARGETS, attributes, build_softmax, compile_softmax, softmax_request,
 )
-from tplmachine.tcl_layout import _strides
+from furyno5.tcl_layout import _strides
 
 try:
     import torch
@@ -90,7 +90,7 @@ class SoftmaxGuards(unittest.TestCase):
     def test_edf_export_uses_shared_public_source_compiler(self):
         contract = {"compilation": "completed"}
         attrs = {"dim": -1, "dtype": "float32"}
-        with patch("tplmachine.tcl_compiler.compile_source", return_value=SimpleNamespace(contract=contract)) as compile:
+        with patch("furyno5.tcl_compiler.compile_source", return_value=SimpleNamespace(contract=contract)) as compile:
             self.assertIs(compile_softmax([spec(dtype="bfloat16")], attrs, artifact_root="/tmp/artifacts"), contract)
         source, base = compile.call_args.args
         self.assertEqual(source, build_softmax([spec(dtype="bfloat16")], attrs).dsl)
@@ -100,7 +100,7 @@ class SoftmaxGuards(unittest.TestCase):
         self.assertEqual(base["source_identity"]["attributes"], attrs)
         self.assertEqual(compile.call_args.kwargs, {"artifact_root": "/tmp/artifacts"})
         # The rule owns static source only; numerical execution stays in the EDF.
-        source = Path(__import__("tplmachine.softmax_rules", fromlist=["__file__"]).__file__).read_text()
+        source = Path(__import__("furyno5.softmax_rules", fromlist=["__file__"]).__file__).read_text()
         for forbidden in ("import torch", ".cpu(", "CompileModule", "torch.softmax", "TclModule"):
             self.assertNotIn(forbidden, source)
 

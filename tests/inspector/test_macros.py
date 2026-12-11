@@ -7,10 +7,10 @@ import unittest
 import zipfile
 import sys
 
-from tplmachine.inspector.catalog import Catalog,context_text
-from tplmachine.inspector.context import compact
-from tplmachine.inspector.worker import trace_summary, predict_trace_plan, check_runtime_requirements
-from tplmachine.inspector.server import worker_runtime
+from furyno5.inspector.catalog import Catalog,context_text
+from furyno5.inspector.context import compact
+from furyno5.inspector.worker import trace_summary, predict_trace_plan, check_runtime_requirements
+from furyno5.inspector.server import worker_runtime
 
 
 def fixture(path,mutate=None,source_text=None):

@@ -2,7 +2,7 @@
 import argparse,json,os,time
 from pathlib import Path
 import torch
-from tplmachine.fxb_export.model_export import build_program
+from furyno5.fxb_export.model_export import build_program
 from fxbx import GraphFXB
 from furiosa.torch.profiler import Profiler
 

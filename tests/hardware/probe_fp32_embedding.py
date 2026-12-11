@@ -15,9 +15,9 @@ def main():
     from fxbx import ExecutionFXB
     from fxbex.execution_fxb import ExecutionPlanError
     from safetensors import safe_open
-    from tplmachine.evidence import execution_plan_coverage
-    from tplmachine.execution_plan import export_model
-    from tplmachine.public_decompositions import checked_int32_token_ids
+    from furyno5.evidence import execution_plan_coverage
+    from furyno5.execution_plan import export_model
+    from furyno5.public_decompositions import checked_int32_token_ids
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('checkpoint', type=Path)

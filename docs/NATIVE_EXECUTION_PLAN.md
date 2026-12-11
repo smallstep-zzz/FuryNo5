@@ -11,7 +11,7 @@ Missing support needs a reusable rule, never a model exception/config rename.
 
 ```python
 import torch
-from tclmachine import export_model
+from furyno5 import export_model
 from fxbx import GraphFXB
 model = torch.nn.Sequential(torch.nn.Linear(8,12), torch.nn.ReLU(),
                             torch.nn.Linear(12,8)).bfloat16().eval().requires_grad_(False)
@@ -24,7 +24,7 @@ with GraphFXB('./example.fxb',weights=model.state_dict()) as runtime:
 Public TCL/`furiosa-tcc` generate real EDFs. fxbX writes a native v2 manifest and
 executes the explicit plan. This does not register an arbitrary model or chat/KV
 scheduler in Furiosa-LLM. Weights remain external. Retained EDFs live under
-`TCLMACHINE_ARTIFACT_ROOT`, default `~/.local/share/tclmachine/artifacts`.
+`FURYNO5_ARTIFACT_ROOT`, default `~/.local/share/furyno5/artifacts`.
 Repeated typed regions share a hash-verified kernel cache scoped by SDK/compiler
 and producer sources. Parallel workers receive metadata, not checkpoint copies.
 

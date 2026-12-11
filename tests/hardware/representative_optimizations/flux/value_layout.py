@@ -9,8 +9,8 @@ TOKENS, HEADS, WIDTH = 1152, 24, 128
 
 
 def main():
-    from tplmachine.tcl_compiler import compile_source
-    from tplmachine.tcl_layout import build_layout
+    from furyno5.tcl_compiler import compile_source
+    from furyno5.tcl_layout import build_layout
 
     cli = ArgumentParser(description=__doc__)
     cli.add_argument('output', type=Path)

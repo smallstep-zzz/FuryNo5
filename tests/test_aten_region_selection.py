@@ -1,6 +1,6 @@
 import unittest
 
-from tplmachine.aten_region_selection import select_regions
+from furyno5.aten_region_selection import select_regions
 
 
 S = {'shape': [4, 8], 'dtype': 'bfloat16', 'stride': [8, 1]}
@@ -22,8 +22,8 @@ def candidate(groups, outputs):
 
 class RegionSelection(unittest.TestCase):
     def test_sigmoid_gate_crosses_only_matching_sibling_wrappers(self):
-        from tplmachine.execution_plan import _closed_region
-        from tplmachine.tcl_region import eligible_group
+        from furyno5.execution_plan import _closed_region
+        from furyno5.tcl_region import eligible_group
         groups = [group('s', 'pointwise', 'x', pointwise={'operation': 'sigmoid', 'attributes': {}}),
                   group('y', 'pointwise', 'x', 's', pointwise={'operation': 'mul', 'attributes': {}})]
         for prefix, separator in [('block.act', '.'), ('upstream.model/0/act', '/')]:

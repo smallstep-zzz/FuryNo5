@@ -1,8 +1,8 @@
 """Extract from the already converted candidate pool; avoid re-saturating it."""
 from dataclasses import asdict
-from tplmachine.research.rules import SchedulePlan
-from tplmachine.research.features import extract
-from tplmachine.io import digest
+from furyno5.research.rules import SchedulePlan
+from furyno5.research.features import extract
+from furyno5.io import digest
 
 _BASELINE=digest(asdict(SchedulePlan()))
 _PACKED=digest(asdict(SchedulePlan(pack_gate=True)))

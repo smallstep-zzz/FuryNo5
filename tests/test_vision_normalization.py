@@ -5,7 +5,7 @@ try:
 except ImportError:
     torch = None
 
-from tplmachine.vision_normalization import normalize_vision_inference
+from furyno5.vision_normalization import normalize_vision_inference
 
 
 @unittest.skipIf(torch is None, 'optional PyTorch')
@@ -55,7 +55,7 @@ class VisionNormalizationTests(unittest.TestCase):
         torch.testing.assert_close(lowered.module()(value), model(value), atol=2e-6, rtol=2e-6)
 
     def test_eval_flag_removes_schema_only_mutation_before_functionalization(self):
-        from tplmachine.graph_capture import capture_for_export
+        from furyno5.graph_capture import capture_for_export
         from torch.export.graph_signature import OutputKind
 
         class Eval(torch.nn.Module):

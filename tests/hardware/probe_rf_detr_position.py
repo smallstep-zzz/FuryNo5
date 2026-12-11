@@ -18,8 +18,8 @@ def main():
     from furiosa.torch.profiler import Profiler
     from fxbex.settings import npu_lock
     from transformers.models.rf_detr.modeling_rf_detr import encode_sinusoidal_position_embedding
-    from tplmachine.export import normalize_metadata_assertions
-    from tplmachine.public_decompositions import (
+    from furyno5.export import normalize_metadata_assertions
+    from furyno5.public_decompositions import (
         fold_static_frequency_tables, inference_decompositions, lower_boolean_casts,
     )
 

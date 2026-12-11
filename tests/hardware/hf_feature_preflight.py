@@ -13,7 +13,7 @@ def headroom():
 
 def capture(model,args,path,identity):
     import torch
-    from tplmachine.aten import RULES
+    from furyno5.aten import RULES
     r=dict(identity,status='capturing',input_shapes=[list(v.shape) for v in args],input_dtypes=[str(v.dtype) for v in args])
     started=time.monotonic()
     try:

@@ -1,8 +1,8 @@
-"""Separate experiment CLI; it never installs a strategy into TCLMachine."""
+"""Separate experiment CLI; it never installs a strategy into FuryNo5."""
 import argparse
 import json
 from pathlib import Path
-from tplmachine.io import InputError
+from furyno5.io import InputError
 
 
 def main():
@@ -47,12 +47,12 @@ def main():
             if bool(args.background_job)!=bool(args.background_state):raise InputError('supply both background paths')
             if args.background_job:
                 from .runtime import owned_window
-                from tplmachine.io import write_json
+                from furyno5.io import write_json
                 with owned_window(args.background_job,args.background_state) as paused:
                     path=pilot(args.output,args.retained,args.resume,args.retry_failed)
                     write_json(path/'isolation.json',paused)
             else:path=pilot(args.output,args.retained,args.resume,args.retry_failed)
-            from tplmachine.io import read_json
+            from furyno5.io import read_json
             status=read_json(path/'summary.json')['status']
             result={'status':status,'output':str(path),'runtime_promotion':False}
             if status not in ('passed','training_cohort_ready'):

@@ -13,12 +13,12 @@ except ImportError:
 @unittest.skipIf(torch is None,'optional PyTorch')
 class AdmissionReceiptTests(unittest.TestCase):
     def run_until_compile(self,error):
-        from tplmachine.execution_plan import export_model
+        from furyno5.execution_plan import export_model
         class Add(torch.nn.Module):
             def forward(self,x,y):return x+y
         with tempfile.TemporaryDirectory() as directory:
             output=Path(directory)/'small.fxb'
-            with patch('tplmachine.execution_plan._compile_groups',side_effect=error) as compiler:
+            with patch('furyno5.execution_plan._compile_groups',side_effect=error) as compiler:
                 with self.assertRaises(type(error)):
                     export_model(Add().eval(),(torch.zeros(2,8,dtype=torch.bfloat16),)*2,output)
             compiler.assert_called_once()
@@ -36,7 +36,7 @@ class AdmissionReceiptTests(unittest.TestCase):
         self.run_until_compile(RuntimeError('test boundary, compiler was not run'))
 
     def test_later_compiler_rejection_does_not_erase_phase_receipt(self):
-        from tplmachine.edf_export import EDFExportError
+        from furyno5.edf_export import EDFExportError
         self.run_until_compile(EDFExportError('TCL_COMPILE_FAILED','test compiler rejection'))
 
 

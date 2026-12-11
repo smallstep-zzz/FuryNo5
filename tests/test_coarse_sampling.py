@@ -4,8 +4,8 @@ try:
     import furiosa.torch
 except ImportError:
     furiosa = None
-from tplmachine.coarse_sampling import lower_coarse_spatial_sampling
-from tplmachine.public_decompositions import inference_decompositions
+from furyno5.coarse_sampling import lower_coarse_spatial_sampling
+from furyno5.public_decompositions import inference_decompositions
 
 
 @unittest.skipIf(furiosa is None, 'installed SDK needed for TclModule metadata')

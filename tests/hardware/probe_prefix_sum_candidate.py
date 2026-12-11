@@ -16,7 +16,7 @@ SHAPE = (1, 16, 1, 64)
 
 
 def build_source():
-    from tplmachine.structured_matrix import condition_template
+    from furyno5.structured_matrix import condition_template
     sizes, lines = condition_template('tril', 64, 64)
     sizes.update(B=1, H=16, T=1)
     parameters = ['    x: [B, H, T, C]/f32']
@@ -67,7 +67,7 @@ def oracle_cases():
 
 
 def package(record, root):
-    from tplmachine.fxb_export.execution_fxb import export_execution_plan
+    from furyno5.fxb_export.execution_fxb import export_execution_plan
     tensors = {v['name']: {k: v[k] for k in ('shape', 'stride', 'dtype')} | {'kind': kind}
                for kind, values in (('user_input', record['inputs']), ('intermediate', record['outputs']))
                for v in values}
@@ -85,8 +85,8 @@ def package(record, root):
 
 
 def compile_candidate(root):
-    from tplmachine.tcl_compiler import compile_source
-    from tplmachine.tcl_layout import _strides
+    from furyno5.tcl_compiler import compile_source
+    from furyno5.tcl_layout import _strides
     import torch
     root.mkdir(parents=True, exist_ok=False)
     # CPU oracles use generated tensors, never checkpoint/runtime model values.

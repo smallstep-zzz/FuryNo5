@@ -1,8 +1,8 @@
 import unittest
-from tplmachine.research.rules import propose,build,SchedulePlan
-from tplmachine.research.features import extract,WorkingSet
-from tplmachine.research.manager import fairness
-from tplmachine.research.validation import evaluate_new_models
+from furyno5.research.rules import propose,build,SchedulePlan
+from furyno5.research.features import extract,WorkingSet
+from furyno5.research.manager import fairness
+from furyno5.research.validation import evaluate_new_models
 
 class ResearchPipelineTests(unittest.TestCase):
  def test_composed_linear_rules_preserve_output(self):
@@ -39,9 +39,9 @@ if __name__=='__main__':unittest.main()
 class PredictorRoleTests(unittest.TestCase):
  def test_role_selection_and_legacy_snapshot(self):
   from unittest.mock import patch
-  from tplmachine.research.learning import predict
+  from furyno5.research.learning import predict
   snapshot={'selected':'M0','selected_latency':'M2','models':{'M0':{'type':'analytical','path':'M0.json'},'M2':{'type':'analytical','path':'M2.json'}}}
-  with patch('tplmachine.research.learning.read_json',side_effect=lambda p:snapshot if p.name=='snapshot.json' else {'chosen':p.name}),patch('tplmachine.research.learning.analytical_predict',side_effect=lambda m,r:m['chosen']):
+  with patch('furyno5.research.learning.read_json',side_effect=lambda p:snapshot if p.name=='snapshot.json' else {'chosen':p.name}),patch('furyno5.research.learning.analytical_predict',side_effect=lambda m,r:m['chosen']):
    self.assertEqual(predict('.',[],role='latency'),'M2.json')
    self.assertEqual(predict('.',[]),'M0.json')
    del snapshot['selected_latency']

@@ -17,7 +17,7 @@ def main():
     from fxbex.settings import delegate_npu_lock, lock_path
     from fxbx import ExecutionFXB
     from safetensors.torch import load_file
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
 
     cli = ArgumentParser(description=__doc__)
     cli.add_argument('baseline', type=Path)

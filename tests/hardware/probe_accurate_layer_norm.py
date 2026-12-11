@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import torch
 
-from tplmachine.accurate_layer_norm import compensated_addcmul
+from furyno5.accurate_layer_norm import compensated_addcmul
 from public_welford_prototype import public_welford_bf16
 
 

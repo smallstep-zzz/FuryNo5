@@ -5,7 +5,7 @@ producer fragments need review. Follow `docs/COARSE_GRAPH_COMPILATION.md#fragmen
 do not turn the warning into a violation, EDF-internal tiling claim or completed optimization.
 
 For a user's current FXBX Inspector selection, use
-`tplmachine.inspector.client.InspectorClient().current()` or
+`furyno5.inspector.client.InspectorClient().current()` or
 `inspect_point("SERVER.p_REFERENCE")` for a user-pinned target. The client discovers
 the read-only cross-server gateway at `http://127.0.0.1:8879` on connected NPU
 hosts; the user's local controller is `http://127.0.0.1:8877`. A remote host's own
@@ -20,7 +20,7 @@ attach the full graph, all TCL or raw profiler samples by default.
 For ATen → TCL → compiler → EDF / execution-plan repairs, start with:
 
 ```bash
-python -m tplmachine.repair route PHASE --kind FAMILY
+python -m furyno5.repair route PHASE --kind FAMILY
 ```
 
 Phases: capture, binding, rule, compile, cache, numerical, runtime, package.
@@ -31,7 +31,7 @@ campaign logs. Reuse exact compile recipes before recapturing a model.
 Fix common contracts, not model names. Preserve dtype/rounding, layout, ABI,
 fixed numerical gates, cache integrity and strict NPU evidence. Keep pure rule
 logic separate from subprocess/cache orchestration. Register compiler families
-and their affected source dependencies in `tplmachine/compiler_registry.py`.
+and their affected source dependencies in `furyno5/compiler_registry.py`.
 
 Use the guide's named-check plan and FHA's existing three-attempt journal.
 Unknown checks remain unknown; an unexplained or unsafe change must be exposed

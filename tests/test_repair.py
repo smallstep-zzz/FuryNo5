@@ -5,8 +5,8 @@ import sys
 import tempfile
 import unittest
 
-from tplmachine.repair import DECLARATIONS, PHASES, assess, route, validate_plan
-from tplmachine.compiler_registry import SEMANTIC_COMPILERS, compiler_sources
+from furyno5.repair import DECLARATIONS, PHASES, assess, route, validate_plan
+from furyno5.compiler_registry import SEMANTIC_COMPILERS, compiler_sources
 
 
 def plan(phase='cache'):
@@ -22,7 +22,7 @@ class RepairTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         for phase in PHASES:
             self.assertTrue((root / route(phase)['owner']).is_file())
-        code = ('import sys; from tplmachine.repair import route; '
+        code = ('import sys; from furyno5.repair import route; '
                 'print(route("compile", "pointwise")["family"]); '
                 'assert "torch" not in sys.modules; assert "furiosa" not in sys.modules')
         result = subprocess.run([sys.executable, '-c', code], cwd=root, capture_output=True, text=True)
@@ -31,7 +31,7 @@ class RepairTests(unittest.TestCase):
 
     def test_registry_entrypoints_exist_without_importing_sdk(self):
         import ast
-        root = Path(__file__).resolve().parents[1] / 'tplmachine'
+        root = Path(__file__).resolve().parents[1] / 'furyno5'
         for kind, (module, function) in SEMANTIC_COMPILERS.items():
             definitions = {node.name for node in ast.parse((root/(module+'.py')).read_text()).body
                            if isinstance(node, ast.FunctionDef)}
@@ -94,7 +94,7 @@ class RepairTests(unittest.TestCase):
     def test_cli_nonzero_for_incomplete_review(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d)/'plan.json'; path.write_text(json.dumps(plan()))
-            result = subprocess.run([sys.executable, '-m', 'tplmachine.repair', 'assess', str(path)],
+            result = subprocess.run([sys.executable, '-m', 'furyno5.repair', 'assess', str(path)],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 2)
             self.assertEqual(json.loads(result.stdout)['status'], 'needs_validation')

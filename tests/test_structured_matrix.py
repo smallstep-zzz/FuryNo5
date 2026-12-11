@@ -10,11 +10,11 @@ try:
 except ImportError:
     torch = None
 
-from tplmachine.structured_matrix import (
+from furyno5.structured_matrix import (
     build_structured, compile_structured, condition_template, matrix_condition,
     numeric_masked_fill_request, structured_request,
 )
-from tplmachine.tcl_layout import _strides
+from furyno5.tcl_layout import _strides
 
 
 def spec(shape=(3, 5), dtype='float32', stride=None):
@@ -24,7 +24,7 @@ def spec(shape=(3, 5), dtype='float32', stride=None):
 class StructuredMatrixTests(unittest.TestCase):
     @unittest.skipIf(torch is None, 'optional PyTorch')
     def test_numeric_masked_fill_preserves_nonzero_truth_and_requires_closed_edges(self):
-        from tplmachine.graph_capture import capture_for_export
+        from furyno5.graph_capture import capture_for_export
 
         class Mask(torch.nn.Module):
             def __init__(self, escapes=False):
@@ -75,10 +75,10 @@ class StructuredMatrixTests(unittest.TestCase):
             attrs = {'operation': 'masked_fill', 'triangle': 'triu', 'diagonal': 1, 'value': value}
             program = build_structured([spec()], attrs)
             self.assertIn('if %1 != i0 { '+literal+' } else { %0 }', program.dsl)
-            with patch('tplmachine.tcl_compiler.compile_source', return_value=SimpleNamespace(contract='token')) as compile:
+            with patch('furyno5.tcl_compiler.compile_source', return_value=SimpleNamespace(contract='token')) as compile:
                 self.assertEqual(compile_structured([spec()], attrs), 'token')
             json.dumps(compile.call_args.args[1], allow_nan=False)
-        with patch('tplmachine.tcl_compiler.compile_source', return_value=SimpleNamespace(contract='constant')) as compile:
+        with patch('furyno5.tcl_compiler.compile_source', return_value=SimpleNamespace(contract='constant')) as compile:
             self.assertEqual(compile_structured([], {'operation': 'eye', 'shape': [64, 64], 'dtype': 'float32'}, artifact_root='private'), 'constant')
         contract = compile.call_args.args[1]
         self.assertEqual(contract['inputs'], [])

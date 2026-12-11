@@ -2,8 +2,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from tplmachine.research.core_aten import snapshot
-from tplmachine.research.core_aten_probe import probe
+from furyno5.research.core_aten import snapshot
+from furyno5.research.core_aten_probe import probe
 
 
 class CoreAtenProbeTests(unittest.TestCase):
@@ -26,7 +26,7 @@ class CoreAtenProbeTests(unittest.TestCase):
                 SimpleNamespace(input=torch.ones(3, 5), args=(torch.ones(3, 5),), kwargs={}),
             ]),
         )
-        with patch('tplmachine.research.core_aten_probe.opinfo_index', return_value={'add': [reference]}):
+        with patch('furyno5.research.core_aten_probe.opinfo_index', return_value={'add': [reference]}):
             result = probe(self.baseline, dtypes=('float32',), selected=('aten.add.Tensor',))
         row, = result['operators']
         case, = row['cases']
@@ -37,7 +37,7 @@ class CoreAtenProbeTests(unittest.TestCase):
         self.assertEqual(result['npu_execution'], 'not_run')
 
     def test_training_and_rewritten_capture_are_reported_without_admission(self):
-        with patch('tplmachine.research.core_aten_probe.opinfo_index', return_value={}):
+        with patch('furyno5.research.core_aten_probe.opinfo_index', return_value={}):
             result = probe(self.baseline, dtypes=('float32',), selected=(
                 'aten.sym_size.int', 'aten.convolution_backward.default', 'aten._native_batch_norm_legit.no_stats',
             ))

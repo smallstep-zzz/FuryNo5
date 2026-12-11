@@ -7,7 +7,7 @@ from pathlib import Path
 import shutil
 import zipfile
 
-from tplmachine.fxb_export.native_fxb import build_native
+from furyno5.fxb_export.native_fxb import build_native
 from fxbex.native_fxb import _contract, MAX_JSON_SIZE
 
 

@@ -1,2 +1,2 @@
 """Compatibility imports for the core closed-region TCL rule."""
-from tplmachine.mlp_regions import block, pair
+from furyno5.mlp_regions import block, pair

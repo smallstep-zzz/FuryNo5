@@ -17,7 +17,7 @@ profile/environment와 family를 분리한 holdout에서 순위가 개선되는�
 LLM 호출/토큰 수와 총 소요 시간이다. 현재 절감률은 검증하지 않았다.
 # Measured feedback (0.2.1)
 
-`tplmachine.feedback.select_measured(trials, observations, scope)` ranks completed
+`furyno5.feedback.select_measured(trials, observations, scope)` ranks completed
 feature experiments. Exact scope fingerprints, independent CPU comparison,
 official NPU trace, zero CPU/unknown routes, zero warm compilation and at least
 five finite positive timings are required. Duplicate candidate observations fail

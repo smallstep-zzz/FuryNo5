@@ -16,7 +16,7 @@ import torch
 
 
 def prepare(root):
-    from tplmachine.fp64_scan_integer import build_integer_prefix_chunk
+    from furyno5.fp64_scan_integer import build_integer_prefix_chunk
     from tests.hardware.tcl_stages import partition_tcl,validate_partition,write_stages
     from tests.hardware.tcl_stage_runtime import compile_remaining,package
     root.mkdir(parents=True,exist_ok=False)
@@ -42,11 +42,11 @@ def run(root):
     from fxbx import GraphFXB
     from furiosa.torch.config import set_cpu_fallback,get_cpu_fallback
     from furiosa.torch.profiler import Profiler
-    from tplmachine.evidence import execution_plan_coverage
-    from tplmachine.fp64_scan_integer import evaluate_integer_chunk
+    from furyno5.evidence import execution_plan_coverage
+    from furyno5.fp64_scan_integer import evaluate_integer_chunk
     from tests.hardware.probe_prefix_integer_packing import integer_add_inputs
     from tests.hardware.probe_prefix_scan_accuracy import exact_mask
-    import tplmachine.tcl_compiler as compiler
+    import furyno5.tcl_compiler as compiler
     plan = json.loads((root/'model.plan.json').read_text())
     prepared = json.loads((root/'prepare-summary.json').read_text())
     if prepared['status']!='compiled_packaged_not_executed':raise ValueError('complete compiled plan required')

@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from tplmachine.fxb_export.graph_fxb import ExistingNativeContract, export_graph
+from furyno5.fxb_export.graph_fxb import ExistingNativeContract, export_graph
 from fxbex.graph_fxb import GraphFXB, GraphFXBError, read_graph_plan
 from fxbex.native_fxb import PRODUCER_MEMBER
 

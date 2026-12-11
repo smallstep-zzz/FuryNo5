@@ -45,13 +45,13 @@ def fixture(name):
 
 
 def prepare(root, name):
-    from tplmachine.graph_capture import capture_for_export
-    from tplmachine.execution_plan import export_model
+    from furyno5.graph_capture import capture_for_export
+    from furyno5.execution_plan import export_model
     directory = root / name
     directory.mkdir(parents=True, exist_ok=False)
     model, values = fixture(name)
     exported = capture_for_export(model, values)
-    boundaries = [n for n in exported.graph.nodes if n.meta.get('tclmachine_layout_boundary')]
+    boundaries = [n for n in exported.graph.nodes if n.meta.get('furyno5_layout_boundary')]
     assert len(boundaries) == {'qkv': 4, 'rotary': 3, 'split': 2}[name]
     assert any(len(n.users) == 3 for n in boundaries)
     started = time.perf_counter()
@@ -69,7 +69,7 @@ def run(root, name):
     import furiosa.torch.config as config
     from furiosa.torch.profiler import Profiler
     from fxbx import GraphFXB
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
     config.set_cpu_fallback(False)
     assert config.get_cpu_fallback() is False
     sdk.set_fusion(8)

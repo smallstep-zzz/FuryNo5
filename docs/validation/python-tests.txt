@@ -1,4 +1,4 @@
-test_cli_cannot_overwrite_artifact (test_core.BoundariesTests.test_cli_cannot_overwrite_artifact) ... TPLMachine: output must not overwrite an input or source artifact
+test_cli_cannot_overwrite_artifact (test_core.BoundariesTests.test_cli_cannot_overwrite_artifact) ... FuryNo5: output must not overwrite an input or source artifact
 ok
 test_cli_end_to_end (test_core.BoundariesTests.test_cli_end_to_end) ... ok
 test_compiler_command_no_shell (test_core.BoundariesTests.test_compiler_command_no_shell) ... ok

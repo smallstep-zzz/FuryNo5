@@ -8,7 +8,7 @@ except ImportError:
 @unittest.skipIf(torch is None, 'optional PyTorch')
 class ScalarTensorOperands(unittest.TestCase):
     def test_zero_dim_constant_becomes_an_equal_literal_scalar(self):
-        from tplmachine.exact_scalar_division import fold_scalar_tensor_operands
+        from furyno5.exact_scalar_division import fold_scalar_tensor_operands
 
         class Model(torch.nn.Module):
             def __init__(self):

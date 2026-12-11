@@ -35,7 +35,7 @@ class TclStageRuntime(unittest.TestCase):
                 return SimpleNamespace(contract=base|{'graph_metadata':source,'edf_path':'/tmp/fake.edf',
                     'edf_sha256':'a'*64,'expected_num_fusion':8,'abi':{'arity_verified':True},
                     'compatibility':{'sdk':'test'},'compiler_identity':{'version':'test'},'source_cache_reused':False})
-            with patch('tplmachine.tcl_compiler.compile_source',side_effect=compiler) as mocked:
+            with patch('furyno5.tcl_compiler.compile_source',side_effect=compiler) as mocked:
                 for index in range(len(partition['stages'])):compile_stage(root,index)
             self.assertEqual(mocked.call_count,len(partition['stages']))
             plan=build_plan(root)
@@ -51,7 +51,7 @@ class TclStageRuntime(unittest.TestCase):
     def test_source_key_failure_is_retained_and_not_recompiled(self):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary)/'stages';write_stages(partition_tcl(fixture(),max_tactics=4),root)
-            with patch('tplmachine.tcl_compiler.compile_source',side_effect=ValueError('exact rejection')) as compiler:
+            with patch('furyno5.tcl_compiler.compile_source',side_effect=ValueError('exact rejection')) as compiler:
                 with self.assertRaisesRegex(ValueError,'exact rejection'):compile_stage(root,0)
                 with self.assertRaisesRegex(RuntimeError,'retained source-key'):compile_stage(root,0)
                 self.assertEqual(compiler.call_count,1)
@@ -60,7 +60,7 @@ class TclStageRuntime(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary)/'stages';manifest=write_stages(partition_tcl(fixture(),max_tactics=4),root)
             path=root/manifest['stages'][0]['source_path'];path.write_text(path.read_text().replace('%0 * %1','%0 + %1'))
-            with patch('tplmachine.tcl_compiler.compile_source') as compiler:
+            with patch('furyno5.tcl_compiler.compile_source') as compiler:
                 with self.assertRaisesRegex(ValueError,'source changed'):compile_stage(root,0)
                 compiler.assert_not_called()
 

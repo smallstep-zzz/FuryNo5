@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import torch
 
-from tplmachine.spatial_sampling import (
+from furyno5.spatial_sampling import (
     build_spatial_sampling, compile_spatial_sampling, spatial_sampling_request,
 )
 
@@ -34,7 +34,7 @@ class SpatialSamplingTests(unittest.TestCase):
         self.assertIn('if %1 != i0 { i2143289344 } else { %0 }', program.dsl)
 
     def test_grid_axial_views_are_packed_before_value_consumption(self):
-        from tplmachine.graph_capture import materialize_value_inputs
+        from furyno5.graph_capture import materialize_value_inputs
 
         class Sample(torch.nn.Module):
             def forward(self, image, grid):
@@ -52,7 +52,7 @@ class SpatialSamplingTests(unittest.TestCase):
         node = next(node for node in exported.graph.nodes if str(node.target).startswith('aten.grid_sampler'))
         operands, attrs = spatial_sampling_request(node)
         self.assertTrue(all(operand.meta['val'].is_contiguous() for operand in operands))
-        self.assertTrue(all('tclmachine_layout_boundary' in operand.meta for operand in operands))
+        self.assertTrue(all('furyno5_layout_boundary' in operand.meta for operand in operands))
         self.assertEqual(build_spatial_sampling([spec(tuple(operand.meta['val'].shape)) for operand in operands],
                                                attrs).shape, (2, 3, 6, 2))
         torch.testing.assert_close(exported.module()(*args), source(*args), equal_nan=True)
@@ -75,7 +75,7 @@ class SpatialSamplingTests(unittest.TestCase):
             self.assertEqual(program.shape, (1, 3, 1, 6))
             self.assertIn(operation, program.dsl)
             self.assertEqual(program.dsl.count('gather(pixels,'), 4)
-            with patch('tplmachine.tcl_compiler.compile_source',
+            with patch('furyno5.tcl_compiler.compile_source',
                        return_value=SimpleNamespace(contract='contract')) as compiler:
                 self.assertEqual(compile_spatial_sampling(specs, attrs), 'contract')
             dsl, contract = compiler.call_args.args

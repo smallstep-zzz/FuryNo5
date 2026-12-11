@@ -17,7 +17,7 @@ class CoarseTileBiasTests(unittest.TestCase):
     def lower(self, *, biased=True, tiled=True, groups=1, kernel=3, output_channels=None, forced_tiles=None):
         torch = self.torch
         import torch.nn.functional as functional
-        from tplmachine.spatial_convolution import lower_coarse_spatial_convolutions
+        from furyno5.spatial_convolution import lower_coarse_spatial_convolutions
 
         padding = kernel//2
 
@@ -71,7 +71,7 @@ class CoarseTileBiasTests(unittest.TestCase):
 
         tiles = forced_tiles if forced_tiles is not None else ([(0, 2), (2, 4)] if tiled else [(0, outputs)])
         planner = (nullcontext() if tiled is None and forced_tiles is None else
-                   patch('tplmachine.tcl_conv2d.coarse_output_channel_tiles', return_value=tiles))
+                   patch('furyno5.tcl_conv2d.coarse_output_channel_tiles', return_value=tiles))
         with patch.dict(sys.modules, {'furiosa': package, 'furiosa.torch': sdk}), \
                 planner, \
                 patch('torch.export.export', side_effect=inspect_export):

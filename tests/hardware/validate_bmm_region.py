@@ -11,7 +11,7 @@ from unittest.mock import patch
 os.environ['FXBX_TRACE_STEPS'] = '1'
 os.environ.setdefault('RAYON_NUM_THREADS', '5')
 import torch
-from tclmachine import export_model
+from furyno5 import export_model
 from fxbx import GraphFXB
 from furiosa.torch.profiler import Profiler
 from furiosa.torch.config import get_cpu_fallback

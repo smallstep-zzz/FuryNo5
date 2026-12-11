@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from tplmachine.fxb_export.native_fxb import build_native
+from furyno5.fxb_export.native_fxb import build_native
 from fxbex.native_fxb import validate_native, NativeFXBError, PRODUCER_MEMBER
 
 

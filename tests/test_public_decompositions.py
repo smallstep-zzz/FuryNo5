@@ -7,7 +7,7 @@ class StaticFrequencyTables(unittest.TestCase):
             import torch
         except ImportError:
             self.skipTest('optional PyTorch')
-        from tplmachine.public_decompositions import fold_static_frequency_tables
+        from furyno5.public_decompositions import fold_static_frequency_tables
 
         class Phase(torch.nn.Module):
             def forward(self, position):
@@ -31,7 +31,7 @@ class StaticFrequencyTables(unittest.TestCase):
 try:
  import torch
 except ImportError:torch=None
-from tplmachine.public_decompositions import checked_int32_token_ids,embedding_as_index_select,stable_log1p,inference_mean,inference_layer_norm,lower_boolean_casts
+from furyno5.public_decompositions import checked_int32_token_ids,embedding_as_index_select,stable_log1p,inference_mean,inference_layer_norm,lower_boolean_casts
 @unittest.skipIf(torch is None,'PyTorch optional')
 class EmbeddingTests(unittest.TestCase):
  def test_boolean_or_preserves_truth_table_broadcast_and_integer_bits(self):
@@ -69,7 +69,7 @@ class EmbeddingTests(unittest.TestCase):
   self.assertEqual(lower_boolean_casts(ep),0);self.assertTrue(torch.equal(ep.module()(a,b),a&b))
 
  def test_inverted_numeric_mask_uses_one_comparison(self):
-  from tplmachine.export import normalize_metadata_assertions
+  from furyno5.export import normalize_metadata_assertions
   class Mask(torch.nn.Module):
    def forward(self,x):return ~x.bool()
   value=torch.tensor([0.,-0.,1.,-2.,float('nan'),float('inf')])

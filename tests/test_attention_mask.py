@@ -8,7 +8,7 @@ try:
 except ImportError:
     torch = None
 
-from tplmachine.attention_mask import (
+from furyno5.attention_mask import (
     build_attention_mask, collect_attention_masks, compile_attention_mask,
 )
 
@@ -106,7 +106,7 @@ class AttentionMaskTests(unittest.TestCase):
             self.assertNotIn(operand, consumed)
 
     def test_inverted_key_padding_uses_existing_bias_compiler(self):
-        from tplmachine.graph_capture import capture_for_export
+        from furyno5.graph_capture import capture_for_export
 
         class Mask(torch.nn.Module):
             def forward(self, mask):
@@ -134,7 +134,7 @@ class AttentionMaskTests(unittest.TestCase):
         ep, _ = self.capture()
         record = next(iter(collect_attention_masks(ep.graph)[0].values()))
         token = {'compiled': True}
-        with patch('tplmachine.tcl_compiler.compile_source', return_value=SimpleNamespace(contract=token)) as compiler:
+        with patch('furyno5.tcl_compiler.compile_source', return_value=SimpleNamespace(contract=token)) as compiler:
             self.assertIs(compile_attention_mask(record['specs'], record['attributes']), token)
         contract = compiler.call_args.args[1]
         self.assertEqual([x['dtype'] for x in contract['inputs']], ['int32'])

@@ -52,7 +52,7 @@ Unit tests reject missing scopes, CPU routes and wrong numerical results.
 
 ## Reproduce / queued work
 
-Use SDK Python with the current TCLMachine source and matching FXBEX scheduler
+Use SDK Python with the current FuryNo5 source and matching FXBEX scheduler
 adapter on PYTHONPATH. RAYON_NUM_THREADS=2 limits interference with the collector.
 
 ```bash

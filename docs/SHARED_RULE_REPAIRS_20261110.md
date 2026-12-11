@@ -68,7 +68,7 @@ execution/API suite passed24 tests. No LLM/Codex SDK was called per shape or see
 ## Mechanical follow-up
 
 `failure-groups.json` retains every group; the bounded preflight summary is not
-the full backlog. `python -m tplmachine.research.repair_queue --campaign ROOT
+the full backlog. `python -m furyno5.research.repair_queue --campaign ROOT
 --out QUEUE.json --limit 3` produces a resumable ledger. Operator/reason groups
 are triage hypotheses, not independent proven root causes. Upstream missing
 bindings are diagnosed separately; scatter/copy is not ranked as an easy slice.

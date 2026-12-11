@@ -1,7 +1,7 @@
 # Measured boundary fusion integration — 2026-11-09
 
-FuryNo5 0.4 adds opt-in `tclmachine.plan_regions(graph, cost_book)` and
-`tclmachine.packed_mlp_region(hidden, intermediate, blocks=2)`. Existing serving
+FuryNo5 0.4 adds opt-in `furyno5.plan_regions(graph, cost_book)` and
+`furyno5.packed_mlp_region(hidden, intermediate, blocks=2)`. Existing serving
 plans are unchanged. The core has no Playground dependency. Plans are proposals,
 not executable promotion; model adjacency, memory and integration still need validation.
 

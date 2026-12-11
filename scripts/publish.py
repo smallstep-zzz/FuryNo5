@@ -67,7 +67,7 @@ def main(argv=None):
             author_email = run(["git", "config", "user.email"])
         except RuntimeError as exc:
             raise RuntimeError("Configure your local Git user.name and user.email before publishing.") from exc
-        with tempfile.TemporaryDirectory(prefix="tplmachine-publish-") as directory:
+        with tempfile.TemporaryDirectory(prefix="furyno5-publish-") as directory:
             destination = Path(directory)
             for filename in files:
                 target = destination / filename

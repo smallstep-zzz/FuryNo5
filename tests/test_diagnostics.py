@@ -1,5 +1,5 @@
 import unittest
-from tplmachine.diagnostics import diagnose,trace_hotspots
+from furyno5.diagnostics import diagnose,trace_hotspots
 class Diagnosis(unittest.TestCase):
  def test_host_hotspots_produce_bounded_actions_not_cpu_fallback_claim(self):
   rows=[{'function':'io.open','calls':500,'self_s':.1,'cumulative_s':.4},{'function':'furiosa.torch Runnable.run','calls':300,'self_s':.2,'cumulative_s':.3}]

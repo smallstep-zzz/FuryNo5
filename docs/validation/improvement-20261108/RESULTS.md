@@ -46,7 +46,7 @@ NPU job was rerun to fix this parser. The original failure receipt and initial
 runner remain under the durable server report directory.
 
 The report contains one structural issue, `surrogate_shape_generalization_gap`,
-owned by TCLMachine. No genuine kernel repair was required by this demo. Unit
+owned by FuryNo5. No genuine kernel repair was required by this demo. Unit
 fixtures separately checked that multiple numerical failures become one FHA-owned
 packet and exact re-imports do not inflate counts. No paid repair agent was invoked.
 

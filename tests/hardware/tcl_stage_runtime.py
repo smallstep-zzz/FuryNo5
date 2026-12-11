@@ -34,7 +34,7 @@ def _spec(manifest,name,alias,**extra):
 
 def compile_stage(root,index):
     """Compile one unchanged stage and verify its official EDF loader ABI."""
-    from tplmachine.tcl_compiler import compile_source
+    from furyno5.tcl_compiler import compile_source
     root=Path(root);manifest=_load(root);stage=manifest['stages'][index]
     source=_source(root,stage);records=root/'records';records.mkdir(exist_ok=True)
     record_path=records/f'stage-{index:04d}.json';failure=records/f'{stage["source_sha256"]}.failure.json'
@@ -166,7 +166,7 @@ def build_plan(root,indices=None):
 
 
 def package(root,path,indices=None):
-    from tplmachine.fxb_export.execution_fxb import export_execution_plan
+    from furyno5.fxb_export.execution_fxb import export_execution_plan
     plan=build_plan(root,indices)
     export_execution_plan(plan,Path(path))
     _write(Path(path).with_suffix('.plan.json'),plan)

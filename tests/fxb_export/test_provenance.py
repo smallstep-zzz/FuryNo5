@@ -1,5 +1,5 @@
 import unittest
-from tplmachine.fxb_export.provenance import source_metadata
+from furyno5.fxb_export.provenance import source_metadata
 class Provenance(unittest.TestCase):
  def test_explicit_hf_id_and_unknown(self):
   self.assertEqual(source_metadata('stabilityai/TripoSR')['source_url'],'https://huggingface.co/stabilityai/TripoSR')

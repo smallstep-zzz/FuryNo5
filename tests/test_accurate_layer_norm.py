@@ -3,14 +3,14 @@ import unittest
 
 import torch
 
-from tplmachine.accurate_layer_norm import build_accurate_layer_norm, compensated_addcmul, two_product, two_sum
-from tplmachine.fp32_compensation import public_precision_primitives as shared_primitives
-from tplmachine.fp32_compensation import two_product as shared_two_product, two_sum as shared_two_sum
+from furyno5.accurate_layer_norm import build_accurate_layer_norm, compensated_addcmul, two_product, two_sum
+from furyno5.fp32_compensation import public_precision_primitives as shared_primitives
+from furyno5.fp32_compensation import two_product as shared_two_product, two_sum as shared_two_sum
 
 
 class AccurateLayerNormCandidates(unittest.TestCase):
     def test_shared_helpers_keep_existing_imports_as_aliases(self):
-        from tplmachine.accurate_layer_norm import public_precision_primitives
+        from furyno5.accurate_layer_norm import public_precision_primitives
         self.assertIs(two_sum,shared_two_sum)
         self.assertIs(two_product,shared_two_product)
         self.assertIs(public_precision_primitives,shared_primitives)

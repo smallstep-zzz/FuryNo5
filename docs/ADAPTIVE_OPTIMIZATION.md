@@ -6,10 +6,10 @@ retain the verified incumbent. Production serving and existing optimizer default
 are unchanged. No core module depends on the Playground package.
 
 ```bash
-python -m tplmachine.research.adaptive_sdk --family attention_qkv --shape 1 16 16 \
+python -m furyno5.research.adaptive_sdk --family attention_qkv --shape 1 16 16 \
   --artifacts /path/to/cache --paused-service /path/to/paused/service --output spec.json
- tplmachine adaptive-optimize --spec spec.json --output first
- tplmachine adaptive-optimize --spec spec.json --output second --cache first/compile-cache.json
+ furyno5 adaptive-optimize --spec spec.json --output first
+ furyno5 adaptive-optimize --spec spec.json --output second --cache first/compile-cache.json
 ```
 
 The SDK adapter requires a drained managed service and takes its manager lock and
@@ -52,7 +52,7 @@ without assuming the heuristic is a universal replacement for fixed-budget runs.
 
 ## Librarian qualification and automatic use
 
-`hf-librarian optimization-check PLAN --source TCLMACHINE_SOURCE --output NEW_ROOT`
+`hf-librarian optimization-check PLAN --source FURYNO5_SOURCE --output NEW_ROOT`
 requests a wave-boundary pause and starts a detached supervisor. It waits on the
 manager lock and process-completion events; no LLM polling or paid calls occur.
 Existing model config snapshots supply real admitted layer sizes, not downloaded

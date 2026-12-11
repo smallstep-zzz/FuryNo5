@@ -16,7 +16,7 @@ PROMPT = ('[kind] noul\n[state] Customer wants a refund.\n'
 
 
 def spec(shape):
-    from tplmachine.tcl_layout import _strides
+    from furyno5.tcl_layout import _strides
 
     return {'shape': list(shape), 'stride': list(_strides(shape)), 'dtype': 'float32'}
 
@@ -59,7 +59,7 @@ def checkpoint_fixture(snapshot):
 
 
 def cpu_diagnostics(value):
-    from tplmachine.fp64_scan_integer import evaluate_integer_scan
+    from furyno5.fp64_scan_integer import evaluate_integer_scan
 
     expected = value.cumsum(dim=3)
     accumulator = torch.zeros(SHAPE[:-1])
@@ -73,10 +73,10 @@ def cpu_diagnostics(value):
 
 
 def prepare(out, producer_plan):
-    from tplmachine.fxb_export.execution_fxb import export_execution_plan
-    from tplmachine.concat_rules import build_concat
-    from tplmachine.tcl_compiler import compile_source
-    from tplmachine.tcl_layout import build_layout
+    from furyno5.fxb_export.execution_fxb import export_execution_plan
+    from furyno5.concat_rules import build_concat
+    from furyno5.tcl_compiler import compile_source
+    from furyno5.tcl_layout import build_layout
 
     plan = json.loads(producer_plan.read_text())
     original = plan['entries']['forward']
@@ -132,7 +132,7 @@ def run(out, value):
     from fxbx import GraphFXB
     from furiosa.torch.config import get_cpu_fallback
     from furiosa.torch.profiler import Profiler
-    from tplmachine.verified_worker import trace_evidence
+    from furyno5.verified_worker import trace_evidence
 
     os.environ['FXBX_TRACE_STEPS'] = '1'
     plan = json.loads((out / 'model.plan.json').read_text())
@@ -163,7 +163,7 @@ def run(out, value):
 
 @torch.no_grad()
 def main():
-    from tplmachine.exp_family import validate_exp_family
+    from furyno5.exp_family import validate_exp_family
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--phase', choices=('cpu', 'prepare', 'run'), default='cpu')

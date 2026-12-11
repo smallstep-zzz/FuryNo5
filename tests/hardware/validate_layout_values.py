@@ -4,9 +4,9 @@ from pathlib import Path
 import torch
 import furiosa.torch as sdk
 from furiosa.torch.profiler import Profiler
-from tplmachine.fxb_export.execution_fxb import export_execution_plan
+from furyno5.fxb_export.execution_fxb import export_execution_plan
 from fxbex.execution_fxb import ExecutionFXB
-from tplmachine.tcl_layout import build_layout
+from furyno5.tcl_layout import build_layout
 
 os.environ['FXBX_TRACE_STEPS']='1'
 
@@ -30,7 +30,7 @@ def main():
             stride=[];n=1
             for d in reversed(shape):stride.insert(0,n);n*=d
             return {'shape':list(shape),'stride':stride,'dtype':kind}
-        plan={'schema':'tclmachine.execution-plan.v1','source_metadata':{'architecture':'tclmachine.tcl_layout.LayoutProgram'},
+        plan={'schema':'tclmachine.execution-plan.v1','source_metadata':{'architecture':'furyno5.tcl_layout.LayoutProgram'},
               'source_identity':{'kind':'closed_dense_layout_values','source_sha256':hashlib.sha256(program.dsl.encode()).hexdigest()},
               'compatibility':{p:importlib.metadata.version(p) for p in ('torch','furiosa-torch','furiosa-tcc')},
               'compiler_identity':{'version':identity[1],'revision':identity[2]},'device_config':{'fusion':8,'mesh':'single'},

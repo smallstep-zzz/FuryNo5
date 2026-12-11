@@ -17,10 +17,10 @@ class ExpCaptureTests(unittest.TestCase):
         return Exp().eval()
 
     def test_bf16_preflight_admits_without_compiler_or_device(self):
-        from tplmachine.execution_plan import export_model
+        from furyno5.execution_plan import export_model
         with tempfile.TemporaryDirectory() as directory:
             output=Path(directory)/'exp.fxb'
-            with patch('tplmachine.execution_plan._compile_groups',side_effect=AssertionError('must not compile')):
+            with patch('furyno5.execution_plan._compile_groups',side_effect=AssertionError('must not compile')):
                 result=export_model(self.model(),(torch.ones(16,dtype=torch.bfloat16),),output,preflight_only=True)
             self.assertEqual(result['status'],'admitted_not_compiled')
             self.assertEqual(result['regions'],1)
@@ -31,23 +31,23 @@ class ExpCaptureTests(unittest.TestCase):
             self.assertEqual(exp['npu_execution'],'unknown')
 
     def test_fp32_metadata_admits_qualified_shape_without_compiling(self):
-        from tplmachine.execution_plan import export_model
+        from furyno5.execution_plan import export_model
         with tempfile.TemporaryDirectory() as directory:
-            with patch('tplmachine.execution_plan._compile_groups',side_effect=AssertionError('must not compile')):
+            with patch('furyno5.execution_plan._compile_groups',side_effect=AssertionError('must not compile')):
                 result=export_model(self.model(),(torch.ones(1,16,64),),
                                     Path(directory)/'exp.fxb',preflight_only=True)
             self.assertEqual(result['status'],'admitted_not_compiled')
             self.assertEqual(result['regions'],1)
 
     def test_default_softplus_admits_but_nondefault_beta_stays_blocked(self):
-        from tplmachine.execution_plan import export_model
-        from tplmachine.edf_export import EDFExportError
+        from furyno5.execution_plan import export_model
+        from furyno5.edf_export import EDFExportError
         class Softplus(torch.nn.Module):
             def __init__(self,beta):super().__init__();self.beta=beta
             def forward(self,x):return torch.nn.functional.softplus(x,self.beta)
         for beta in (1.,2.):
             with self.subTest(beta=beta),tempfile.TemporaryDirectory() as directory, \
-                    patch('tplmachine.execution_plan._compile_groups',side_effect=AssertionError('must not compile')):
+                    patch('furyno5.execution_plan._compile_groups',side_effect=AssertionError('must not compile')):
                 output=Path(directory)/'softplus.fxb'
                 if beta==1.:
                     result=export_model(Softplus(beta),(torch.ones(1,16,64),),output,preflight_only=True)
@@ -60,30 +60,30 @@ class ExpCaptureTests(unittest.TestCase):
                         export_model(Softplus(beta),(torch.ones(1,16,64),),output,preflight_only=True)
 
     def test_aligned_tiny_fp32_exp_is_admitted_without_compiler_or_device(self):
-        from tplmachine.execution_plan import export_model
+        from furyno5.execution_plan import export_model
         with tempfile.TemporaryDirectory() as directory, \
-                patch('tplmachine.execution_plan._compile_groups',side_effect=AssertionError('must not compile')):
+                patch('furyno5.execution_plan._compile_groups',side_effect=AssertionError('must not compile')):
             result=export_model(self.model(),(torch.ones(16),),Path(directory)/'exp.fxb',preflight_only=True)
         self.assertEqual(result['status'],'admitted_not_compiled')
         self.assertEqual(result['regions'],1)
 
     def test_unaligned_tiny_fp32_exp_uses_padding(self):
-        from tplmachine.execution_plan import export_model
+        from furyno5.execution_plan import export_model
         with tempfile.TemporaryDirectory() as directory:
             output=Path(directory)/'exp.fxb'
-            with patch('tplmachine.execution_plan._compile_groups',side_effect=AssertionError('must not compile')):
+            with patch('furyno5.execution_plan._compile_groups',side_effect=AssertionError('must not compile')):
                 export_model(self.model(),(torch.ones(17),),output,preflight_only=True)
             summary=json.loads(Path(str(output)+'.plan/preflight.json').read_text())
             self.assertEqual(summary['status'],'admitted_not_compiled')
             self.assertEqual(summary['regions'],4)
 
     def test_exp_tensor_metadata_does_not_replace_source_architecture(self):
-        from tplmachine.execution_plan import export_model
+        from furyno5.execution_plan import export_model
         from tests.test_execution_plan import Producer
         source={'architecture':'ExpFixture','scope':'small numerical fixture'}
         with tempfile.TemporaryDirectory() as directory, \
-                patch('tplmachine.execution_plan._compile_kernel',side_effect=Producer().compile), \
-                patch('tplmachine.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
+                patch('furyno5.execution_plan._compile_kernel',side_effect=Producer().compile), \
+                patch('furyno5.fxb_export.execution_fxb.export_execution_plan',return_value={}) as writer:
             export_model(self.model(),(torch.ones(16,dtype=torch.bfloat16),),
                          Path(directory)/'exp.fxb',source_metadata=source,compile_workers=1)
             self.assertEqual(writer.call_args.args[0]['source_metadata'],source)

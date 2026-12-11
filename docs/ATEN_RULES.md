@@ -1,7 +1,7 @@
 # ATen rule planning and opt-in PyTorch dispatch
 
-The new `tclmachine.optimize(model, example_inputs=(...), target='furiosa:0')`
-convenience API delegates to this explicit preparation; legacy `tplmachine` imports
+The new `furyno5.optimize(model, example_inputs=(...), target='furiosa:0')`
+convenience API delegates to this explicit preparation; legacy `furyno5` imports
 are retained. Only `fallback='error'` is accepted. This is not implicit acceleration
 of every model moved to the device.
 
@@ -9,7 +9,7 @@ The supplied `/Users/dong-jin/Downloads/aten2tcl_rule_converter` prototype was
 reviewed as source, without installing it or executing its CLI/model loader.
 Its useful contribution is a finite shape/dtype/layout rule registry, per-node
 candidate source and structured support gaps. FuryNo5 implements these ideas
-in `tplmachine.aten`, using the public `tcl.Tensor` and `contract(to=...)` API
+in `furyno5.aten`, using the public `tcl.Tensor` and `contract(to=...)` API
 already used by this project's public TCL implementation. The supplied prototype
 uses a different `Axis`/`out=` template; that syntax was not assumed compatible.
 
@@ -20,7 +20,7 @@ not load Python from plans, import external model files, or install that package
 Candidate source is data; planning never imports the SDK or computes an operator.
 
 ```python
-from tplmachine.aten import analyze_exported, write_plan
+from furyno5.aten import analyze_exported, write_plan
 
 plan = analyze_exported(exported_program)
 write_plan(exported_program, "new-plan.json")
@@ -39,14 +39,14 @@ The executable adapter is narrower: exact `aten.mm.default` and static 2D biased
 `research.tcl_linear.linear_bias` kernel, retaining FP32 accumulation through bias
 addition and casting once at the end. Preparation exports a public `TclModule`,
 compiles through the official SDK, creates a `Runnable`, and binds it to a unique
-`tclmachine::mm_*` or `tclmachine::linear_*` operator
+`furyno5::mm_*` or `furyno5::linear_*` operator
 using public `torch.library.Library` definitions and PrivateUse1 implementations.
 Existing ATen/SDK handlers and the global PrivateUse1 fallback are never replaced.
 Repeated identical contracts within one graph share one prepared executable.
 
 ```python
 import torch
-from tplmachine.aten_runtime import prepare_model
+from furyno5.aten_runtime import prepare_model
 
 class MM(torch.nn.Module):
     def forward(self, a, b):
@@ -95,7 +95,7 @@ or standalone serialized deployment format.
 
 The coordinator ran the adapter on the existing SDK/device environment with
 BF16 inputs `(4, 8) @ (8, 6)`. The exported mm was rewritten to the unique
-`tclmachine::mm_*` PrivateUse1 implementation, and its output passed the independent
+`furyno5::mm_*` PrivateUse1 implementation, and its output passed the independent
 CPU mm comparison at fixed `atol=0.02, rtol=0.02`. The official profiler recorded
 two NPU task events for one compile UID, zero CPU execution routes and zero unknown
 graphs. Ten repeated calls required no forward-time compilation.

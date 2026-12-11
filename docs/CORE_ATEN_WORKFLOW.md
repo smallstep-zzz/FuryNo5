@@ -56,20 +56,20 @@ Corpus는 캐시된 MiniLM, LFM2, Whisper, DeiT, ResNet, SegFormer, Qwen3.5의 *
 python -m pip install expecttest
 
 # 전체 dispatcher의 연산·오버로드 목록, 스키마, Core 여부
-python -m tplmachine.research.core_aten snapshot --all --out aten-registry.json
+python -m furyno5.research.core_aten snapshot --all --out aten-registry.json
 
 # 기본값으로 Core ATen 전체를 검사
-python -m tplmachine.research.core_aten probe --out core-aten-probe
+python -m furyno5.research.core_aten probe --out core-aten-probe
 
 # non-Core까지 전수 목록에서 검사 가능한 항목을 실행
-python -m tplmachine.research.core_aten probe --all --out all-aten-probe
+python -m furyno5.research.core_aten probe --all --out all-aten-probe
 
 # 특정 오버로드의 대표 입력을 늘려 다시 확인
-python -m tplmachine.research.core_aten probe \
+python -m furyno5.research.core_aten probe \
   --operator aten.add.Tensor --dtype float32 --cases-per-dtype 3 --out add-probe
 
 # 차단을 공통 가족으로 묶어서 실제 모델 등장 빈도 순으로 정렬
-python -m tplmachine.research.core_aten triage \
+python -m furyno5.research.core_aten triage \
   --probe core-aten-probe/probe.json \
   --coverage docs/validation/core-aten-20261110/coverage.json --out core-aten-triage
 ```
@@ -100,21 +100,21 @@ CPU 대비 NPU 수치 비교를 하지 않는다. 일부 통과를 전체 dtype�
 
 ```bash
 # Torch/SDK가 바뀌면 다시 생성. NPU·모델·컴파일러 실행 없음.
-python -m tplmachine.research.core_aten snapshot --out baseline.json
+python -m furyno5.research.core_aten snapshot --out baseline.json
 
 # 신뢰하는 offline factory는 (frozen_model, inputs, provenance)를 반환한다.
 # 앞 단계에서 다운로드/모델 크기 제한을 적용한다. 역전파/학습 없음.
-python -m tplmachine.research.preflight \
+python -m furyno5.research.preflight \
   --factory /trusted/fixtures.py:fixture --cases CASE1 CASE2 --out /new/cohort
 
 # NPU 증거 요약이 없으면 --evidence는 생략한다. 증거를 만들어내지 않는다.
-python -m tplmachine.research.core_aten report \
+python -m furyno5.research.core_aten report \
   --baseline baseline.json --campaign /new/cohort \
   --evidence /path/qualified-feature-summary.json \
   --out /new/support --limit 3
 
 # 기존 수리 큐를 빈도 기준으로 연결. 전체 로그를 LLM에게 주지 않는다.
-python -m tplmachine.research.repair_queue \
+python -m furyno5.research.repair_queue \
   --campaign /new/cohort --coverage /new/support/coverage.json \
   --out /new/support/repair-queue.json --limit 3
 ```

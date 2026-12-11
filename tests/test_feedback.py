@@ -1,7 +1,7 @@
 import unittest
-from tplmachine.feedback import select_measured
-from tplmachine.integrations import padded_linear_trials
-from tplmachine.io import digest, InputError
+from furyno5.feedback import select_measured
+from furyno5.integrations import padded_linear_trials
+from furyno5.io import digest, InputError
 
 
 class Feedback(unittest.TestCase):

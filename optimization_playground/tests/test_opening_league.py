@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 import tempfile
 from unittest.mock import patch,Mock
-from tplmachine.io import InputError
+from furyno5.io import InputError
 from optimization_playground.live_opening_league import compatible,plan_beam,choose_winner,bracket_upper,MlpNpuBackend
 from optimization_playground.tests.test_egraph import contract
 from optimization_playground.tests.test_experiment import fixture
@@ -51,7 +51,7 @@ class OpeningLeague(unittest.TestCase):
             backend=MlpNpuBackend.__new__(MlpNpuBackend)
             backend.instances={'candidate':(runtime,())};backend.input='input'
             backend.reference='reference';backend.contract={'precision':{}}
-            with tempfile.TemporaryDirectory() as d, patch('tplmachine.research.l2_rules.compare',return_value={'passed':passed}):
+            with tempfile.TemporaryDirectory() as d, patch('furyno5.research.l2_rules.compare',return_value={'passed':passed}):
                 if accepted:self.assertEqual(backend.audit(('candidate',),Path(d)/'trace')['attempt'],1)
                 else:
                     with self.assertRaises(InputError):backend.audit(('candidate',),Path(d)/'trace')

@@ -8,7 +8,7 @@ except ImportError:
 
 
 def ir_of(fn, *args):
-    from tplmachine.semantic_ir import recognize
+    from furyno5.semantic_ir import recognize
 
     class Model(torch.nn.Module):
         def __init__(self):
@@ -27,8 +27,8 @@ def bf16(*shape):
 @unittest.skipIf(torch is None, 'optional PyTorch')
 class Registry(unittest.TestCase):
     def test_registry_metadata_is_complete(self):
-        from tplmachine import semantic_patterns  # noqa: F401
-        from tplmachine.semantic_ir import REGISTRY, STAGES
+        from furyno5 import semantic_patterns  # noqa: F401
+        from furyno5.semantic_ir import REGISTRY, STAGES
         self.assertGreaterEqual(len(REGISTRY), 25)
         for pattern in REGISTRY.values():
             self.assertIn(pattern.stage, STAGES)
@@ -41,7 +41,7 @@ class Registry(unittest.TestCase):
         model = torch.nn.Sequential(w, torch.nn.GELU()).eval()
         exported = torch.export.export(model, (x,), strict=False)
         before = str(exported.graph)
-        from tplmachine.semantic_ir import recognize
+        from furyno5.semantic_ir import recognize
         recognize(exported)
         self.assertEqual(str(exported.graph), before)
 
@@ -80,7 +80,7 @@ class CommonOps(unittest.TestCase):
         self.assertEqual(len(nodes), 2)
         flags = sorted(n.match.attrs['scales_statistics_input'] for n in nodes)
         self.assertEqual(flags, [False, True])
-        from tplmachine.semantic_ir import plan
+        from furyno5.semantic_ir import plan
         reasons = [next(o for o in options if o['kind'] == 'preserve_aten')['reason']
                    for node, options in zip(ir.nodes, plan(ir)) if node.pattern.id == 'norm.rms']
         # T5's form is not restorable; Llama's is, but SDK 2026.4.0 refuses the preserved op on the NPU
@@ -108,7 +108,7 @@ class CommonOps(unittest.TestCase):
         biased = lambda x: F.linear(F.silu(F.linear(x, g, gb)) * F.linear(x, u), d)
         ir = ir_of(lambda x: (swiglu(x), geglu(x), biased(x)), bf16(3, 8))
         self.assertEqual(ir.by_pattern(), {'mlp.geglu': 1, 'mlp.swiglu': 2})
-        from tplmachine.semantic_ir import plan
+        from furyno5.semantic_ir import plan
         official = [o[0]['applies'] for n, o in zip(ir.nodes, plan(ir)) if n.pattern.id == 'mlp.swiglu']
         self.assertEqual(sorted(official), [False, True])
 
@@ -139,7 +139,7 @@ class ModelStructures(unittest.TestCase):
                     k = k[:, :, None].expand(b, kv_heads, rep, s, 4).reshape(b, 4, s, 4)
                     v = v[:, :, None].expand(b, kv_heads, rep, s, 4).reshape(b, 4, s, 4)
                 return F.scaled_dot_product_attention(q, k, v, is_causal=causal)
-        from tplmachine.semantic_ir import recognize
+        from furyno5.semantic_ir import recognize
         model = Attn().to(torch.bfloat16).eval()
         return recognize(model, (bf16(2, 5, 16),))
 
@@ -151,7 +151,7 @@ class ModelStructures(unittest.TestCase):
             self.assertIn('attention.qkv_projection', ir.by_pattern())
 
     def test_only_mha_selects_the_official_attention_kernel(self):
-        from tplmachine.semantic_ir import selections
+        from furyno5.semantic_ir import selections
         self.assertIn('sdpa', selections(self.attention_block(4))['official_kernels'])
         self.assertNotIn('sdpa', selections(self.attention_block(2))['official_kernels'])
 
@@ -190,7 +190,7 @@ class ModelStructures(unittest.TestCase):
                 coarse = F.max_pool2d(spp, 2)
                 fpn = F.interpolate(coarse, scale_factor=2.0, mode='nearest') + spp
                 return F.pixel_shuffle(fpn, 2)
-        from tplmachine.semantic_ir import recognize
+        from furyno5.semantic_ir import recognize
         ir = recognize(Vision().eval(), (torch.randn(1, 4, 8, 8),))
         found = ir.by_pattern()
         for pattern in ('vision.conv_bn_act', 'vision.depthwise_separable', 'vision.sppf', 'vision.fpn_merge',
@@ -250,7 +250,7 @@ class GraphRewrites(unittest.TestCase):
         return [str(n.target) for n in exported.graph.nodes if n.op == 'call_function']
 
     def test_cast_roundtrip_is_removed_exactly(self):
-        from tplmachine.semantic_rewrites import remove_cast_roundtrip
+        from furyno5.semantic_rewrites import remove_cast_roundtrip
 
         class M(torch.nn.Module):
             def forward(self, x):
@@ -264,7 +264,7 @@ class GraphRewrites(unittest.TestCase):
         self.assertTrue(torch.equal(ep.module()(x), reference))
 
     def test_cast_with_real_work_between_is_kept(self):
-        from tplmachine.semantic_rewrites import remove_cast_roundtrip
+        from furyno5.semantic_rewrites import remove_cast_roundtrip
 
         class M(torch.nn.Module):
             def forward(self, x):
@@ -295,7 +295,7 @@ class GraphRewrites(unittest.TestCase):
         return M()
 
     def test_qkv_fusion_keeps_numbers_and_replaces_weights(self):
-        from tplmachine.semantic_rewrites import fuse_qkv
+        from furyno5.semantic_rewrites import fuse_qkv
         for bias in (True, False):
             x = torch.randn(2, 5, 16)
             ep = self.export(self.attention_model(bias=bias), x)
@@ -310,7 +310,7 @@ class GraphRewrites(unittest.TestCase):
             torch.testing.assert_close(ep.module()(x), reference, atol=1e-6, rtol=1e-6)
 
     def test_gqa_repeat_is_replaced_by_enable_gqa(self):
-        from tplmachine.semantic_rewrites import drop_kv_repeat
+        from furyno5.semantic_rewrites import drop_kv_repeat
         x = torch.randn(2, 5, 16)
         ep = self.export(self.attention_model(heads=4, kv_heads=2, repeat=True), x)
         reference = ep.module()(x)
@@ -320,13 +320,13 @@ class GraphRewrites(unittest.TestCase):
         torch.testing.assert_close(ep.module()(x), reference, atol=1e-5, rtol=1e-5)
 
     def test_mha_is_left_alone_by_gqa_rewrite(self):
-        from tplmachine.semantic_rewrites import drop_kv_repeat
+        from furyno5.semantic_rewrites import drop_kv_repeat
         ep = self.export(self.attention_model(), torch.randn(2, 5, 16))
         self.assertEqual(drop_kv_repeat(ep)['rewritten'], 0)
 
     def test_registry_selects_rewrites_and_run_applies_them(self):
-        from tplmachine.semantic_ir import recognize, selections
-        from tplmachine.semantic_ops import apply
+        from furyno5.semantic_ir import recognize, selections
+        from furyno5.semantic_ops import apply
         x = torch.randn(2, 5, 16)
         ep = self.export(self.attention_model(heads=4, kv_heads=2, repeat=True), x)
         reference = ep.module()(x)
@@ -337,6 +337,6 @@ class GraphRewrites(unittest.TestCase):
         torch.testing.assert_close(ep.module()(x), reference, atol=1e-5, rtol=1e-5)
 
     def test_unknown_rewrite_is_rejected(self):
-        from tplmachine.semantic_rewrites import run
+        from furyno5.semantic_rewrites import run
         with self.assertRaisesRegex(ValueError, 'Unknown graph rewrite'):
             run(None, ['nope'])

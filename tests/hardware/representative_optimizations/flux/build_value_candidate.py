@@ -13,8 +13,8 @@ from value_layout import LAYOUT_KERNEL
 
 def main():
     from fxbex.execution_fxb import _archive_plan
-    from tplmachine.fxb_export.execution_fxb import export_execution_plan
-    from tplmachine.kernel_replacement import _assert_compatible
+    from furyno5.fxb_export.execution_fxb import export_execution_plan
+    from furyno5.kernel_replacement import _assert_compatible
 
     cli = ArgumentParser(description=__doc__)
     for arg in ('baseline', 'replacement', 'output'):

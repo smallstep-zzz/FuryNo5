@@ -3,8 +3,8 @@ from importlib.util import find_spec
 import unittest
 from unittest.mock import patch
 
-from tplmachine.fp32_contraction import build_fp32_contraction, compile_fp32_contraction, lower_fp32_linears
-from tplmachine.tcl_layout import _strides
+from furyno5.fp32_contraction import build_fp32_contraction, compile_fp32_contraction, lower_fp32_linears
+from furyno5.tcl_layout import _strides
 
 
 def spec(shape, dtype='float32'):
@@ -15,9 +15,9 @@ class FP32ContractionTests(unittest.TestCase):
     @unittest.skipUnless(find_spec('torch'), 'requires PyTorch')
     def test_materialized_tiles_keep_full_k_output_abi_and_are_idempotent(self):
         import torch
-        from tplmachine.fp32_contraction import lower_materialized_fp32_contractions
-        from tplmachine.graph_capture import capture_for_export
-        from tplmachine.edf_export import bind_exported
+        from furyno5.fp32_contraction import lower_materialized_fp32_contractions
+        from furyno5.graph_capture import capture_for_export
+        from furyno5.edf_export import bind_exported
 
         class Contract(torch.nn.Module):
             def forward(self, a, b):
@@ -47,8 +47,8 @@ class FP32ContractionTests(unittest.TestCase):
     @unittest.skipUnless(find_spec('torch'), 'requires PyTorch')
     def test_materialized_policy_preserves_small_fused_and_non_dense_routes(self):
         import torch
-        from tplmachine.fp32_contraction import lower_materialized_fp32_contractions
-        from tplmachine.graph_capture import capture_for_export
+        from furyno5.fp32_contraction import lower_materialized_fp32_contractions
+        from furyno5.graph_capture import capture_for_export
 
         class Contract(torch.nn.Module):
             def forward(self, a, b):
@@ -70,7 +70,7 @@ class FP32ContractionTests(unittest.TestCase):
     @unittest.skipUnless(find_spec('torch'), 'requires PyTorch')
     def test_irregular_large_rows_keep_full_reduction_and_use_aligned_tail(self):
         import torch
-        from tplmachine.graph_capture import capture_for_export
+        from furyno5.graph_capture import capture_for_export
 
         layer = torch.nn.Linear(384, 384).eval().requires_grad_(False)
         value = torch.randn(1, 197, 384)
@@ -84,8 +84,8 @@ class FP32ContractionTests(unittest.TestCase):
     @unittest.skipUnless(find_spec('torch'), 'requires PyTorch')
     def test_large_batch_tiles_preserve_complete_reduction(self):
         import torch
-        from tplmachine.fp32_contraction import lower_oversized_fp32_batches
-        from tplmachine.graph_capture import capture_for_export
+        from furyno5.fp32_contraction import lower_oversized_fp32_batches
+        from furyno5.graph_capture import capture_for_export
 
         class Contract(torch.nn.Module):
             def forward(self, a, b):
@@ -124,8 +124,8 @@ class FP32ContractionTests(unittest.TestCase):
     @unittest.skipUnless(find_spec('torch'), 'requires PyTorch')
     def test_linear_rewrite_preserves_output_binding_and_excludes_bf16(self):
         import torch
-        from tplmachine.edf_export import bind_exported
-        from tplmachine.graph_capture import capture_for_export
+        from furyno5.edf_export import bind_exported
+        from furyno5.graph_capture import capture_for_export
 
         for dtype in (torch.float32, torch.bfloat16):
             model = torch.nn.Linear(16, 24, dtype=dtype).eval().requires_grad_(False)
@@ -141,8 +141,8 @@ class FP32ContractionTests(unittest.TestCase):
     @unittest.skipUnless(find_spec('torch'), 'requires PyTorch')
     def test_oversized_linear_tiles_output_and_preserves_tail_bias_and_stride(self):
         import torch
-        from tplmachine.edf_export import bind_exported
-        from tplmachine.graph_capture import capture_for_export
+        from furyno5.edf_export import bind_exported
+        from furyno5.graph_capture import capture_for_export
 
         model = torch.nn.Linear(1024, 513).eval().requires_grad_(False)
         x = torch.randn((1, 40, 1024), generator=torch.Generator().manual_seed(4))
@@ -173,7 +173,7 @@ class FP32ContractionTests(unittest.TestCase):
 
     def test_compile_contract_records_fp32_vector_strategy_and_uses_existing_compiler(self):
         specs=[spec((8,16)),spec((16,8))];token=object()
-        with patch('tplmachine.tcl_compiler.compile_source',return_value=SimpleNamespace(contract=token)) as compile:
+        with patch('furyno5.tcl_compiler.compile_source',return_value=SimpleNamespace(contract=token)) as compile:
             actual=compile_fp32_contraction(specs,artifact_root='private')
         self.assertIs(actual,token)
         source,contract=compile.call_args.args

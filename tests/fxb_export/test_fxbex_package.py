@@ -8,7 +8,7 @@ from unittest.mock import patch
 import warnings
 import zipfile
 
-from tplmachine.fxb_export.package import build
+from furyno5.fxb_export.package import build
 from fxbex.package import PackageError, extract, inspect, validate
 
 

@@ -21,10 +21,10 @@ def run(root, source_root, package_helper):
     from furiosa.torch import config
     from furiosa.torch.profiler import Profiler
     from fxbx import GraphFXB
-    from tplmachine.edf_export import _tensor
-    from tplmachine.tcl_compiler import compile_source
-    load('tplmachine.static_slices', source_root/'static_slices.py')
-    layout = load('tplmachine.positive_step_slice_probe', source_root/'tcl_layout.py')
+    from furyno5.edf_export import _tensor
+    from furyno5.tcl_compiler import compile_source
+    load('furyno5.static_slices', source_root/'static_slices.py')
+    layout = load('furyno5.positive_step_slice_probe', source_root/'tcl_layout.py')
     helper = load('value_package_helper', package_helper)
     root.mkdir(parents=True, exist_ok=False)
     torch.set_num_threads(2)

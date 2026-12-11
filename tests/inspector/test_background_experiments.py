@@ -6,7 +6,7 @@ import unittest
 import sys
 from unittest.mock import patch
 
-from tplmachine.inspector.experiments import snapshot
+from furyno5.inspector.experiments import snapshot
 
 
 class BackgroundTests(unittest.TestCase):
@@ -31,8 +31,8 @@ class BackgroundTests(unittest.TestCase):
             self.assertEqual(snapshot(root)['experiments'],[])
 
     def test_default_worker_preserves_virtualenv_python_symlink(self):
-        from tplmachine.inspector.server import App
-        from tplmachine.inspector.catalog import Catalog
+        from furyno5.inspector.server import App
+        from furyno5.inspector.catalog import Catalog
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder);python=root/'venv/bin/python';python.parent.mkdir(parents=True)
             python.symlink_to(sys.executable)
@@ -40,10 +40,10 @@ class BackgroundTests(unittest.TestCase):
             self.assertEqual(app.python,str(python))
 
     def test_deployment_stamp_ignores_macos_tar_metadata(self):
-        from tplmachine.inspector import source_stamp
+        from furyno5.inspector import source_stamp
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder); (root/'server.py').write_text('code')
-            with patch('tplmachine.inspector.__file__',str(root/'__init__.py')):
+            with patch('furyno5.inspector.__file__',str(root/'__init__.py')):
                 original=source_stamp()
                 (root/'._server.py').write_bytes(b'AppleDouble metadata')
                 self.assertEqual(source_stamp(),original)

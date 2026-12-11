@@ -15,8 +15,8 @@ def main():
         p.add_argument('--'+name,required=True)
     a=p.parse_args()
     from fxbex.execution_fxb import read_execution_plan
-    from tplmachine.fxb_export.package import build
-    import tplmachine.fxb_export.native_detector_adapter as adapter
+    from furyno5.fxb_export.package import build
+    import furyno5.fxb_export.native_detector_adapter as adapter
     digest=lambda path:hashlib.sha256(path.read_bytes()).hexdigest()
     if digest(a.native)!=a.sha256:raise ValueError('Verified native package changed')
     plan=read_execution_plan(a.native);entry=plan['entries']['forward']

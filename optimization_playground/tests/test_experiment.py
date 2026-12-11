@@ -5,8 +5,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tplmachine.io import digest, canonical, write_json, InputError
-from tplmachine.research.rules import SchedulePlan
+from furyno5.io import digest, canonical, write_json, InputError
+from furyno5.research.rules import SchedulePlan
 from optimization_playground.data import features, load, complete_groups
 from optimization_playground.experiment import split, train, compare, evaluate
 from optimization_playground.methods.egraph import propose
@@ -60,7 +60,7 @@ class Experiments(unittest.TestCase):
             with self.assertRaises(InputError):load(path)
 
     def test_core_packages_have_no_playground_dependency(self):
-        for folder in ('tplmachine','tclmachine'):
+        for folder in ('furyno5','furyno5'):
             for path in Path(folder).rglob('*.py'):
                 if path.name.startswith('._'): continue  # macOS archive metadata, not Python source
                 self.assertNotIn('optimization_playground',path.read_text(),str(path))
@@ -127,7 +127,7 @@ class Experiments(unittest.TestCase):
             self.assertEqual(marker.read_text(),'keep')
 
     def test_removed_core_search_flag_does_not_silently_run_legacy(self):
-        from tplmachine.research.pipeline import run_queries
+        from furyno5.research.pipeline import run_queries
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)/'unused'
             with self.assertRaises(InputError):run_queries([],root,{'candidate_search':'external'})

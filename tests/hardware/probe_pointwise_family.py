@@ -18,7 +18,7 @@ def main():
         root=a.out/str(i);root.mkdir();row={'operation':op,'shapes':shapes,'dtypes':dtypes,'status':'failed'}
         try:
             args=tuple(torch.randn(s,dtype=getattr(torch,d)) for s,d in zip(shapes,dtypes));start=time.perf_counter()
-            from tplmachine.execution_plan import export_model
+            from furyno5.execution_plan import export_model
             class Model(torch.nn.Module):
                 def forward(self,*values):return getattr(torch,op)(*values)
             export_model(Model().eval(),args,root/'model.fxb',artifact_root=root/'artifacts',compile_workers=1)

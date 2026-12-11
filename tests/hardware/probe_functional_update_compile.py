@@ -5,8 +5,8 @@ from pathlib import Path
 import time
 import traceback
 
-from tplmachine.functional_updates import build_functional_update, compile_functional_update
-from tplmachine.tcl_layout import _strides
+from furyno5.functional_updates import build_functional_update, compile_functional_update
+from furyno5.tcl_layout import _strides
 
 
 def main():

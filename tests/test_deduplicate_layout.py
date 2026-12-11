@@ -1,6 +1,6 @@
 import unittest
 
-from tplmachine.deduplicate_layout import deduplicate_layout
+from furyno5.deduplicate_layout import deduplicate_layout
 
 
 class DeduplicateLayoutTests(unittest.TestCase):

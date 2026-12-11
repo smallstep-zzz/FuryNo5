@@ -8,9 +8,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tplmachine.io import InputError, digest
+from furyno5.io import InputError, digest
 from optimization_playground.methods.egraph import EGraph, propose
-from tplmachine.research.rules import SchedulePlan
+from furyno5.research.rules import SchedulePlan
 
 
 def contract():
@@ -65,7 +65,7 @@ class MlpEGraphTests(unittest.TestCase):
         self.assertEqual(report['stop_reason'], 'iteration_budget')
 
     def test_core_does_not_import_playground(self):
-        source = Path('tplmachine/research/pipeline.py').read_text()
+        source = Path('furyno5/research/pipeline.py').read_text()
         self.assertNotIn('mlp_egraph', source)
         self.assertNotIn('optimization_playground', source)
 
@@ -98,8 +98,8 @@ class MlpEGraphTests(unittest.TestCase):
                     return {'status': 'passed'}
                 argv = ['runner', '--output', str(root/'output'), '--retained', str(root/'retained'),
                         '--background-job', str(root/'job'), '--background-state', str(state)]
-                with patch('sys.argv', argv), patch('tplmachine.research.isolation.pause_background', pause), \
-                     patch('tplmachine.research.jobs.wait', side_effect=lambda _: events.append('drain')), \
+                with patch('sys.argv', argv), patch('furyno5.research.isolation.pause_background', pause), \
+                     patch('furyno5.research.jobs.wait', side_effect=lambda _: events.append('drain')), \
                      patch('optimization_playground.compare_npu.run', execute), contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(main(), 1 if fail else 0)
                 self.assertEqual(events, ['pause', 'drain', 'resume'])

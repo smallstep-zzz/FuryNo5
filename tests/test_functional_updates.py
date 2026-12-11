@@ -5,9 +5,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from tplmachine.functional_updates import (
+from furyno5.functional_updates import (
     TARGETS, build_functional_update, compile_functional_update, functional_update_request)
-from tplmachine.tcl_layout import _strides
+from furyno5.tcl_layout import _strides
 
 try:
     import torch
@@ -32,7 +32,7 @@ class FunctionalUpdates(unittest.TestCase):
             self.assertEqual(hashlib.sha256(build_functional_update(operation,inputs,attrs).dsl.encode()).hexdigest(),digest)
 
     def test_positive_step_interleave_uses_exact_static_coordinate_sources(self):
-        from tplmachine.static_slices import normalize_slice
+        from furyno5.static_slices import normalize_slice
         for start,end,step in ((0,32,3),(1,33,3),(2,30,3),(-31,100,3),(-100,-1,2)):
             geometry=normalize_slice(32,start,end,step)
             inputs=[spec((1,16,32),'float32'),spec((1,16,geometry.count),'float32')]
@@ -148,7 +148,7 @@ class FunctionalUpdates(unittest.TestCase):
     def test_compile_uses_ordered_public_contract_and_keeps_both_inputs(self):
         inputs = [spec((2, 8)), spec((2, 8))]
         expected = {'compiled': 'metadata'}
-        with patch('tplmachine.tcl_compiler.compile_source', return_value=SimpleNamespace(contract=expected)) as compiler:
+        with patch('furyno5.tcl_compiler.compile_source', return_value=SimpleNamespace(contract=expected)) as compiler:
             self.assertIs(compile_functional_update(inputs, {'operation': 'copy'}, artifact_root='/tmp/unused'), expected)
         source, base = compiler.call_args.args
         self.assertEqual([s['name'] for s in base['inputs']], ['p0', 'p1'])

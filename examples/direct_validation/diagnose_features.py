@@ -13,7 +13,7 @@ def fixture(kind,dtype):
     elif kind=='conv2d_real':model=nn.Conv2d(3,64,7,stride=2,padding=3,bias=False);x=torch.randn(1,3,224,224)
     elif kind=='patchify':model=nn.Conv2d(3,192,16,stride=16);x=torch.randn(1,3,224,224)
     elif kind=='spatial_real':
-        from tplmachine.spatial_convolution import convolution_as_matmul
+        from furyno5.spatial_convolution import convolution_as_matmul
         class Spatial(nn.Conv2d):
             def forward(self,x):return convolution_as_matmul(x,self.weight,self.bias,self.stride,self.padding,self.dilation,False,[0,0],self.groups)
         model=Spatial(3,64,7,stride=2,padding=3,bias=False);x=torch.randn(1,3,224,224)
@@ -21,7 +21,7 @@ def fixture(kind,dtype):
     elif kind=='layer_norm':model=nn.LayerNorm(192,eps=1e-12);x=torch.randn(1,197,192)
     elif kind=='max_pool':model=nn.MaxPool2d(3,stride=2,padding=1);x=torch.randn(1,8,32,32)
     elif kind=='max_pool_values':
-        from tplmachine.spatial_convolution import max_pool_values
+        from furyno5.spatial_convolution import max_pool_values
         class Pool(nn.Module):
             def forward(self,x):return max_pool_values(x,[3,3],[2,2],[1,1],[1,1],False)
         model=Pool();x=torch.randn(1,8,32,32)
@@ -44,9 +44,9 @@ def compile_case(case,root):
     with (path/'compiler.log').open('w') as log,contextlib.redirect_stdout(log),contextlib.redirect_stderr(log):
         try:
             import torch,furiosa.torch as ft
-            from tplmachine.public_decompositions import inference_decompositions,lower_boolean_casts
-            from tplmachine.export import normalize_metadata_assertions
-            from tplmachine.edf_export import bind_exported
+            from furyno5.public_decompositions import inference_decompositions,lower_boolean_casts
+            from furyno5.export import normalize_metadata_assertions
+            from furyno5.edf_export import bind_exported
             model,args=fixture(kind,dtype);ft.set_fusion(8);ft.set_mesh_kind(ft.MeshKind.Single());ft.config.set_cpu_fallback(False)
             ep=torch.export.export(model,args,strict=False).run_decompositions(inference_decompositions());normalize_metadata_assertions(ep);bindings=bind_exported(ep,args)
             lower_boolean_casts(ep);bindings=bind_exported(ep,args)

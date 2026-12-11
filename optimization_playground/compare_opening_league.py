@@ -1,7 +1,7 @@
 """Compare the supported MLP slice of Opening League on frozen held-out data."""
 import argparse
 from pathlib import Path
-from tplmachine.io import read_json,write_json,digest,InputError
+from furyno5.io import read_json,write_json,digest,InputError
 from .data import load
 from .experiment import evaluate
 from .methods import legacy,extraction,opening_league

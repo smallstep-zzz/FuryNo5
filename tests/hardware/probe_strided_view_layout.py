@@ -29,10 +29,10 @@ CASES = {'split_view': (SplitView, (1, 6144, 16)),
 
 
 def prepare(root):
-    from tplmachine.fxb_export.execution_fxb import export_execution_plan
-    from tplmachine.graph_layout import collect_layout
-    from tplmachine.tcl_compiler import compile_source
-    from tplmachine.tcl_layout import build_layout
+    from furyno5.fxb_export.execution_fxb import export_execution_plan
+    from furyno5.graph_layout import collect_layout
+    from furyno5.tcl_compiler import compile_source
+    from furyno5.tcl_layout import build_layout
     root.mkdir(parents=True, exist_ok=False)
     for name, (model_type, shape) in CASES.items():
         directory = root / name
@@ -81,7 +81,7 @@ def run(root):
     import furiosa.torch.config as config
     from furiosa.torch.profiler import Profiler
     from fxbx import GraphFXB
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
     config.set_cpu_fallback(False)
     assert config.get_cpu_fallback() is False
     sdk.set_fusion(8)

@@ -48,11 +48,11 @@ def main():
     key.data['ready']=os.read(key.fd,1)==b'1';selector.unregister(key.fd);os.close(key.fd)
   ledger['phase']='serial_npu_validation';save()
   if a.after_job:
-   from tplmachine.research.jobs import wait
+   from furyno5.research.jobs import wait
    ledger['phase']='waiting_predecessor_npu_job';save();wait(a.after_job)
   # Native services may bypass our lease. Wait for their exit event, never allocate into EBUSY.
-  from tplmachine.research.npu_lease import external_owners
-  from tplmachine.research.jobs import pidfd_open
+  from furyno5.research.npu_lease import external_owners
+  from furyno5.research.jobs import pidfd_open
   import select
   while True:
    owners=external_owners()

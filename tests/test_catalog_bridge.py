@@ -1,6 +1,6 @@
 import unittest,tempfile
 from pathlib import Path
-from tplmachine.research.catalog_bridge import catalog,import_catalog,connect
+from furyno5.research.catalog_bridge import catalog,import_catalog,connect
 
 PACK=Path(__file__).resolve().parents[1]/'research_pack/20261107'
 class CatalogBridgeTests(unittest.TestCase):

@@ -1,6 +1,6 @@
 import unittest
 import torch
-from tplmachine.coarse_state import materialize_frozen_state
+from furyno5.coarse_state import materialize_frozen_state
 
 
 class CoarseStateTests(unittest.TestCase):

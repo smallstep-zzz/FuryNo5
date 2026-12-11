@@ -1,6 +1,6 @@
 """Nonlinear cost ranking experiment; no GPU framework or training-time SDK calls."""
 from dataclasses import asdict
-from tplmachine.research.rules import SchedulePlan
+from furyno5.research.rules import SchedulePlan
 
 
 _BASELINE=asdict(SchedulePlan())

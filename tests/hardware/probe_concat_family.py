@@ -7,7 +7,7 @@ import torch
 from fxbx import GraphFXB
 from furiosa.torch.config import set_cpu_fallback
 from furiosa.torch.profiler import Profiler
-from tplmachine.execution_plan import export_model
+from furyno5.execution_plan import export_model
 
 
 class Concat(torch.nn.Module):

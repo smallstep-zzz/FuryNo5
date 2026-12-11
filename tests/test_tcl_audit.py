@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tplmachine.io import InputError, read_json, write_json
-from tplmachine.tcl_audit import audit, inventory, rank
+from furyno5.io import InputError, read_json, write_json
+from furyno5.tcl_audit import audit, inventory, rank
 
 
 TOOL = {'available': True, 'evaluate_tcl': True, 'version': 'fake-contract-test'}
@@ -12,7 +12,7 @@ TOOL = {'available': True, 'evaluate_tcl': True, 'version': 'fake-contract-test'
 
 class TCLAuditTests(unittest.TestCase):
     def test_fractional_stdout_is_rejected_instead_of_truncated(self):
-        from tplmachine.official_tools import evaluate
+        from furyno5.official_tools import evaluate
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);source=root/'source.tc';source.write_text('trusted TCL')
             for index,raw in enumerate(('0.0004\n','0.9\n','1.9\n')):
@@ -20,7 +20,7 @@ class TCLAuditTests(unittest.TestCase):
                     def observe(command,log,*,timeout,env):
                         log.write_text(raw)
                         return dict(returncode=0)
-                    with patch('tplmachine.research.watchdog.observe',side_effect=observe):
+                    with patch('furyno5.research.watchdog.observe',side_effect=observe):
                         result=evaluate(source,dict(TOOL,executable='fake-tcc'),root/str(index),compile_threads=1)
                     self.assertEqual(result['status'],'failed')
                     self.assertIsNone(result['estimated_cycles'])
@@ -28,7 +28,7 @@ class TCLAuditTests(unittest.TestCase):
                     self.assertEqual((root/str(index)/'evaluate.log').read_text(),raw)
 
     def test_zero_estimator_answer_is_not_free_execution_or_a_training_label(self):
-        from tplmachine.official_tools import evaluate
+        from furyno5.official_tools import evaluate
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp);source = root/'source.tc';source.write_text('trusted TCL')
 
@@ -38,7 +38,7 @@ class TCLAuditTests(unittest.TestCase):
                 log.write_text('0\n')
                 return dict(returncode=0)
 
-            with patch('tplmachine.research.watchdog.observe', side_effect=observe):
+            with patch('furyno5.research.watchdog.observe', side_effect=observe):
                 result = evaluate(source, dict(TOOL, executable='fake-tcc'), root/'result', compile_threads=8)
             self.assertEqual(result['status'], 'unmodeled')
             self.assertEqual(result['reported_cycles'], 0)

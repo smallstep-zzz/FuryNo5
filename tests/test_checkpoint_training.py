@@ -1,5 +1,5 @@
 import unittest
-from tplmachine.research.checkpoint_training import failure_key, partition
+from furyno5.research.checkpoint_training import failure_key, partition
 
 
 class CheckpointTests(unittest.TestCase):

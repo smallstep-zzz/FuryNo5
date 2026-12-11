@@ -1,5 +1,5 @@
 import unittest
-from tplmachine.evidence import candidate_rejection
+from furyno5.evidence import candidate_rejection
 
 
 class CandidateRecoveryTests(unittest.TestCase):

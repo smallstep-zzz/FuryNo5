@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tplmachine.verified_worker import trace_evidence
+from furyno5.verified_worker import trace_evidence
 try:
     import torch
 except ImportError:
@@ -24,12 +24,12 @@ class TraceTests(unittest.TestCase):
             trace_evidence([{'name': marker}, {'name': 'x::Task::' + marker}, {'name': 'run_by_cpu'}], 'forward', entry)
 
     def test_timeout_terminates_only_replay_process_group(self):
-        from tplmachine.verified_build import _run_worker
+        from furyno5.verified_build import _run_worker
         import subprocess
         from unittest.mock import Mock
         process = Mock(pid=123456)
         process.wait.side_effect = [subprocess.TimeoutExpired('worker', 1), 0]
-        with tempfile.TemporaryDirectory() as temp, patch('tplmachine.verified_build.subprocess.Popen', return_value=process), patch('tplmachine.verified_build.os.killpg') as terminate:
+        with tempfile.TemporaryDirectory() as temp, patch('furyno5.verified_build.subprocess.Popen', return_value=process), patch('furyno5.verified_build.os.killpg') as terminate:
             with self.assertRaises(TimeoutError):
                 _run_worker(Path(temp) / 'spec.json', 1)
             self.assertEqual(terminate.call_args.args[0], 123456)
@@ -61,7 +61,7 @@ class TraceTests(unittest.TestCase):
 @unittest.skipIf(torch is None, 'optional torch is unavailable')
 class BuildTests(unittest.TestCase):
     def test_integer_outputs_cannot_pass_float_tolerance(self):
-        from tplmachine.verified_worker import assert_output_close
+        from furyno5.verified_worker import assert_output_close
         for dtype in (torch.int64, torch.int32):
             with self.assertRaises(AssertionError):
                 assert_output_close(torch.tensor([10001], dtype=dtype),
@@ -70,7 +70,7 @@ class BuildTests(unittest.TestCase):
             assert_output_close(torch.tensor([False]), torch.tensor([True]), atol=100, rtol=1)
 
     def test_late_graph_rewrite_is_rejected_before_compiler(self):
-        from tplmachine.verified_build import build_verified_model, VerifiedBuildError
+        from furyno5.verified_build import build_verified_model, VerifiedBuildError
         class Source(torch.nn.Module):
             def forward(self, x): return torch.relu(x)
         class Wrong(torch.nn.Module):
@@ -79,8 +79,8 @@ class BuildTests(unittest.TestCase):
         wrong = torch.export.export(Wrong().eval(), args, strict=False)
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'model.fxb'
-            with patch('tplmachine.vision_normalization.normalize_vision_inference', return_value=wrong), \
-                 patch('tplmachine.execution_plan._compile_groups') as compiler:
+            with patch('furyno5.vision_normalization.normalize_vision_inference', return_value=wrong), \
+                 patch('furyno5.execution_plan._compile_groups') as compiler:
                 with self.assertRaises(VerifiedBuildError):
                     build_verified_model(Source().eval(), args, output,
                                          validation_inputs=[(torch.zeros(1,8),)], atol=0, rtol=0)
@@ -90,7 +90,7 @@ class BuildTests(unittest.TestCase):
             self.assertFalse(output.exists())
 
     def test_native_norm_and_packed_layout_reach_planning_with_same_policy(self):
-        from tplmachine.verified_build import build_verified_model, VerifiedBuildError
+        from furyno5.verified_build import build_verified_model, VerifiedBuildError
 
         class Norm(torch.nn.Module):
             def forward(self, x):
@@ -99,7 +99,7 @@ class BuildTests(unittest.TestCase):
         x = torch.arange(24, dtype=torch.float32).reshape(1, 2, 3, 4)
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / 'layout.fxb'
-            with patch('tplmachine.execution_plan.export_model', side_effect=RuntimeError('stop at plan')) as plan:
+            with patch('furyno5.execution_plan.export_model', side_effect=RuntimeError('stop at plan')) as plan:
                 with self.assertRaisesRegex(VerifiedBuildError, 'stop at plan'):
                     build_verified_model(Norm().eval(), (x,), path, validation_inputs=[(x.flip(-1),)],
                                          atol=0, rtol=0, output_layout='contiguous', preserve_layer_norm=True)
@@ -112,7 +112,7 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(len(result['normalization_validation']['output_layout']['copies']), 1)
 
     def test_normalization_mismatch_stops_before_any_compilation_or_replay(self):
-        from tplmachine.verified_build import build_verified_model,VerifiedBuildError
+        from furyno5.verified_build import build_verified_model,VerifiedBuildError
         class Source(torch.nn.Module):
             def forward(self,x):return x*2
         class Changed(torch.nn.Module):
@@ -121,7 +121,7 @@ class BuildTests(unittest.TestCase):
         wrong=torch.export.export(Changed(),args,strict=False)
         with tempfile.TemporaryDirectory() as temp:
             path=Path(temp)/'bad.fxb'
-            with patch('tplmachine.graph_capture.capture_for_export',return_value=wrong),patch('tplmachine.execution_plan.export_model') as compile,patch('tplmachine.verified_build._run_worker') as replay:
+            with patch('furyno5.graph_capture.capture_for_export',return_value=wrong),patch('furyno5.execution_plan.export_model') as compile,patch('furyno5.verified_build._run_worker') as replay:
                 with self.assertRaises(VerifiedBuildError):
                     build_verified_model(Source().eval(),args,path,validation_inputs=[(torch.zeros(1,2),)],atol=0,rtol=0)
                 compile.assert_not_called();replay.assert_not_called()
@@ -130,21 +130,21 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(result['normalization_validation']['status'],'failed')
             self.assertFalse(path.exists())
     def test_changed_input_required_before_export(self):
-        from tplmachine.verified_build import build_verified_model
+        from furyno5.verified_build import build_verified_model
         model = torch.nn.Linear(2, 2).eval().requires_grad_(False)
         x = torch.ones(1, 2)
         with tempfile.TemporaryDirectory() as temp:
-            with patch('tplmachine.execution_plan.export_model') as export:
+            with patch('furyno5.execution_plan.export_model') as export:
                 with self.assertRaisesRegex(ValueError, 'genuinely changed'):
                     build_verified_model(model, (x,), Path(temp) / 'm.fxb', validation_inputs=[(x.clone(),)], atol=0, rtol=0)
                 export.assert_not_called()
 
     def test_failed_export_preserves_evidence_and_no_final_output(self):
-        from tplmachine.verified_build import build_verified_model, VerifiedBuildError
+        from furyno5.verified_build import build_verified_model, VerifiedBuildError
         model = torch.nn.Linear(2, 2).eval().requires_grad_(False)
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / 'm.fxb'
-            with patch('tplmachine.execution_plan.export_model', side_effect=RuntimeError('compiler rejected')):
+            with patch('furyno5.execution_plan.export_model', side_effect=RuntimeError('compiler rejected')):
                 with self.assertRaises(VerifiedBuildError):
                     build_verified_model(model, (torch.ones(1, 2),), path, validation_inputs=[(torch.zeros(1, 2),)], atol=0, rtol=0)
             self.assertFalse(path.exists())
@@ -153,7 +153,7 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(receipt['stage'], 'export')
 
     def exercise_replay(self, replay, *, supply_evidence=True):
-        from tplmachine.verified_build import build_verified_model
+        from furyno5.verified_build import build_verified_model
         class Cell(torch.nn.Module):
             def forward(self, x, state):
                 y = x + state
@@ -166,7 +166,7 @@ class BuildTests(unittest.TestCase):
                 candidate.write_bytes(b'qualified-edf-package')
                 return {'status': 'built_not_runtime_validated'}
             def worker(spec, timeout):
-                from tplmachine.verified_build import _sha
+                from furyno5.verified_build import _sha
                 result = replay(spec, timeout)
                 if supply_evidence:
                     calls = []
@@ -176,7 +176,7 @@ class BuildTests(unittest.TestCase):
                     result.update(qualification_bindings={'offline_fixture': True}, calls=calls)
                 (spec.parent / 'replay.json').write_text(json.dumps(result))
                 return result
-            with patch('tplmachine.execution_plan.export_model', side_effect=export), patch('fxbex.execution_fxb.read_execution_plan', return_value=plan), patch('tplmachine.verified_build._run_worker', side_effect=worker), patch('fxbex.qualification.qualification_bindings', return_value={'offline_fixture': True}):
+            with patch('furyno5.execution_plan.export_model', side_effect=export), patch('fxbex.execution_fxb.read_execution_plan', return_value=plan), patch('furyno5.verified_build._run_worker', side_effect=worker), patch('fxbex.qualification.qualification_bindings', return_value={'offline_fixture': True}):
                 result = build_verified_model(model, (torch.ones(1, 2), torch.zeros(1, 2)), path,
                     validation_inputs=[(torch.full((1, 2), 2.),)], atol=0, rtol=0, repeats=1,
                     state_inputs={1: 's'}, state_updates={'s': 1})
@@ -199,17 +199,17 @@ class BuildTests(unittest.TestCase):
         self.exercise_replay(replay)
 
     def test_failed_replay_never_publishes(self):
-        from tplmachine.verified_build import VerifiedBuildError
+        from furyno5.verified_build import VerifiedBuildError
         with self.assertRaises(VerifiedBuildError):
             self.exercise_replay(lambda spec, timeout: (_ for _ in ()).throw(RuntimeError('numerical mismatch')))
 
     def test_missing_trace_evidence_never_publishes(self):
-        from tplmachine.verified_build import VerifiedBuildError
+        from furyno5.verified_build import VerifiedBuildError
         with self.assertRaisesRegex(VerifiedBuildError, 'matching qualification evidence'):
             self.exercise_replay(lambda spec, timeout: {'status': 'verified'}, supply_evidence=False)
 
     def test_cpu_reference_input_mutation_is_rejected(self):
-        from tplmachine.verified_build import build_verified_model, VerifiedBuildError
+        from furyno5.verified_build import build_verified_model, VerifiedBuildError
         class Mutates(torch.nn.Module):
             def forward(self, x):return x.add_(1)
         with tempfile.TemporaryDirectory() as temp:
@@ -217,14 +217,14 @@ class BuildTests(unittest.TestCase):
             def export(model, inputs, candidate, **options):
                 candidate.write_bytes(b'package')
                 return {}
-            with patch('tplmachine.execution_plan.export_model', side_effect=export), patch('fxbex.execution_fxb.read_execution_plan', return_value={'tensors': {}}):
+            with patch('furyno5.execution_plan.export_model', side_effect=export), patch('fxbex.execution_fxb.read_execution_plan', return_value={'tensors': {}}):
                 with self.assertRaisesRegex(VerifiedBuildError, 'read-only input/state|state mutation'):  # main's export check may refuse first
                     build_verified_model(Mutates().eval(), (torch.ones(1, 2),), output,
                                          validation_inputs=[(torch.zeros(1, 2),)], atol=0, rtol=0)
             self.assertFalse(output.exists())
 
     def test_changed_weights_or_package_after_replay_never_publishes(self):
-        from tplmachine.verified_build import VerifiedBuildError
+        from furyno5.verified_build import VerifiedBuildError
         def tamper(spec, timeout):
             (spec.parent / 'candidate.fxb').write_bytes(b'changed')
             return {'status': 'verified'}

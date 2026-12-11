@@ -48,8 +48,8 @@ class TclStages(unittest.TestCase):
         self.assertEqual(partition['tensors']['c']['dtype'],'int32')
 
     def test_layer_norm_and_prefix_generated_sources_keep_every_statement(self):
-        from tplmachine.accurate_layer_norm import build_accurate_layer_norm
-        from tplmachine.fp64_scan_integer import build_integer_prefix_chunk,build_integer_prefix_scan
+        from furyno5.accurate_layer_norm import build_accurate_layer_norm
+        from furyno5.fp64_scan_integer import build_integer_prefix_chunk,build_integer_prefix_scan
         sources=[build_accurate_layer_norm((1,16,384)).dsl]
         spec={'shape':[16,4],'stride':[4,1],'dtype':'float32'}
         sources += [factory(spec,{'dim':1}).dsl for factory in (build_integer_prefix_scan,build_integer_prefix_chunk)]

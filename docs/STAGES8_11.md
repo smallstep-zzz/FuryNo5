@@ -3,7 +3,7 @@
 ## Stage8 — measured artifact to actual execution
 
 `portfolio_binding.seal()` records the measured winner, artifact hash, fixture,
-shape and exact SDK/device environment. `tclmachine.load_portfolio_plan(ROOT)`
+shape and exact SDK/device environment. `furyno5.load_portfolio_plan(ROOT)`
 loads only that artifact; forward performs no selection or compilation. Split
 plans preserve required intermediate synchronization. Caller owns the common NPU
 lease. A decision is not a license to replace unrelated model layers.
@@ -29,14 +29,14 @@ before namespace dispatch. Broadcasting, arbitrary ranks, noncontiguous layouts,
 autograd and implicit dtype conversion remain rejected. CPU references require
 explicit test registration; no global ATen override or CPU fallback was added.
 
-`python -m tplmachine.research.aten_acceptance --output NEW_DIRECTORY` runs seven
+`python -m furyno5.research.aten_acceptance --output NEW_DIRECTORY` runs seven
 fresh-process cases, including the .0625 fused-bias cancellation regression. Actual
 RNGD SDK2026.4: all7 passed,30 repeated calls each, independent double oracle,
 official trace and zero CPU routes. This is not full-model or dynamic-shape support.
 
 ## Stage10 — bounded bottleneck diagnosis
 
-`tclmachine diagnose OBSERVATION.json [--cost COST.json] [--trace TRACE.json] -o PACKET.json`
+`furyno5 diagnose OBSERVATION.json [--cost COST.json] [--trace TRACE.json] -o PACKET.json`
 creates facts, hypotheses and prioritized next actions without loading the SDK.
 Trace gaps, CPU routes, numerical failures, cold start, queue wait and measured
 boundary opportunities have distinct recipes. Profiler wall time is not treated
@@ -71,13 +71,13 @@ adding duplicate TCL kernels. Direct native_layer_norm remains unimportable in
 this SDK configuration; auto preparation uses the verified public decomposition.
 
 ```python
-import tclmachine
+import furyno5
 # CPU examples are static BF16 tensors; acquire this host's common NPU lease.
-with tclmachine.prepare_region('residual_layer_norm', examples) as region:
+with furyno5.prepare_region('residual_layer_norm', examples) as region:
     output = region(*(x.to('furiosa:0') for x in examples))
 ```
 
-`python -m tplmachine.research.region_acceptance --output NEW_DIRECTORY` verifies
+`python -m furyno5.research.region_acceptance --output NEW_DIRECTORY` verifies
 the public API in fresh processes. Actual RNGD SDK2026.4: all3 families passed
 independent numerical checks, official trace, zero CPU routes,20 repeat calls and
 closed-call rejection. Candidate races and sealed winner reloads also passed.

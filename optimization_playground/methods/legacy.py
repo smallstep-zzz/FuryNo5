@@ -1,8 +1,8 @@
 """Existing seeded finite-rule selection, with no training."""
 from dataclasses import asdict
-from tplmachine.io import digest
-from tplmachine.research.rules import propose
-from tplmachine.research.collection_policy import select_plans
+from furyno5.io import digest
+from furyno5.research.rules import propose
+from furyno5.research.collection_policy import select_plans
 
 
 def fit(rows, **kwargs): return {'trained': False}

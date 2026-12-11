@@ -4,8 +4,8 @@ from pathlib import Path
 import torch
 from fxbx import GraphFXB
 from furiosa.torch.profiler import Profiler
-from tplmachine.execution_plan import export_model
-from tplmachine.evidence import execution_plan_coverage
+from furyno5.execution_plan import export_model
+from furyno5.evidence import execution_plan_coverage
 os.environ['FXBX_TRACE_STEPS']='1'
 class Rope(torch.nn.Module):
  def forward(self,x,c,s):

@@ -64,7 +64,7 @@ python tests/hardware/qualify_minilm.py \
   --out /new/minilm-qualification
 ```
 
-장시간 작업은 `python -m tplmachine.research.jobs start JOB -- COMMAND`로 서버에 맡기고 `jobs wait JOB`의 종료 이벤트를 사용한다. CPU가 일하는 컴파일을 몇 분 지났다는 이유로 취소하지 않는다. 원본 trace·EDF·weights는 서버5 `/root/fxbx_tclmachine_test/`에 두고 Git에는 작은 JSON·출처·재현 코드만 남긴다.
+장시간 작업은 `python -m furyno5.research.jobs start JOB -- COMMAND`로 서버에 맡기고 `jobs wait JOB`의 종료 이벤트를 사용한다. CPU가 일하는 컴파일을 몇 분 지났다는 이유로 취소하지 않는다. 원본 trace·EDF·weights는 서버5 `/root/fxbx_tclmachine_test/`에 두고 Git에는 작은 JSON·출처·재현 코드만 남긴다.
 
 ## 3번 서버를 병렬 검증에 추가하려던 결과
 

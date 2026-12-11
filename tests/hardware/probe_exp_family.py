@@ -52,7 +52,7 @@ def load_prepared_contract(path, source, inputs, outputs):
 @contextmanager
 def runtime_lease():
     """Let GraphFXB adopt the existing canonical lease instead of reacquiring."""
-    from tplmachine.research.npu_lease import npu_lease
+    from furyno5.research.npu_lease import npu_lease
     with npu_lease() as admission:
         previous=os.environ.get('FXBEX_NPU_LOCK_FD')
         os.environ['FXBEX_NPU_LOCK_FD']=str(admission['fd'])
@@ -77,9 +77,9 @@ def main():
     from furiosa.torch import config
     from furiosa.torch.profiler import Profiler
     from fxbx import GraphFXB
-    from tplmachine.exp_family import public_probe_sources, official_exp_source, TOLERANCES, build_exp_family, official_double_exp_source, cpu_exp_double_candidate, _ranked_float32_source, official_softplus_source, cpu_softplus_candidate, softplus_gate
-    from tplmachine.tcl_compiler import compile_source
-    from tplmachine.edf_export import _tensor
+    from furyno5.exp_family import public_probe_sources, official_exp_source, TOLERANCES, build_exp_family, official_double_exp_source, cpu_exp_double_candidate, _ranked_float32_source, official_softplus_source, cpu_softplus_candidate, softplus_gate
+    from furyno5.tcl_compiler import compile_source
+    from furyno5.edf_export import _tensor
     args.out.mkdir(parents=True, exist_ok=False)
     os.environ['FXBX_TRACE_STEPS'] = '1'; os.environ.setdefault('RAYON_NUM_THREADS', '5')
     torch.set_num_threads(2); config.set_cpu_fallback(False)

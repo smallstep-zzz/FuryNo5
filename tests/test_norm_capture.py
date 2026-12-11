@@ -1,6 +1,6 @@
 import unittest
 
-from tplmachine.research.corpus import module_fixture
+from furyno5.research.corpus import module_fixture
 
 
 class LayerNormCaptureTests(unittest.TestCase):
@@ -63,7 +63,7 @@ class LayerNormCaptureTests(unittest.TestCase):
 
  def test_captured_channel_axes_are_honored_by_both_rule_plans(self):
   import torch
-  from tplmachine.research.rules import build,SchedulePlan
+  from furyno5.research.rules import build,SchedulePlan
   for dtype in (torch.float32,torch.bfloat16):
    x=torch.randn(2,6,4,3,dtype=dtype);w=torch.randn(6,dtype=dtype);b=torch.randn(6,dtype=dtype)
    c={'family':'layer_norm','attributes':{'eps':1e-5,'affine':True,'normalized_shape':[6],

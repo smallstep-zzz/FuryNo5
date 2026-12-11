@@ -3,7 +3,7 @@ import random
 import struct
 import unittest
 
-from tplmachine.fp32_trig import phase_table, trig_geometry
+from furyno5.fp32_trig import phase_table, trig_geometry
 
 
 class FP32TrigTests(unittest.TestCase):

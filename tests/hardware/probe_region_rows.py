@@ -96,9 +96,9 @@ def timed(call, n=200):
 
 def region_route(name, region, inputs, root):
     from fxbx import ExecutionFXB
-    from tplmachine.fxb_export.execution_fxb import export_execution_plan
-    from tplmachine.tcl_compiler import compile_source
-    from tplmachine.tcl_region import emit_region
+    from furyno5.fxb_export.execution_fxb import export_execution_plan
+    from furyno5.tcl_compiler import compile_source
+    from furyno5.tcl_region import emit_region
     program = emit_region(region)
     (root / f'{name}.tc').write_text(program.dsl)
     ins = [dict(spec(region['tensors'][k]['shape']), name=f'p{i}', kind='user_input', user_index=i)
@@ -127,7 +127,7 @@ def region_route(name, region, inputs, root):
 
 
 def sdk_route(module, inputs, root):
-    from tplmachine.direct_runtime import prepare_model
+    from furyno5.direct_runtime import prepare_model
     t = time.perf_counter()
     prepared = prepare_model(module.eval(), tuple(inputs), artifact_root=tempfile.mkdtemp(dir=root))
     compile_s = time.perf_counter() - t

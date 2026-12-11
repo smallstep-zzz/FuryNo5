@@ -2,7 +2,7 @@
 import json,os,sys
 from pathlib import Path
 import torch
-from tclmachine import export_model
+from furyno5 import export_model
 from fxbx import GraphFXB
 from furiosa.torch.profiler import Profiler
 os.environ['FXBX_TRACE_STEPS']='1'

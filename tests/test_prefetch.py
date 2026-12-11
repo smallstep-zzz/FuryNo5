@@ -7,10 +7,10 @@ import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from tplmachine.research.prefetch import DownloadQueue
-from tplmachine.research.collection_cache import ModelCache
-from tplmachine.research.storage import split_budgets, enforce_limits
-from tplmachine.io import InputError, read_json
+from furyno5.research.prefetch import DownloadQueue
+from furyno5.research.collection_cache import ModelCache
+from furyno5.research.storage import split_budgets, enforce_limits
+from furyno5.io import InputError, read_json
 
 
 class PrefetchTests(unittest.TestCase):
@@ -48,7 +48,7 @@ class PrefetchTests(unittest.TestCase):
                     shutil.rmtree(folder)
 
             with patch.dict('os.environ', {'TPL_BULK_DATA_ROOT': str(root/'bulk')}), \
-                 patch('tplmachine.research.prefetch.admit'), \
+                 patch('furyno5.research.prefetch.admit'), \
                  patch.object(ModelCache, 'cleanup', cleanup), \
                  patch.object(DownloadQueue, 'download', download):
                 with DownloadQueue(root/'campaign', items, None, lambda: False) as queue:

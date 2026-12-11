@@ -67,12 +67,12 @@ def write(path, value):
 def source_identity(snapshot):
     import fxbx
     import fxbex
-    import tclmachine
-    import tplmachine
+    import furyno5
+    import furyno5
     expected = {'fxbx': snapshot/'consumer/fxbx', 'fxbex': snapshot/'consumer/fxbex',
-                'tclmachine': snapshot/'producer/tclmachine', 'tplmachine': snapshot/'producer/tplmachine'}
+                'furyno5': snapshot/'producer/furyno5', 'furyno5': snapshot/'producer/furyno5'}
     actual = {module.__name__: Path(module.__file__).resolve().parent
-              for module in (fxbx, fxbex, tclmachine, tplmachine)}
+              for module in (fxbx, fxbex, furyno5, furyno5)}
     assert actual == expected, (actual, expected)
     manifest = json.loads((snapshot/'source-manifest.json').read_text())
     for relative, digest in manifest['files'].items():
@@ -82,10 +82,10 @@ def source_identity(snapshot):
 
 
 def build(root, snapshot, fixture_name='common'):
-    from tplmachine.fxb_export.model_export import build_model
+    from furyno5.fxb_export.model_export import build_model
     root.mkdir(parents=True, exist_ok=False)
     identity = source_identity(snapshot)
-    os.environ['TCLMACHINE_ARTIFACT_ROOT'] = str(root/'artifacts')
+    os.environ['FURYNO5_ARTIFACT_ROOT'] = str(root/'artifacts')
     model, args = fixture(fixture_name)
     output = root/f'{fixture_name}-families.fxb'
     changes = [tuple(value+.5 for value in args), tuple(-value for value in args)]

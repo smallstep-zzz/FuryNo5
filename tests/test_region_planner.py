@@ -1,7 +1,7 @@
 import copy
 import unittest
-from tplmachine.io import InputError,digest
-from tplmachine.region_planner import graph_view,region_contract,plan
+from furyno5.io import InputError,digest
+from furyno5.region_planner import graph_view,region_contract,plan
 
 
 def spec(layout='plain'):return {'shape':[1,8],'dtype':'bfloat16','layout':layout}

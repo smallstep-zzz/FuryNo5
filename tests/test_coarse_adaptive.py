@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tplmachine.coarse_adaptive import semantic_bisection, replace_failed, failed_region, run_adaptive
+from furyno5.coarse_adaptive import semantic_bisection, replace_failed, failed_region, run_adaptive
 
 
 def blocks(sizes):
@@ -105,7 +105,7 @@ class AdaptiveControl(unittest.TestCase):
                 if threads=='2':
                     (out/'result.json').write_text(json.dumps({'status':'compiled_not_executed','units':{'u0':{'status':'compiled_not_executed'}}}))
                     (out/'stage.json').write_text(json.dumps({'source_regions':{'u0':names}}));return 0
-                from tplmachine.compile_job import MEMORY_EXCEEDED;log.write(MEMORY_EXCEEDED.encode()+b'\n');log.flush()
+                from furyno5.compile_job import MEMORY_EXCEEDED;log.write(MEMORY_EXCEEDED.encode()+b'\n');log.flush()
                 (out/'result.json').write_text(json.dumps({'status':'compile:u0','units':{'u0':{'status':'compiling'}}}))
                 (out/'stage.partial.json').write_text(json.dumps({'source_regions':{'u0':names}}));return 1
             output=root/'out'
@@ -199,7 +199,7 @@ class AdaptiveControl(unittest.TestCase):
     def test_cli_omitted_parts_starts_adaptive_instead_of_fixed_four(self):
         path=Path(__file__).parent/'hardware/build_coarse_bundle.py'
         spec=importlib.util.spec_from_file_location('adaptive_builder_cli',path);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-        with patch('tplmachine.coarse_adaptive.run_adaptive',return_value=7) as run:
+        with patch('furyno5.coarse_adaptive.run_adaptive',return_value=7) as run:
             self.assertEqual(module.main(['--captured','capture','--output','out','--materialize-state']),7)
         args=run.call_args
         self.assertNotIn('--parts',args.args[2]);self.assertIn('--materialize-state',args.args[2])
@@ -209,7 +209,7 @@ class AdaptiveControl(unittest.TestCase):
 class ActualCpuBoundaries(unittest.TestCase):
     def test_selected_module_boundary_preserves_frozen_values_on_changed_input(self):
         import torch
-        from tplmachine.coarse_partition import partition_exported
+        from furyno5.coarse_partition import partition_exported
         class Block(torch.nn.Module):
             def __init__(self):super().__init__();self.linear=torch.nn.Linear(4,4)
             def forward(self,x):return self.linear(x).relu()+x

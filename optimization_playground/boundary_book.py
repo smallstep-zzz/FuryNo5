@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import statistics
-from tplmachine.io import InputError,digest,read_json,write_json,file_digest
+from furyno5.io import InputError,digest,read_json,write_json,file_digest
 from .device_sweep import mlp_graph
 from .device_graph import graph_view,region_contract,plan
 

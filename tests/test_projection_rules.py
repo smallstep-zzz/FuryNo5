@@ -4,8 +4,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from tplmachine.fp32_contraction import build_fp32_contraction
-from tplmachine.graph_capture import capture_for_export
+from furyno5.fp32_contraction import build_fp32_contraction
+from furyno5.graph_capture import capture_for_export
 
 
 def jev_fixture():
@@ -70,7 +70,7 @@ class ProjectionTests(unittest.TestCase):
 
     @unittest.skipUnless(find_spec('fxbx') and find_spec('fxbex'), 'requires FXB consumer')
     def test_jev_plan_preflight_admits_both_stages(self):
-        from tplmachine.execution_plan import export_model
+        from furyno5.execution_plan import export_model
 
         model, inputs = jev_fixture()
         with TemporaryDirectory() as tmp:

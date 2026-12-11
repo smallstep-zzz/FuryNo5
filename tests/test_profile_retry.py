@@ -3,8 +3,8 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from tplmachine.research.backend import profile_graph, precision_options
-from tplmachine.research.rules import SchedulePlan
+from furyno5.research.backend import profile_graph, precision_options
+from furyno5.research.rules import SchedulePlan
 
 
 class ProfileRetryTests(unittest.TestCase):

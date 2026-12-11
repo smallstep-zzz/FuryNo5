@@ -4,12 +4,12 @@
 
 ```python
 import torch
-import tclmachine
+import furyno5
 
 model = torch.nn.Sequential(torch.nn.Linear(8, 12), torch.nn.ReLU(),
                             torch.nn.Linear(12, 8)).bfloat16().eval().requires_grad_(False)
 x = torch.randn(4, 8, dtype=torch.bfloat16)
-report = tclmachine.build_verified_model(
+report = furyno5.build_verified_model(
     model, (x,), './model.fxb',
     validation_inputs=[(x + .5,)],
     atol=.02, rtol=.02, repeats=3, compile_workers=2,
@@ -23,7 +23,7 @@ FuryNo5이 허용 오차를 자동 완화하지 않는다. `atol`, `rtol`은 사
 
 ## 독립 프로세스 검증
 
-검증 worker는 모델 객체나 모델 Python 소스를 받지 않는다. FXB, 외부 가중치, 입력과 CPU 기준 출력만 읽는다. `tclmachine`/`tplmachine` import를 차단하고 public compiler 호출과 subprocess 실행을 금지한다. 모든 호출에서 출력 shape/dtype을 보존하는지와 CPU 수치 일치를 검사한다. 공식 trace의 모든 compute 실행 계획 span에는 대응하는 NPU Task가 필요하고 `run_by_cpu` 경로가 있으면 실패한다. Task 면제는 계약에 명시한 zero-input `static_value_preparation`만 허용하며, 단순히 입력이 없다는 이유로 compute 단계의 Task 누락을 허용하지 않는다. 준비 값도 span과 수치 비교는 필요하며 NPU 계산으로 표시하지 않는다.
+검증 worker는 모델 객체나 모델 Python 소스를 받지 않는다. FXB, 외부 가중치, 입력과 CPU 기준 출력만 읽는다. `furyno5`/`furyno5` import를 차단하고 public compiler 호출과 subprocess 실행을 금지한다. 모든 호출에서 출력 shape/dtype을 보존하는지와 CPU 수치 일치를 검사한다. 공식 trace의 모든 compute 실행 계획 span에는 대응하는 NPU Task가 필요하고 `run_by_cpu` 경로가 있으면 실패한다. Task 면제는 계약에 명시한 zero-input `static_value_preparation`만 허용하며, 단순히 입력이 없다는 이유로 compute 단계의 Task 누락을 허용하지 않는다. 준비 값도 span과 수치 비교는 필요하며 NPU 계산으로 표시하지 않는다.
 
 기본 반복 횟수 3, 새 프로세스 timeout 600초다. timeout이면 자기 replay worker 프로세스 그룹만 TERM으로 종료하고 10초 안에 회수되지 않으면 KILL 후 5초간 다시 기다린다. 정리 시간은 요청 timeout에 추가될 수 있다. 종료를 회수하지 못한 경우와 장치 완료 불명 상태도 오류 증거에 남긴다. 이 timeout은 생성·컴파일 전체의 제한 시간이 아니며, 프로세스 종료만으로 NPU가 정상 복구됐다고 판정하지 않는다. 장치 예약은 fxbX 런타임 정책을 따르고 scheduler가 넘긴 lease FD는 검증한 뒤 child에 명시적으로 전달한다. 실행 전 다른 작업의 NPU 사용 여부를 확인하며 진행 중인 다른 서비스를 자동 중지하지 않는다.
 
@@ -68,7 +68,7 @@ SHA 및 독립 replay 자료를 재사용하며, fxbX가 모델 의미 검증을
 `validate_qualification` 및 `fxbex.settings.inherited_lease_fd`와
 `GraphFXB(..., qualification=...)` 지원에 의존한다. 버전 문자열이 같은
 개발 checkout도 기능이 다를 수 있으므로 기존 PyPI `fxbx==0.8.3` 설치만으로
-지원이 있다고 가정하지 않는다. 이 TCLMachine 변경과 맞는 fxbX 후보를 함께
+지원이 있다고 가정하지 않는다. 이 FuryNo5 변경과 맞는 fxbX 후보를 함께
 설치하고 실제 import 경로를 확인한다. 구형 소비자에 새로운 옵션을 빼고
 재시도하여 strict 확인이 이뤄진 것처럼 처리하지 않는다.
 

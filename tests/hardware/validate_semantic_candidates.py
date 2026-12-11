@@ -62,7 +62,7 @@ def build(name):
 model, inputs = build(model_name)
 with torch.no_grad():
     reference = model(*inputs).float()
-from tplmachine.semantic_ir import recognize, selections
+from furyno5.semantic_ir import recognize, selections
 sel = selections(recognize(model, inputs))
 kwargs = {"base": {}, "preserve": {"preserve_ops": sel["preserve_ops"]},
           "official": {"official_kernels": sel["official_kernels"]}, "rewrite": {"rewrites": sel["rewrites"]},
@@ -71,7 +71,7 @@ kwargs = {"base": {}, "preserve": {"preserve_ops": sel["preserve_ops"]},
           "preserve_sdpa": {"preserve_ops": ["aten.scaled_dot_product_attention.default"]}}[variant]
 result = {"model": model_name, "variant": variant, "selection": sel, "applied": kwargs}
 try:
-    from tplmachine.direct_runtime import prepare_model
+    from furyno5.direct_runtime import prepare_model
     root = tempfile.mkdtemp(prefix=f"{model_name}_{variant}_", dir="/root/dongjin/validate/artifacts")
     t = time.perf_counter()
     prepared = prepare_model(model, inputs, artifact_root=root, **kwargs)

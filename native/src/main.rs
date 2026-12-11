@@ -130,7 +130,7 @@ fn run() -> Result<(), String> {
 
 fn main() {
     if let Err(error) = run() {
-        eprintln!("TPLMachine: {}", error);
+        eprintln!("FuryNo5: {}", error);
         std::process::exit(2);
     }
 }

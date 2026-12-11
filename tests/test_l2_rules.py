@@ -1,6 +1,6 @@
 import unittest
-from tplmachine.research import l2_rules
-from tplmachine.research.rules import SchedulePlan
+from furyno5.research import l2_rules
+from furyno5.research.rules import SchedulePlan
 
 class L2RulesTests(unittest.TestCase):
  def mlp(self,rows=8,dtype='bfloat16'):
@@ -42,7 +42,7 @@ class L2LoaderTests(unittest.TestCase):
  def test_program_paths_and_resident_dag_execution(self):
   import torch,tempfile,types
   from pathlib import Path
-  from tplmachine.research.l2_runtime import load
+  from furyno5.research.l2_runtime import load
   class Runner:
    def __init__(self,name):self.name=name
    def to(self,device):return self
@@ -60,8 +60,8 @@ class L2LoaderTests(unittest.TestCase):
  def test_bundle_hash_covers_wiring(self):
   import tempfile
   from pathlib import Path
-  from tplmachine.research.l2_runtime import verify
-  from tplmachine.io import file_digest,digest
+  from furyno5.research.l2_runtime import verify
+  from furyno5.io import file_digest,digest
   with tempfile.TemporaryDirectory() as tmp:
    p=Path(tmp);(p/'candidate.runnable').write_text('code');files={'candidate.runnable':file_digest(p/'candidate.runnable')};dag=[{'artifact':'candidate.runnable','inputs':['i0'],'outputs':['y']}]
    m={'output':tmp,'artifact_files':files,'execution_dag':dag,'artifact_sha256':digest({'files':files,'dag':dag})}
@@ -71,8 +71,8 @@ class ProfileRetryTests(unittest.TestCase):
  def test_retry_missing_trace_but_never_ignore_cpu(self):
   import tempfile,contextlib
   from pathlib import Path
-  from tplmachine.io import write_json
-  from tplmachine.research.l2_runtime import profile_execution
+  from furyno5.io import write_json
+  from furyno5.research.l2_runtime import profile_execution
   for cpu in (False,True):
    with tempfile.TemporaryDirectory() as d:
     calls=[]
@@ -83,7 +83,7 @@ class ProfileRetryTests(unittest.TestCase):
      write_json(path,{'traceEvents':events});calls.append(path)
     def execute(stage_observer):return stage_observer(0,lambda:'output')
     if cpu:
-     from tplmachine.io import InputError
+     from furyno5.io import InputError
      with self.assertRaisesRegex(InputError,'CPU model route'):profile_execution(execute,Path(d),1,profiler)
      self.assertEqual(len(calls),1)
     else:
@@ -91,8 +91,8 @@ class ProfileRetryTests(unittest.TestCase):
      self.assertEqual(actual,'output');self.assertEqual(len(calls),2);self.assertEqual(cov['unknown_graphs'],0)
  def test_missing_trace_stays_unknown(self):
   import tempfile,contextlib
-  from tplmachine.io import write_json
-  from tplmachine.research.l2_runtime import profile_execution
+  from furyno5.io import write_json
+  from furyno5.research.l2_runtime import profile_execution
   with tempfile.TemporaryDirectory() as d:
    calls=[]
    @contextlib.contextmanager

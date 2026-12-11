@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sys
 import torch
-import tclmachine
+import furyno5
 
 
 class Cell(torch.nn.Module):
@@ -28,14 +28,14 @@ def main():
         model = model.bfloat16().eval().requires_grad_(False)
         try:
             if '--through-fxbx' in sys.argv:
-                from tplmachine.fxb_export.model_export import build_model
+                from furyno5.fxb_export.model_export import build_model
                 envelope = build_model(model, root / (name + '.fxb'), example_inputs=args, concurrency=2,
                     verification={'validation_inputs': [(changed,)], 'atol': .02, 'rtol': .02,
                                   'repeats': 2, 'replay_timeout': 300}, **options)
                 assert envelope['status'] == 'verified'
                 r = envelope['result']
             else:
-                r = tclmachine.build_verified_model(model, args, root / (name + '.fxb'), validation_inputs=[(changed,)],
+                r = furyno5.build_verified_model(model, args, root / (name + '.fxb'), validation_inputs=[(changed,)],
                     atol=.02, rtol=.02, repeats=2, replay_timeout=300, compile_workers=2, **options)
             results.append({'case': name, 'status': r['status'], 'replay_calls': len(r['replay']['calls']),
                             'producer_imports': r['replay']['producer_imports'], 'compile_attempts': r['replay']['compile_attempts']})

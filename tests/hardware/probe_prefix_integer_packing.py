@@ -20,7 +20,7 @@ def public_integer_add_source():
     This finite procedure changes no arithmetic and invokes no compiler/NPU.
     """
     import furiosa.tcl as tcl
-    from tplmachine.fp64_scan_integer import integer_add_graph,_Ref,build_packed_integer_add
+    from furyno5.fp64_scan_integer import integer_add_graph,_Ref,build_packed_integer_add
     graph,outputs = integer_add_graph()
     result = outputs[-1]
     needed = set()
@@ -116,7 +116,7 @@ def public_integer_add_source():
 def source_for(case):
     if case not in CASES:raise ValueError('unknown bounded packing case')
     if case == 'integer_add_segments':
-        from tplmachine.fp64_scan_integer import build_packed_integer_add
+        from furyno5.fp64_scan_integer import build_packed_integer_add
         return build_packed_integer_add(16).dsl
     if case == 'public_integer_add':return public_integer_add_source()[0]
     tactic = 'Interleaving' if case == 'interleaving_derived' else 'Elementwise'
@@ -142,7 +142,7 @@ def source_for(case):
 
 
 def package(record,path):
-    from tplmachine.fxb_export.execution_fxb import export_execution_plan
+    from furyno5.fxb_export.execution_fxb import export_execution_plan
     inputs,outputs = record['inputs'],record['outputs']
     plan = {'schema':'tclmachine.execution-plan.v1',
             'source_metadata':{'architecture':'IntegerPackingProbe'},
@@ -159,7 +159,7 @@ def package(record,path):
 
 
 def compile_candidate(root,case):
-    from tplmachine.tcl_compiler import compile_source
+    from furyno5.tcl_compiler import compile_source
     root.mkdir(parents=True,exist_ok=False)
     source = source_for(case)
     (root/'source.tc').write_text(source)
@@ -182,7 +182,7 @@ def run_candidate(root,case):
     from fxbx import GraphFXB
     from furiosa.torch.config import set_cpu_fallback,get_cpu_fallback
     from furiosa.torch.profiler import Profiler
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
     record = json.loads((root/'record.json').read_text())
     if record['graph_metadata'] != source_for(case):raise ValueError('retained source changed')
     plan = package(record,root/'replay.fxb')
@@ -211,7 +211,7 @@ def run_candidate(root,case):
 
 
 def integer_add_inputs():
-    from tplmachine.fp64_scan_integer import evaluate_integer_chunk
+    from furyno5.fp64_scan_integer import evaluate_integer_chunk
     from tests.hardware.probe_prefix_scan_accuracy import adversarial_finite_streams
     maximum = torch.finfo(torch.float32).max
     cases = [('cancellation',torch.tensor([[1e8,1.,-1e8]]).repeat(16,1)),
@@ -234,7 +234,7 @@ def run_integer_add(root,plan):
     from fxbx import GraphFXB
     from furiosa.torch.config import set_cpu_fallback,get_cpu_fallback
     from furiosa.torch.profiler import Profiler
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
     from tests.hardware.probe_prefix_scan_accuracy import exact_mask
     fixtures = list(integer_add_inputs())
     set_cpu_fallback(False)

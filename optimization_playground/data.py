@@ -3,8 +3,8 @@ from collections import Counter
 import math
 from pathlib import Path
 
-from tplmachine.io import digest, read_json, write_json, canonical, InputError
-from tplmachine.evidence import admit
+from furyno5.io import digest, read_json, write_json, canonical, InputError
+from furyno5.evidence import admit
 
 FEATURES = ['log_rows','log_hidden','log_intermediate','packed','log_output_parts','partitioned',
             'packed_rows','packed_hidden','packed_intermediate','parts_rows','partition_rows']
@@ -24,7 +24,7 @@ def features(contract, plan):
 def complete_groups(records):
     from collections import defaultdict
     from dataclasses import asdict
-    from tplmachine.research.rules import SchedulePlan
+    from furyno5.research.rules import SchedulePlan
     grouped=defaultdict(list)
     for row in records:grouped[row['group']].append(row)
     good={g for g,rows in grouped.items() if len(rows)==8 and any(r['plan']==asdict(SchedulePlan()) for r in rows)}

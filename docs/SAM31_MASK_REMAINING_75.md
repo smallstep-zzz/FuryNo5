@@ -30,7 +30,7 @@
 
 - 노드는 `permute_2`, `add`. Meta `vitdet.py:987`의 `x + get_abs_pos(...)`에서 최초 실패한다.
 - 전치는 FP32 `[1,1024,72,72]` / stride `[5308416,5184,72,1]`을 `[1,72,72,1024]` / `[5308416,72,1,5184]`으로 바꾼다. add의 다른 입력은 이미 같은 shape의 연속 배치다. 두 입력의 주소 순서가 다르고, 일반 점별 EDF는 연속 입력을 요구한다.
-- 수정 후보는 `graph_capture.py::materialize_value_inputs`와 `graph_layout.py::collect_layout`. 캡처에서 전치 원본과 소비자가 적격인데 pack이 생기지 않는 이유를 `tclmachine_layout_skip_reason`과 실제 users로 확인한다. 그런 다음 전치와 연속 복사를 하나의 기존 layout EDF로 계획하고 결과를 add에 연결한다. 공유 소비자가 있다면 값만 읽는 경로를 별도로 분기하고 다른 사용자의 stride 계약을 유지한다.
+- 수정 후보는 `graph_capture.py::materialize_value_inputs`와 `graph_layout.py::collect_layout`. 캡처에서 전치 원본과 소비자가 적격인데 pack이 생기지 않는 이유를 `furyno5_layout_skip_reason`과 실제 users로 확인한다. 그런 다음 전치와 연속 복사를 하나의 기존 layout EDF로 계획하고 결과를 add에 연결한다. 공유 소비자가 있다면 값만 읽는 경로를 별도로 분기하고 다른 사용자의 stride 계약을 유지한다.
 - 축소 재현은 위 NCHW 입력을 `permute(0,2,3,1)` 한 뒤 같은 shape의 연속 FP32 텐서에 더한다. 전치 축을 섞어도 차이가 드러나도록 위치마다 다른 값을 사용한다. 결과의 shape·dtype·값을 원래 Torch와 비교한다.
 
 ## B. 인코더·디코더 공통 배치 57개
@@ -74,7 +74,7 @@
 
 ## 컴파일 이후 자동 튜닝
 
-FuryNo5의 `tplmachine.continuous_tuning.tune()`은 기존 빌드가 끝나기를 기다린다. 시간대가 있는 `until`을 넘기면 해당 시각 이후 새 라운드를 시작하지 않는다. 다른 프로세스에서 `request_stop(directory)`를 호출하면 현재 라운드를 마치고 종료하며 예약 시각을 취소한다. 두 라운드 연속으로 2%를 넘는 개선이 없으면 종료한다. `progress.json`에 상태, 후보 이력, 검증된 최선 패키지 경로를 기록한다.
+FuryNo5의 `furyno5.continuous_tuning.tune()`은 기존 빌드가 끝나기를 기다린다. 시간대가 있는 `until`을 넘기면 해당 시각 이후 새 라운드를 시작하지 않는다. 다른 프로세스에서 `request_stop(directory)`를 호출하면 현재 라운드를 마치고 종료하며 예약 시각을 취소한다. 두 라운드 연속으로 2%를 넘는 개선이 없으면 종료한다. `progress.json`에 상태, 후보 이력, 검증된 최선 패키지 경로를 기록한다.
 
 SAM 3.1의 `examples/sam31_continuous_tuning.py watch`에는 FXBX 경로, CPU 기준 출력, 커널 캐시 루트를 넘긴다. 진행 중인 빌드는 `--pid-file <빌드 PID 파일>`을 추가한다. 시간 제한은 `--until '2026-11-15T09:00:00+09:00'`처럼 지정한다. NPU 사용권을 기다리는 시간에는 개선 실패 횟수가 올라가지 않는다.
 
@@ -101,7 +101,7 @@ python -m examples.sam31_continuous_tuning train /path/to/kernel-training \
   --baseline /path/to/model.fxbx --output /path/to/ranker
 ```
 
-학습에는 FuryBoost Python 패키지가 필요하다. 새 튜닝에 `watch --ranker /path/to/ranker`를 넘기면 학습에 쓰지 않은 shape 계약에서 상수 기준보다 오차가 낮고 SDK·장치·클럭 설정이 일치하는 모델을 후보 순위에 반영한다. 학습에 나온 연산과 shape 범위에서 점수를 산출한다. 전환 대상은 미리 측정한 후보와 동일한 ABI여야 하고 실제 속도·수치 검증을 통과해야 한다. 외부 Python 호출자는 `tplmachine.kernel_tuning_data`의 수집·학습·로드 함수와 `tplmachine.continuous_tuning`의 실행·중지 함수를 이용할 수 있다.
+학습에는 FuryBoost Python 패키지가 필요하다. 새 튜닝에 `watch --ranker /path/to/ranker`를 넘기면 학습에 쓰지 않은 shape 계약에서 상수 기준보다 오차가 낮고 SDK·장치·클럭 설정이 일치하는 모델을 후보 순위에 반영한다. 학습에 나온 연산과 shape 범위에서 점수를 산출한다. 전환 대상은 미리 측정한 후보와 동일한 ABI여야 하고 실제 속도·수치 검증을 통과해야 한다. 외부 Python 호출자는 `furyno5.kernel_tuning_data`의 수집·학습·로드 함수와 `furyno5.continuous_tuning`의 실행·중지 함수를 이용할 수 있다.
 
 ### 25번 서버 검증
 

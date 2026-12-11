@@ -1,7 +1,7 @@
 """Large native traces must stay usable by the model inspector."""
 from time import perf_counter
 import unittest
-from tplmachine.inspector.worker import trace_summary, omit_empty_step_metrics
+from furyno5.inspector.worker import trace_summary, omit_empty_step_metrics
 
 
 class TraceScalingTests(unittest.TestCase):

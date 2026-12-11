@@ -1,13 +1,13 @@
 # 실행 단계 병합 (merged Runnables)
 
-FuryNo5 실행 계획은 단계마다 EDF를 하나씩 실행한다. RF-DETR Seg Nano는 프레임당 23,443번 실행하며, 프로파일에서 NPU가 실제로 일한 시간은 5.8%였다. `tplmachine.merging`은 연속된 단계의 TCL 원본을 SDK `CompileModule` 하나로 컴파일한다. 그 결과를 패키지 옆 `MODEL.fxbx.merged/`에 두면 fxbX가 하나의 `RunnableSequence`로 재생한다.
+FuryNo5 실행 계획은 단계마다 EDF를 하나씩 실행한다. RF-DETR Seg Nano는 프레임당 23,443번 실행하며, 프로파일에서 NPU가 실제로 일한 시간은 5.8%였다. `furyno5.merging`은 연속된 단계의 TCL 원본을 SDK `CompileModule` 하나로 컴파일한다. 그 결과를 패키지 옆 `MODEL.fxbx.merged/`에 두면 fxbX가 하나의 `RunnableSequence`로 재생한다.
 
 ## 절차
 
 ```bash
-python -m tplmachine.merging.extract MODEL.fxbx WORK ~/.local/share/tclmachine/artifacts /root/.cache
-python -m tplmachine.merging.maxmerge WORK OUT --rules merge-rules-tcc<버전>.json --model NAME --cap 256
-python -m tplmachine.merging.sidecar MODEL.fxbx OUT
+python -m furyno5.merging.extract MODEL.fxbx WORK ~/.local/share/furyno5/artifacts /root/.cache
+python -m furyno5.merging.maxmerge WORK OUT --rules merge-rules-tcc<버전>.json --model NAME --cap 256
+python -m furyno5.merging.sidecar MODEL.fxbx OUT
 ```
 
 - `extract`는 EDF SHA-256으로 보관된 TCL 원본을 찾는다. 원본이 없는 커널이 있으면 종료 코드 2를 반환한다.

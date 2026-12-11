@@ -2,7 +2,7 @@
 import copy
 import unittest
 from math import prod
-from tplmachine.tcl_region import emit_region
+from furyno5.tcl_region import emit_region
 
 
 def spec(shape):
@@ -190,7 +190,7 @@ class RowAndBroadcastRegions(unittest.TestCase):
             emit_region(wrong)
 
     def test_plan_groups_map_to_region_ops(self):
-        from tplmachine.tcl_region import _region_attrs, eligible_group
+        from furyno5.tcl_region import _region_attrs, eligible_group
         s = spec([4, 64])
         softmax = {'kind': 'softmax', 'softmax': {'dim': -1, 'half_to_float': False}, 'specs': [s]}
         mean = {'kind': 'rowwise_sum', 'rowwise_sum': {'operation': 'mean', 'attributes': {'dims': [-1], 'keepdim': True}},

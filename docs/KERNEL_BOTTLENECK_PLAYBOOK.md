@@ -63,6 +63,6 @@ YOLO 풀링에서는 이렇게 좁혀졌다.
 
 ## 같은 패턴이 남아 있을 수 있는 곳
 
-`tplmachine/exp_family.py`의 두 BF16 커널(`tcl.slice(packed, Two, 0)`)도 32비트를 BF16 두 칸 뷰로 보고 앞 칸만
+`furyno5/exp_family.py`의 두 BF16 커널(`tcl.slice(packed, Two, 0)`)도 32비트를 BF16 두 칸 뷰로 보고 앞 칸만
 자르는 같은 좁히기를 쓴다. 측정하지 않았으므로 고치지 않았다. 위 3단계로 먼저 재 보고, 같은 차이가 있으면
 `typecast` 좁히기로 바꾸되 원래 규칙과 비트 일치를 확인한다.

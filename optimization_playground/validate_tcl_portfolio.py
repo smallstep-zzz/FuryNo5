@@ -1,7 +1,7 @@
 """Drain owned collection, pause at a wave boundary, test new TCL on real RNGD."""
 import argparse,math,statistics,time
 from pathlib import Path
-from tplmachine.io import write_json,read_json,InputError
+from furyno5.io import write_json,read_json,InputError
 
 
 def adoption(cases):
@@ -15,8 +15,8 @@ def validate(root,rows=(1,),repeats=512):
     if len(rows)!=1:raise InputError('run each shape in a fresh process to isolate SDK trace clock state')
     import torch,furiosa.torch as ft
     from .official_mlp_kernels import baseline,packed
-    from tplmachine.export import normalize_metadata_assertions
-    from tplmachine.research.backend import profile_graph
+    from furyno5.export import normalize_metadata_assertions
+    from furyno5.research.backend import profile_graph
     from furiosa.torch.profiler import Profiler
     from .live_opening_league import bracket_upper
     from fxbex.settings import npu_lock
@@ -30,7 +30,7 @@ def validate(root,rows=(1,),repeats=512):
             old=None
             if m==1:
                 from .live_opening_league import MlpNpuBackend
-                from tplmachine.research.fixtures import load_fixture
+                from furyno5.research.fixtures import load_fixture
                 retained=Path('/root/TPLMachine/reports/mlp-egraph-20261108/measurements')
                 metas=[read_json(p) for p in (retained/'prepared').glob('*/prepare.json')]
                 rows=[read_json(p) for p in (retained/'prepared').glob('*/measurement.json')]

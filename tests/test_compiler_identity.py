@@ -6,7 +6,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from tplmachine.compiler_identity import compiler_version_text, _cache
+from furyno5.compiler_identity import compiler_version_text, _cache
 
 
 class CompilerIdentityTests(unittest.TestCase):

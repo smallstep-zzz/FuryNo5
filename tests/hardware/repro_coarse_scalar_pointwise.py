@@ -22,10 +22,10 @@ def main():
         from furiosa.torch.profiler import Profiler
         from fxbex.settings import npu_lock,delegate_npu_lock
         from fxbex.replay import replay
-        from tplmachine.coarse_scalars import lower_coarse_scalar_pointwise
-        from tplmachine.evidence import coverage
-        from tplmachine.fxb_export.capture import capture
-        from tplmachine.research.npu_lease import external_owners
+        from furyno5.coarse_scalars import lower_coarse_scalar_pointwise
+        from furyno5.evidence import coverage
+        from furyno5.fxb_export.capture import capture
+        from furyno5.research.npu_lease import external_owners
 
         torch.set_num_threads(2);sdk.config.set_cpu_fallback(False)
         sdk.set_fusion(8);sdk.set_mesh_kind(sdk.MeshKind.Single())

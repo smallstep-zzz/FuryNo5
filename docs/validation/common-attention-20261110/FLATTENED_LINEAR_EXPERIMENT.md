@@ -1,6 +1,6 @@
 # Flattened batch-linear CPU compile experiment
 
-Production 후보로 승격할 증거가 없어 구현을 `tplmachine/research/batched_linear.py`에 연구용으로 보존한다. 기본 실행 경로는 변경하지 않았다.
+Production 후보로 승격할 증거가 없어 구현을 `furyno5/research/batched_linear.py`에 연구용으로 보존한다. 기본 실행 경로는 변경하지 않았다.
 
 연속 BF16 입력 `[B,16,384]`를 `[B*16,384]`로 펼치고, 가중치 `[1536,384]` 및 bias `[1536]`에 2D DPE를 적용한 뒤 `[B,16,1536]`로 복원하는 public TCL 후보이다. FP32 누적과 bias 더하기 후 BF16으로 기록한다.
 

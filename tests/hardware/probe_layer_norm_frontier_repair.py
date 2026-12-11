@@ -10,7 +10,7 @@ from tcl_stages import parse_generated_tcl, partition_tcl, validate_partition, w
 
 def prepare(old, root):
     from fxbex.native_fxb import validate_native
-    from tplmachine.accurate_layer_norm import build_accurate_layer_norm
+    from furyno5.accurate_layer_norm import build_accurate_layer_norm
 
     old_manifest=json.loads((old/'manifest.json').read_text())
     source=build_accurate_layer_norm((1,16,384)).dsl

@@ -3,8 +3,8 @@ try:
  import torch
 except ImportError:
  torch=None
-from tplmachine.pointwise_rules import build_pointwise
-from tplmachine.edf_export import _tensor
+from furyno5.pointwise_rules import build_pointwise
+from furyno5.edf_export import _tensor
 
 @unittest.skipIf(torch is None,'optional PyTorch')
 class PointwiseRules(unittest.TestCase):
@@ -114,7 +114,7 @@ class PointwiseRules(unittest.TestCase):
     def test_strided_integer_operand_is_packed_in_execution_plan(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
-        from tplmachine.execution_plan import export_model
+        from furyno5.execution_plan import export_model
         try:
             import fxbx
         except ImportError:
@@ -153,13 +153,13 @@ class PointwiseRules(unittest.TestCase):
         import tempfile
         from pathlib import Path
         from unittest.mock import patch
-        from tplmachine.graph_capture import capture_for_export
-        from tplmachine.execution_plan import export_model
+        from furyno5.graph_capture import capture_for_export
+        from furyno5.execution_plan import export_model
         class Model(torch.nn.Module):
             def forward(self,x,mask):return x*mask
         args=(torch.empty(1,16,1024,dtype=torch.bfloat16),torch.empty(1,16,1,dtype=torch.int32))
         exported=capture_for_export(Model(),args)
-        with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_groups',side_effect=RuntimeError('before compile')) as compile:
+        with tempfile.TemporaryDirectory() as d,patch('furyno5.execution_plan._compile_groups',side_effect=RuntimeError('before compile')) as compile:
             with self.assertRaisesRegex(RuntimeError,'before compile'):
                 export_model(exported,args,Path(d)/'model.fxb',compile_workers=1,
                              source_metadata={'architecture':'MixedMaskContractProbe'})
@@ -168,7 +168,7 @@ class PointwiseRules(unittest.TestCase):
             self.assertEqual([s['dtype'] for s in group['specs']],['bfloat16','int32'])
         node=next(n for n in exported.graph.nodes if str(n.target)=='aten.mul.Tensor')
         node.meta['val']=torch.empty(1,16,1024,dtype=torch.float32)
-        with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_groups') as compile:
+        with tempfile.TemporaryDirectory() as d,patch('furyno5.execution_plan._compile_groups') as compile:
             with self.assertRaisesRegex(ValueError,'pointwise PyTorch output contract differs'):
                 export_model(exported,args,Path(d)/'model.fxb',compile_workers=1,
                              source_metadata={'architecture':'MixedMaskContractProbe'})
@@ -199,7 +199,7 @@ class CastRules(unittest.TestCase):
             self.assertEqual(high.to(target).tolist(),[float(2**31),float(2**40),float(2**60),float(2**63),-float(2**63)])
 
     def test_cast_overloads_share_one_semantic_family(self):
-        from tplmachine.pointwise_rules import TARGETS,pointwise_request
+        from furyno5.pointwise_rules import TARGETS,pointwise_request
         class M(torch.nn.Module):
             def forward(self,x):return x.float()
         ep=torch.export.export(M(),(torch.ones(8,dtype=torch.bfloat16),),strict=False)
@@ -210,7 +210,7 @@ class CastRules(unittest.TestCase):
         with self.assertRaises(ValueError):build_pointwise('cast',[spec],{'dtype':'int32'})
 
     def test_type_as_uses_reference_dtype_without_reading_reference_values(self):
-        from tplmachine.pointwise_rules import TARGETS,pointwise_request
+        from furyno5.pointwise_rules import TARGETS,pointwise_request
         class Cast(torch.nn.Module):
             def forward(self,x,reference):return x.type_as(reference)
         for source,target in itertools.product((torch.bfloat16,torch.float32),repeat=2):
@@ -231,7 +231,7 @@ class CastRules(unittest.TestCase):
 
     def test_type_as_requires_qualified_tensor_metadata_and_target_precision(self):
         from types import SimpleNamespace
-        from tplmachine.pointwise_rules import pointwise_request
+        from furyno5.pointwise_rules import pointwise_request
         source=SimpleNamespace(meta={'val':torch.empty(2,7)})
         def request(reference,**kwargs):
             node=SimpleNamespace(target='aten.type_as.default',args=(source,reference),kwargs=kwargs)
@@ -252,11 +252,11 @@ class CastRules(unittest.TestCase):
         import tempfile
         from pathlib import Path
         from unittest.mock import patch
-        from tplmachine.execution_plan import export_model
+        from furyno5.execution_plan import export_model
         class Model(torch.nn.Module):
             def forward(self,x,reference):return x.type_as(reference)
         args=(torch.empty(2,3,7),torch.empty(5,dtype=torch.bfloat16))
-        with tempfile.TemporaryDirectory() as d,patch('tplmachine.execution_plan._compile_groups',side_effect=RuntimeError('before compile')) as compile:
+        with tempfile.TemporaryDirectory() as d,patch('furyno5.execution_plan._compile_groups',side_effect=RuntimeError('before compile')) as compile:
             with self.assertRaisesRegex(RuntimeError,'before compile'):
                 export_model(Model(),args,Path(d)/'model.fxb',compile_workers=1)
             groups=compile.call_args.args[0]
@@ -268,7 +268,7 @@ class CastRules(unittest.TestCase):
 @unittest.skipIf(torch is None,'optional PyTorch')
 class ElementaryRules(unittest.TestCase):
     def test_exp_preserves_static_input_precision_and_uses_public_ve_primitive(self):
-        from tplmachine.pointwise_rules import RESEARCH_TARGETS,pointwise_request
+        from furyno5.pointwise_rules import RESEARCH_TARGETS,pointwise_request
         class Exp(torch.nn.Module):
             def forward(self,x):return torch.exp(x)
         for dtype in (torch.bfloat16,torch.float32):
@@ -286,7 +286,7 @@ class ElementaryRules(unittest.TestCase):
             build_pointwise('exp',[_tensor(torch.empty(7,dtype=torch.int64),'x')])
 
     def test_scalar_aliases_and_exponents_use_shared_family(self):
-        from tplmachine.pointwise_rules import pointwise_request,TARGETS
+        from furyno5.pointwise_rules import pointwise_request,TARGETS
         class M(torch.nn.Module):
             def forward(self,x):return (x*1.003).pow(2)+1e-5
         ep=torch.export.export(M(),(torch.ones(2,4,8,dtype=torch.bfloat16),),strict=False)
@@ -298,7 +298,7 @@ class ElementaryRules(unittest.TestCase):
         for scalar in (float('nan'),float('inf'),True,10**1000):
             with self.assertRaises(ValueError):build_pointwise('mul',[_tensor(torch.ones(8),'x')],{'scalar':scalar})
     def test_non_square_power_and_approximate_gelu_are_explicit(self):
-        from tplmachine.pointwise_rules import pointwise_request,TARGETS
+        from furyno5.pointwise_rules import pointwise_request,TARGETS
         class Power(torch.nn.Module):
             def forward(self,x):return x.pow(3)
         class Gelu(torch.nn.Module):
@@ -311,19 +311,19 @@ class ElementaryRules(unittest.TestCase):
 @unittest.skipIf(torch is None,'optional PyTorch')
 class GeluBindingTests(unittest.TestCase):
     def test_strict_exp_candidate_is_not_a_default_rule(self):
-        from tplmachine.pointwise_rules import TARGETS,RESEARCH_TARGETS
+        from furyno5.pointwise_rules import TARGETS,RESEARCH_TARGETS
         self.assertNotIn('aten.exp.default',TARGETS)
         self.assertEqual(RESEARCH_TARGETS['aten.exp.default'],'exp')
     def test_single_edf_and_plan_share_a_single_input_two_read_program(self):
         from unittest.mock import patch
-        from tplmachine.tcl_edf import export_single_aten
+        from furyno5.tcl_edf import export_single_aten
         class M(torch.nn.Module):
             def forward(self,x):return torch.nn.functional.gelu(x)
         args=(torch.ones(2,4,8,dtype=torch.bfloat16),);ep=torch.export.export(M(),args,strict=False);token=object()
-        import tplmachine.tcl_compiler  # Load before sys.modules snapshot to avoid leaking a stale mock target.
+        import furyno5.tcl_compiler  # Load before sys.modules snapshot to avoid leaking a stale mock target.
         import sys,types
         parent=types.ModuleType('furiosa');child=types.ModuleType('furiosa.tcl');parent.tcl=child
-        with patch.dict(sys.modules,{'furiosa':parent,'furiosa.tcl':child}),patch('tplmachine.tcl_compiler.compile_source',return_value=token) as compile:
+        with patch.dict(sys.modules,{'furiosa':parent,'furiosa.tcl':child}),patch('furyno5.tcl_compiler.compile_source',return_value=token) as compile:
             self.assertIs(export_single_aten(ep,args),token)
             self.assertEqual(len(compile.call_args.args[1]['inputs']),1)
             self.assertEqual(compile.call_args.args[0].count('read(p0)'),2)
@@ -339,7 +339,7 @@ class LogicalDeviceCastTests(unittest.TestCase):
             kwargs={'dtype':torch.float32,'device':device,**kwargs},meta={'val':output})
 
     def test_same_logical_cpu_device_normalizes_only_proved_redundant_attribute(self):
-        from tplmachine.pointwise_rules import pointwise_request
+        from furyno5.pointwise_rules import pointwise_request
         for device in ('cpu',torch.device('cpu')):
             node=self.node(device=device)
             operands,attrs=pointwise_request(node)
@@ -352,7 +352,7 @@ class LogicalDeviceCastTests(unittest.TestCase):
             self.assertIn('device',node.kwargs)
 
     def test_actual_exported_same_cpu_cast_preserves_source_and_output_metadata(self):
-        from tplmachine.pointwise_rules import pointwise_request
+        from furyno5.pointwise_rules import pointwise_request
         class Model(torch.nn.Module):
             def forward(self,x):return x.to(dtype=torch.float32,device='cpu')
         exported=torch.export.export(Model(),(torch.ones(2,7,dtype=torch.bfloat16),),strict=False)
@@ -363,7 +363,7 @@ class LogicalDeviceCastTests(unittest.TestCase):
         self.assertEqual(node.args[0].meta['val'].device,node.meta['val'].device)
 
     def test_requested_transfers_unknown_devices_and_missing_metadata_remain_rejected(self):
-        from tplmachine.pointwise_rules import pointwise_request
+        from furyno5.pointwise_rules import pointwise_request
         for device in ('cuda:0','meta','cpu:0',None,True,0,'unknown-device'):
             with self.subTest(device=device),self.assertRaises(ValueError):
                 pointwise_request(self.node(device=device))
@@ -379,7 +379,7 @@ class LogicalDeviceCastTests(unittest.TestCase):
             with self.assertRaises(ValueError):pointwise_request(node)
 
     def test_async_and_unknown_attributes_are_not_hidden_by_same_device_normalization(self):
-        from tplmachine.pointwise_rules import pointwise_request
+        from furyno5.pointwise_rules import pointwise_request
         for value in (True,1,None):
             with self.assertRaisesRegex(ValueError,'asynchronous'):
                 pointwise_request(self.node(non_blocking=value))
@@ -393,7 +393,7 @@ class LogicalDeviceCastTests(unittest.TestCase):
 @unittest.skipIf(torch is None,'optional PyTorch')
 class TrigonometricCandidates(unittest.TestCase):
     def test_fp32_sin_cos_use_the_existing_shape_and_dtype_contract_and_public_ve_ops(self):
-        from tplmachine.pointwise_rules import TARGETS,RESEARCH_TARGETS,pointwise_request
+        from furyno5.pointwise_rules import TARGETS,RESEARCH_TARGETS,pointwise_request
         from types import SimpleNamespace
         for operation,rank in itertools.product(('sin','cos'),range(1,6)):
             value=torch.empty((2,)*rank,dtype=torch.float32)

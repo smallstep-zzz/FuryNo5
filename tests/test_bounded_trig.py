@@ -11,13 +11,13 @@ try:
 except ImportError:
     torch = None
 
-from tplmachine.bounded_trig import build_bounded_trig, collect_bounded_trig, compile_bounded_trig
-from tplmachine.static_values import collect_static_values, static_tensor_sha256
-from tplmachine.tcl_layout import _strides
+from furyno5.bounded_trig import build_bounded_trig, collect_bounded_trig, compile_bounded_trig
+from furyno5.static_values import collect_static_values, static_tensor_sha256
+from furyno5.tcl_layout import _strides
 
 
 def capture(model, args):
-    from tplmachine.edf_export import bind_exported
+    from furyno5.edf_export import bind_exported
     ep = torch.export.export(model, args, strict=False)
     return ep, bind_exported(ep, args)
 
@@ -208,7 +208,7 @@ class BoundedTrigTests(unittest.TestCase):
         request = next(iter(collect_bounded_trig(ep, binding).values()))
         spec = {'shape': [16, 8], 'stride': [8, 1], 'dtype': 'float32'}
         token = object()
-        with patch('tplmachine.tcl_compiler.compile_source', return_value=SimpleNamespace(contract=token)) as compile:
+        with patch('furyno5.tcl_compiler.compile_source', return_value=SimpleNamespace(contract=token)) as compile:
             self.assertIs(compile_bounded_trig([spec], request['attributes'], artifact_root='private'), token)
         source, contract = compile.call_args.args
         self.assertEqual(contract['required_frozen_buffer_guards'], request['frozen_buffer_guards'])

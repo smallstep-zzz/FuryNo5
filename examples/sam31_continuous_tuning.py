@@ -9,16 +9,16 @@ import statistics
 import time
 from unittest.mock import patch
 
-from tplmachine.continuous_tuning import request_stop, tune
-from tplmachine.io import write_json
-from tplmachine.kernel_alternatives import alternatives
-from tplmachine.kernel_replacement import replace_kernel
-from tplmachine.kernel_tuning import load_recipes, screen
-from tplmachine.kernel_tuning_data import (
+from furyno5.continuous_tuning import request_stop, tune
+from furyno5.io import write_json
+from furyno5.kernel_alternatives import alternatives
+from furyno5.kernel_replacement import replace_kernel
+from furyno5.kernel_tuning import load_recipes, screen
+from furyno5.kernel_tuning_data import (
     load_ranker, measurement_scope, pair_trace_digest, record_pair, train_pairs,
 )
-from tplmachine.profile_hotspots import rank_hotspots
-from tplmachine.verified_worker import trace_evidence
+from furyno5.profile_hotspots import rank_hotspots
+from furyno5.verified_worker import trace_evidence
 
 
 def measure(package, assets, reference, trace, plan, recipes):

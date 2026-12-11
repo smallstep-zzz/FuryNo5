@@ -7,10 +7,10 @@ import unittest
 import zipfile
 
 from test_inspector import fixture
-from tplmachine.inspector.catalog import Catalog, context_text
-from tplmachine.inspector.context import compact, detail
-from tplmachine.inspector.optimization import read_optimization, write_optimization
-from tplmachine.inspector.mapping import digest
+from furyno5.inspector.catalog import Catalog, context_text
+from furyno5.inspector.context import compact, detail
+from furyno5.inspector.optimization import read_optimization, write_optimization
+from furyno5.inspector.mapping import digest
 
 
 class OptimizationReceiptTests(unittest.TestCase):

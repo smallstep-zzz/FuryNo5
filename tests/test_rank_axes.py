@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from tplmachine.extrema_reduction import normalize_rank_axes
+from furyno5.extrema_reduction import normalize_rank_axes
 
 aten = torch.ops.aten
 

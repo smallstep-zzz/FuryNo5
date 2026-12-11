@@ -5,8 +5,8 @@ from pathlib import Path
 
 import torch
 
-from tplmachine.coarse_export import capture_stage
-from tplmachine.split_plan import applied_split_plan, load_split_plan, sink_mask_row_slices, tag_split_chunks
+from furyno5.coarse_export import capture_stage
+from furyno5.split_plan import applied_split_plan, load_split_plan, sink_mask_row_slices, tag_split_chunks
 
 
 class BiasedAttention(torch.nn.Module):
@@ -124,7 +124,7 @@ class SplitPlanTest(unittest.TestCase):
         self.assertEqual(sink_mask_row_slices(exported), 0)
 
     def test_chunks_become_module_boundaries_for_bisection(self):
-        from tplmachine.coarse_adaptive import semantic_bisection
+        from furyno5.coarse_adaptive import semantic_bisection
         with applied_split_plan(plan(4), {}):
             exported = torch.export.export(self.model, self.args, strict=False)
         self.assertEqual(tag_split_chunks(exported), 4)

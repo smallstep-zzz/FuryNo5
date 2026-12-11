@@ -2,8 +2,8 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from tplmachine.experiments import ExperimentStore,measurement_contract
-from tplmachine.io import InputError
+from furyno5.experiments import ExperimentStore,measurement_contract
+from furyno5.io import InputError
 
 
 def semantics():

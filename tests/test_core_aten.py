@@ -1,7 +1,7 @@
 import tempfile, unittest
 from pathlib import Path
-from tplmachine.io import digest, write_json, read_json
-from tplmachine.research.core_aten import report, inference_scope, markdown
+from furyno5.io import digest, write_json, read_json
+from furyno5.research.core_aten import report, inference_scope, markdown
 
 class CoreCoverage(unittest.TestCase):
     def baseline(self, root):

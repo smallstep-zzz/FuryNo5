@@ -1,12 +1,12 @@
 [package]
-name = "tplmachine-scheduler"
+name = "furyno5-scheduler"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.70"
 license = "Apache-2.0"
-description = "Dependency-free deterministic capacity scheduler for TPLMachine"
+description = "Dependency-free deterministic capacity scheduler for FuryNo5"
 publish = false
 
 [[bin]]
-name = "tplmachine-scheduler"
+name = "furyno5-scheduler"
 path = "src/main.rs"

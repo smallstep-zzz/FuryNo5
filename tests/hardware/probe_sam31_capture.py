@@ -64,9 +64,9 @@ def fixture(snapshot, frame):
 
 
 def main():
-    from tplmachine.edf_export import EDFExportError, bind_exported
-    from tplmachine.execution_plan import export_model
-    from tplmachine.graph_capture import capture_for_export, canonicalize_channels_last_outputs
+    from furyno5.edf_export import EDFExportError, bind_exported
+    from furyno5.execution_plan import export_model
+    from furyno5.graph_capture import capture_for_export, canonicalize_channels_last_outputs
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('snapshot', type=Path)
@@ -95,14 +95,14 @@ def main():
                                         'source_model': 'facebook/sam3.1',
                                         'checkpoint_revision': args.snapshot.name})
         if args.verify:
-            from tplmachine.verified_build import build_verified_model
+            from furyno5.verified_build import build_verified_model
             result = build_verified_model(model, (image,), target,
                                           validation_inputs=[(image.flip(-1).contiguous(),)],
                                           atol=.02, rtol=.02, **options)
         else:
             from fxbex.execution_fxb import read_execution_plan
             from safetensors.torch import save_file
-            from tplmachine.verified_build import write_plan_weights
+            from furyno5.verified_build import write_plan_weights
 
             result = export_model(model, (image,), target, **options)
             weights = args.output / 'weights'

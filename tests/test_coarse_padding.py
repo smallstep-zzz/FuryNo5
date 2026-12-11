@@ -1,7 +1,7 @@
 import os
 import unittest
 
-from tplmachine.coarse_padding import sentinel_patches
+from furyno5.coarse_padding import sentinel_patches
 
 
 def geometry(h=4, w=5, kh=3, kw=3, sh=1, sw=1, ph=1, pw=1, c=2):

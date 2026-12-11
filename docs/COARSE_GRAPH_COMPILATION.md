@@ -18,7 +18,7 @@ GitHub CI는 결제·지출 한도로 시작되지 못해 사용자 지시에 �
   연산을 지원 규칙으로 낮춘 뒤 EDF 실행 계획을
   만듭니다. `region_fusion="whole"`도 `tcl_region.emit_region`의 최대 8연산
   제한을 받으므로 큰 YOLO 전체를 컴파일러에 제공했다는 뜻이 아닙니다.
-- `tclmachine.prepare_model_direct` / `direct_runtime.prepare_model`: export된
+- `furyno5.prepare_model_direct` / `direct_runtime.prepare_model`: export된
   그래프 전체를 `compiler.compile`에 제출합니다. `spatial_convolutions=True`는
   공간 합성곱을 패킹·행렬곱으로 표현합니다. 개별 EDF 실행 계획을 만들지 않습니다.
 - 공식 `CompileModule.from_exported`는 제출 전에 SDK 전처리도 수행합니다.

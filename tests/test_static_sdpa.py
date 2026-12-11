@@ -9,9 +9,9 @@ except ImportError:
 @unittest.skipIf(torch is None, 'optional Torch')
 class StaticAttention(unittest.TestCase):
     def test_query_tiles_preserve_fp32_attention_and_short_tail(self):
-        from tplmachine.edf_export import bind_exported
-        from tplmachine.graph_capture import capture_for_export
-        from tplmachine.static_sdpa import lower_static_sdpa
+        from furyno5.edf_export import bind_exported
+        from furyno5.graph_capture import capture_for_export
+        from furyno5.static_sdpa import lower_static_sdpa
 
         class Attention(torch.nn.Module):
             def forward(self, q, k, v):
@@ -28,9 +28,9 @@ class StaticAttention(unittest.TestCase):
 
     def test_wide_key_scores_use_column_panels_within_the_compiler_limit(self):
         from unittest.mock import patch
-        from tplmachine import static_sdpa
-        from tplmachine.edf_export import bind_exported
-        from tplmachine.graph_capture import capture_for_export
+        from furyno5 import static_sdpa
+        from furyno5.edf_export import bind_exported
+        from furyno5.graph_capture import capture_for_export
 
         class Attention(torch.nn.Module):
             def forward(self, q, k, v):
@@ -50,9 +50,9 @@ class StaticAttention(unittest.TestCase):
 
     def test_long_bf16_attention_uses_exact_dpe_tiles(self):
         from unittest.mock import patch
-        from tplmachine import static_sdpa
-        from tplmachine.edf_export import bind_exported
-        from tplmachine.graph_capture import capture_for_export
+        from furyno5 import static_sdpa
+        from furyno5.edf_export import bind_exported
+        from furyno5.graph_capture import capture_for_export
 
         class Attention(torch.nn.Module):
             def forward(self, q, k, v):
@@ -70,9 +70,9 @@ class StaticAttention(unittest.TestCase):
         torch.testing.assert_close(captured.module()(*args).float(),model(*args).float(),atol=2e-2,rtol=2e-2)
 
     def test_all_true_static_mask_preserves_values_and_strides(self):
-        from tplmachine.edf_export import bind_exported
-        from tplmachine.graph_capture import capture_for_export
-        from tplmachine.static_sdpa import lower_static_sdpa
+        from furyno5.edf_export import bind_exported
+        from furyno5.graph_capture import capture_for_export
+        from furyno5.static_sdpa import lower_static_sdpa
 
         class Attention(torch.nn.Module):
             def forward(self, value):
@@ -93,9 +93,9 @@ class StaticAttention(unittest.TestCase):
         torch.testing.assert_close(actual, expected, atol=0.004, rtol=0.008)
 
     def test_input_mask_is_never_specialized_by_example_values(self):
-        from tplmachine.edf_export import bind_exported
-        from tplmachine.graph_capture import capture_for_export
-        from tplmachine.static_sdpa import lower_static_sdpa
+        from furyno5.edf_export import bind_exported
+        from furyno5.graph_capture import capture_for_export
+        from furyno5.static_sdpa import lower_static_sdpa
 
         class Attention(torch.nn.Module):
             def forward(self, value, mask):
@@ -107,9 +107,9 @@ class StaticAttention(unittest.TestCase):
         self.assertEqual(lower_static_sdpa(captured, bind_exported(captured, args)), [])
 
     def test_additive_head_mask_accepts_equivalent_singleton_batch_stride(self):
-        from tplmachine.edf_export import bind_exported
-        from tplmachine.graph_capture import capture_for_export
-        from tplmachine.static_sdpa import lower_static_sdpa
+        from furyno5.edf_export import bind_exported
+        from furyno5.graph_capture import capture_for_export
+        from furyno5.static_sdpa import lower_static_sdpa
 
         class Attention(torch.nn.Module):
             def forward(self, query, bias):
@@ -128,10 +128,10 @@ class StaticAttention(unittest.TestCase):
         torch.testing.assert_close(ep.module()(args[0], masked), model(args[0], masked), atol=2e-6, rtol=3e-5)
 
     def test_shared_numeric_padding_is_dynamic_and_all_masked_rows_are_zero(self):
-        from tplmachine.attention_mask import build_attention_mask, collect_attention_masks
-        from tplmachine.edf_export import bind_exported
-        from tplmachine.graph_capture import capture_for_export
-        from tplmachine.static_sdpa import lower_static_sdpa
+        from furyno5.attention_mask import build_attention_mask, collect_attention_masks
+        from furyno5.edf_export import bind_exported
+        from furyno5.graph_capture import capture_for_export
+        from furyno5.static_sdpa import lower_static_sdpa
 
         class Attention(torch.nn.Module):
             def forward(self, value, padding):
@@ -174,10 +174,10 @@ class StaticAttention(unittest.TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
 
-        from tplmachine.edf_export import bind_exported
-        from tplmachine.execution_plan import export_model
-        from tplmachine.graph_capture import capture_for_export
-        from tplmachine.static_sdpa import lower_static_sdpa
+        from furyno5.edf_export import bind_exported
+        from furyno5.execution_plan import export_model
+        from furyno5.graph_capture import capture_for_export
+        from furyno5.static_sdpa import lower_static_sdpa
 
         class Attention(torch.nn.Module):
             def forward(self, query, key, value):

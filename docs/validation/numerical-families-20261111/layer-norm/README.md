@@ -20,7 +20,7 @@ typed cuts only in those failed stages and authenticates all 65 retained stage
 bindings. The refined 79-stage FXB executed on RNGD but failed numerical
 acceptance. `frontier-repair-receipt.json` records both outcomes and hashes.
 
-Use `python -m tplmachine.research.jobs status RUNTIME_JOB` for a one-time
+Use `python -m furyno5.research.jobs status RUNTIME_JOB` for a one-time
 snapshot, or `wait RUNTIME_JOB` for the completion event. Read the compact
 `deferred-runtime.json` and `replay-summary.json` under the stage root. A
 completed process or native format2 manifest is not numerical acceptance.

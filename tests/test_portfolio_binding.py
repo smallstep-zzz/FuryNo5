@@ -1,8 +1,8 @@
 import tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-from tplmachine.io import write_json,read_json,InputError
-from tplmachine.research.portfolio_binding import seal,load
+from furyno5.io import write_json,read_json,InputError
+from furyno5.research.portfolio_binding import seal,load
 class Binding(unittest.TestCase):
  def fixture(self,p):
   (p/'torch_joint.runnable').write_bytes(b'unit')

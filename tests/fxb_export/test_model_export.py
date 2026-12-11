@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-from tplmachine.fxb_export.model_export import build_model, resume_graph_build
+from furyno5.fxb_export.model_export import build_model, resume_graph_build
 
 
 class ModelExportTests(unittest.TestCase):
@@ -18,13 +18,13 @@ class ModelExportTests(unittest.TestCase):
             work=Path(d)
             (work/'result.json').write_text(json.dumps({'source_metadata':{'architecture':'Real'}}))
             (work/'edf-contract.json').write_text(json.dumps({'edf_path':'recorded.edf'}))
-            with patch('tplmachine.fxb_export.graph_fxb.export_graph',return_value='packaged') as writer, \
-                 patch('tplmachine.fxb_export.model_export._official_build',side_effect=AssertionError('must not recompile')):
+            with patch('furyno5.fxb_export.graph_fxb.export_graph',return_value='packaged') as writer, \
+                 patch('furyno5.fxb_export.model_export._official_build',side_effect=AssertionError('must not recompile')):
                 self.assertEqual(resume_graph_build(work,'out.fxb',contract_provider='trusted'),'packaged')
             writer.assert_called_once_with({'edf_path':'recorded.edf'},'out.fxb',
                 model_metadata={'architecture':'Real'},contract_provider='trusted')
 
-    def test_custom_build_consumes_tclmachine_owned_path(self):
+    def test_custom_build_consumes_furyno5_owned_path(self):
         import sys
         from types import ModuleType
         from unittest.mock import Mock
@@ -32,13 +32,13 @@ class ModelExportTests(unittest.TestCase):
             import torch
         except ImportError:
             self.skipTest('optional PyTorch not installed')
-        retained = {'contract_owner': 'TCLMachine', 'regions': 3}
-        module = ModuleType('tplmachine.execution_plan')
+        retained = {'contract_owner': 'FuryNo5', 'regions': 3}
+        module = ModuleType('furyno5.execution_plan')
         module.export_model = Mock(return_value=retained)
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / 'model.fxb'
             model=torch.nn.Identity();inputs=(torch.ones(1),)
-            with patch.dict(sys.modules, {'tplmachine.execution_plan': module}), \
+            with patch.dict(sys.modules, {'furyno5.execution_plan': module}), \
                  patch('torch.export.export', side_effect=AssertionError('consumer must not capture')):
                 result = build_model(model, out, example_inputs=inputs, concurrency=4)
             self.assertEqual(result['result'], retained)
@@ -56,14 +56,14 @@ class ModelExportTests(unittest.TestCase):
         import sys
         from types import ModuleType
         from unittest.mock import Mock
-        producer=ModuleType('tclmachine');producer.build_verified_model=Mock(return_value={'status':'verified'})
-        with tempfile.TemporaryDirectory() as d, patch.dict(sys.modules,{'tclmachine':producer}):
+        producer=ModuleType('furyno5');producer.build_verified_model=Mock(return_value={'status':'verified'})
+        with tempfile.TemporaryDirectory() as d, patch.dict(sys.modules,{'furyno5':producer}):
             options={'validation_inputs':[(1,)],'atol':.02,'rtol':.02}
-            with patch('tplmachine.fxb_export.model_export._official_build',side_effect=AssertionError('wrong route')):
+            with patch('furyno5.fxb_export.model_export._official_build',side_effect=AssertionError('wrong route')):
                 result=build_model(object(),Path(d)/'test.fxb',example_inputs=(0,),verification=options,
                                    region_fusion='pointwise',region_compile_limit=3)
             self.assertEqual(result['status'],'verified')
-            self.assertEqual(result['route'],'tclmachine_verified_build')
+            self.assertEqual(result['route'],'furyno5_verified_build')
             self.assertEqual(producer.build_verified_model.call_args.kwargs['validation_inputs'],[(1,)])
             self.assertEqual(producer.build_verified_model.call_args.kwargs['region_fusion'],'pointwise')
             self.assertEqual(producer.build_verified_model.call_args.kwargs['region_compile_limit'],3)
@@ -78,7 +78,7 @@ class ModelExportTests(unittest.TestCase):
     def test_official_failure_keeps_exact_stage_and_no_publish(self):
         with tempfile.TemporaryDirectory() as d:
             out=Path(d)/'test.fxb'
-            with patch('tplmachine.fxb_export.model_export._official_build',side_effect=RuntimeError('no model registry entry')):
+            with patch('furyno5.fxb_export.model_export._official_build',side_effect=RuntimeError('no model registry entry')):
                 with self.assertRaisesRegex(RuntimeError,'registry'):
                     build_model('org/unsupported',out)
             report=json.loads((Path(str(out)+'.build')/'result.json').read_text())
@@ -93,9 +93,9 @@ class ModelExportTests(unittest.TestCase):
                 z.writestr('manifest.json','{}');z.writestr('edfs/test.edf',b'test-only')
         with tempfile.TemporaryDirectory() as d:
             out=Path(d)/'test.fxb'
-            with patch('tplmachine.fxb_export.model_export._official_build',side_effect=compile), \
+            with patch('furyno5.fxb_export.model_export._official_build',side_effect=compile), \
                  patch('fxbex.native_fxb.validate_native'), \
-                 patch('tplmachine.fxb_export.native_fxb.build_native',return_value={'gates':{'runtime_load':'not_run'}}) as writer:
+                 patch('furyno5.fxb_export.native_fxb.build_native',return_value={'gates':{'runtime_load':'not_run'}}) as writer:
                 result=build_model('org/model',out,concurrency=4)
             self.assertEqual(result['status'],'built_not_runtime_validated')
             self.assertFalse(result['weights_included'])

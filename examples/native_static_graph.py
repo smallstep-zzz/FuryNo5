@@ -7,7 +7,7 @@ def main():
     parser.add_argument('action',choices=['build','run']);parser.add_argument('package',type=Path)
     args=parser.parse_args();weights=args.package.with_suffix('.weights.pt')
     import torch
-    from tplmachine.fxb_export.model_export import build_model
+    from furyno5.fxb_export.model_export import build_model
     from fxbx import GraphFXB
     torch.manual_seed(71);x=torch.randn(4,8,dtype=torch.bfloat16)
     started=time.monotonic()

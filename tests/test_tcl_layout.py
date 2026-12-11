@@ -1,6 +1,6 @@
 """Static layout planning tests; actual EDF/NPU acceptance is a separate gate."""
 import unittest
-from tplmachine.tcl_layout import build_layout
+from furyno5.tcl_layout import build_layout
 
 
 class StaticLayout(unittest.TestCase):
@@ -149,7 +149,7 @@ class StaticLayout(unittest.TestCase):
 
 class PositiveStaticSlices(unittest.TestCase):
     def test_shared_geometry_matches_python_and_inverse_write_positions(self):
-        from tplmachine.static_slices import normalize_slice
+        from furyno5.static_slices import normalize_slice
         for size in (1, 2, 11, 32):
             for start in (None, -100, -1, 0, 1, 2, 100):
                 for end in (None, -100, -1, 0, 1, 11, 100):

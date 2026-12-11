@@ -36,10 +36,10 @@ def write(path, value):
 
 
 def identity(snapshot):
-    import fxbx, fxbex, tclmachine, tplmachine
+    import fxbx, fxbex, furyno5, furyno5
     expected = {'fxbx': (snapshot/'consumer/fxbx').resolve(), 'fxbex': (snapshot/'consumer/fxbex').resolve(),
-                'tplmachine': (snapshot/'producer/tplmachine').resolve(), 'tclmachine': (snapshot/'producer/tclmachine').resolve()}
-    observed = {module.__name__: Path(module.__file__).resolve().parent for module in (fxbx, fxbex, tclmachine, tplmachine)}
+                'furyno5': (snapshot/'producer/furyno5').resolve(), 'furyno5': (snapshot/'producer/furyno5').resolve()}
+    observed = {module.__name__: Path(module.__file__).resolve().parent for module in (fxbx, fxbex, furyno5, furyno5)}
     assert observed == expected, (observed, expected)
     manifest_path = snapshot/'source-manifest.json'
     manifest = json.loads(manifest_path.read_text())
@@ -54,7 +54,7 @@ def identity(snapshot):
 
 
 def run(root, snapshot, *, resume=False):
-    from tplmachine.fxb_export.model_export import build_model
+    from furyno5.fxb_export.model_export import build_model
     from fxbx import GraphFXB
     import furiosa.torch as sdk
     import furiosa.torch.compiler as compiler
@@ -62,10 +62,10 @@ def run(root, snapshot, *, resume=False):
     from furiosa.torch.profiler import Profiler
     from fxbex.execution_fxb import read_execution_plan
     from fxbex.native_fxb import validate_native
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
     root.mkdir(parents=True, exist_ok=resume)
     pinned = identity(snapshot)
-    os.environ['TCLMACHINE_ARTIFACT_ROOT'] = str(root/'artifacts')
+    os.environ['FURYNO5_ARTIFACT_ROOT'] = str(root/'artifacts')
     config.set_cpu_fallback(False)
     assert config.get_cpu_fallback() is False
     model = BoundedTrigFixture().eval().requires_grad_(False)

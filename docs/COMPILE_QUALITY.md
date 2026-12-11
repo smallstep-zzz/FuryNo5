@@ -18,7 +18,7 @@
 먼저 metadata-only `export_model(..., preflight_only=True)` 또는 실패한 빌드가 남긴 `compile-requests.json`에서 key를 선택한다. 다음 명령은 하나의 recipe를 컴파일하고 ABI를 확인한다.
 
 ```bash
-FURYNO5_COMPILE_TIMEOUT_S=7200 python -m tplmachine.compile_recipe \
+FURYNO5_COMPILE_TIMEOUT_S=7200 python -m furyno5.compile_recipe \
   model.fxbx.plan/compile-requests.json \
   --key KERNEL_KEY --output recipe-result.json
 ```

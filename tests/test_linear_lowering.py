@@ -1,7 +1,7 @@
 import unittest
 
-from tplmachine.io import InputError
-from tplmachine.research.rules import SchedulePlan,build,propose
+from furyno5.io import InputError
+from furyno5.research.rules import SchedulePlan,build,propose
 
 
 class LinearBiasRoundingTests(unittest.TestCase):

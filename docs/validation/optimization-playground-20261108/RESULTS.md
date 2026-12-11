@@ -1,8 +1,8 @@
-# Separate Playground passed: seven strategies, bounded training, no TCLMachine deployment
+# Separate Playground passed: seven strategies, bounded training, no FuryNo5 deployment
 
 2026-11-08 (client Asia/Seoul). Experiments now live in
 [`optimization_playground/`](../../../optimization_playground/README.md), outside
-TCLMachine's installed package/runtime. The core e-graph import/hook was removed. Old non-legacy search flags fail
+FuryNo5's installed package/runtime. The core e-graph import/hook was removed. Old non-legacy search flags fail
 with guidance rather than silently running a different optimizer.
 The selected policy for this small finite candidate space needs **no learned
 model**: guarded extraction of the baseline and packed single-program choices.
@@ -28,7 +28,7 @@ Full-model inference acceleration has not been claimed.
   the compile pool and lease only one candidate on NPU. Existing background work
   is safely paused/drained, then resumed by guardian/finally.
 - 60 relevant unit/regression tests passed locally and on SDK Python3.11. Package
-  discovery includes only `tplmachine`, `tclmachine`, `tplmachine.research`;
+  discovery includes only `furyno5`, `furyno5`, `furyno5.research`;
   Playground is not in the wheel and core source imports none of it.
 
 ## Seven methods on the same held-out graph groups
@@ -76,7 +76,7 @@ retained100% oracle hits and0 regret, with0.865µs warm selection overhead. The
 candidate-trial count is **33.3% lower than budget3** in replay. This is not proof
 of33% less cold compile wall time or33% faster model inference: shared caches,
 compiler costs, and new graph distributions require separate live verification.
-The simple policy is a Playground proposal only; no TCLMachine default or serving
+The simple policy is a Playground proposal only; no FuryNo5 default or serving
 registry was changed. Learned/transfer/nonlinear strategies remain available.
 
 The method and budget were chosen on validation. Final test results are reported,

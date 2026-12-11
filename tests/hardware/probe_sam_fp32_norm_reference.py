@@ -10,7 +10,7 @@ import time
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tplmachine.sam_fp32_norm_reference import FMA_SITES, fp32_layer_norm_reference
+from furyno5.sam_fp32_norm_reference import FMA_SITES, fp32_layer_norm_reference
 
 
 def bit_delta(actual, expected):

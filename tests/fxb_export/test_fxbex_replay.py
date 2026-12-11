@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import torch
 import torch.export._trace
-from tplmachine.fxb_export.capture import capture
+from furyno5.fxb_export.capture import capture
 from fxbex.replay import replay, ReplayError, _runtime_identity
 
 

@@ -3,7 +3,7 @@ import unittest
 try:
  import torch
 except ImportError:torch=None
-from tplmachine.graph_capture import capture_for_export,normalize_exported
+from furyno5.graph_capture import capture_for_export,normalize_exported
 
 
 @unittest.skipIf(torch is None,'optional Torch')
@@ -14,7 +14,7 @@ class GraphCapture(unittest.TestCase):
   x=torch.randn(2,4);ep=capture_for_export(Model(),(x,))
   self.assertFalse(any(n.target==torch.ops.aten.dropout.default for n in ep.graph.nodes))
   self.assertTrue(torch.equal(ep.module()(x),x))
-  from tplmachine.edf_export import bind_exported
+  from furyno5.edf_export import bind_exported
   self.assertEqual(bind_exported(ep,(x,)).contract['outputs'][0]['name'],ep.graph_signature.output_specs[0].arg.name)
  def test_training_dropout_is_preserved(self):
   class Model(torch.nn.Module):
@@ -80,7 +80,7 @@ class GraphCapture(unittest.TestCase):
   normalized=normalize_exported(ep)
   self.assertIs(normalized,ep)
   self.assertTrue(any(n.op=='get_attr' and n.target=='unreviewed' for n in normalized.graph.nodes))
-  from tplmachine.edf_export import bind_exported,EDFExportError
+  from furyno5.edf_export import bind_exported,EDFExportError
   with self.assertRaises(EDFExportError) as caught:bind_exported(normalized,args)
   self.assertEqual(caught.exception.code,'UNLIFTED_GRAPH')
 
@@ -111,13 +111,13 @@ class GraphCapture(unittest.TestCase):
   self.assertIn(OutputKind.BUFFER_MUTATION,[s.kind for s in normalized.graph_signature.output_specs])
   self.assertIn('state',normalized.state_dict)
   self.assertTrue(torch.equal(normalized.module()(x),torch.ones(2,4)))
-  from tplmachine.edf_export import bind_exported,EDFExportError
+  from furyno5.edf_export import bind_exported,EDFExportError
   with self.assertRaises(EDFExportError) as caught:bind_exported(normalized,(x,))
   self.assertEqual(caught.exception.code,'MUTATION_UNSUPPORTED')
 
  def test_only_static_true_metadata_guards_removed_from_new_program(self):
   from unittest.mock import patch
-  from tplmachine.io import InputError
+  from furyno5.io import InputError
   class LocalCopy(torch.nn.Module):
    def forward(self,x):
     result=x.clone();result.copy_(x+1);return result
@@ -145,7 +145,7 @@ class GraphCapture(unittest.TestCase):
 @unittest.skipIf(torch is None,'optional PyTorch')
 class StaticCastGuards(unittest.TestCase):
     def test_static_metadata_checks_do_not_become_model_kernels(self):
-        from tplmachine.graph_capture import capture_for_export
+        from furyno5.graph_capture import capture_for_export
         class M(torch.nn.Module):
             def forward(self,x):return x.float()
         ep=capture_for_export(M(),(torch.ones(8,dtype=torch.bfloat16),))
@@ -191,7 +191,7 @@ class LayerNormDecompositionTests(unittest.TestCase):
 class LiftedConstantPruningTests(unittest.TestCase):
  def test_only_unused_lifted_constants_are_removed(self):
   from torch.export.graph_signature import InputKind
-  from tplmachine.edf_export import EDFExportError,bind_exported
+  from furyno5.edf_export import EDFExportError,bind_exported
 
   class Lookup(torch.nn.Module):
    def __init__(self,use_constant):

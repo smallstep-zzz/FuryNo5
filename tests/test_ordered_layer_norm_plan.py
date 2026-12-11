@@ -3,7 +3,7 @@ import unittest
 
 import torch
 
-from tplmachine.research.ordered_layer_norm_plan import build_ordered_layer_norm_plan, ordered_layer_norm_request
+from furyno5.research.ordered_layer_norm_plan import build_ordered_layer_norm_plan, ordered_layer_norm_request
 
 
 class OrderedLayerNormPlanTest(unittest.TestCase):
@@ -42,7 +42,7 @@ class OrderedLayerNormPlanTest(unittest.TestCase):
         self.assertEqual(candidate.tensors[candidate.outputs[2]]['shape'], [32, 1])
 
     def test_binding_shares_only_constants_and_keeps_native_outputs_distinct(self):
-        from tplmachine.ordered_norm_binding import append_ordered_norm
+        from furyno5.ordered_norm_binding import append_ordered_norm
 
         program = build_ordered_layer_norm_plan((32, 1024))
         fragment = {'entries': {'forward': {'inputs': program.inputs, 'outputs': program.outputs,

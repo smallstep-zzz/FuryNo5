@@ -1,7 +1,7 @@
 """Small ridge ranker trained on hardware observations; NumPy only, offline only."""
 import math
-from tplmachine.io import InputError
-from tplmachine.research.rules import SchedulePlan
+from furyno5.io import InputError
+from furyno5.research.rules import SchedulePlan
 from dataclasses import asdict
 
 

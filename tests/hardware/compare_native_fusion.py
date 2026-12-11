@@ -8,7 +8,7 @@ os.environ.pop('FXBX_TRACE_STEPS',None)
 
 def main():
     root=Path(sys.argv[1]);after=sys.argv[2]
-    from tplmachine.research.jobs import wait
+    from furyno5.research.jobs import wait
     assert wait(after)['status']=='completed'
     torch.set_num_threads(1);torch.manual_seed(93)
     x=torch.randn(4,8,dtype=torch.bfloat16);weights={}

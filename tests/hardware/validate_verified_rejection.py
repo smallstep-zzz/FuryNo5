@@ -6,7 +6,7 @@ import sys
 from unittest.mock import patch
 import torch
 from safetensors.torch import load_file, save_file
-from tplmachine import verified_build
+from furyno5 import verified_build
 
 root = Path(sys.argv[1]); root.mkdir(parents=True, exist_ok=False)
 output = root / 'rejected.fxb'

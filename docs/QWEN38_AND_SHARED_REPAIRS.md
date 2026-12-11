@@ -19,7 +19,7 @@ implementation classes. Production support decisions do not branch on model IDs.
 Partial rotary dimension is the config's `256 * 0.25 = 64`, not the whole head.
 The first probe's full-head rotary and a too-narrow `::Task::` event-name test
 were harness limitations, preserved in the v1 report and excluded from accepted
-results. v2 reuses `tplmachine.evidence.coverage`, which handles the observed
+results. v2 reuses `furyno5.evidence.coverage`, which handles the observed
 `npu2::Task` UID records. The two accepted features each show 2 physical Task
 records for one invocation; they are not two graphs/kernels. CPU routes observed: 0.
 Numerical tolerance: atol/rtol .025. Warm completed host call medians were

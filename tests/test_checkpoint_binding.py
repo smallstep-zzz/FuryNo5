@@ -5,7 +5,7 @@ from pathlib import Path
 import torch
 from safetensors.torch import save_file
 
-from tplmachine.checkpoint_binding import bind_original_checkpoint
+from furyno5.checkpoint_binding import bind_original_checkpoint
 
 
 def spec(name, value):
@@ -89,7 +89,7 @@ class CheckpointBinding(unittest.TestCase):
         self.assertEqual(list(plan['source_metadata']['checkpoint']['files']), ['model.ckpt'])
 
     def test_a_pytorch_checkpoint_may_nest_its_state_dict_but_must_hold_only_tensors(self):
-        from tplmachine.checkpoint_binding import torch_state_dict
+        from furyno5.checkpoint_binding import torch_state_dict
         torch.save({'state_dict': {'w': torch.ones(2)}, 'epoch': 3}, self.root / 'nested.pt')
         self.assertEqual(list(torch_state_dict(self.root / 'nested.pt')), ['w'])
         torch.save({'w': torch.ones(2), 'step': 3}, self.root / 'mixed.pt')
@@ -108,8 +108,8 @@ if __name__ == '__main__':
 
 class ExactScalarDivision(unittest.TestCase):
     def test_direct_output_keeps_its_export_signature(self):
-        from tplmachine.edf_export import bind_exported
-        from tplmachine.exact_scalar_division import lower_exact_scalar_division
+        from furyno5.edf_export import bind_exported
+        from furyno5.exact_scalar_division import lower_exact_scalar_division
 
         class Model(torch.nn.Module):
             def forward(self, x):
@@ -123,7 +123,7 @@ class ExactScalarDivision(unittest.TestCase):
         torch.testing.assert_close(ep.module()(*inputs), Model()(*inputs), atol=0, rtol=0)
 
     def test_power_of_two_division_becomes_the_same_multiplication(self):
-        from tplmachine.exact_scalar_division import lower_exact_scalar_division
+        from furyno5.exact_scalar_division import lower_exact_scalar_division
 
         class M(torch.nn.Module):
             def forward(self, x):

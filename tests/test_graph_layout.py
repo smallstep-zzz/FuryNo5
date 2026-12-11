@@ -5,8 +5,8 @@ try:
     import torch
 except ImportError:
     torch = None
-from tplmachine.graph_layout import collect_layout,layout_boundary_reason,layout_frontier_reason
-from tplmachine.tcl_layout import build_layout
+from furyno5.graph_layout import collect_layout,layout_boundary_reason,layout_frontier_reason
+from furyno5.tcl_layout import build_layout
 
 
 @unittest.skipIf(torch is None, 'optional Torch')
@@ -48,7 +48,7 @@ class GraphLayout(unittest.TestCase):
         torch.testing.assert_close(exported.module()(value), operation(value), atol=0, rtol=0)
 
     def test_static_repeat_interleave_closes_branches_after_transpose(self):
-        from tplmachine.graph_capture import capture_for_export
+        from furyno5.graph_capture import capture_for_export
 
         class SplitHeads(torch.nn.Module):
             def forward(self, value):
@@ -71,7 +71,7 @@ class GraphLayout(unittest.TestCase):
             torch.testing.assert_close(got, expected, atol=0, rtol=0)
 
     def test_permute_unbind_moves_select_to_each_branch(self):
-        from tplmachine.graph_capture import normalize_static_splits
+        from furyno5.graph_capture import normalize_static_splits
 
         def operation(x):
             return tuple(t.contiguous() for t in x.permute(2, 0, 3, 1, 4).unbind())
@@ -87,7 +87,7 @@ class GraphLayout(unittest.TestCase):
         torch.testing.assert_close(exported.module()(value), operation(value), atol=0, rtol=0)
 
     def test_type_as_is_only_removed_when_dtype_and_device_are_unchanged(self):
-        from tplmachine.graph_capture import capture_for_export
+        from furyno5.graph_capture import capture_for_export
 
         class Cast(torch.nn.Module):
             def forward(self, x, template):
@@ -139,7 +139,7 @@ class GraphLayout(unittest.TestCase):
         self.assertIsNone(collect_layout(nodes[0]))
 
     def test_value_consumer_packing_preserves_channels_last_output_abi(self):
-        from tplmachine.graph_capture import materialize_value_inputs
+        from furyno5.graph_capture import materialize_value_inputs
 
         def operation(x):
             return x.permute(0, 3, 1, 2).relu()
@@ -151,7 +151,7 @@ class GraphLayout(unittest.TestCase):
         exported, (permute, relu) = self.capture(operation, x)
         materialize_value_inputs(exported)
         self.assertIs(relu.args[0], permute)
-        self.assertEqual(permute.meta['tclmachine_layout_skip_reason'], 'escaping_output_layout')
+        self.assertEqual(permute.meta['furyno5_layout_skip_reason'], 'escaping_output_layout')
         self.assertEqual(relu.meta['val'].stride(), expected.stride())
         actual = exported.module()(x)
         self.assertEqual(actual.stride(), expected.stride())
@@ -159,13 +159,13 @@ class GraphLayout(unittest.TestCase):
 
         exported, (permute, relu, _) = self.capture(lambda x: operation(x).contiguous(), x)
         materialize_value_inputs(exported)
-        self.assertEqual(relu.args[0].meta['tclmachine_layout_boundary']['source'], permute.name)
+        self.assertEqual(relu.args[0].meta['furyno5_layout_boundary']['source'], permute.name)
         actual = exported.module()(x)
         self.assertTrue(actual.is_contiguous())
         torch.testing.assert_close(actual, expected)
 
     def test_channels_last_resize_packs_only_at_a_qualified_value_boundary(self):
-        from tplmachine.graph_capture import materialize_value_inputs
+        from furyno5.graph_capture import materialize_value_inputs
 
         def resize(x, align_corners=False):
             return torch.ops.aten.upsample_bilinear2d.vec(x, [7, 9], align_corners, None)
@@ -180,13 +180,13 @@ class GraphLayout(unittest.TestCase):
                 exported, (permute, resized) = self.capture(lambda value: resize(strided(value)), x)
                 materialize_value_inputs(exported)
                 self.assertIs(resized.args[0], permute)
-                self.assertEqual(permute.meta['tclmachine_layout_skip_reason'], 'escaping_output_layout')
+                self.assertEqual(permute.meta['furyno5_layout_skip_reason'], 'escaping_output_layout')
                 self.assertEqual(exported.module()(x).stride(), expected.stride())
 
                 exported, (permute, resized, _) = self.capture(
                     lambda value: resize(strided(value)).contiguous(), x)
                 materialize_value_inputs(exported)
-                self.assertEqual(resized.args[0].meta['tclmachine_layout_boundary']['source'], permute.name)
+                self.assertEqual(resized.args[0].meta['furyno5_layout_boundary']['source'], permute.name)
                 self.assertTrue(resized.meta['val'].is_contiguous())
                 actual = exported.module()(x)
                 self.assertTrue(actual.is_contiguous())
@@ -208,10 +208,10 @@ class GraphLayout(unittest.TestCase):
             lambda value: resize(strided(value), align_corners=True).contiguous(), x)
         materialize_value_inputs(exported)
         self.assertIs(resized.args[0], permute)
-        self.assertEqual(permute.meta['tclmachine_layout_skip_reason'], 'unqualified_bilinear_layout')
+        self.assertEqual(permute.meta['furyno5_layout_skip_reason'], 'unqualified_bilinear_layout')
 
     def test_shared_channel_permute_packs_resize_after_dense_view_chain_collapses(self):
-        from tplmachine.graph_capture import materialize_value_inputs
+        from furyno5.graph_capture import materialize_value_inputs
 
         def operation(x):
             channels = (x + 1.0).permute(0, 3, 1, 2)
@@ -227,7 +227,7 @@ class GraphLayout(unittest.TestCase):
         self.assertEqual(len(views), 1)
         self.assertEqual(views[0].args[1], [1, 15, 4])
         self.assertEqual(views[0].args[0].target, torch.ops.aten.add.Tensor)
-        self.assertIn('tclmachine_layout_boundary', resize.args[0].meta)
+        self.assertIn('furyno5_layout_boundary', resize.args[0].meta)
         self.assertTrue(resize.meta['val'].is_contiguous())
         # The terminal view is internal; eager kernels can use different
         # strides for its size-one axis than the exporter fake metadata.
@@ -237,7 +237,7 @@ class GraphLayout(unittest.TestCase):
                              tuple(s for n, s in zip(expected.shape, expected.stride()) if n > 1))
 
     def test_dense_view_collapse_preserves_existing_aliases(self):
-        from tplmachine.graph_capture import collapse_dense_view_chains
+        from furyno5.graph_capture import collapse_dense_view_chains
 
         def operation(x):
             channels = x.permute(0, 3, 1, 2)
@@ -258,7 +258,7 @@ class GraphLayout(unittest.TestCase):
         self.assertEqual(ep.module()(x).stride(), (4, 4, 1))
 
     def test_exact_private_empty_overwrite_becomes_clone(self):
-        from tplmachine.graph_capture import eliminate_overwritten_empty
+        from furyno5.graph_capture import eliminate_overwritten_empty
 
         def operation(x):
             empty = torch.empty((3, 4), dtype=torch.float32)
@@ -287,7 +287,7 @@ class GraphLayout(unittest.TestCase):
         self.assertEqual(eliminate_overwritten_empty(ep), 0)
 
     def test_failed_stride_propagation_rolls_back_the_packing_transaction(self):
-        from tplmachine.graph_capture import materialize_value_inputs
+        from furyno5.graph_capture import materialize_value_inputs
 
         def operation(x):
             source = x.permute(0, 3, 1, 2)
@@ -303,7 +303,7 @@ class GraphLayout(unittest.TestCase):
         strides = [node.meta['val'].stride() for node in nodes]
         materialize_value_inputs(exported)
         self.assertEqual(str(exported.graph), graph)
-        self.assertEqual(nodes[0].meta['tclmachine_layout_skip_reason'], 'layout_propagation_failed')
+        self.assertEqual(nodes[0].meta['furyno5_layout_skip_reason'], 'layout_propagation_failed')
         self.assertEqual([node.meta['val'].stride() for node in nodes], strides)
         self.assertTrue(torch.equal(exported.module()(x), expected))
 
@@ -413,7 +413,7 @@ class GraphLayout(unittest.TestCase):
             self.assertEqual(layout_boundary_reason(nodes[1]),'layout_attributes')
 
     def test_frontier_reports_escape_stride_sensitive_and_mutable_uses(self):
-        from tplmachine.graph_capture import _value_consumer_reason
+        from furyno5.graph_capture import _value_consumer_reason
         reason=lambda n:_value_consumer_reason(n,{'aten.add.Tensor'})
         def operation(x):
             y=x.t();return (y[:2]+1).contiguous(),(y[2:]+1).contiguous()
@@ -431,7 +431,7 @@ class GraphLayout(unittest.TestCase):
         self.assertEqual(_value_consumer_reason(mutation,{'aten.copy_.default'}),'mutable_or_unknown_consumer')
 
     def test_frontier_keeps_a_bounded_layout_graph(self):
-        from tplmachine.graph_capture import _value_consumer_reason
+        from furyno5.graph_capture import _value_consumer_reason
         def operation(x):
             y=x.t();return tuple(y.select(0,i)+1 for i in range(65))
         _,nodes=self.capture(operation,torch.empty(4,65))

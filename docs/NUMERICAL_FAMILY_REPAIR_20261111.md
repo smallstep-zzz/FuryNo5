@@ -14,7 +14,7 @@
 - Torch 버전·CPU 벡터 프로파일·shape에 따라 기준 구현의 반올림이 달라질 수 있다.
   실제 SDK 호스트 기준과 독립적인 고정밀 기준을 구분한다.
 - API 존재, DSL 생성, EDF 생성, NPU 실행, 수치 검증, 전체 모델 지원은 별개다.
-  `python -m tplmachine.research.sdk_api exp cumsum softplus`는 공개 API의
+  `python -m furyno5.research.sdk_api exp cumsum softplus`는 공개 API의
   이름·시그니처만 조사하며 어떤 실행 성공도 주장하지 않는다.
 
 ## 확인된 결과와 다음 차단점

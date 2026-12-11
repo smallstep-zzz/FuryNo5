@@ -13,10 +13,10 @@ os.environ.setdefault('RAYON_NUM_THREADS','2')
 
 
 def prepare(root,eps):
-    from tplmachine.fxb_export.execution_fxb import export_execution_plan
-    from tplmachine.accurate_layer_norm import build_accurate_layer_norm
-    from tplmachine.tcl_compiler import compile_source
-    from tplmachine.tcl_layout import _strides
+    from furyno5.fxb_export.execution_fxb import export_execution_plan
+    from furyno5.accurate_layer_norm import build_accurate_layer_norm
+    from furyno5.tcl_compiler import compile_source
+    from furyno5.tcl_layout import _strides
     root.mkdir(parents=True,exist_ok=False)
     program=build_accurate_layer_norm((1,16,384),eps)
     (root/'source.tc').write_text(program.dsl)
@@ -73,7 +73,7 @@ def run(root,fixtures):
     import furiosa.torch.config as config
     from furiosa.torch.profiler import Profiler
     from fxbx import GraphFXB
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
     prepared=json.loads((root/'prepared.json').read_text())
     cases=list(variants(fixtures))
     references=[torch.native_layer_norm(args[0],[384],args[1].float(),args[2].float(),prepared['eps']) for _,args in cases]

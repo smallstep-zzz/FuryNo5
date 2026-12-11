@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import sys
 import torch
-from tclmachine import export_model
+from furyno5 import export_model
 from fxbx import GraphFXB
 from furiosa.torch.profiler import Profiler
 

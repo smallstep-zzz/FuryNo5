@@ -2,9 +2,9 @@
 import argparse,json,os,sqlite3,subprocess,sys,threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from tplmachine.io import write_json
-from tplmachine.research.campaign_worker import proof
-from tplmachine.research.improvement_model import tiny_ve_supported
+from furyno5.io import write_json
+from furyno5.research.campaign_worker import proof
+from furyno5.research.improvement_model import tiny_ve_supported
 
 
 def main():
@@ -18,8 +18,8 @@ def main():
  builder_lock=threading.Lock()
  def compile_case(item,retry=False):
   import torch,furiosa.tcl as tcl
-  from tplmachine.research.tiny_mm import mm
-  from tplmachine.research import tiny_mm
+  from furyno5.research.tiny_mm import mm
+  from furyno5.research import tiny_mm
   shape,context=item;folder=root/('-'.join(map(str,shape)));folder.mkdir(exist_ok=retry);source=folder/'kernel.tc'
   try:
    with builder_lock:source.write_text(tcl.specialize_kernel(mm,dict(zip(('M','K','N'),shape))).dsl)
@@ -48,7 +48,7 @@ def main():
   folder=root/('-'.join(map(str,row['shape'])))
   with (folder/'npu.log').open('w') as log:
    try:
-    child=subprocess.run([sys.executable,'-m','tplmachine.research.campaign_worker','execute','--prepared',str(folder/'prepared.json'),'--output',str(folder/'npu')],stdout=log,stderr=subprocess.STDOUT,timeout=90)
+    child=subprocess.run([sys.executable,'-m','furyno5.research.campaign_worker','execute','--prepared',str(folder/'prepared.json'),'--output',str(folder/'npu')],stdout=log,stderr=subprocess.STDOUT,timeout=90)
     audit=json.loads((folder/'npu/result.json').read_text());row['npu']={k:audit.get(k) for k in ('status','shape','numerical','coverage','first_error')}
    except Exception as exc:row['npu']={'status':'failed','error':str(exc)[:300]}
  result={'occurrences':occurrences,'unique_shapes':len(rows),'compiled':sum(r['status']=='compiled' for r in rows),'npu_bounds':list(bounds.values()),'rows':rows,'scope':'finite initialized corpus; no model weights; not hardware latency labels'}

@@ -5,12 +5,12 @@ Stop the successor handoff as well. Let owned in-flight children exit and confir
 collector's `stopped_by_request` receipt before indexing data.
 
 ```bash
-python -m tplmachine.research.checkpoint_training inventory CAMPAIGN CHECKPOINT
-python -m tplmachine.research.checkpoint_training fit CHECKPOINT TRAINED_MODEL_DIR \
+python -m furyno5.research.checkpoint_training inventory CAMPAIGN CHECKPOINT
+python -m furyno5.research.checkpoint_training fit CHECKPOINT TRAINED_MODEL_DIR \
   --baseline PREVIOUS_PREDICTOR_DIR
-python -m tplmachine.research.repair_checkpoint CAMPAIGN NEW_REPAIR_DATA_DIR --per-cause 2
+python -m furyno5.research.repair_checkpoint CAMPAIGN NEW_REPAIR_DATA_DIR --per-cause 2
 # Reuse the same implementation; retest only the remaining root cause.
-python -m tplmachine.research.repair_checkpoint CAMPAIGN NEW_AXIS_DATA_DIR \
+python -m furyno5.research.repair_checkpoint CAMPAIGN NEW_AXIS_DATA_DIR \
   --per-cause 2 --causes normalization_axis_capture
 ```
 

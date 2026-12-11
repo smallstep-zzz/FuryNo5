@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import importlib.metadata
 from pathlib import Path
 import time
-from tplmachine.io import read_json,write_json,digest,file_digest,InputError
+from furyno5.io import read_json,write_json,digest,file_digest,InputError
 from .device_graph import graph_view,region_contract,plan
 
 
@@ -30,7 +30,7 @@ def run(output,cache,workers=4):
     if not 1<=workers<=4:raise InputError('cost sweep workers must be1..4')
     import furiosa.tcl as tcl
     from .official_mlp_kernels import baseline,packed
-    from tplmachine.cost_provider import CostEstimator
+    from furyno5.cost_provider import CostEstimator
     from fxbex.settings import npu_lock
     root=Path(output);root.mkdir(parents=True,exist_ok=False);started=time.monotonic()
     provider=CostEstimator(cache)

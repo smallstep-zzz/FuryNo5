@@ -1,10 +1,10 @@
 """Opt-in real RNGD smoke. Synthetic safety inputs, never an HF/training success."""
 import sys, time, copy, math
 from pathlib import Path
-from tplmachine.io import write_json, read_json
-from tplmachine.research.collection_policy import POLICY
-from tplmachine.research.l2_collect import make_query
-from tplmachine.research.multi_model_queue import measure_models
+from furyno5.io import write_json, read_json
+from furyno5.research.collection_policy import POLICY
+from furyno5.research.l2_collect import make_query
+from furyno5.research.multi_model_queue import measure_models
 
 
 def run(root):

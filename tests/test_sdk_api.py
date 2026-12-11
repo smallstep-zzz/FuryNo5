@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 import unittest
-from tplmachine.research.sdk_api import describe
+from furyno5.research.sdk_api import describe
 
 
 class PublicApiTests(unittest.TestCase):

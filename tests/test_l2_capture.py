@@ -1,7 +1,7 @@
 import unittest
 import torch
 from torch import nn
-from tplmachine.research.l2_capture import module_fixture
+from furyno5.research.l2_capture import module_fixture
 
 
 class Gated(nn.Module):
@@ -98,9 +98,9 @@ class ReservoirIntegrationTests(unittest.TestCase):
         import tempfile
         from pathlib import Path
         from unittest.mock import patch
-        from tplmachine.research.model_rotation import extract
-        from tplmachine.research.fixtures import load_fixture
-        from tplmachine.io import read_json
+        from furyno5.research.model_rotation import extract
+        from furyno5.research.fixtures import load_fixture
+        from furyno5.io import read_json
         class Config:
             vocab_size=16
             def to_dict(self):return {'vocab_size':16}
@@ -109,7 +109,7 @@ class ReservoirIntegrationTests(unittest.TestCase):
                 super().__init__();self.config=Config();self.embedding=nn.Embedding(16,4);self.mlp=Gated()
             def forward(self,input_ids,attention_mask):return self.mlp(self.embedding(input_ids))
         item={'repo':'test/whole-gated','loader':'text','split':'train','structure':'encoder','revision':'fixed','license':'mit','fixture_limit':24}
-        with tempfile.TemporaryDirectory() as d,patch('tplmachine.research.model_rotation.load_model',return_value=Tiny()),patch('importlib.metadata.version',return_value='test'):
+        with tempfile.TemporaryDirectory() as d,patch('furyno5.research.model_rotation.load_model',return_value=Tiny()),patch('importlib.metadata.version',return_value='test'):
             out=extract(item,d,Path(d)/'cache');rows=[r for r in read_json(out/'fixtures.json') if r['contract']['family']=='gated_mlp']
             self.assertTrue(rows)
             self.assertEqual(read_json(out/'extraction.json')['failures'],0)

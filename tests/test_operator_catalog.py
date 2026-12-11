@@ -5,8 +5,8 @@ try:
  import torch
 except ImportError:
  torch=None
-from tplmachine.operator_catalog import inventory,classify
-from tplmachine.cost_provider import CostEstimator
+from furyno5.operator_catalog import inventory,classify
+from furyno5.cost_provider import CostEstimator
 
 class CatalogTests(unittest.TestCase):
     @unittest.skipIf(torch is None,'optional PyTorch')
@@ -42,7 +42,7 @@ class CatalogTests(unittest.TestCase):
         y=SimpleNamespace(name='nested',op='call_function',all_input_nodes=[x])
         out=SimpleNamespace(name='output',op='output',all_input_nodes=[y])
         exported=SimpleNamespace(graph=SimpleNamespace(nodes=[x,y,out]))
-        with patch('tplmachine.operator_catalog.classify',return_value={'node':'nested','status':'candidate'}):
+        with patch('furyno5.operator_catalog.classify',return_value={'node':'nested','status':'candidate'}):
             value=inventory(exported)
         self.assertEqual(value['schema'],'tclmachine.operator-inventory.v1')
         self.assertEqual(value['dependency_graph'],{'x':[],'nested':['x'],'output':['nested']})

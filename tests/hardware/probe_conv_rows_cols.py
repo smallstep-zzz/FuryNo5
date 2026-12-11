@@ -1,7 +1,7 @@
 """Old (one gather of 6-byte pixels) versus new (row gather then column gather) BF16 Conv2d patch packing, on the NPU.
 
 usage: fury run -x -q -- flock <npu lock> python tests/hardware/probe_conv_rows_cols.py [--build-only]
-Each YOLO26n geometry is built both ways from tplmachine.tcl_conv2d.build_conv2d (the module flag
+Each YOLO26n geometry is built both ways from furyno5.tcl_conv2d.build_conv2d (the module flag
 ROW_COLUMN_PATCHES selects the packing), run on identical inputs, and compared bit for bit; then both are timed.
 The two TCL sources are different, so each variant is compiled separately (no shared kernel cache here).
 """
@@ -9,7 +9,7 @@ import json, statistics as st, sys, time
 from math import prod
 import torch
 import furiosa.torch as sdk
-from tplmachine import tcl_conv2d
+from furyno5 import tcl_conv2d
 
 # (name, input shape, weight shape, stride, padding, groups)
 CASES = [

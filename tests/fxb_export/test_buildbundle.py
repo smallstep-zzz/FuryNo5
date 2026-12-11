@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from fxbex.buildbundle import validate
-from tplmachine.fxb_export.package import build
+from furyno5.fxb_export.package import build
 from fxbex.package import PackageError,extract
 
 canonical=lambda x:json.dumps(x,sort_keys=True,separators=(',',':'),allow_nan=False).encode()

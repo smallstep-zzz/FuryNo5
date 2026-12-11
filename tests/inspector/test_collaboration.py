@@ -11,12 +11,12 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from test_inspector import fixture
-from tplmachine.inspector.catalog import Catalog
-from tplmachine.inspector.client import InspectorClient
-from tplmachine.inspector.connections import Connections, auth_info, classify_error
-from tplmachine.inspector.hub import Hub, handler as hub_handler
-from tplmachine.inspector.points import target
-from tplmachine.inspector.server import App, handler
+from furyno5.inspector.catalog import Catalog
+from furyno5.inspector.client import InspectorClient
+from furyno5.inspector.connections import Connections, auth_info, classify_error
+from furyno5.inspector.hub import Hub, handler as hub_handler
+from furyno5.inspector.points import target
+from furyno5.inspector.server import App, handler
 
 
 class CollaborationTests(unittest.TestCase):
@@ -151,7 +151,7 @@ class CollaborationTests(unittest.TestCase):
         connections = Connections(self.root/'hub')
         command = ['/usr/local/bin/example-renewer', '--profile', '3']
         connections.records = {'3': {'renew_command': command}}
-        with patch('tplmachine.inspector.connections.subprocess.run') as run, \
+        with patch('furyno5.inspector.connections.subprocess.run') as run, \
                 patch.object(connections, 'connect', return_value={'verified': True}) as connect:
             run.return_value.returncode = 0
             self.assertEqual(connections.renew('3'), {'verified': True})

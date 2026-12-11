@@ -18,15 +18,15 @@ SHAPE = (1,16,1,64)
 
 
 def spec(shape,dtype='float32',name=None):
-    from tplmachine.tcl_layout import _strides
+    from furyno5.tcl_layout import _strides
     value = {'shape':list(shape),'stride':list(_strides(shape)),'dtype':dtype}
     if name is not None:value['name'] = name
     return value
 
 
 def glue_sources(rows=16):
-    from tplmachine.concat_rules import build_concat
-    from tplmachine.tcl_layout import build_layout
+    from furyno5.concat_rules import build_concat
+    from furyno5.tcl_layout import build_layout
     shape = (1, rows, 1, 64)
     zero = f'''def zero<R={rows}, Five=5, One=1>(
     R: Axis,
@@ -87,7 +87,7 @@ def glue_sources(rows=16):
 
 
 def compile_glue(root, rows=16, *, min_available_bytes=40 << 30, reclaim_inactive_file=False):
-    from tplmachine.tcl_compiler import compile_source
+    from furyno5.tcl_compiler import compile_source
     from tests.hardware.tcl_stage_runtime import available_memory
     records = {}
     for name,source,inputs,outputs,role in glue_sources(rows):
@@ -161,7 +161,7 @@ def full_plan(add_plan,glue,rows=16,*,diagnostics=True):
 
 
 def prepare(root,add_plan_path):
-    from tplmachine.fxb_export.execution_fxb import export_execution_plan
+    from furyno5.fxb_export.execution_fxb import export_execution_plan
     root.mkdir(parents=True,exist_ok=False)
     add_plan = json.loads(add_plan_path.read_text())
     started = time.monotonic();glue = compile_glue(root)
@@ -177,7 +177,7 @@ def prepare(root,add_plan_path):
 
 def fixtures():
     from tests.hardware.probe_prefix_scan_accuracy import oracle_cases,serial_fp64,exact_mask
-    from tplmachine.fp64_scan_integer import evaluate_integer_chunk
+    from furyno5.fp64_scan_integer import evaluate_integer_chunk
     rows = list(oracle_cases())
     signed = dict(rows)['signed_random']
     rows.append(('changed_signed_random',(-signed.roll(3,-1)).contiguous()))
@@ -193,9 +193,9 @@ def run(root):
     from fxbx import GraphFXB
     from furiosa.torch.config import set_cpu_fallback,get_cpu_fallback
     from furiosa.torch.profiler import Profiler
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
     from tests.hardware.probe_prefix_scan_accuracy import exact_mask
-    import tplmachine.tcl_compiler as compiler
+    import furyno5.tcl_compiler as compiler
     plan = json.loads((root/'model.plan.json').read_text());cases = list(fixtures())
     expected_index = torch.tensor([64],dtype=torch.int32)
     attempts = []

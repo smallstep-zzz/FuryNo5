@@ -1,6 +1,6 @@
 # Direct model preparation
 
-`tclmachine.prepare_model_direct(model, example_inputs, artifact_root=...)` adds
+`furyno5.prepare_model_direct(model, example_inputs, artifact_root=...)` adds
 an explicit model-level path using the installed official Furiosa Torch compiler.
 It does not use the native FXB architecture registry. It exports the static model,
 applies the existing public inference decompositions (plus norm/BatchNorm routes),

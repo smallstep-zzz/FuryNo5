@@ -2,12 +2,12 @@ import unittest
 
 import torch
 
-from tplmachine.edf_export import bind_exported
-from tplmachine.execution_plan import _node_scope
-from tplmachine.graph_capture import capture_for_export
-from tplmachine.static_sdpa import lower_static_sdpa
-from tplmachine.spatial_convolution import widen_unrouted_bf16_convolutions
-from tplmachine.spatial_sampling import lower_large_spatial_resize
+from furyno5.edf_export import bind_exported
+from furyno5.execution_plan import _node_scope
+from furyno5.graph_capture import capture_for_export
+from furyno5.static_sdpa import lower_static_sdpa
+from furyno5.spatial_convolution import widen_unrouted_bf16_convolutions
+from furyno5.spatial_sampling import lower_large_spatial_resize
 
 
 class MaskCasts(torch.nn.Module):

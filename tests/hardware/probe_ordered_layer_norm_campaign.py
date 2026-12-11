@@ -17,7 +17,7 @@ from time import perf_counter
 import torch
 
 from probe_sam_fp32_norm_reference import bit_delta
-from tplmachine.sam_fp32_norm_reference import FMA_SITES, fp32_layer_norm_reference
+from furyno5.sam_fp32_norm_reference import FMA_SITES, fp32_layer_norm_reference
 
 
 def trace_counts(path):
@@ -57,7 +57,7 @@ def run(prepared, output, fixtures, eps):
     import furiosa.torch as sdk
     from furiosa.torch.profiler import Profiler
     from fxbex.settings import npu_lock
-    from tplmachine.research.ordered_layer_norm import OrderedLayerNorm
+    from furyno5.research.ordered_layer_norm import OrderedLayerNorm
 
     if not fixtures or not math.isfinite(eps) or eps <= 0:
         raise ValueError("expected fixtures and a finite positive epsilon")

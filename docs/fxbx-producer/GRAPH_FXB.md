@@ -1,7 +1,7 @@
 # Generic graph assembly and explicit EDF execution
 
 `fxbex.graph_fxb.export_graph` takes the report returned by
-`tplmachine.edf_export.EDFExport.write`, target model metadata and an authentic
+`furyno5.edf_export.EDFExport.write`, target model metadata and an authentic
 `NativeContractProvider`. It automatically stages the native manifest and EDF,
 then calls the existing native writer. Ordered user/parameter/buffer bindings,
 output metadata, opaque public EDF ABI, actual SDK versions, source graph
@@ -10,7 +10,7 @@ Weights remain external. Manifest, model metadata, plan and EDF hashes bind thos
 records together; these hashes detect changes and do not authenticate a producer.
 
 ```python
-from tplmachine.fxb_export.graph_fxb import export_graph, GraphFXB
+from furyno5.fxb_export.graph_fxb import export_graph, GraphFXB
 
 # edf_report comes from export_edf(...).write(...).
 # provider is trusted host code backed by a genuine native contract producer.

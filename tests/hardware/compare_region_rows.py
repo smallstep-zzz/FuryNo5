@@ -43,7 +43,7 @@ def cases():
 
 
 def main():
-    from tplmachine.execution_plan import export_model
+    from furyno5.execution_plan import export_model
     out, artifacts = Path(sys.argv[1]), Path(sys.argv[2])
     chosen = sys.argv[3:]
     torch.set_num_threads(4)

@@ -7,7 +7,7 @@ try:
  import torch
 except ImportError:
  torch=None
-from tplmachine.research.preflight import worker,main,implementation_identity
+from furyno5.research.preflight import worker,main,implementation_identity
 
 def fixture(case):
  class Mean(torch.nn.Module):
@@ -19,13 +19,13 @@ class PreflightTool(unittest.TestCase):
    supports_zero_input_kernels=True
   with tempfile.TemporaryDirectory() as d:
    modules={}
-   for name in ('tplmachine','tplmachine.execution_plan','tplmachine.static_values','fxbx','fxbex.execution_fxb'):
+   for name in ('furyno5','furyno5.execution_plan','furyno5.static_values','fxbx','fxbex.execution_fxb'):
     path=Path(d)/(name+'.py');path.write_text(name+'\n')
     modules[name]=SimpleNamespace(__file__=str(path))
    modules['fxbx'].ExecutionFXB=Consumer
-   with patch('tplmachine.research.preflight.importlib.import_module',side_effect=modules.__getitem__):
+   with patch('furyno5.research.preflight.importlib.import_module',side_effect=modules.__getitem__):
     identity=implementation_identity()
-   for role,names in (('producer',('tplmachine','tplmachine.execution_plan','tplmachine.static_values')),
+   for role,names in (('producer',('furyno5','furyno5.execution_plan','furyno5.static_values')),
                       ('consumer',('fxbx','fxbex.execution_fxb'))):
     for name in names:
      self.assertEqual(identity[role][name],{'path':str((Path(d)/(name+'.py')).resolve()),
@@ -34,7 +34,7 @@ class PreflightTool(unittest.TestCase):
    self.assertEqual(flags['supports_zero_input_kernels'],{'present':True,'value':True})
    self.assertEqual(flags['supports_frozen_buffer_guards'],{'present':False,'value':None})
  def test_source_diagnostics_record_missing_imports_without_raising(self):
-  with patch('tplmachine.research.preflight.importlib.import_module',side_effect=ImportError('missing consumer')):
+  with patch('furyno5.research.preflight.importlib.import_module',side_effect=ImportError('missing consumer')):
    identity=implementation_identity()
   self.assertIsNone(identity['consumer']['fxbx']['path'])
   self.assertEqual(identity['consumer']['fxbx']['error']['type'],'ImportError')
@@ -49,7 +49,7 @@ class PreflightTool(unittest.TestCase):
    self.assertEqual(r['npu_execution'],'not_run');self.assertEqual(r['compilation'],'not_run');self.assertFalse((root/'model.fxb').exists())
    self.assertEqual(r['implementation_identity']['schema'],'tclmachine.preflight-implementation.v1')
  def test_crashed_worker_is_recorded_and_next_case_runs(self):
-  with tempfile.TemporaryDirectory() as d,patch('sys.argv',['preflight','--factory','unused:factory','--cases','one','two','--out',str(Path(d)/'run')]),patch('tplmachine.research.preflight.subprocess.run',return_value=SimpleNamespace(returncode=-11)) as run:
+  with tempfile.TemporaryDirectory() as d,patch('sys.argv',['preflight','--factory','unused:factory','--cases','one','two','--out',str(Path(d)/'run')]),patch('furyno5.research.preflight.subprocess.run',return_value=SimpleNamespace(returncode=-11)) as run:
    with self.assertRaises(SystemExit) as exit:main()
    self.assertEqual(exit.exception.code,1);self.assertEqual(run.call_count,2)
    rows=json.loads((Path(d)/'run/summary.json').read_text());self.assertTrue(all(r['status']=='worker_failed' and r['exit_code']==-11 for r in rows))

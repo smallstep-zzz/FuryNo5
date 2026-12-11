@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from tplmachine.io import write_json
-from tplmachine.research.completion_handoff import completion, tick, run
+from furyno5.io import write_json
+from furyno5.research.completion_handoff import completion, tick, run
 
 
 class CompletionHandoffTests(unittest.TestCase):
@@ -39,7 +39,7 @@ class CompletionHandoffTests(unittest.TestCase):
                 self.assertEqual(args, command)
                 write_json(job/'request.json', {'command': args})
                 return {'job': str(job), 'supervisor_pid': 123}
-            with patch('tplmachine.research.completion_handoff.launch', side_effect=launch) as mocked:
+            with patch('furyno5.research.completion_handoff.launch', side_effect=launch) as mocked:
                 self.assertEqual(tick(root, output, command)['status'], 'waiting')
                 write_json(root/'result.json', {'status': 'queue_exhausted'})
                 self.assertEqual(tick(root, output, command)['status'], 'dispatched')
@@ -47,9 +47,9 @@ class CompletionHandoffTests(unittest.TestCase):
                 self.assertEqual(mocked.call_count, 1)
 
     def test_server_timer_checks_every_five_minutes(self):
-        with patch('tplmachine.research.completion_handoff.tick',side_effect=[
+        with patch('furyno5.research.completion_handoff.tick',side_effect=[
                 {'status':'waiting'},{'status':'dispatched'}]), \
-             patch('tplmachine.research.completion_handoff.time.sleep') as sleep:
+             patch('furyno5.research.completion_handoff.time.sleep') as sleep:
             self.assertEqual(run('prior','next',['python'])['status'],'dispatched')
             sleep.assert_called_once_with(300)
 

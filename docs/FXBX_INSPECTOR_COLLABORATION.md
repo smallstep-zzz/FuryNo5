@@ -13,7 +13,7 @@
 사용자 컴퓨터에서 FuryNo5 소스를 실행합니다. 별도 웹 의존성은 없습니다.
 
 ```bash
-python -m tplmachine inspect-hub --data .inspector-local --port 8877
+python -m furyno5 inspect-hub --data .inspector-local --port 8877
 ```
 
 화면은 `http://127.0.0.1:8877`, 서버 관리 화면은 `/servers`입니다. 기존 SSH 설정에서 3·5·9·19·25번 프로필을 가져옵니다. 선택한 서버의 모델, 그래프, TCL, 실측만 보여 주며 선택 변경 시 이전 서버의 늦은 응답을 버립니다. 단순 조회·연결은 모델을 실행하지 않습니다. 성능 버튼은 선택 서버의 기존 NPU lease/점유 검사 후 실행합니다.
@@ -49,7 +49,7 @@ python -m tplmachine inspect-hub --data .inspector-local --port 8877
 FuryNo5가 import 가능한 환경에서:
 
 ```python
-from tplmachine.inspector.client import InspectorClient, inspect_point
+from furyno5.inspector.client import InspectorClient, inspect_point
 
 client = InspectorClient(consumer="FHA")
 print(client.current())  # 최초: 최대 1.4KB의 문맥
@@ -112,7 +112,7 @@ FHA의 `tools.optimization_packet`·`tools.optimization_review`·`tools.forge_tu
 FuryNo5의 `profile_hotspots.rank_hotspots`·`kernel_tuning.screen`은 기존 도구입니다.
 현재 Inspector가 이들을 호출해 최적화 계획이나 후보 실행을 시작하는 기능은 없습니다.
 정적 `audit-tcl`도 별도 `feat/tcl-performance-audit` 브랜치에 있으며 현재 Inspector
-소스와 3번 서버 배치에는 포함되지 않았습니다. FHA `docs/TPLMACHINE.md`의
+소스와 3번 서버 배치에는 포함되지 않았습니다. FHA `docs/FURYNO5.md`의
 “TCL generation → measurement → optimization planning” 절에 실제 진입점·제약과
 연결부 개선안을 정리했습니다. 수치 검증 없는 성능 결과를 합격 증거로 바꾸지 않고,
 단위·입력 계약·아티팩트·SDK·측정 경계를 명시적으로 연결해야 합니다.

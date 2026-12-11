@@ -12,16 +12,16 @@ import sys
 import time
 import traceback
 
-from tplmachine.io import read_json, write_json, file_digest, InputError
+from furyno5.io import read_json, write_json, file_digest, InputError
 
 
 def op_child(args):
     import torch
     import furiosa.torch as ft
     from furiosa.torch.profiler import Profiler
-    from tplmachine.evidence import coverage
-    from tplmachine.research.l2_rules import compare
-    from tplmachine.research.watchdog import observe, memory_budget
+    from furyno5.evidence import coverage
+    from furyno5.research.l2_rules import compare
+    from furyno5.research.watchdog import observe, memory_budget
     from fxbex.settings import npu_lock
     root=Path(args.output);task=read_json(root/'audit_task.json');m,k,n=task['shape']
     write_json(root/'npu_phase.json',{'stage':'resource_admission'})
@@ -94,9 +94,9 @@ def profile_child(args):
 
 
 def run(args):
-    from tplmachine.research.improvement_model import run as improve, generate
-    from tplmachine.research.watchdog import observe
-    from tplmachine.improvement import Workspace
+    from furyno5.research.improvement_model import run as improve, generate
+    from furyno5.research.watchdog import observe
+    from furyno5.improvement import Workspace
     weights=read_json(args.weights_record);config=Path(weights['path'])/'config.json'
     root=Path(args.output).resolve()
     result=improve(config,weights['model'],args.data_root,root,
@@ -126,7 +126,7 @@ def run(args):
 
 
 def finalize(args,result,weights):
-    from tplmachine.improvement import Workspace
+    from furyno5.improvement import Workspace
     root=Path(args.output)
     audit=read_json(root/'npu_audit.json');task=read_json(root/'audit_task.json')
     if file_digest(task['source'])!=audit['tcl_sha256']:
@@ -164,7 +164,7 @@ def summarize(args):
     write_json(root/'pre-finalize-summary.json',old)
     old['new_npu_jobs_in_finalize']=0
     old['recovered_failures']=[{'cause':'headerless EDF CSV differs from documented old schema',
-        'owner':'TCLMachine','resolution':'strict adapter for observed ClusterId/name/cycle rows',
+        'owner':'FuryNo5','resolution':'strict adapter for observed ClusterId/name/cycle rows',
         'retained_failure':str(root/'all-failure.json')}]
     return finalize(args,old,read_json(args.weights_record))
 

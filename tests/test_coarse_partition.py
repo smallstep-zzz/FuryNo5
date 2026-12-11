@@ -4,7 +4,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-import tplmachine.coarse_partition as coarse_partition
+import furyno5.coarse_partition as coarse_partition
 
 
 class CoarsePartitionImportTests(unittest.TestCase):

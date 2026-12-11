@@ -7,8 +7,8 @@ try:
 except ImportError:
     torch = None
 
-from tplmachine.concat_rules import build_concat,compile_concat,concat_request
-from tplmachine.edf_export import _tensor
+from furyno5.concat_rules import build_concat,compile_concat,concat_request
+from furyno5.edf_export import _tensor
 
 
 @unittest.skipIf(torch is None, 'optional PyTorch')
@@ -80,7 +80,7 @@ class ConcatRules(unittest.TestCase):
     def test_compile_contract_preserves_order_and_external_shapes(self):
         specs=[_tensor(torch.empty(shape,dtype=torch.float32),name) for shape,name in (((2,1,7),'left'),((2,3,7),'right'))]
         token=object()
-        with patch('tplmachine.tcl_compiler.compile_source',return_value=SimpleNamespace(contract=token)) as compile:
+        with patch('furyno5.tcl_compiler.compile_source',return_value=SimpleNamespace(contract=token)) as compile:
             self.assertIs(compile_concat(specs,{'dim':-2},artifact_root='fixture'),token)
         source,contract=compile.call_args.args
         self.assertEqual([s['shape'] for s in contract['inputs']],[[2,1,7],[2,3,7]])

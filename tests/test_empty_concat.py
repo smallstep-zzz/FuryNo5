@@ -6,7 +6,7 @@ try:
 except ImportError:
     torch = None
 
-from tplmachine.graph_capture import elide_empty_concat_inputs
+from furyno5.graph_capture import elide_empty_concat_inputs
 
 
 @unittest.skipIf(torch is None, 'optional PyTorch')

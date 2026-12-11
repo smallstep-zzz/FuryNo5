@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tplmachine.compile_job import compile_job, run_compiler
-from tplmachine.edf_export import EDFExportError
+from furyno5.compile_job import compile_job, run_compiler
+from furyno5.edf_export import EDFExportError
 
 
 class CompileJobTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class CompileJobTests(unittest.TestCase):
             def reject(command, *, log, **kwargs):
                 log.write(b'A' * 9000 + b'Inconsistent tensor group offsets')
                 return 1
-            with patch('tplmachine.compile_job.run_compiler', side_effect=reject):
+            with patch('furyno5.compile_job.run_compiler', side_effect=reject):
                 with self.assertRaises(EDFExportError) as error:
                     compile_job(source, {'inputs': []}, {'revision': 'r1'}, directory, ())
             receipts = list(Path(directory).rglob('result.json'))
@@ -43,14 +43,14 @@ class CompileJobTests(unittest.TestCase):
                 def fail(command, *, log, **kwargs):
                     log.write(message.encode())
                     return code
-                with patch('tplmachine.compile_job.run_compiler', side_effect=fail):
+                with patch('furyno5.compile_job.run_compiler', side_effect=fail):
                     with self.assertRaises(EDFExportError) as error:
                         compile_job('src', {}, {}, directory, ())
                 self.assertEqual(error.exception.deterministic, expected)
 
     def test_timeout_is_transient_and_retry_records_a_new_attempt(self):
         with tempfile.TemporaryDirectory() as directory:
-            with patch('tplmachine.compile_job.run_compiler', side_effect=subprocess.TimeoutExpired('tcc', 1)):
+            with patch('furyno5.compile_job.run_compiler', side_effect=subprocess.TimeoutExpired('tcc', 1)):
                 for _ in range(2):
                     with self.assertRaises(EDFExportError) as error:
                         compile_job('src', {}, {}, directory, ())
@@ -81,7 +81,7 @@ class CompileJobTests(unittest.TestCase):
 
     def test_invalid_deadline_never_spawns(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {'FURYNO5_COMPILE_TIMEOUT_S': 'nan'}):
-            with patch('tplmachine.compile_job.run_compiler') as run:
+            with patch('furyno5.compile_job.run_compiler') as run:
                 with self.assertRaises(ValueError):
                     compile_job('src', {}, {}, directory, ())
                 run.assert_not_called()
@@ -95,7 +95,7 @@ class CompileDeadlineDefaults(unittest.TestCase):
                     patch.dict(os.environ, env, clear=False):
                 if value is None:
                     os.environ.pop('FURYNO5_COMPILE_TIMEOUT_S', None)
-                with patch('tplmachine.compile_job.run_compiler', side_effect=RuntimeError('stop')) as run:
+                with patch('furyno5.compile_job.run_compiler', side_effect=RuntimeError('stop')) as run:
                     with self.assertRaises(RuntimeError):
                         compile_job('src', {}, {}, directory, ())
                     self.assertIsNone(run.call_args.kwargs['timeout'])
@@ -104,13 +104,13 @@ class CompileDeadlineDefaults(unittest.TestCase):
 class CompileMemoryBudget(unittest.TestCase):
     def test_host_guard_stops_only_the_owned_worker_without_reboot(self):
         from unittest.mock import Mock
-        from tplmachine.compile_job import MEMORY_EXCEEDED
+        from furyno5.compile_job import MEMORY_EXCEEDED
         child=Mock(pid=123456)
         child.wait.side_effect=[subprocess.TimeoutExpired('worker',1),-9]
         with tempfile.TemporaryFile() as log, \
-                patch('tplmachine.compile_job._cgroup_memory',side_effect=[(10,100),(80,100)]), \
-                patch('tplmachine.compile_job.subprocess.Popen',return_value=child), \
-                patch('tplmachine.compile_job.os.killpg') as kill:
+                patch('furyno5.compile_job._cgroup_memory',side_effect=[(10,100),(80,100)]), \
+                patch('furyno5.compile_job.subprocess.Popen',return_value=child), \
+                patch('furyno5.compile_job.os.killpg') as kill:
             result=run_compiler(['worker'],log=log,env={},timeout=None,memory_limit=0,
                                 split_seconds=0,cgroup_memory_limit=77)
             log.seek(0);self.assertIn(MEMORY_EXCEEDED,log.read().decode())
@@ -119,8 +119,8 @@ class CompileMemoryBudget(unittest.TestCase):
 
     def test_host_admission_failure_never_starts_or_attributes_a_compiler(self):
         with tempfile.TemporaryFile() as log, \
-                patch('tplmachine.compile_job._cgroup_memory',return_value=(80,100)), \
-                patch('tplmachine.compile_job.subprocess.Popen') as spawn:
+                patch('furyno5.compile_job._cgroup_memory',return_value=(80,100)), \
+                patch('furyno5.compile_job.subprocess.Popen') as spawn:
             result=run_compiler(['worker'],log=log,env={},timeout=None,cgroup_memory_limit=77)
             log.seek(0);self.assertIn('admission denied',log.read().decode())
         self.assertEqual(result,1);spawn.assert_not_called()
@@ -128,7 +128,7 @@ class CompileMemoryBudget(unittest.TestCase):
     @unittest.skipUnless(os.path.isdir('/proc/self'), 'needs Linux /proc')
     def test_compiler_over_its_memory_budget_is_stopped_and_reported(self):
         import io, sys
-        from tplmachine.compile_job import MEMORY_EXCEEDED, run_compiler
+        from furyno5.compile_job import MEMORY_EXCEEDED, run_compiler
         grow = 'import time\nx = b"\\x01" * 200_000_000\ntime.sleep(30)'  # written pages count as resident
         with tempfile.TemporaryFile() as log:
             code = run_compiler([sys.executable, '-c', grow], log=log, env=dict(os.environ), timeout=60,
@@ -140,7 +140,7 @@ class CompileMemoryBudget(unittest.TestCase):
 
     def test_compiler_over_its_time_budget_is_stopped_and_reported(self):
         import sys
-        from tplmachine.compile_job import TIME_EXCEEDED, run_compiler
+        from furyno5.compile_job import TIME_EXCEEDED, run_compiler
         with tempfile.TemporaryFile() as log:
             code = run_compiler([sys.executable, '-c', 'import time; time.sleep(30)'], log=log, env=dict(os.environ),
                                 timeout=60, memory_limit=0, split_seconds=2)
@@ -154,7 +154,7 @@ class CompileMemoryBudget(unittest.TestCase):
         import signal, sys, textwrap, time
         script = textwrap.dedent('''
             import os, sys, tempfile
-            from tplmachine.compile_job import run_compiler
+            from furyno5.compile_job import run_compiler
             with tempfile.TemporaryFile() as log:
                 run_compiler([sys.executable, '-c', 'import os,time; print(os.getpid(), flush=True); time.sleep(60)'],
                              log=log, env=dict(os.environ), timeout=120, memory_limit=0, split_seconds=0)
@@ -171,7 +171,7 @@ class CompileMemoryBudget(unittest.TestCase):
 
     def test_zero_budget_disables_the_watch(self):
         import sys
-        from tplmachine.compile_job import run_compiler
+        from furyno5.compile_job import run_compiler
         with tempfile.TemporaryFile() as log:
             self.assertEqual(run_compiler([sys.executable, '-c', 'pass'], log=log, env=dict(os.environ),
                                           timeout=60, memory_limit=0, split_seconds=0), 0)
@@ -179,7 +179,7 @@ class CompileMemoryBudget(unittest.TestCase):
 
 class StrictMode(unittest.TestCase):
     def test_strict_export_disables_compile_budgets_only_while_it_runs(self):
-        from tplmachine import execution_plan
+        from furyno5 import execution_plan
         seen = {}
 
         def fake(model, inputs, output, **options):
@@ -196,13 +196,13 @@ class StrictMode(unittest.TestCase):
 
 class CgroupMemoryExcludesReclaimableCache(unittest.TestCase):
     def test_inactive_file_pages_do_not_count_toward_the_guard(self):
-        from tplmachine import compile_job
+        from furyno5 import compile_job
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root/'memory.current').write_text('1000\n')
             (root/'memory.max').write_text('2000\n')
             (root/'memory.stat').write_text('anon 100\nfile 900\ninactive_file 800\nactive_file 100\n')
-            with patch('tplmachine.compile_job.Path', side_effect=lambda *a: root if a == ('/sys/fs/cgroup',) else Path(*a)):
+            with patch('furyno5.compile_job.Path', side_effect=lambda *a: root if a == ('/sys/fs/cgroup',) else Path(*a)):
                 self.assertEqual(compile_job._cgroup_memory(), (200, 2000))
                 (root/'memory.stat').unlink()
                 self.assertEqual(compile_job._cgroup_memory(), (1000, 2000))

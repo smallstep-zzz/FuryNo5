@@ -46,8 +46,8 @@ def compare(actual, expected):
 
 def device_probe(args, ep, cases, report):
     import furiosa.torch as sdk
-    from tplmachine.export import normalize_metadata_assertions
-    from tplmachine.public_decompositions import inference_decompositions
+    from furyno5.export import normalize_metadata_assertions
+    from furyno5.public_decompositions import inference_decompositions
 
     sdk.config.set_cpu_fallback(False)
     sdk.set_fusion(args.fusion)
@@ -65,7 +65,7 @@ def device_probe(args, ep, cases, report):
     if args.compile_only:
         return
 
-    from tplmachine.research.npu_lease import npu_lease
+    from furyno5.research.npu_lease import npu_lease
 
     report.update(stage='runtime', device_cases=[])
     with npu_lease():

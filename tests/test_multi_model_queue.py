@@ -6,8 +6,8 @@ import unittest
 from collections import deque
 from pathlib import Path
 from unittest.mock import patch
-from tplmachine.research import pipeline
-from tplmachine.research.multi_model_queue import preparation_wave
+from furyno5.research import pipeline
+from furyno5.research.multi_model_queue import preparation_wave
 
 
 class SharedModelQueueTests(unittest.TestCase):
@@ -15,7 +15,7 @@ class SharedModelQueueTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             todo=deque([{'repo':'unit/a','expected_download_bytes':32*1024**2},
                         {'repo':'unit/b','expected_download_bytes':32*1024**2}])
-            with patch('tplmachine.research.multi_model_queue.memory_budget',return_value={
+            with patch('furyno5.research.multi_model_queue.memory_budget',return_value={
                     'available_bytes':2*1024**3,'reserve_bytes':1024**3}):
                 wave=preparation_wave(todo,temp)
             self.assertEqual(len(wave),1)
@@ -58,7 +58,7 @@ class SharedModelQueueTests(unittest.TestCase):
                  patch.object(pipeline,'compile_isolated',side_effect=compile_job), \
                  patch.object(pipeline,'device_batch',side_effect=device), \
                  patch.object(pipeline.subprocess,'check_output',return_value=''), \
-                 patch('tplmachine.research.storage.admit',return_value={}), \
+                 patch('furyno5.research.storage.admit',return_value={}), \
                  patch('fxbex.settings.lock_path',return_value=root/'npu.lock'):
                 accepted,failed=pipeline.run_queries(workloads,root/'shared',{
                     'model_roots':destinations,'prepared_queue_jobs':40,'device_batch_jobs':1,

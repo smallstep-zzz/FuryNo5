@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from tplmachine.kernel_tuning_data import PROTOCOL, _target, record_pair, train_pairs
+from furyno5.kernel_tuning_data import PROTOCOL, _target, record_pair, train_pairs
 
 
 def test_receipt_survives_moving_training_directory(tmp_path):
@@ -47,7 +47,7 @@ def test_label_uses_paired_timings_and_rejects_unstable_samples():
 
 
 def test_indexed_trace_correlates_each_call_across_clock_domains():
-    from tplmachine.kernel_tuning_data import pair_trace_digest
+    from furyno5.kernel_tuning_data import pair_trace_digest
 
     events = []
     for side in ('baseline', 'candidate'):

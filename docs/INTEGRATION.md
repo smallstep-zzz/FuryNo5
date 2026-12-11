@@ -2,7 +2,7 @@
 
 ## 0.2 FHA 선택적 연결
 
-FHA 0.2.0의 `python -m tools.tplmachine_plan`은 이 라이브러리의 tune API를
+FHA 0.2.0의 `python -m tools.furyno5_plan`은 이 라이브러리의 tune API를
 호출해 제한된 top-k 후보와 시간을 JSON으로 저장한다. 실행 승인 기능은 없다.
 `padded_linear_trials`는 16행 패딩 경로를 별도로 다루며 chunk_size를 적용하지
 않는다. 메모리 복사 바이트는 논리적 추정이고 실제 전송 대역폭 예측이 아니다.
@@ -14,7 +14,7 @@ FHA 0.2.0의 `python -m tools.tplmachine_plan`은 이 라이브러리의 tune AP
 
 `compiler_engine/chunked_linear.py`의 `ChunkedLinear`, `PaddedTokenLinear`, `install_chunked_linears`를 2026-11-05 읽었습니다. 당시 blob SHA는 `149eb3837c64e900a4084f400aa37a154450cd17`입니다. 기본 chunk 512는 출력 채널 분할 크기로, LLM context 512와 다릅니다. 모듈 교체는 CPU 상태에서 수행해야 합니다.
 
-1. `tplmachine.integrations.chunked_linear_trials(...)`로 후보 설정을 받습니다.
+1. `furyno5.integrations.chunked_linear_trials(...)`로 후보 설정을 받습니다.
 2. FHA가 후보마다 별도의 원본 모델/검증된 factory를 사용합니다. 이미 치환한 모델에 다른 chunk_size를 재적용했다고 가정하지 않습니다.
 3. `install_chunked_linears(..., chunk_size=trial['chunk_size'])`를 적재 전에 적용합니다.
 4. 기존 compiler path와 CPU oracle, NPU trace·수치 검증을 유지합니다. 패딩, chunk 호출, 결과 연결/슬라이싱, 전송을 모두 포함해 측정합니다.

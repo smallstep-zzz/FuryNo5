@@ -3,7 +3,7 @@
 FuryCharm은 ATen으로 잘게 쪼개진 그래프에서 원래 의미 연산을 되찾고, 그 연산마다 RNGD에 더 맞는 구현 후보
 (공식 TCL 커널, 원본 ATen 유지, 그래프 재작성, 기존 FuryNo5 규칙)를 만들어 선택하는 계층이다.
 구성 요소: Semantic IR(`semantic_ir.py`), 패턴(`semantic_patterns.py`), 공식 커널 연결(`official_kernels.py`),
-그래프 재작성(`semantic_rewrites.py`), 보존 연산(`semantic_ops.py`). 코드에서는 `tplmachine.furycharm`으로 모아 부른다.
+그래프 재작성(`semantic_rewrites.py`), 보존 연산(`semantic_ops.py`). 코드에서는 `furyno5.furycharm`으로 모아 부른다.
 
 **선택 원칙:** 퓨리오사 공식 지원 여부에 묶이지 않는다. 공식 커널, SDK 전체 그래프 분해, FuryNo5 자체 TCL
 (`tcl_region` 등)을 같은 입력·같은 기준(수치 게이트 통과 후 첫 호출·워밍업 제외 지연)으로 측정하고 가장 좋은 쪽을 고른다.
@@ -17,9 +17,9 @@ ATen 그래프는 원래 함수 하나를 여러 작은 연산으로 나눈다. 
 
 | 요소 | 파일 | 내용 |
 | --- | --- | --- |
-| `Pattern` | `tplmachine/semantic_ir.py` | ID, 이름, 단계, 분류, 복원할 의미 연산, 매처, 하위 구현 후보, 허용오차, 상태 보유 여부, 우선순위 |
+| `Pattern` | `furyno5/semantic_ir.py` | ID, 이름, 단계, 분류, 복원할 의미 연산, 매처, 하위 구현 후보, 허용오차, 상태 보유 여부, 우선순위 |
 | `Lowering` | 같음 | `official_kernel`·`preserve_aten`·`graph_rewrite`·`furyno5_tcl`·`decompose`·`pending` 중 하나와 적용 조건 검사 |
-| 매처 | `tplmachine/semantic_patterns.py` | 연결 관계·단일 사용·shape·dtype·축을 함께 검사. 그래프는 읽기만 한다 |
+| 매처 | `furyno5/semantic_patterns.py` | 연결 관계·단일 사용·shape·dtype·축을 함께 검사. 그래프는 읽기만 한다 |
 | `recognize` | `semantic_ir.py` | Semantic IR(어떤 ATen 노드들이 어떤 의미 연산인지)을 만든다. 큰 블록이 먼저 노드를 차지해 겹치지 않는다 |
 | `plan` | 같음 | 의미 연산마다 각 후보의 적용 여부와 이유 |
 | `selections` | 같음 | 지금 적용할 수 있는 후보를 `prepare_model`의 `official_kernels`·`preserve_ops`·`rewrites`로 변환 (재작성은 적용 가능한 것을 모두, 나머지는 노드당 첫 후보) |
@@ -27,8 +27,8 @@ ATen 그래프는 원래 함수 하나를 여러 작은 연산으로 나눈다. 
 export가 붙이는 `aten._assert_tensor_metadata`는 값을 쓰지 않으므로 단일 사용 판정에서 뺀다.
 
 ```python
-from tplmachine.semantic_ir import recognize, selections
-from tplmachine.direct_runtime import prepare_model
+from furyno5.semantic_ir import recognize, selections
+from furyno5.direct_runtime import prepare_model
 
 ir = recognize(model, inputs)          # 그래프는 바뀌지 않는다
 report = ir.report()                   # JSON: 노드별 의미 연산, 속성, 후보와 이유
@@ -87,7 +87,7 @@ Transposed GEMM, LoRA, Quantized GEMM, Slice+Concat·Expand+MatMul·Padding+Conv
 Detection Decode·Anchor·NMS, MoE Expert/Combine, KV Cache Read, Quantize/Dequantize·INT4 Unpack,
 Logits·Sampling·Speculative. 레지스트리에 `register(Pattern(...))`로 추가한다.
 
-## 그래프 재작성 (`tplmachine/semantic_rewrites.py`)
+## 그래프 재작성 (`furyno5/semantic_rewrites.py`)
 
 `graph_rewrite` 후보는 `prepare_model(..., rewrites=[...])`·`partition_runtime.prepare(..., rewrites=[...])`가
 export 직후(분해 전)에 적용한다. 레지스트리의 매처로 위치를 찾고, 조건이 맞을 때만 바꾼다.

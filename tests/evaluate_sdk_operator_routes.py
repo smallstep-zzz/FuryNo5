@@ -8,15 +8,15 @@ def main():
  report={'route':'official compiler with explicit public decompositions','not_direct_aten_to_tcl':True,'cases':[],'cpu_fallback':False,'performance_label':False}
  def save(phase):report['phase']=phase;(root/'summary.json').write_text(json.dumps(report,indent=2)+'\n')
  save('waiting_for_prerequisite')
- from tplmachine.research.jobs import wait
+ from furyno5.research.jobs import wait
  if a.after_job:wait(a.after_job)
  if json.loads(Path(a.require_report).read_text()).get('status')!='passed':
   report.update(status='blocked',reason='ATen translation acceptance did not pass');save('finished');return 2
  import torch,furiosa.torch as ft
- from tclmachine import inference_decompositions
- from tplmachine.export import normalize_metadata_assertions
- from tplmachine.evidence import coverage
- from tplmachine.research.campaign_worker import cpu_routes
+ from furyno5 import inference_decompositions
+ from furyno5.export import normalize_metadata_assertions
+ from furyno5.evidence import coverage
+ from furyno5.research.campaign_worker import cpu_routes
  from fxbex.settings import lock_path,npu_lock
  from furiosa.torch.profiler import Profiler
  import fcntl

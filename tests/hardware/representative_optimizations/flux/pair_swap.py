@@ -31,7 +31,7 @@ def source(rows, width):
 
 
 def main():
-    from tplmachine.tcl_compiler import compile_source
+    from furyno5.tcl_compiler import compile_source
 
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('output', type=Path)

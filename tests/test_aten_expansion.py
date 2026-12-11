@@ -1,8 +1,8 @@
 import unittest
 from unittest.mock import patch
 import torch
-from tplmachine.aten import plan_aten_call,Unsupported
-from tplmachine.aten_runtime import register_prepared,_runtime_supported
+from furyno5.aten import plan_aten_call,Unsupported
+from furyno5.aten_runtime import register_prepared,_runtime_supported
 
 class Expansion(unittest.TestCase):
  def test_each_new_contract_has_explicit_cpu_reference_only(self):

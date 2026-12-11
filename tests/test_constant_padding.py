@@ -9,8 +9,8 @@ try:
 except ImportError:
     torch = None
 
-from tplmachine.constant_padding import build_padding, compile_padding, padding_request
-from tplmachine.tcl_layout import _strides
+from furyno5.constant_padding import build_padding, compile_padding, padding_request
+from furyno5.tcl_layout import _strides
 
 
 def spec(shape=(2, 3), dtype='float32', stride=None):
@@ -138,7 +138,7 @@ class ConstantPaddingTests(unittest.TestCase):
     def test_compile_contract_retains_external_abi_and_delegates_to_existing_compiler(self):
         source_spec = spec((1, 16, 16))
         token = object()
-        with patch('tplmachine.tcl_compiler.compile_source', return_value=SimpleNamespace(contract=token)) as compile:
+        with patch('furyno5.tcl_compiler.compile_source', return_value=SimpleNamespace(contract=token)) as compile:
             result = compile_padding([source_spec], {'padding': [0, 48]}, artifact_root='private')
         self.assertIs(result, token)
         source, contract = compile.call_args.args

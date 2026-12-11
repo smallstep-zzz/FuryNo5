@@ -3,7 +3,7 @@ try:
  import torch
 except ImportError:
  torch=None
-from tplmachine.graph_capture import normalize_static_splits,capture_for_export
+from furyno5.graph_capture import normalize_static_splits,capture_for_export
 
 @unittest.skipIf(torch is None,'optional PyTorch')
 class StaticSplits(unittest.TestCase):

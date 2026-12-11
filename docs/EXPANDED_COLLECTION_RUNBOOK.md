@@ -69,7 +69,7 @@ For later inspection read `handoff.json`, `progress.json`, `result.json`,
 and job receipts under the data root. `jobs wait JOB_ROOT` waits for a kernel event.
 The exact non-secret environment is `campaign.env` under that root. To resume after
 the existing supervisor exits, source it, enter the frozen work directory and run
-`python -m tplmachine.research.diverse_collection run ROOT --deadline EPOCH` through
+`python -m furyno5.research.diverse_collection run ROOT --deadline EPOCH` through
 `research.jobs start` with a new job directory. Keep the frozen manifest/source and
 original evidence, clear stop only deliberately, and issue a new control deadline.
 No retries overwrite accepted measurements; a campaign lock refuses overlap.

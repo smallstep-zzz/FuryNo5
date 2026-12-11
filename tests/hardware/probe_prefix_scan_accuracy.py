@@ -190,12 +190,12 @@ def cpu_report():
 
 
 def run(root, strategy):
-    from tplmachine.prefix_scan import build_prefix_scan
+    from furyno5.prefix_scan import build_prefix_scan
     from tests.hardware.probe_prefix_sum_candidate import package
     from fxbx import GraphFXB
     from furiosa.torch.config import set_cpu_fallback, get_cpu_fallback
     from furiosa.torch.profiler import Profiler
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
     record = json.loads((root/('attempt-'+strategy)/'record.json').read_text())
     program = build_prefix_scan(spec(), {'dim': 3, 'strategy': strategy})
     if record['graph_metadata'].rstrip() != program.dsl:

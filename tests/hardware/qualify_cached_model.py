@@ -2,7 +2,7 @@
 import argparse,importlib.util,json,sys,time
 from pathlib import Path
 import torch
-from tplmachine.verified_build import build_verified_model
+from furyno5.verified_build import build_verified_model
 
 def main():
  p=argparse.ArgumentParser();p.add_argument('--factory-file',required=True);p.add_argument('--case',required=True)

@@ -1,6 +1,6 @@
 import tempfile,unittest,concurrent.futures
 from pathlib import Path
-from tplmachine.research.fixtures import store_tensor,save_fixture,load_fixture
+from furyno5.research.fixtures import store_tensor,save_fixture,load_fixture
 
 class AtomicFixtureTest(unittest.TestCase):
  def test_concurrent_same_content_is_immutable(self):
@@ -16,7 +16,7 @@ class AtomicFixtureTest(unittest.TestCase):
    self.assertFalse(list(Path(d).rglob('.tensor-*')))
  def test_corrupt_content_does_not_become_valid_with_new_file_hash(self):
   import torch
-  from tplmachine.io import file_digest,InputError
+  from furyno5.io import file_digest,InputError
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/'fixture.pt';x=torch.ones(8);save_fixture([x],x,p,d)
    data=torch.load(p,weights_only=True);r=data['args_refs'][0]
@@ -41,7 +41,7 @@ class ImmutableDigestCacheTests(unittest.TestCase):
  def test_unchanged_store_reuses_hash_but_validation_reads_fresh(self):
   import torch
   from unittest.mock import patch
-  from tplmachine.research import fixtures
+  from furyno5.research import fixtures
   with tempfile.TemporaryDirectory() as d:
    fixtures.stored_digest.cache_clear();x=torch.ones(1024)
    with patch.object(fixtures,'file_digest',wraps=fixtures.file_digest) as digest:

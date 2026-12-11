@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 import time
 import re
-from tplmachine.io import InputError, digest, file_digest
+from furyno5.io import InputError, digest, file_digest
 
 
 class SelectedRuntime:
@@ -56,7 +56,7 @@ class SelectedRuntime:
 
     def profile_call(self,*runtime_inputs,trace_dir,profiler_factory=None):
         """Collect each invoked stage exclusively; profiling is outside latency labels."""
-        from tplmachine.io import read_json,write_json
+        from furyno5.io import read_json,write_json
         if profiler_factory is None:
             from furiosa.torch.profiler import Profiler
             profiler_factory=Profiler
@@ -89,7 +89,7 @@ def prepare_selected(decision,meta,expected_environment,*,device='furiosa:0',loa
     particular dynamic image patches must not be silently packed on the CPU.
     Custom loaders are trusted SDK adapters/test seams, not execution attestation.
     """
-    from tplmachine.research.selection import verify_binding
+    from furyno5.research.selection import verify_binding
     if not isinstance(device,str) or not re.fullmatch(r'furiosa:[0-9]+',device):
         raise InputError('an explicit furiosa device is required')
     meta=deepcopy(meta)
@@ -115,7 +115,7 @@ def prepare_selected(decision,meta,expected_environment,*,device='furiosa:0',loa
         defined.update(stage['outputs'])
     if 'y' not in defined:raise InputError('selected graph has no final output y')
     if load_program is None:
-        from tplmachine.research.backend import scope
+        from furyno5.research.backend import scope
         observed=scope(expected_environment.get('measurement_protocol_version'))
         verify_binding(decision,original,observed)
         if observed.get('fusion')!=8 or observed.get('mesh')!='Single':
@@ -144,7 +144,7 @@ def prepare_selected(decision,meta,expected_environment,*,device='furiosa:0',loa
 
 def prepare_measured_plan(metas,observations,expected_environment,*,baseline_id,min_gain=.05,**runtime_options):
     """Select once from whole-plan evidence and bind that exact prepared artifact."""
-    from tplmachine.research.selection import select_measured_plan
+    from furyno5.research.selection import select_measured_plan
     metas=list(metas)
     decision=select_measured_plan(metas,observations,expected_environment,
                                   baseline_id=baseline_id,min_gain=min_gain)
@@ -158,7 +158,7 @@ def audit_trace_links(execution,stage_traces):
     Task UIDs are local to each loaded program, so there is no forced 1:1 ATen
     mapping. Trace collection itself belongs to the existing official profiler.
     """
-    from tplmachine.evidence import coverage
+    from furyno5.evidence import coverage
     if not execution or execution.get('completed') is not True:raise InputError('no completed selected execution')
     calls=execution['calls']
     if len(stage_traces)!=len(calls):raise InputError('trace count differs from invoked stage count')

@@ -4,7 +4,7 @@ from pathlib import Path
 import torch
 from fxbx import GraphFXB
 from furiosa.torch.profiler import Profiler
-from tplmachine.execution_plan import export_model
+from furyno5.execution_plan import export_model
 os.environ['FXBX_TRACE_STEPS']='1'
 class Reduce(torch.nn.Module):
  def __init__(self,op,dims,keep):super().__init__();self.op=op;self.dims=dims;self.keep=keep

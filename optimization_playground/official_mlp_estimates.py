@@ -2,14 +2,14 @@
 import argparse
 from pathlib import Path
 import time
-from tplmachine.io import read_json,write_json,InputError,file_digest
+from furyno5.io import read_json,write_json,InputError,file_digest
 
 
 def run(retained,output,cache):
     import furiosa.tcl as tcl
     from .official_mlp_kernels import baseline,packed
     from .live_opening_league import compatible
-    from tplmachine.cost_provider import CostEstimator
+    from furyno5.cost_provider import CostEstimator
     from fxbex.settings import npu_lock
     metas=[read_json(p) for p in (Path(retained)/'prepared').glob('*/prepare.json')]
     compatible(metas)

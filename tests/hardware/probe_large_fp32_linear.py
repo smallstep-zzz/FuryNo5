@@ -17,8 +17,8 @@ def run(fixture, output, artifact_root=None):
     from furiosa.torch.config import get_cpu_fallback
     from furiosa.torch.profiler import Profiler
     from fxbx import ExecutionFXB
-    from tplmachine.evidence import execution_plan_coverage
-    from tplmachine.execution_plan import export_model
+    from furyno5.evidence import execution_plan_coverage
+    from furyno5.execution_plan import export_model
 
     torch.set_num_threads(4)
     model = Projection().eval()

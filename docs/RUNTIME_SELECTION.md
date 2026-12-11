@@ -64,13 +64,13 @@ Registry's first compatible entry is also not a performance selector.
 Mechanical selection from an existing single-model measurement directory:
 
 ```bash
-python -m tplmachine.research.selection MEASUREMENT_ROOT \
+python -m furyno5.research.selection MEASUREMENT_ROOT \
   --baseline BASELINE_CANDIDATE_ID --output decision.json
 ```
 
 This reads existing data and does not start compilation, learning or NPU work.
 
-`tclmachine.prepare_measured_plan` joins selection to `prepare_selected`: the exact
+`furyno5.prepare_measured_plan` joins selection to `prepare_selected`: the exact
 selected files are checked before load and again after loader callbacks; the default
 SDK loader checks the actual current environment and deserializes those exact bytes.
 Prepared input shape/dtype/stride/device is checked before every invocation.
@@ -79,9 +79,9 @@ implicit padding or CPU tensor arithmetic in forward. A receipt records the
 decision and actually invoked artifact hashes. Context exit releases programs.
 
 ```python
-import tclmachine
+import furyno5
 
-with tclmachine.prepare_measured_plan(
+with furyno5.prepare_measured_plan(
     prepared_candidates, retained_observations, actual_environment,
     baseline_id=baseline_id,
 ) as selected:
@@ -181,8 +181,8 @@ PYTHONPATH=.:/root/TPLMachine/current python tests/validate_selected_runtime.py 
 
 Use an unoccupied NPU and new output directories. Runtime verifies current SDK and
 source scope; do not fake old scope to bypass stale-measurement rejection. For an
-SSH-independent run, use `python -m tplmachine.research.jobs start JOB -- COMMAND`,
-then `python -m tplmachine.research.jobs wait JOB`: kernel events, not LLM polling.
+SSH-independent run, use `python -m furyno5.research.jobs start JOB -- COMMAND`,
+then `python -m furyno5.research.jobs wait JOB`: kernel events, not LLM polling.
 Read `summary.json`; inspect only the first failure receipt when necessary.
 
 ### Native dispatcher observation

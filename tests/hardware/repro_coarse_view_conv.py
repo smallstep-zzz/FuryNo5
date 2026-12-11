@@ -41,9 +41,9 @@ def main():
             raise ValueError('Fixture SHA256 does not match the retained second-Conv fixture')
         import torch
         from safetensors.torch import load_file
-        from tplmachine.public_decompositions import inference_decompositions
-        from tplmachine.spatial_convolution import _coarse_dense_specs, lower_coarse_spatial_convolutions
-        from tplmachine.tcl_conv2d import conv2d_geometry, conv2d_request
+        from furyno5.public_decompositions import inference_decompositions
+        from furyno5.spatial_convolution import _coarse_dense_specs, lower_coarse_spatial_convolutions
+        from furyno5.tcl_conv2d import conv2d_geometry, conv2d_request
 
         torch.set_num_threads(2)
         values = load_file(str(args.fixture), device='cpu')
@@ -128,7 +128,7 @@ def main():
         import furiosa.torch as sdk
         from furiosa.torch.profiler import Profiler
         from fxbex.settings import npu_lock, delegate_npu_lock
-        from tplmachine.evidence import coverage
+        from furyno5.evidence import coverage
 
         sdk.config.set_cpu_fallback(False)
         sdk.set_fusion(8)

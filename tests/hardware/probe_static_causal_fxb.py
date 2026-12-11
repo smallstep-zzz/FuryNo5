@@ -23,7 +23,7 @@ def main():
     from furiosa.torch.config import get_cpu_fallback
     from furiosa.torch.profiler import Profiler
     from fxbex.execution_fxb import ExecutionFXB, read_execution_plan
-    from tplmachine.execution_plan import export_model
+    from furyno5.execution_plan import export_model
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)

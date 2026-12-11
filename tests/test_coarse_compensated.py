@@ -5,7 +5,7 @@ import re
 import unittest
 from hashlib import sha256
 
-from tplmachine.coarse_compensated import emit_compensated_chain, plan_compensated_chain
+from furyno5.coarse_compensated import emit_compensated_chain, plan_compensated_chain
 
 
 def chain(stages=2):

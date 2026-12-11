@@ -10,7 +10,7 @@ group = sys.argv[1]
 from common import sample_pixels
 from stages import Stages
 
-import tplmachine.public_decompositions as pd
+import furyno5.public_decompositions as pd
 import custom_decomps
 EXTRA = [e for e in open("/root/dongjin/rfbuild/extra_decomps.txt").read().split() if e]
 _orig = pd.inference_decompositions
@@ -56,7 +56,7 @@ with torch.no_grad():
     ref = model(*inputs)
 res = {"group": group, "extra_decompositions": EXTRA}
 try:
-    from tplmachine.direct_runtime import prepare_model
+    from furyno5.direct_runtime import prepare_model
     root = tempfile.mkdtemp(prefix=f"rf_{group}_", dir="/root/dongjin/rfbuild/artifacts")
     t = time.perf_counter()
     import os

@@ -3,10 +3,10 @@ import argparse,json,os,time,traceback
 from pathlib import Path
 import torch
 from fxbx import GraphFXB
-from tplmachine.fxb_export.execution_fxb import export_execution_plan
+from furyno5.fxb_export.execution_fxb import export_execution_plan
 from furiosa.torch.profiler import Profiler
-from tplmachine.value_kernels import compile_value
-from tplmachine.edf_export import _tensor
+from furyno5.value_kernels import compile_value
+from furyno5.edf_export import _tensor
 os.environ['FXBX_TRACE_STEPS']='1'
 os.environ.setdefault('RAYON_NUM_THREADS','5')
 

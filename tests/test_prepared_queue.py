@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tplmachine.research import pipeline
+from furyno5.research import pipeline
 
 
 class PreparedQueueTests(unittest.TestCase):
@@ -53,7 +53,7 @@ class PreparedQueueTests(unittest.TestCase):
                  patch.object(pipeline, 'compile_isolated', side_effect=compile_job), \
                  patch.object(pipeline, 'device_batch', side_effect=device), \
                  patch.object(pipeline.subprocess, 'check_output', return_value=''), \
-                 patch('tplmachine.research.storage.admit', return_value={}), \
+                 patch('furyno5.research.storage.admit', return_value={}), \
                  patch('fxbex.settings.lock_path', return_value=root/'device.lock'):
                 pipeline.run_queries([{'query_id': 'test'}], root, {
                     'prepared_queue_jobs': 40, 'device_batch_jobs': 1,

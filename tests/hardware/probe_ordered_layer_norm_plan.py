@@ -9,7 +9,7 @@ from time import perf_counter
 import torch
 
 from probe_sam_fp32_norm_reference import bit_delta
-from tplmachine.research.ordered_layer_norm_plan import (
+from furyno5.research.ordered_layer_norm_plan import (
     build_ordered_layer_norm_plan, compile_ordered_layer_norm_plan,
 )
 
@@ -25,7 +25,7 @@ def arguments(path, rows, *, surrounding):
 
 
 def prepare(output, fixture, rows, *, surrounding):
-    from tplmachine.fxb_export.execution_fxb import export_execution_plan
+    from furyno5.fxb_export.execution_fxb import export_execution_plan
 
     output.mkdir(parents=True, exist_ok=True)
     if (output / 'ordered.fxb').exists() or (output / 'plan.json').exists():
@@ -47,7 +47,7 @@ class ResidualNorm(torch.nn.Module):
 
 
 def prepare_exported(output, fixture, rows, artifact_root):
-    from tplmachine.execution_plan import export_model
+    from furyno5.execution_plan import export_model
 
     output.mkdir(parents=True, exist_ok=True)
     args = arguments(fixture, rows, surrounding=True)
@@ -62,7 +62,7 @@ def run(output, fixtures, rows):
     import furiosa.torch as sdk
     from furiosa.torch.profiler import Profiler
     from fxbx import GraphFXB
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
 
     plan = json.loads((output / 'plan.json').read_text())
     surrounding = 'residual' in plan['entries']['forward']['inputs']

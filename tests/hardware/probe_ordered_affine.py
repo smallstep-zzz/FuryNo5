@@ -12,8 +12,8 @@ def main(args):
     import furiosa.torch as sdk
     from furiosa.torch.profiler import Profiler, RecordFunction
     from fxbex.settings import npu_lock
-    from tplmachine.pointwise_rules import compile_pointwise
-    from tplmachine.research.ordered_affine import (
+    from furyno5.pointwise_rules import compile_pointwise
+    from furyno5.research.ordered_affine import (
         compile_ordered_affine_fmas, load_ordered_affine_fmas, ordered_affine,
     )
 

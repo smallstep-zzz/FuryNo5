@@ -87,13 +87,13 @@ native child watchdog can terminate an unresponsive process):
 
 ```bash
 cd /root/TPLMachine/source_snapshots/catalog-l2-v3
-/root/.cache/tpl-campaign-host-env/bin/python -m tplmachine.research.l2_collect stop \
+/root/.cache/tpl-campaign-host-env/bin/python -m furyno5.research.l2_collect stop \
   /root/.cache/tplmachine-collections/catalog-l2-20261107
 ```
 
 Read `main-v3/progress.json`, `result.json`, `summary.json`, `failures.jsonl`,
 `catalog_results.sqlite`, and job `result.json` only when needed. For one
-completion event use `python -m tplmachine.research.jobs wait JOB_DIRECTORY`.
+completion event use `python -m furyno5.research.jobs wait JOB_DIRECTORY`.
 Resume with the same frozen source, root, environment, pinned pack and original
 deadline: accepted artifacts are reused and failed candidates retained. A source
 or policy change needs a new campaign/version, never overwrite old measurements.
@@ -127,7 +127,7 @@ without deciding explicitly that collection should continue.
 ```bash
 source /root/.cache/tplmachine-collections/catalog-l2-20261107/campaign.env
 cd /root/TPLMachine/source_snapshots/catalog-l2-v3
-python -m tplmachine.research.l2_collect run \
+python -m furyno5.research.l2_collect run \
   /root/.cache/tplmachine-collections/catalog-l2-20261107/main-v3 \
   --pack "$PWD/research_pack/20261107" --deadline 1794013200
 ```

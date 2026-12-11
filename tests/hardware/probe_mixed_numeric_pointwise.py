@@ -42,7 +42,7 @@ def fixture(case):
 
 
 def prepare(root, case):
-    from tplmachine.execution_plan import export_model
+    from furyno5.execution_plan import export_model
     directory = root / case
     directory.mkdir(parents=True, exist_ok=False)
     model, args = fixture(case)
@@ -62,7 +62,7 @@ def run(root, case):
     import furiosa.torch.config as config
     from furiosa.torch.profiler import Profiler
     from fxbx import GraphFXB
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
     config.set_cpu_fallback(False)
     assert config.get_cpu_fallback() is False
     sdk.set_fusion(8)

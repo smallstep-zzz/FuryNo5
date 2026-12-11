@@ -4,7 +4,7 @@ import unittest
 
 import torch
 
-from tplmachine.execution_plan import export_model
+from furyno5.execution_plan import export_model
 
 
 class OutputBoundaries(unittest.TestCase):

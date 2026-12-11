@@ -30,7 +30,7 @@ def main():
     from furiosa.torch.profiler import Profiler
     from safetensors.torch import load_file
     from fxbex.settings import npu_lock, delegate_npu_lock
-    from tplmachine.evidence import coverage
+    from furyno5.evidence import coverage
     torch.set_num_threads(2)
     sdk.config.set_cpu_fallback(False)
     sdk.set_fusion(8)
@@ -64,7 +64,7 @@ def main():
         reference = [model(x).detach().clone() for x in inputs]
         try:
             if args.coarse_tcl:
-                from tplmachine.tcl_conv2d import conv2d_geometry, build_conv2d
+                from furyno5.tcl_conv2d import conv2d_geometry, build_conv2d
                 specs = [{'shape': list(t.shape), 'stride': list(t.stride()), 'dtype': 'float32'}
                          for t in [inputs[0], conv.weight, *([conv.bias] if conv.bias is not None else [])]]
                 dims, _ = conv2d_geometry(specs, {k: spec[k] for k in ('stride', 'padding', 'groups')}
@@ -83,14 +83,14 @@ def main():
                 model = Coarse().eval().requires_grad_(False)
             graph = torch.export.export(model, (inputs[0],), strict=False)
             if args.coarse_graph:
-                from tplmachine.public_decompositions import inference_decompositions
-                from tplmachine.spatial_convolution import lower_coarse_spatial_convolutions
+                from furyno5.public_decompositions import inference_decompositions
+                from furyno5.spatial_convolution import lower_coarse_spatial_convolutions
                 decompositions = inference_decompositions()
                 graph = graph.run_decompositions(decompositions)
                 graph, report['coarse_graph'] = lower_coarse_spatial_convolutions(graph, (inputs[0],), decompositions)
             if args.spatial_lowering:
-                from tplmachine.public_decompositions import inference_decompositions
-                from tplmachine.spatial_convolution import lower_spatial_convolutions
+                from furyno5.public_decompositions import inference_decompositions
+                from furyno5.spatial_convolution import lower_spatial_convolutions
                 decompositions = inference_decompositions()
                 graph = graph.run_decompositions(decompositions)
                 graph, report['spatial_rewrites'] = lower_spatial_convolutions(graph, (inputs[0],), decompositions)

@@ -46,14 +46,14 @@ rotary embedding(Llama 계열 4/26, coarse 경로의 `coarse_rotary.py`)과 SiLU
 ## 사용법
 
 ```python
-from tplmachine.direct_runtime import prepare_model
+from furyno5.direct_runtime import prepare_model
 
 prepared = prepare_model(model, inputs, artifact_root=root,
                          preserve_ops=['aten.scaled_dot_product_attention.default',
                                        'aten.rms_norm.default'])
 ```
 
-- 이름은 `tplmachine.semantic_ops.CANDIDATES`의 키만 받는다. 모르는 이름은 오류다.
+- 이름은 `furyno5.semantic_ops.CANDIDATES`의 키만 받는다. 모르는 이름은 오류다.
 - `aten.rms_norm.default`를 넣으면 분해 전에 `recover_rms_norm`을 실행한다.
   `h * rsqrt(mean(h**2, -1, keepdim=True) + eps)` 형태의 FP32 핵심 부분만
   `aten.rms_norm`으로 바꾸며, 결과는 비트 단위로 같다. 앞뒤의 형 변환과

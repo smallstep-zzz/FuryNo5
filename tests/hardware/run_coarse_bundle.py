@@ -96,7 +96,7 @@ def main():
         from fxbex.replay import replay
         from fxbex.settings import npu_lock, delegate_npu_lock
         from furiosa.torch.profiler import Profiler
-        from tplmachine.evidence import coverage
+        from furyno5.evidence import coverage
 
         torch.set_num_threads(2)
         sdk.config.set_cpu_fallback(False)

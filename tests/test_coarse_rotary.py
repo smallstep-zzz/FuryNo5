@@ -1,6 +1,6 @@
 import unittest
 import torch
-from tplmachine.coarse_rotary import lower_coarse_rotary_layout
+from furyno5.coarse_rotary import lower_coarse_rotary_layout
 
 
 class Rotary(torch.nn.Module):

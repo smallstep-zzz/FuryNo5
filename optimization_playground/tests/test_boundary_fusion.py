@@ -33,7 +33,7 @@ class SignalQuality(unittest.TestCase):
   self.assertFalse(signal_check(torch.zeros(128),torch.ones(128))['passed'])
  def test_tiny_fixture_does_not_hide_errors_in_absolute_tolerance(self):
   from optimization_playground.boundary_fusion import signal_check
-  from tplmachine.io import InputError
+  from furyno5.io import InputError
   with self.assertRaises(InputError):signal_check(torch.zeros(128),torch.ones(128)*1e-9)
  def test_unchanged_signal_passes(self):
   from optimization_playground.boundary_fusion import signal_check

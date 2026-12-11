@@ -8,7 +8,7 @@ import torch
 from fxbx import GraphFXB
 from furiosa.torch.config import set_cpu_fallback
 from furiosa.torch.profiler import Profiler
-from tplmachine.execution_plan import export_model
+from furyno5.execution_plan import export_model
 
 
 class Unary(torch.nn.Module):
@@ -36,7 +36,7 @@ def main():
             x=torch.cat((values,torch.linspace(-6,6,26))).to(source).reshape(2,3,7)
             args=(x,) if operation=='exp' else (x,torch.zeros(5,dtype=target))
             model=Unary(operation).eval()
-            from tplmachine.pointwise_rules import TARGETS,RESEARCH_TARGETS
+            from furyno5.pointwise_rules import TARGETS,RESEARCH_TARGETS
             with patch.dict(TARGETS,RESEARCH_TARGETS if operation=='exp' else {}):
                 export_model(model,args,root/'model.fxb',artifact_root=root/'artifacts',compile_workers=1)
             row['compile_and_package_s']=time.perf_counter()-start

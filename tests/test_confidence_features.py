@@ -2,7 +2,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from tplmachine.confidence_features import build_confidence_features, compile_confidence_features
+from furyno5.confidence_features import build_confidence_features, compile_confidence_features
 
 
 def specs(batch, choices):
@@ -35,7 +35,7 @@ class ConfidenceFeaturesTests(unittest.TestCase):
             self.assertNotIn('/bf16', value)
 
     def test_compiler_contract_matches_dense_fp32_output(self):
-        with patch('tplmachine.tcl_compiler.compile_source', return_value=SimpleNamespace(contract='contract')) as compile:
+        with patch('furyno5.tcl_compiler.compile_source', return_value=SimpleNamespace(contract='contract')) as compile:
             self.assertEqual(compile_confidence_features(specs(2, 3), {}), 'contract')
         source, contract = compile.call_args.args
         self.assertEqual(source, build_confidence_features(specs(2, 3)))
@@ -47,8 +47,8 @@ class ConfidenceFeaturesTests(unittest.TestCase):
             import torch
         except ImportError:
             self.skipTest('optional torch is unavailable')
-        from tplmachine.graph_capture import capture_for_export
-        from tplmachine.graph_confidence import collect_confidence_features
+        from furyno5.graph_capture import capture_for_export
+        from furyno5.graph_confidence import collect_confidence_features
 
         class Features(torch.nn.Module):
             def __init__(self, divisor, use_indices):

@@ -4,8 +4,8 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-from tplmachine.io import InputError
-from tplmachine.research.selected_runtime import prepare_selected,audit_trace_links,prepare_measured_plan
+from furyno5.io import InputError
+from furyno5.research.selected_runtime import prepare_selected,audit_trace_links,prepare_measured_plan
 
 
 class Tensor:
@@ -21,8 +21,8 @@ class SelectedRuntimeTests(unittest.TestCase):
     def test_measured_entrypoint_binds_selected_not_first_candidate(self):
         metas=[{'candidate_id':'baseline'},{'candidate_id':'winner'}]
         decision={'selected_candidate_id':'winner'}
-        with patch('tplmachine.research.selection.select_measured_plan',return_value=decision), \
-             patch('tplmachine.research.selected_runtime.prepare_selected',return_value='bound') as bind:
+        with patch('furyno5.research.selection.select_measured_plan',return_value=decision), \
+             patch('furyno5.research.selected_runtime.prepare_selected',return_value='bound') as bind:
             self.assertEqual(prepare_measured_plan(metas,[],{'sdk':'test'},baseline_id='baseline'),'bound')
         self.assertEqual(bind.call_args.args[1],metas[1])
 
@@ -38,7 +38,7 @@ class SelectedRuntimeTests(unittest.TestCase):
             return lambda value:[Tensor(value.value+delta)]
         binding={'decision_sha256':'decision','selected_candidate_id':'winner',
                  'selected_artifact_sha256':'bundle','binding_verified':True}
-        with patch('tplmachine.research.selection.verify_binding',return_value=binding):
+        with patch('furyno5.research.selection.verify_binding',return_value=binding):
             runtime=prepare_selected({},meta,{},load_program=load,synchronize=lambda:None)
         return runtime,loaded
 

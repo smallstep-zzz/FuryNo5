@@ -10,7 +10,7 @@ sys.path.insert(0, "/root/dongjin/rfbuild")
 torch.set_num_threads(4)
 from common import Detector, sample_pixels, REPO, REV
 from stages import Stages
-import tplmachine.public_decompositions as pd
+import furyno5.public_decompositions as pd
 import custom_decomps
 
 EXTRA = [e for e in open("/root/dongjin/rfbuild/extra_decomps.txt").read().split() if e]
@@ -25,7 +25,7 @@ def _patched(preserve_ops=()):
 
 
 pd.inference_decompositions = _patched
-from tplmachine.direct_runtime import prepare_model
+from furyno5.direct_runtime import prepare_model
 
 x = sample_pixels()
 import os

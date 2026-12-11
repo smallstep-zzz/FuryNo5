@@ -13,7 +13,7 @@ def main(root):
     import furiosa.torch as sdk
     from furiosa.torch.export import ExportedProgramWeight
     from furiosa.torch.profiler import Profiler
-    from tplmachine.research.npu_lease import npu_lease
+    from furyno5.research.npu_lease import npu_lease
     root.mkdir(parents=True,exist_ok=False)
     torch.set_num_threads(2);torch.manual_seed(7331)
     sdk.set_fusion(8);sdk.set_mesh_kind(sdk.MeshKind.Single());sdk.config.set_cpu_fallback(False)

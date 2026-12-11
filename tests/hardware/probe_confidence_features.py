@@ -42,8 +42,8 @@ def run(output, choices, fixture=None, *, prepare_only=False, reuse=False, actio
     from fxbx import ExecutionFXB
     from furiosa.torch.config import get_cpu_fallback
     from furiosa.torch.profiler import Profiler
-    from tplmachine.evidence import execution_plan_coverage
-    from tplmachine.execution_plan import export_model
+    from furyno5.evidence import execution_plan_coverage
+    from furyno5.execution_plan import export_model
 
     if action_head and fixture is None:
         raise ValueError('An action-head fixture is required')

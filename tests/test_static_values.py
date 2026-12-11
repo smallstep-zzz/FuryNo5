@@ -5,11 +5,11 @@ try:
 except ImportError:
     torch = None
 
-from tplmachine.static_values import collect_static_values, static_tensor_sha256
+from furyno5.static_values import collect_static_values, static_tensor_sha256
 
 
 def capture(model, args):
-    from tplmachine.edf_export import bind_exported
+    from furyno5.edf_export import bind_exported
     ep = torch.export.export(model, args, strict=False)
     return ep, bind_exported(ep, args)
 

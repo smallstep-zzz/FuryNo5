@@ -1,5 +1,5 @@
 import unittest
-from tplmachine.integrations import padded_linear_trials
+from furyno5.integrations import padded_linear_trials
 
 
 class FHAIntegration(unittest.TestCase):

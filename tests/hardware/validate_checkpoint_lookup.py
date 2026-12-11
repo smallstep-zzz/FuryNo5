@@ -11,7 +11,7 @@ import statistics
 import time
 import torch
 from safetensors import safe_open
-from tclmachine import export_model
+from furyno5 import export_model
 from fxbx import GraphFXB
 from furiosa.torch.profiler import Profiler
 
@@ -35,7 +35,7 @@ def main():
         with safe_open(a.weights,framework='pt',device='cpu') as checkpoint:
             shape=checkpoint.get_slice(a.tensor).get_shape()
             if len(shape)!=2:raise ValueError('lookup needs a 2D table')
-            from tplmachine.research.watchdog import memory_budget
+            from furyno5.research.watchdog import memory_budget
             budget=memory_budget();required=4*shape[0]*shape[1]*2+4*1024**3
             if budget['available_bytes'] is None or required>budget['available_bytes']-budget['reserve_bytes']:
                 raise ValueError('insufficient host headroom before loading table')

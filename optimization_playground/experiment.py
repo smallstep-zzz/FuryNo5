@@ -5,7 +5,7 @@ from pathlib import Path
 import statistics
 import time
 
-from tplmachine.io import digest, read_json, write_json, InputError
+from furyno5.io import digest, read_json, write_json, InputError
 from .data import load
 from .methods import legacy, egraph, learned, nearest, rbf, hybrid, extraction
 
@@ -126,7 +126,7 @@ def compare(dataset, models, output):
         'split_counts':{k:len(v) for k,v in partitions.items()},'candidate_budget':fit['budget'],'scores':scores,
         'best_replay_method':winner,'validation_selected_method':selected,
         'adaptive_candidate_budget':adaptive_budget,'adaptive_policy_score':adaptive_score,
-        'candidate_trial_reduction_vs_fixed':1-adaptive_budget/fit['budget'],'runtime_promotion':False,'tclmachine_modified':False,
+        'candidate_trial_reduction_vs_fixed':1-adaptive_budget/fit['budget'],'runtime_promotion':False,'furyno5_modified':False,
         'recommendation':'retain current implementation; a proposed replacement needs fresh paired NPU/model validation',
         'generalization_limit':'small pilot graph cohort; no universal optimizer claim'}
     path = Path(output)

@@ -63,8 +63,8 @@ def packed_gather(batch, seq, heads, dim, *, split_outputs):
 
 
 def prepare(value, output):
-    from tplmachine.tcl_compiler import compile_source
-    from tplmachine.tcl_layout import build_layout
+    from furyno5.tcl_compiler import compile_source
+    from furyno5.tcl_layout import build_layout
 
     packed = value.permute(2, 0, 3, 1, 4).contiguous()
     comparators = [

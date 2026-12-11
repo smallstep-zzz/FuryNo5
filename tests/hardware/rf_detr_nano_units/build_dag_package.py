@@ -13,7 +13,7 @@ torch.set_num_threads(4)
 os.environ.setdefault("FP32_PARTS", "pos,loc,prop,box")
 from common import REPO, REV, sample_pixels
 from stages import Stages
-import tplmachine.public_decompositions as pd
+import furyno5.public_decompositions as pd
 import custom_decomps
 
 EXTRA = [e for e in open("/root/dongjin/rfbuild/extra_decomps.txt").read().split() if e]
@@ -28,7 +28,7 @@ def _patched(preserve_ops=()):
 
 
 pd.inference_decompositions = _patched
-from tplmachine.direct_runtime import prepare_model
+from furyno5.direct_runtime import prepare_model
 
 work, version_tag = Path(sys.argv[1]), sys.argv[2]
 FP32_PARTS = tuple(p for p in os.environ["FP32_PARTS"].split(",") if p)
@@ -124,7 +124,7 @@ manifest = {
     "io_contract": old["io_contract"],
 }
 save("manifest.json", manifest)
-from tplmachine.fxb_export.package import build
+from furyno5.fxb_export.package import build
 output = work / "RF-DETR-Nano-BF16.fxbx"
 build(source, output, standalone=True, source_url="https://huggingface.co/Roboflow/rf-detr-nano", source_revision=REV)
 digest = hashlib.sha256(output.read_bytes()).hexdigest()

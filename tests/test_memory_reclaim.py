@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from tplmachine.research.watchdog import memory_budget
+from furyno5.research.watchdog import memory_budget
 
 G=1024**3
 

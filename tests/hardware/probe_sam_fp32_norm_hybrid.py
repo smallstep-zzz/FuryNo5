@@ -17,7 +17,7 @@ def main(snapshot, image, prepared, output):
     from fxbex.settings import npu_lock
     import furiosa.torch as sdk
     from furiosa.torch.profiler import Profiler, RecordFunction
-    from tplmachine.research.ordered_layer_norm import OrderedLayerNorm
+    from furyno5.research.ordered_layer_norm import OrderedLayerNorm
 
     output.mkdir(parents=True, exist_ok=False)
     torch.set_num_threads(8)

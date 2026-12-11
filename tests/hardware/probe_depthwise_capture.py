@@ -14,8 +14,8 @@ def main():
     from fxbx import GraphFXB
     from furiosa.torch.config import set_cpu_fallback
     from furiosa.torch.profiler import Profiler
-    from tplmachine.execution_plan import export_model
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.execution_plan import export_model
+    from furyno5.evidence import execution_plan_coverage
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, required=True)

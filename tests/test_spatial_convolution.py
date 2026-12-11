@@ -2,12 +2,12 @@ import unittest
 try:
  import torch
 except ImportError:torch=None
-from tplmachine.spatial_convolution import convolution_as_matmul,max_pool_values
+from furyno5.spatial_convolution import convolution_as_matmul,max_pool_values
 
 @unittest.skipIf(torch is None,'optional PyTorch')
 class SpatialConvolution(unittest.TestCase):
  def test_coarse_specs_ignore_only_inert_singleton_strides(self):
-  from tplmachine.spatial_convolution import _coarse_dense_specs
+  from furyno5.spatial_convolution import _coarse_dense_specs
   parent=torch.randn(1,8,5,7)
   for value in (parent[:,:4],parent[:,4:],torch.empty_strided((1,4,5,7),(9999,35,7,1))):
    before=(value.shape,value.stride(),value.storage_offset())
@@ -23,8 +23,8 @@ class SpatialConvolution(unittest.TestCase):
    expected=torch.nn.functional.max_pool2d(x,3,2,1)
    self.assertTrue(torch.equal(max_pool_values(x,[3,3],[2,2],[1,1],[1,1],False),expected))
  def test_spatial_rewrite_keeps_native_pooling(self):
-  from tplmachine.spatial_convolution import lower_spatial_convolutions
-  from tplmachine.public_decompositions import inference_decompositions
+  from furyno5.spatial_convolution import lower_spatial_convolutions
+  from furyno5.public_decompositions import inference_decompositions
   class Model(torch.nn.Module):
    def __init__(self,indices):
     super().__init__();self.conv=torch.nn.Conv2d(3,8,3,padding=1);self.indices=indices
@@ -47,8 +47,8 @@ class SpatialConvolution(unittest.TestCase):
  def test_grouped_convolution_does_not_silently_change_semantics(self):
   with self.assertRaises(NotImplementedError):convolution_as_matmul(torch.ones(1,2,5,5),torch.ones(2,1,3,3),None,[1,1],[0,0],[1,1],False,[0,0],2)
  def test_exported_graph_rewrite_preserves_public_input_contract(self):
-  from tplmachine.spatial_convolution import lower_spatial_convolutions
-  from tplmachine.public_decompositions import inference_decompositions
+  from furyno5.spatial_convolution import lower_spatial_convolutions
+  from furyno5.public_decompositions import inference_decompositions
   model=torch.nn.Conv2d(3,8,3,padding=1,bias=False).eval().requires_grad_(False);inputs=(torch.randn(1,3,9,11),)
   table=inference_decompositions();ep=torch.export.export(model,inputs,strict=False).run_decompositions(table)
   repaired,count=lower_spatial_convolutions(ep,inputs,table);self.assertEqual(count,1)
@@ -56,7 +56,7 @@ class SpatialConvolution(unittest.TestCase):
   self.assertFalse(any(n.target==torch.ops.aten.convolution.default for n in repaired.graph.nodes))
  def test_row_strips_keep_model_output_signature(self):
   # SegFormer-b2..b5: the classifier 1x1 conv is the model output and exceeds the packing budget.
-  from tplmachine.spatial_convolution import lower_large_pointwise_convolutions
+  from furyno5.spatial_convolution import lower_large_pointwise_convolutions
   conv=torch.nn.Conv2d(768,150,1).to(torch.bfloat16).eval()
   x=torch.randn(1,768,128,128,dtype=torch.bfloat16)
   ep=torch.export.export(conv,(x,))

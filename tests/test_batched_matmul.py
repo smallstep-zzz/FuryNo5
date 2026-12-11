@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from tplmachine.batched_matmul import build_batched_matmul, compile_batched_matmul
+from furyno5.batched_matmul import build_batched_matmul, compile_batched_matmul
 
 
 def spec(shape):
@@ -76,7 +76,7 @@ class BatchedMatmul(unittest.TestCase):
     def test_compile_preserves_ordered_dense_contract_and_retention_root(self):
         values = [dict(s, shape=tuple(s['shape']), stride=tuple(s['stride'])) for s in operands()]
         contract = {'compilation': 'test-only'}
-        with patch('tplmachine.tcl_compiler.compile_source',
+        with patch('furyno5.tcl_compiler.compile_source',
                    return_value=SimpleNamespace(contract=contract)) as compiler:
             self.assertIs(compile_batched_matmul(values, {}, artifact_root='/test/artifacts'), contract)
         source, base = compiler.call_args.args
@@ -103,7 +103,7 @@ class BatchedMatmul(unittest.TestCase):
     def test_invalid_metadata_never_reaches_compiler(self):
         values = operands()
         values[1]['dtype'] = 'float32'
-        with patch('tplmachine.tcl_compiler.compile_source') as compiler:
+        with patch('furyno5.tcl_compiler.compile_source') as compiler:
             with self.assertRaises(ValueError):
                 compile_batched_matmul(values)
         compiler.assert_not_called()

@@ -22,7 +22,7 @@ def main():
     import torch
     from fxbex.execution_fxb import _archive_plan
     from safetensors.torch import load, save
-    from tplmachine.fxb_export.execution_fxb import export_execution_plan
+    from furyno5.fxb_export.execution_fxb import export_execution_plan
 
     cli = ArgumentParser(description=__doc__)
     cli.add_argument('baseline', type=Path)

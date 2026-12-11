@@ -17,7 +17,7 @@ def measure_pair(packages, cases, reference, root, *, calls=15, rtol=.02, atol=.
     from furiosa.torch.profiler import Profiler
     from fxbex.settings import delegate_npu_lock, lock_path
     from fxbx import ExecutionFXB
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
 
     ft.config.set_cpu_fallback(False)
     path = lock_path()
@@ -85,7 +85,7 @@ def measure_pair(packages, cases, reference, root, *, calls=15, rtol=.02, atol=.
 
 def benchmark_region(region, root, *, artifact_root):
     import torch
-    from tplmachine.execution_plan import export_model
+    from furyno5.execution_plan import export_model
     model, inputs = make_reproducer(region)
     cases = [inputs, tuple(x.mul(-.5) for x in inputs)]
     with torch.no_grad():

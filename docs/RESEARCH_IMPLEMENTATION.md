@@ -14,7 +14,7 @@ This is not a cycle-accurate TCL/vISA emulator or a general model compiler.
 | search varies offsets and source/critical order | KEEP generic validated search; ADD semantics.gemm/reduction to derive tile loads, persistent reuse, partial sums, tail padding, intermediate capacity, actions and calls. legal_mapping rejects representations unsupported by the adapter. No bank mapping invented. |
 | residual Ridge does not change simulator costs | KEEP residual baseline; ADD costmodel.fit_cost and simulate_cost. Fit nonnegative effective call/compute/transfer coefficients, store old/new parameters, version/profile and stable disjoint workload validation. Retain previous/call baseline when proposal is worse. |
 | compiler collection is not semantic reconstruction | ADD contracts.graph_links and public export.normalize_metadata_assertions. Preserve module/stack, transformed graph operator and artifact identity. Trace attribution remains isolated graph scope; raw task names do not establish individual vISA timings. |
-| paired Linear candidates all measured before ranking | MOVE paired controllers to tplmachine.scheduled / legacy_campaign; retain FHA wrappers. ADD adaptive.run with explicit exploration, exploitation, baseline/repeated checks, bounded compiler/device/wall/memory/zero-LLM budgets and durable claims. |
+| paired Linear candidates all measured before ranking | MOVE paired controllers to furyno5.scheduled / legacy_campaign; retain FHA wrappers. ADD adaptive.run with explicit exploration, exploitation, baseline/repeated checks, bounded compiler/device/wall/memory/zero-LLM budgets and durable claims. |
 | raw measurement without analytical prediction excluded by train_ready | KEEP raw labels independent of residual features. New internal cost fitting consumes completed compatible raw labels directly. Absence of residual training data does not disable lookup, bounded comparison or internal cost fitting. Legacy train_ready still requires explicit predictions and ≥30 independent groups. |
 | padded full-output D2H compared to single-row model objective | Distinct measurement contracts. FHA refuses a scheduled full-row report as model-performance selection. New standalone workload's returned full output is its actual objective. Accuracy trace and unprofiled timing are separate. |
 | universal rows16 and phase assumptions | Legacy compatibility default only. select_configuration accepts baseline_config; new core uses candidate IDs and workload contracts. Phase contract also accepts inference, transfer and load. |
@@ -41,7 +41,7 @@ Supported family translations import no FHA modules. FXBEX and the official SDK
 are optional execution/packaging dependencies, not duplicated implementations.
 FHA owns minimal repro, new kernels and compiler adapters. Existing queue, lock,
 80-core budget, memory backpressure and NPU exclusivity are retained. Its old
-campaign entrypoints now delegate orchestration to TPLMachine. The standalone
+campaign entrypoints now delegate orchestration to FuryNo5. The standalone
 runner isolates each SDK context in a child process; the coordinator never retains
 NPU allocations when a reload worker starts. The legacy scheduled route keeps
 CPU preparation and NPU consumption pipelined. The new adaptive route waits for
@@ -80,12 +80,12 @@ Use the installed SDK-compatible interpreter. Do not pip-upgrade the SDK:
 
 ```bash
 # Install these source checkouts into the matching environment; optional backend.
-python -m pip install -e /path/to/FXBEX -e /path/to/TPLMachine
+python -m pip install -e /path/to/FXBEX -e /path/to/FuryNo5
 python -m unittest discover -s tests -q
 cat > /tmp/gemm.json <<'JSON'
 {"family":"gemm","shapes":[[16,256,256]],"chunks":[256,128,64]}
 JSON
-RAYON_NUM_THREADS=80 tplmachine optimize /tmp/gemm.json \
+RAYON_NUM_THREADS=80 furyno5 optimize /tmp/gemm.json \
   --output /large-disk/new-run --max-trials 2 --deliver
 ```
 
@@ -119,7 +119,7 @@ fixtures are far below the limit and no pretrained model was downloaded.
 5. Generic raw TCL/vISA→semantic IR, automatic new TCL generation, arbitrary model
    loaders and stateful full-model autotuning remain unimplemented. Existing
    Qwen candidate SIGSEGV is unresolved and does not authorize promotion.
-6. Rust parity is testable with TPLMACHINE_NATIVE; without an installed trusted
+6. Rust parity is testable with FURYNO5_NATIVE; without an installed trusted
    executable/toolchain, report the skip rather than implying verified parity.
 
 ## Observed result summary
@@ -146,7 +146,7 @@ compatible workload. SDK/device/backend/source drift is rejected; shape itself i
 a workload feature, not a different environment. The stored profiles describe
 effective completed graph cost, not physical issue rates or HBM bandwidth.
 
-Final local regression: TPLMachine77 run /75 pass /2 optional Rust skips; FXBEX118
+Final local regression: FuryNo577 run /75 pass /2 optional Rust skips; FXBEX118
 pass; FHA28 targeted pass. Default Python-only use still imports no SDK. The
 normal optimize path writes analysis.json with stable ModelSpec, WorkloadSpec
 and Target IDs, looks up implementation contracts and registers newly measured

@@ -21,16 +21,16 @@ NPU 명령을 실제로 실행하는 가상머신이 아닙니다. 명시적인 
 
 실측 효과가 확인된 선택적 구간 결합은 [0.4 통합 보고서](docs/BOUNDARY_FUSION_INTEGRATION.md)를 참고하세요.
 
-기존 설치와 자동화를 위해 Python 배포 패키지명 `tplmachine`, import 경로 `tplmachine`·`tclmachine`, 기존 CLI 두 개를 함께 제공합니다. FXB 실행 계획의 스키마와 캐시 경로도 호환됩니다.
+기존 설치와 자동화를 위해 Python 배포 패키지명 `furyno5`, import 경로 `furyno5`·`furyno5`, 기존 CLI 두 개를 함께 제공합니다. FXB 실행 계획의 스키마와 캐시 경로도 호환됩니다.
 
 수정 작업은 [실패 단계별 가이드](docs/REPAIR_GUIDE.md)와
-`python -m tplmachine.repair route compile --kind fp32_contraction`에서 시작합니다.
+`python -m furyno5.repair route compile --kind fp32_contraction`에서 시작합니다.
 작은 수정·필수 검증·3회 제한·상위 모델 요청을 같은 계약으로 기록합니다.
 
 ## 핵심 원칙
 
-개선용 데이터 수집·보조 학습은 명시적인 `python -m tclmachine improve`로,
-사용자 실행은 확정된 계획을 읽는 `tclmachine.load_plan(...)`으로 구분합니다.
+개선용 데이터 수집·보조 학습은 명시적인 `python -m furyno5 improve`로,
+사용자 실행은 확정된 계획을 읽는 `furyno5.load_plan(...)`으로 구분합니다.
 중복 문제 보고와 FHA 역할 분리는 [개선/실행 모드](docs/IMPROVEMENT_MODES.md)를 참고하세요.
 
 실측 선택→정확한 프로그램 로드→전체 소형 모델 실행까지의 자동 검증과
@@ -48,13 +48,13 @@ NPU 실행 성공과 전체 모델 성능 승격을 구분하며, 기준 미달�
 소스 디렉터리에서:
 
 ```bash
-python -m tplmachine validate examples/placement.json \
+python -m furyno5 validate examples/placement.json \
   --profile examples/synthetic_profile.json
 
-python -m tplmachine simulate examples/placement.json \
+python -m furyno5 simulate examples/placement.json \
   --profile examples/synthetic_profile.json -o prediction.json
 
-python -m tplmachine tune examples/placement.json \
+python -m furyno5 tune examples/placement.json \
   --profile examples/synthetic_profile.json \
   --space examples/placement_space.json -o candidates.json
 
@@ -85,10 +85,10 @@ python -m unittest discover -s tests -v
 
 ```bash
 # 합성 자료를 하드웨어 측정으로 오인하지 않도록 명시적으로 허용해야 합니다.
-python -m tplmachine fit examples/synthetic_measurements.json \
+python -m furyno5 fit examples/synthetic_measurements.json \
   --allow-synthetic -o calibration.json
 
-python -m tplmachine simulate examples/placement.json \
+python -m furyno5 simulate examples/placement.json \
   --profile examples/synthetic_profile.json \
   --calibration calibration.json -o calibrated-prediction.json
 ```
@@ -101,11 +101,11 @@ python -m tplmachine simulate examples/placement.json \
 cargo test --manifest-path native/Cargo.toml
 cargo build --release --manifest-path native/Cargo.toml
 
-python -m tplmachine simulate examples/placement.json \
+python -m furyno5 simulate examples/placement.json \
   --profile examples/synthetic_profile.json \
-  --native native/target/release/tplmachine-scheduler
+  --native native/target/release/furyno5-scheduler
 
-TPLMACHINE_NATIVE="$PWD/native/target/release/tplmachine-scheduler" \
+FURYNO5_NATIVE="$PWD/native/target/release/furyno5-scheduler" \
   python -m unittest discover -s tests -v
 ```
 
@@ -116,7 +116,7 @@ Rust 부분에는 외부 crate 의존성이 없습니다. 설치되지 않았다
 공식 문서의 `--dump-schedule` 및 `--dump-visa`를 사용합니다. 사용자가 이미 준비한 호환 Linux x86-64 toolchain에서만 실행하세요.
 
 ```bash
-python -m tplmachine capture \
+python -m furyno5 capture \
   --project /path/to/trusted-kernel-project \
   --kernel module::kernel --out-dir captures/kernel-001 \
   --allow-build-scripts
@@ -133,7 +133,7 @@ python -m tplmachine capture \
 FuryNo5의 생산 기능을 사용할 때는 호환 Furiosa SDK 환경에서 `python -m pip install -e '.[fxb]'`를 실행합니다. 컴파일된 파일과 실행 계획, 매니페스트가 준비된 폴더를 다음과 같이 묶습니다.
 
 ```bash
-python -m tplmachine.fxb_export ./compiled_model -o model.fxbx --standalone
+python -m furyno5.fxb_export ./compiled_model -o model.fxbx --standalone
 fxbx run model.fxbx --input inputs.json
 ```
 
@@ -142,11 +142,11 @@ SDK에서 직접 확인할 작은 예제는 `python examples/portable_runnable.p
 ## FHA / FXBEX 연결 예
 
 ```bash
-python -m tplmachine fha-trials --in-features 4096 --out-features 12288 \
+python -m furyno5 fha-trials --in-features 4096 --out-features 12288 \
   --tokens 1 --chunks 256 512 1024 -o fha-trials.json
 
-python -m tplmachine fxbex-sidecar prediction.json \
-  --artifact /path/to/model.fxbex -o model.tplmachine.json
+python -m furyno5 fxbex-sidecar prediction.json \
+  --artifact /path/to/model.fxbex -o model.furyno5.json
 ```
 
 0.3에서는 FuryNo5이 실험 선택·결과 소비를 소유하고 공식 SDK 실행 backend에 컴파일·NPU 측정을 위임합니다. FHA는 미지원 구현 보완에 사용하며, FXBEX 코어를 컴파일러나 튜너로 바꾸지 않습니다. [구체적인 통합 계약](docs/INTEGRATION.md)을 참고하세요.
@@ -208,8 +208,8 @@ Retained data includes a four-program variant faster than its one-program baseli
 no new NPU experiments were resumed for this change.
 
 New [ATen→TCL planning and opt-in PyTorch dispatch](docs/ATEN_RULES.md):
-`import tclmachine` exposes explicit `optimize(model, example_inputs=..., target='furiosa:0')`.
-The legacy `tplmachine` API remains available. Static BF16 mm is validated on RNGD;
+`import furyno5` exposes explicit `optimize(model, example_inputs=..., target='furiosa:0')`.
+The legacy `furyno5` API remains available. Static BF16 mm is validated on RNGD;
 other generated candidates are not automatically executable or accepted as training labels.
 
 [2026-11-07 checkpoint and predictor comparison](docs/CHECKPOINT_RESULT_2026_11_07.md):
@@ -233,14 +233,14 @@ rankers and compare strategies there; results never auto-update serving.
 
 ### Opt-in adaptive candidate optimization
 
-`tplmachine adaptive-optimize --spec spec.json --output new-report [--cache previous/compile-cache.json]`
+`furyno5 adaptive-optimize --spec spec.json --output new-report [--cache previous/compile-cache.json]`
 uses budget-aware paired racing and isolated reusable workers. It proposes a
 verified candidate without changing serving selection. See
 [requirements, evidence and limits](docs/ADAPTIVE_OPTIMIZATION.md).
 
 ### Shared weights and request state
 
-`build_program` / `tclmachine.export_program` compose named functional calls into
+`build_program` / `furyno5.export_program` compose named functional calls into
 one native FXB. `GraphFXB.new_state()` isolates request state while retaining
 shared weights. See [official reuse, NPU evidence and limits](docs/OFFICIAL_STATE_REUSE.md).
 Native FXB weights remain separate; functional state is not paged KV support.

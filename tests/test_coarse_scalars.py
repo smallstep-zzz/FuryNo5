@@ -4,7 +4,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-import tplmachine.coarse_scalars as coarse_scalars
+import furyno5.coarse_scalars as coarse_scalars
 
 
 class CoarseScalarImportTests(unittest.TestCase):
@@ -13,13 +13,13 @@ class CoarseScalarImportTests(unittest.TestCase):
             importlib.reload(coarse_scalars)
 
     def spec(self, shape, dtype='float32'):
-        from tplmachine.tcl_layout import _strides
+        from furyno5.tcl_layout import _strides
         return dict(shape=list(shape), stride=list(_strides(shape)), dtype=dtype)
 
     def test_existing_pointwise_template_zero_dim_scalar_and_operand_order(self):
         specs = [self.spec((1, 2, 400, 400)), self.spec(())]
         source = coarse_scalars.build_coarse_scalar_mul(specs)
-        from tplmachine.pointwise_rules import build_pointwise
+        from furyno5.pointwise_rules import build_pointwise
         self.assertEqual(source, build_pointwise('mul', [specs[0], self.spec((1,))]).dsl)
         self.assertIn('p0: [A0, A1, A2, A3]/f32', source)
         self.assertIn('b1: []/f32 = reshape(p1)', source)
@@ -43,7 +43,7 @@ class CoarseScalarImportTests(unittest.TestCase):
                 coarse_scalars.build_coarse_scalar_mul(specs)
 
     def test_division_reuses_fp32_template_without_reciprocal_rewrite(self):
-        from tplmachine.pointwise_rules import build_pointwise
+        from furyno5.pointwise_rules import build_pointwise
         tensor, scalar = self.spec((1, 2, 8400)), self.spec((1,))
         for reverse in (False, True):
             ordered=[scalar,tensor] if reverse else [tensor,scalar]

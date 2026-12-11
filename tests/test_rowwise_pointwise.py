@@ -1,7 +1,7 @@
 import unittest
 
-from tplmachine.rowwise_pointwise import rowwise_geometry
-from tplmachine.tcl_layout import _strides
+from furyno5.rowwise_pointwise import rowwise_geometry
+from furyno5.tcl_layout import _strides
 
 
 def spec(shape):

@@ -10,16 +10,16 @@ import sys
 import tempfile
 import unittest
 
-from tplmachine.io import InputError, read_json, write_json, digest
-from tplmachine.ir import Program, Profile
-from tplmachine.validate import validate
-from tplmachine.simulate import Task, Event, simulate, run_tasks, verify_events, banks_touched
-from tplmachine.search import tune
-from tplmachine.calibration import fit, predict, validate_model
-from tplmachine.oracle import compare
-from tplmachine.adapters import inspect_schedule, compile_command, capture
-from tplmachine.integrations import chunked_linear_trials, export_sidecar
-from tplmachine.store import ResultStore
+from furyno5.io import InputError, read_json, write_json, digest
+from furyno5.ir import Program, Profile
+from furyno5.validate import validate
+from furyno5.simulate import Task, Event, simulate, run_tasks, verify_events, banks_touched
+from furyno5.search import tune
+from furyno5.calibration import fit, predict, validate_model
+from furyno5.oracle import compare
+from furyno5.adapters import inspect_schedule, compile_command, capture
+from furyno5.integrations import chunked_linear_trials, export_sidecar
+from furyno5.store import ResultStore
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -208,16 +208,16 @@ class SimulatorTests(unittest.TestCase):
         with self.assertRaises(InputError): run_tasks([Task('a', 1, (0,), {}, 0)], {})
         with self.assertRaises(InputError): run_tasks([Task('a', 1, (), {'x': 2}, 0)], {'x': 1})
 
-    @unittest.skipUnless(os.environ.get('TPLMACHINE_NATIVE'), 'Rust executable not provided in this environment')
+    @unittest.skipUnless(os.environ.get('FURYNO5_NATIVE'), 'Rust executable not provided in this environment')
     def test_native_differential(self):
-        from tplmachine.native import run_native
+        from furyno5.native import run_native
         rng = random.Random(73)
         for _ in range(100):
             tasks = [Task(str(i), rng.randint(1, 100), tuple(j for j in range(i) if rng.random() < .15),
                           {rng.choice(['x', 'y']): 1}, 0) for i in range(20)]
             for strategy in ('source', 'critical'):
                 py = run_tasks(tasks, {'x': 2, 'y': 1}, strategy)
-                rs = run_native(tasks, {'x': 2, 'y': 1}, strategy, os.environ['TPLMACHINE_NATIVE'])
+                rs = run_native(tasks, {'x': 2, 'y': 1}, strategy, os.environ['FURYNO5_NATIVE'])
                 verify_events(tasks, {'x': 2, 'y': 1}, rs)
                 self.assertEqual(py, rs)
 
@@ -356,7 +356,7 @@ class BoundariesTests(unittest.TestCase):
                 self.assertIsNone(store.get('missing'))
 
     def test_cli_cannot_overwrite_artifact(self):
-        from tplmachine.cli import main
+        from furyno5.cli import main
         with tempfile.TemporaryDirectory() as d:
             artifact = Path(d) / 'model.fxbex'
             artifact.write_bytes(b'not-a-real-package-but-preserve-me')
@@ -378,7 +378,7 @@ class BoundariesTests(unittest.TestCase):
                 ['fxbex-sidecar', d + '/result.json', '--artifact', 'examples/placement.json', '-o', d + '/sidecar.json'],
             ]
             for command in commands:
-                result = subprocess.run([sys.executable, '-S', '-m', 'tplmachine', *command], cwd=ROOT, capture_output=True, text=True, timeout=30)
+                result = subprocess.run([sys.executable, '-S', '-m', 'furyno5', *command], cwd=ROOT, capture_output=True, text=True, timeout=30)
                 self.assertEqual(result.returncode, 0, result.stderr)
             self.assertFalse(read_json(d + '/sidecar.json')['deployable'])
 

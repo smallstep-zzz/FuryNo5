@@ -91,12 +91,12 @@ writes the file when a stop message arrives, or use the CLI yourself:
 
 ```bash
 cd /root/TPLMachine/data/campaigns/diverse-20261106/source-v5
-/root/.cache/tpl-campaign-host-env/bin/python -m tplmachine.research.diverse_collection \
+/root/.cache/tpl-campaign-host-env/bin/python -m furyno5.research.diverse_collection \
   stop /root/TPLMachine/data/campaigns/diverse-20261106
 ```
 
 Use the same module's `status ROOT` for compact campaign state and
-`python -m tplmachine.research.jobs status ROOT/jobs/collection-v5` for its durable
+`python -m furyno5.research.jobs status ROOT/jobs/collection-v5` for its durable
 supervisor receipt. `jobs wait` blocks on a kernel completion event, not repeated
 LLM status polling. SSH disconnection does not own the detached job lifetime.
 

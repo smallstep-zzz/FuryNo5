@@ -19,8 +19,8 @@ branches paired while testing return-boundary features.
 
 | Purpose | File | What it covers |
 | --- | --- | --- |
-| Core inventory and static admission sweep | `tplmachine/research/core_aten_probe.py` | The fixed 192-overload Core ATen sample, with one representative input per usable dtype |
-| CLI wrapper for the inventory sweep | `tplmachine/research/core_aten.py` | `snapshot`, `probe`, `triage`, and `report` commands |
+| Core inventory and static admission sweep | `furyno5/research/core_aten_probe.py` | The fixed 192-overload Core ATen sample, with one representative input per usable dtype |
+| CLI wrapper for the inventory sweep | `furyno5/research/core_aten.py` | `snapshot`, `probe`, `triage`, and `report` commands |
 | Focused NPU acceptance harness | `tests/hardware/feature_acceptance.py` | Build, fresh package load, five changed-input comparisons, Furiosa trace audit, and CPU-route rejection |
 | Focused shared-family fixtures | `tests/hardware/probe_core_aten_extended.py` | Indexed updates, pooling, `nonzero`, embedding bag, tangent, FFT, and related contracts |
 | Integer prefix-scan unit tests | `tests/test_prefix_scan.py` | Static DSL and CPU reference properties for the existing int32 route |
@@ -48,7 +48,7 @@ Regenerate the static coverage report after a shared-rule change.
 ```bash
 cd /path/to/furyno5-aten-coverage-check
 PYTHONPATH="$PWD:/path/to/fxbx-checked-index-20261127" \
-  python -m tplmachine.research.core_aten probe \
+  python -m furyno5.research.core_aten probe \
   --out ../reports/core-aten-probe-YYYYMMDD/after-change
 ```
 
@@ -115,7 +115,7 @@ overloads.  `sort.default` left the list in this round (see the rank-axis follow
 
 ## Rank-axis follow-up
 
-`tplmachine/extrema_reduction.py:normalize_rank_axes` moves a non-final
+`furyno5/extrema_reduction.py:normalize_rank_axes` moves a non-final
 `sort`/`topk` axis last so the verified final-axis rule applies.  The fused
 first-axis kernel had timed out in planning.  The index result comes back as
 `index64_view` (widen then view) and needs fxbX `supports_index64_views`.

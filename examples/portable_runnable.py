@@ -4,8 +4,8 @@ from importlib.metadata import version
 import json
 from pathlib import Path
 
-from tplmachine.fxb_export.package import build
-from tplmachine.torch_backend import setup
+from furyno5.fxb_export.package import build
+from furyno5.torch_backend import setup
 
 
 def main():

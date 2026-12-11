@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 import unittest
-from tplmachine.export import normalize_metadata_assertions
-from tplmachine.io import InputError
+from furyno5.export import normalize_metadata_assertions
+from furyno5.io import InputError
 
 class ExportTests(unittest.TestCase):
  def test_only_statically_true_metadata_assertions_are_removed(self):

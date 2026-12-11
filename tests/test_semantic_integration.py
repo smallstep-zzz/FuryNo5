@@ -12,8 +12,8 @@ class SemanticIntegration(unittest.TestCase):
  def export(self,model,inputs,path,**kwargs):
   try:import fxbx
   except ImportError:self.skipTest('matching fxbX consumer required')
-  from tplmachine.execution_plan import export_model
-  with patch('tplmachine.execution_plan._compile_groups') as compiler:
+  from furyno5.execution_plan import export_model
+  with patch('furyno5.execution_plan._compile_groups') as compiler:
    value=export_model(model.eval().requires_grad_(False),inputs,path,preflight_only=True,**kwargs)
    compiler.assert_not_called()
   return value
@@ -40,7 +40,7 @@ class SemanticIntegration(unittest.TestCase):
    self.assertEqual(r['static_preparation']['frozen_buffer_guards'],1)
    self.assertGreater(r['static_preparation']['constants'],0)
   with tempfile.TemporaryDirectory() as d,patch.object(ExecutionFXB,'supports_frozen_buffer_guards',False,create=True),patch.object(ExecutionFXB,'supports_zero_input_kernels',True,create=True):
-   from tplmachine.edf_export import EDFExportError
+   from furyno5.edf_export import EDFExportError
    with self.assertRaises(EDFExportError):self.export(Lookup(),args,Path(d)/'no.fxb')
    report=json.loads((Path(d)/'no.fxb.plan/preflight.json').read_text())
    self.assertFalse(report['consumer_capabilities']['supports_frozen_buffer_guards'])
@@ -53,7 +53,7 @@ class SemanticIntegration(unittest.TestCase):
     super().__init__();self.weight=torch.nn.Parameter(torch.ones(4,8,dtype=torch.bfloat16),requires_grad=False)
     self.register_buffer('positions',torch.arange(32).view(1,32),persistent=False)
    def forward(self,x):return torch.nn.functional.embedding(self.positions[:,:x.shape[1]],self.weight)
-  from tplmachine.edf_export import EDFExportError
+  from furyno5.edf_export import EDFExportError
   with tempfile.TemporaryDirectory() as d,patch.object(ExecutionFXB,'supports_frozen_buffer_guards',True,create=True),patch.object(ExecutionFXB,'supports_zero_input_kernels',True,create=True):
    with self.assertRaisesRegex(EDFExportError,'prepared embedding indices outside'):self.export(Bad(),(torch.ones(1,8,dtype=torch.int32),),Path(d)/'bad.fxb')
  def test_static_advanced_lookup_does_not_silently_wrap_negative_ids(self):
@@ -61,7 +61,7 @@ class SemanticIntegration(unittest.TestCase):
    def __init__(self):
     super().__init__();self.weight=torch.nn.Parameter(torch.ones(4,8,dtype=torch.bfloat16),requires_grad=False)
    def forward(self,x):return self.weight[torch.arange(1)-1]+x
-  from tplmachine.edf_export import EDFExportError
+  from furyno5.edf_export import EDFExportError
   with tempfile.TemporaryDirectory() as d:
    with self.assertRaisesRegex(EDFExportError,'prepared embedding indices outside'):
     self.export(Lookup(),(torch.ones(1,8,dtype=torch.bfloat16),),Path(d)/'bad.fxb')

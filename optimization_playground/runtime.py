@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import select
 import time
-from tplmachine.io import read_json, InputError
+from furyno5.io import read_json, InputError
 
 
 def ready(state):
@@ -34,8 +34,8 @@ def wait_ready(state, deadline):
 
 @contextlib.contextmanager
 def owned_window(job,state):
-    from tplmachine.research.isolation import pause_background
-    from tplmachine.research.jobs import wait
+    from furyno5.research.isolation import pause_background
+    from furyno5.research.jobs import wait
     if (Path(job)/'result.json').exists():
         yield {'paused':False,'reason':'owned supervisor already completed'}
         return

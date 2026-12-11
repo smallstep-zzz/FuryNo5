@@ -8,7 +8,7 @@ try:
 except ImportError:
     torch = None
 
-from tplmachine.prepared_constants import canonical_constant, build_prepared_constant, compile_prepared_constant, metadata_full_request
+from furyno5.prepared_constants import canonical_constant, build_prepared_constant, compile_prepared_constant, metadata_full_request
 
 
 @unittest.skipIf(torch is None, 'optional PyTorch')
@@ -124,7 +124,7 @@ class PreparedConstants(unittest.TestCase):
     def test_compiler_contract_marks_preparation_and_keeps_scalar_metadata(self):
         attrs = canonical_constant(torch.tensor(0.0, dtype=torch.bfloat16))
         sentinel = {'compilation': 'test-only'}
-        with patch('tplmachine.tcl_compiler.compile_source',
+        with patch('furyno5.tcl_compiler.compile_source',
                    return_value=SimpleNamespace(contract=sentinel)) as compiler:
             self.assertIs(compile_prepared_constant([], attrs, artifact_root='/test/artifacts'), sentinel)
         source, contract = compiler.call_args.args
@@ -137,7 +137,7 @@ class PreparedConstants(unittest.TestCase):
 
     def test_fp32_iota_contract_remains_inputless_static_preparation(self):
         attrs = canonical_constant(torch.arange(16, dtype=torch.float32))
-        with patch('tplmachine.tcl_compiler.compile_source', return_value=SimpleNamespace(contract={})) as compiler:
+        with patch('furyno5.tcl_compiler.compile_source', return_value=SimpleNamespace(contract={})) as compiler:
             compile_prepared_constant([], attrs)
         contract = compiler.call_args.args[1]
         self.assertEqual(contract['inputs'], [])
@@ -145,8 +145,8 @@ class PreparedConstants(unittest.TestCase):
         self.assertEqual(contract['outputs'][0]['dtype'], 'float32')
 
     def test_static_integer_positions_cast_prepare_as_fp32_without_runtime_input(self):
-        from tplmachine.edf_export import bind_exported
-        from tplmachine.static_values import collect_static_values
+        from furyno5.edf_export import bind_exported
+        from furyno5.static_values import collect_static_values
         class Positions(torch.nn.Module):
             def forward(self, x):
                 return torch.arange(x.shape[1]).reshape(1, -1, 1).to(torch.float32)
@@ -192,8 +192,8 @@ class PreparedConstants(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):build_prepared_constant([], base | change)
 
     def test_static_position_broadcast_chain_uses_axis_iota_without_runtime_values(self):
-        from tplmachine.edf_export import bind_exported
-        from tplmachine.static_values import collect_static_values
+        from furyno5.edf_export import bind_exported
+        from furyno5.static_values import collect_static_values
         class Positions(torch.nn.Module):
             def forward(self, runtime):
                 positions = torch.arange(runtime.shape[1]).view(1, 1, -1).expand(4, 1, -1)

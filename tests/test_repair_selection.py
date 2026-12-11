@@ -1,8 +1,8 @@
 import tempfile,unittest
 from dataclasses import asdict
-from tplmachine.research.pipeline import candidate_jobs
-from tplmachine.research.rules import SchedulePlan
-from tplmachine.io import InputError
+from furyno5.research.pipeline import candidate_jobs
+from furyno5.research.rules import SchedulePlan
+from furyno5.io import InputError
 
 class SelectionTest(unittest.TestCase):
  def test_reproduce_only_known_requested_plan(self):

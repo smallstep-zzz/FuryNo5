@@ -18,14 +18,14 @@ class AliasBinding(unittest.TestCase):
             'bound_x': {'shape': [2, 8], 'stride': [8, 1], 'dtype': 'float32', 'kind': 'user_input'}}
 
     def test_alias_reuses_existing_binding_without_an_execution_step(self):
-        from tplmachine.execution_plan import _bind_value_alias
+        from furyno5.execution_plan import _bind_value_alias
         source, alias, names, tensors = self.fixture()
         _bind_value_alias(alias, names, tensors)
         self.assertEqual(names[alias.name], names[source.name])
         self.assertEqual(list(tensors), ['bound_x'])
 
     def test_corrupt_stride_dtype_offset_and_kwargs_are_rejected(self):
-        from tplmachine.execution_plan import _bind_value_alias
+        from furyno5.execution_plan import _bind_value_alias
         for variant in ('dtype', 'stride', 'offset', 'kwargs', 'binding'):
             with self.subTest(variant=variant):
                 source, alias, names, tensors = self.fixture()
@@ -47,13 +47,13 @@ class AliasBinding(unittest.TestCase):
             'bound_x': {'shape': [128, 16], 'stride': list(spec_stride), 'dtype': 'float32', 'kind': 'intermediate'}}
 
     def test_contiguous_clone_of_a_prepared_constant_reuses_its_binding(self):
-        from tplmachine.execution_plan import _bind_value_alias
+        from furyno5.execution_plan import _bind_value_alias
         source, clone, names, tensors = self.prepared_clone()
         self.assertTrue(_bind_value_alias(clone, names, tensors, {source: {}}))
         self.assertEqual(names[clone.name], 'bound_x')
 
     def test_clone_is_not_aliased_unless_the_source_is_prepared_and_contiguous(self):
-        from tplmachine.execution_plan import _bind_value_alias
+        from furyno5.execution_plan import _bind_value_alias
         source, clone, names, tensors = self.prepared_clone()
         self.assertFalse(_bind_value_alias(clone, names, tensors))
         source, clone, names, tensors = self.prepared_clone(spec_stride=(1, 128))

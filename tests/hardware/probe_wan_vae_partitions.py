@@ -89,7 +89,7 @@ def specs(values):
 
 def compile_one(module, values, expected, name, out, sdk, decomposition):
     from torch._decomp import get_decompositions
-    from tplmachine.export import normalize_metadata_assertions
+    from furyno5.export import normalize_metadata_assertions
 
     start = perf_counter()
     table = torch.export.default_decompositions() if decomposition == 'full' else {}
@@ -130,7 +130,7 @@ def replay_first_conv(sdk, out, compiled_root, first, conv):
     from furiosa.torch.export import ExportedProgramWeight
     from furiosa.torch.profiler import Profiler, RecordFunction
     from fxbex.settings import npu_lock
-    from tplmachine.constant_padding import compile_padding
+    from furyno5.constant_padding import compile_padding
 
     first = first.contiguous()
     projection, pad = PaddedConv(conv), PrefixZeros()

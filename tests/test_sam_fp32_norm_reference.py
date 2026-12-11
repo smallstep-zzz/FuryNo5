@@ -2,7 +2,7 @@ import unittest
 
 import torch
 
-from tplmachine.sam_fp32_norm_reference import fp32_layer_norm_reference
+from furyno5.sam_fp32_norm_reference import fp32_layer_norm_reference
 
 
 class Fp32LayerNormReferenceTest(unittest.TestCase):

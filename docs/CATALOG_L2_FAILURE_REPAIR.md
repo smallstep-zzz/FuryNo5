@@ -62,7 +62,7 @@ Failures distinguish a positive CPU-route event from missing NPU trace evidence.
 
 ## Mechanical replay
 
-`python -m tplmachine.research.l2_repair SOURCE_RESULT_ROOT NEW_ROOT --deadline EPOCH`
+`python -m furyno5.research.l2_repair SOURCE_RESULT_ROOT NEW_ROOT --deadline EPOCH`
 selects one retained failure per cause/family/dtype/partition group and BF16
 positive controls, reuses immutable original fixtures and requests only those
 known typed plans from the existing bounded CPU/NPU queue. No HF download,

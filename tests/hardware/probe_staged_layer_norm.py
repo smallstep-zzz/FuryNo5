@@ -70,7 +70,7 @@ def _runtime():
 
 
 def _trace(plan,path,calls):
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
     events=json.loads(path.read_text())['traceEvents']
     tasks={event['name'].split('::Task::',1)[1] for event in events if '::Task::execution_plan::' in event.get('name','')}
     expected={f"execution_plan::forward::{i}::{step['kernel']}" for i,step in enumerate(plan['entries']['forward']['steps'])
@@ -242,8 +242,8 @@ def prepare_cpu(root,_fixtures):
 
 def after_prepare(root,fixtures,wait_job):
     """Wait for an existing preparation; verify bytes before acquiring NPU."""
-    from tplmachine.research.jobs import wait
-    from tplmachine.research.npu_lease import npu_lease
+    from furyno5.research.jobs import wait
+    from furyno5.research.npu_lease import npu_lease
     from tcl_stage_runtime import build_plan
     root=Path(root);receipt=root/'deferred-runtime.json'
     _write(receipt,{'status':'waiting_preparation','prepare_job':str(wait_job),'npu_execution':'not_run'})

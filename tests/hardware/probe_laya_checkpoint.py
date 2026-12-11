@@ -48,8 +48,8 @@ def checked_int32(inputs):
 
 def main():
     import laya
-    from tplmachine.execution_plan import export_model
-    from tplmachine.verified_build import build_verified_model
+    from furyno5.execution_plan import export_model
+    from furyno5.verified_build import build_verified_model
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('snapshot', type=Path)

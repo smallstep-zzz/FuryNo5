@@ -48,7 +48,7 @@ class OfficialKernelRouting(unittest.TestCase):
         return model, (torch.randn(2, 5, 16).to(torch.bfloat16), q, k, v, mask)
 
     def test_qualified_ops_become_official_calls_with_equal_wiring(self):
-        from tplmachine.official_kernels import route_official_kernels
+        from furyno5.official_kernels import route_official_kernels
         model, args = self.block()
         routed, receipt = route_official_kernels(model, args, factory=reference_factory)
         self.assertEqual(receipt['routed'], {'layer_norm': 1, 'swiglu_mlp': 1, 'sdpa': 3})
@@ -61,7 +61,7 @@ class OfficialKernelRouting(unittest.TestCase):
                 torch.testing.assert_close(got, want, rtol=0, atol=0)
 
     def test_grouped_query_attention_stays_on_the_original_op(self):
-        from tplmachine.official_kernels import route_official_kernels
+        from furyno5.official_kernels import route_official_kernels
 
         class GQA(torch.nn.Module):
             def forward(self, q, k, v):
@@ -78,7 +78,7 @@ class OfficialKernelRouting(unittest.TestCase):
             import furiosa.tcl  # noqa: F401  pure-Python part of furiosa-kernels
         except ImportError:
             self.skipTest('furiosa-kernels is not installed')
-        from tplmachine.official_kernels import official_kernel, route_official_kernels
+        from furyno5.official_kernels import official_kernel, route_official_kernels
         model, args = self.block()
         _, receipt = route_official_kernels(model, args, factory=reference_factory)
         self.assertEqual(len(receipt['kernels']), 5)
@@ -87,7 +87,7 @@ class OfficialKernelRouting(unittest.TestCase):
             self.assertTrue(kernel.dsl.startswith('def '), item)
 
     def test_routed_module_exports_again_for_the_sdk(self):
-        from tplmachine.official_kernels import route_official_kernels
+        from furyno5.official_kernels import route_official_kernels
         model, args = self.block()
         routed, _ = route_official_kernels(model, args, factory=reference_factory)
         with torch.no_grad():
@@ -95,7 +95,7 @@ class OfficialKernelRouting(unittest.TestCase):
         self.assertTrue(any(n.op == 'call_function' for n in exported.graph.nodes))
 
     def test_fp32_and_unknown_family_are_not_routed(self):
-        from tplmachine.official_kernels import route_official_kernels
+        from furyno5.official_kernels import route_official_kernels
         model, args = self.block()
         model = model.float()
         args = tuple(a.float() if a.is_floating_point() else a for a in args)

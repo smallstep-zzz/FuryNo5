@@ -5,7 +5,7 @@ os.environ.setdefault('RAYON_NUM_THREADS','4')
 os.environ.setdefault('OMP_NUM_THREADS','4')
 os.environ['FURIOSA_TORCH_PROFILE']='trace'
 import torch
-import tclmachine
+import furyno5
 p=argparse.ArgumentParser();p.add_argument('model',choices=['linear-control','minilm','lfm2','qwen35','deit','resnet18']);p.add_argument('--out',required=True);p.add_argument('--dtype',choices=['bfloat16','float32'],default='bfloat16');p.add_argument('--ready-fd',type=int);p.add_argument('--admit-fd',type=int);p.add_argument('--spatial-conv',action='store_true');p.add_argument('--partition-size',type=int,default=0);p.add_argument('--fold-bn',action='store_true');p.add_argument('--all-activation-casts',action='store_true');a=p.parse_args()
 root=Path(a.out);root.mkdir(parents=True,exist_ok=False)
 r={'model':a.model,'status':'running','phase':'load','cpu_model_fallback':False,'timings':{},'atol':.02,'rtol':.02,'npu_execution':'unknown','repeat_success':0,'repeat_requested':10}
@@ -87,7 +87,7 @@ try:
  with torch.no_grad():reference=model(*args).detach();alternate=model(*alt).detach()
  r['input_shapes']=[list(v.shape) for v in args];r['output_shape']=list(reference.shape)
  phase('prepare')
- with torch.no_grad():prepared=tclmachine.prepare_model_direct(model,args,artifact_root='/root/TCLMachine_test/artifacts',defer_device=a.admit_fd is not None,spatial_convolutions=a.spatial_conv,partition_size=a.partition_size,cast_all_activations=a.all_activation_casts)
+ with torch.no_grad():prepared=furyno5.prepare_model_direct(model,args,artifact_root='/root/TCLMachine_test/artifacts',defer_device=a.admit_fd is not None,spatial_convolutions=a.spatial_conv,partition_size=a.partition_size,cast_all_activations=a.all_activation_casts)
  r['preparation']=prepared.report
  if a.admit_fd is not None:
   phase('npu_queue_wait');os.write(a.ready_fd,b'1');os.close(a.ready_fd);wait=time.perf_counter()

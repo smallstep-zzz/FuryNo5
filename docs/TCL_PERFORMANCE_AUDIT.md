@@ -79,7 +79,7 @@ furyNo5 audit-tcl --plan ./model.fxbx.plan --baseline ./before/report.json -o ./
 ## Python에서 호출하기
 
 ```python
-from tclmachine import audit_tcl
+from furyno5 import audit_tcl
 
 report = audit_tcl(
     sources=["./model-a/tcl", "./model-b/tcl"],

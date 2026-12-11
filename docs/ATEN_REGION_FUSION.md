@@ -7,7 +7,7 @@ FuryNo5는 모델을 ATen으로 캡처한 뒤 이미 지원하는 연산의 데�
 이미 빌드 중인 Torch 모델에 `region_fusion` 옵션을 추가합니다. 가중치를 고정한 eval 모델과 고정 크기 CPU 입력을 사용합니다.
 
 ```python
-from tclmachine import build_verified_model
+from furyno5 import build_verified_model
 
 report = build_verified_model(
     model, example_inputs, "model.fxbx",
@@ -65,7 +65,7 @@ mAP 또는 40 FPS 달성을 검증한 결과는 아닙니다.
 ## 후보 조사
 
 ```python
-from tclmachine import export_model
+from furyno5 import export_model
 
 report = export_model(
     model, example_inputs, "model.fxbx",
@@ -115,7 +115,7 @@ Depth Anything의 4차원 산술은 처음에 컴파일러의 prelower → postl
 
 ```bash
 PYTHONPATH=. python tests/hardware/compare_aten_regions.py cases.json results \
-  --artifact-root "$HOME/.local/share/tclmachine/artifacts"
+  --artifact-root "$HOME/.local/share/furyno5/artifacts"
 ```
 
 ## 실제 모델의 세 연산 검증

@@ -7,7 +7,7 @@ import statistics
 import time
 import traceback
 
-from tplmachine.io import digest, read_json, write_json, InputError
+from furyno5.io import digest, read_json, write_json, InputError
 
 
 def adoption(old_id, new_id, fresh, failures):
@@ -19,11 +19,11 @@ def adoption(old_id, new_id, fresh, failures):
 
 def run(output, retained):
     from optimization_playground.methods.egraph import propose as egraph
-    from tplmachine.research.rules import propose as legacy
-    from tplmachine.research.collection_policy import select_plans, POLICY
+    from furyno5.research.rules import propose as legacy
+    from furyno5.research.collection_policy import select_plans, POLICY
     from optimization_playground.collect import collect_query
-    from tplmachine.research.selection import select_measured_plan
-    from tplmachine.research.backend import scope
+    from furyno5.research.selection import select_measured_plan
+    from furyno5.research.backend import scope
     from tests.validate_selected_runtime import validate
 
     root = Path(output).resolve(); root.mkdir(parents=True, exist_ok=False)

@@ -1,8 +1,8 @@
 import unittest
 
-from tplmachine.kernel_alternatives import alternatives, compile_alternative, reference
+from furyno5.kernel_alternatives import alternatives, compile_alternative, reference
 from unittest.mock import patch
-from tplmachine.tcl_layout import _strides
+from furyno5.tcl_layout import _strides
 
 try:
     import torch
@@ -60,7 +60,7 @@ class KernelAlternativesTests(unittest.TestCase):
             original = recipe(operations)
             candidate, = alternatives(original)
             self.assertEqual(candidate['label'], 'block_prefix_gather')
-            with patch('tplmachine.tcl_compiler.compile_source') as compiler:
+            with patch('furyno5.tcl_compiler.compile_source') as compiler:
                 compile_alternative(original, candidate, artifact_root='unused')
                 source, contract = compiler.call_args.args
                 self.assertIn(f'arange(start=0, {rows * 4}, step=4)', source)

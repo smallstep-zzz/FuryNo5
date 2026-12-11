@@ -170,8 +170,8 @@ def main():
         import furiosa.torch as sdk
         from safetensors.torch import load_file, save_file
         from fxbex.execution_fxb import read_execution_plan
-        from tplmachine.graph_capture import capture_for_export
-        from tplmachine.edf_export import bind_exported
+        from furyno5.graph_capture import capture_for_export
+        from furyno5.edf_export import bind_exported
         torch.set_num_threads(2)
         sdk.config.set_cpu_fallback(False)
         spec = json.loads(args.replay_spec.read_text())
@@ -200,7 +200,7 @@ def main():
             report['original_cpu_vs_saved'] = [compare(a, b, spec['atol'], spec['rtol']) for a, b in zip(original, expected)]
             if args.normalization_stages:
                 from collections import Counter
-                from tplmachine.graph_capture import normalize_layer_norm
+                from furyno5.graph_capture import normalize_layer_norm
                 with torch.no_grad():
                     raw = torch.export.export(model, inputs, strict=False)
                     empty = raw.run_decompositions({})
@@ -218,8 +218,8 @@ def main():
                         print(json.dumps({'stage': name, 'vs_original': report['normalization_stages'][-1]['vs_original']}), flush=True)
             if args.layer_norm_variants:
                 from collections import Counter
-                from tplmachine.graph_capture import normalize_exported
-                from tplmachine.public_decompositions import inference_mean
+                from furyno5.graph_capture import normalize_exported
+                from furyno5.public_decompositions import inference_mean
                 def variant(kind):
                     def layer_norm(x, normalized_shape, weight=None, bias=None, eps=1e-5):
                         dims = tuple(range(x.ndim-len(normalized_shape), x.ndim))
@@ -248,7 +248,7 @@ def main():
                     report['layer_norm_variants'] = []
                     for name in ('A_two_pass_affine', 'B_var_mean_centered', 'C_var_mean_affine'):
                         start = time.perf_counter()
-                        with patch('tplmachine.public_decompositions.inference_layer_norm', variant(name)):
+                        with patch('furyno5.public_decompositions.inference_layer_norm', variant(name)):
                             variant_graph = normalize_exported(raw_variants)
                         variant_outputs = flatten(variant_graph.module()(*inputs))
                         report['layer_norm_variants'].append({'variant': name, 'cpu_only': True,

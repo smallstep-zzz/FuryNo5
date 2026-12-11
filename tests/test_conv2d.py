@@ -1,7 +1,7 @@
 import unittest
 
-from tplmachine.tcl_conv2d import build_conv2d, conv2d_geometry, conv2d_request, fp32_patch_steps
-from tplmachine.tcl_layout import _strides
+from furyno5.tcl_conv2d import build_conv2d, conv2d_geometry, conv2d_request, fp32_patch_steps
+from furyno5.tcl_layout import _strides
 
 
 def spec(shape, dtype='bfloat16'):
@@ -159,7 +159,7 @@ class Conv2dGeometry(unittest.TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
-        from tplmachine.execution_plan import export_model
+        from furyno5.execution_plan import export_model
 
         class Projection(torch.nn.Module):
             def forward(self, image, weight):
@@ -175,8 +175,8 @@ class Conv2dGeometry(unittest.TestCase):
 
         image = torch.empty(1, 3, 32, 48)
         weight = torch.empty(4, 3, 2, 3)
-        with TemporaryDirectory() as directory, patch('tplmachine.execution_plan._compile_groups', compiled), \
-                patch('tplmachine.fxb_export.execution_fxb.export_execution_plan', return_value={}) as package:
+        with TemporaryDirectory() as directory, patch('furyno5.execution_plan._compile_groups', compiled), \
+                patch('furyno5.fxb_export.execution_fxb.export_execution_plan', return_value={}) as package:
             path = Path(directory) / 'patch.fxb'
             export_model(Projection(), (image, weight), path)
             plan, actual_path = package.call_args.args
@@ -252,14 +252,14 @@ class Conv2dGeometry(unittest.TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
-        from tplmachine.execution_plan import export_model
+        from furyno5.execution_plan import export_model
 
         class Depthwise(torch.nn.Module):
             def forward(self, x, weight, bias):
                 return torch.nn.functional.conv2d(x, weight, bias, padding=1, groups=4)
 
         args = tuple(torch.empty(shape, dtype=torch.bfloat16) for shape in ((1, 4, 5, 7), (4, 1, 3, 3), (4,)))
-        with TemporaryDirectory() as directory, patch('tplmachine.execution_plan._compile_groups',
+        with TemporaryDirectory() as directory, patch('furyno5.execution_plan._compile_groups',
                                                      side_effect=RuntimeError('before compile')) as compile_groups:
             with self.assertRaisesRegex(RuntimeError, 'before compile'):
                 export_model(Depthwise().eval(), args, Path(directory) / 'depthwise.fxb', compile_workers=1)
@@ -325,7 +325,7 @@ class RowColumnPatches(unittest.TestCase):
         self.assertNotIn('gather(rows', self.source((1, 16, 160, 160), (16, 16, 1, 1), 1, 0))
 
     def test_switch_restores_the_pixel_gather(self):
-        from tplmachine import tcl_conv2d
+        from furyno5 import tcl_conv2d
         tcl_conv2d.ROW_COLUMN_PATCHES = False
         try:
             self.assertIn('gather(pixels, indices, S)', self.source((1, 3, 642, 642), (16, 3, 3, 3), 2, 0))

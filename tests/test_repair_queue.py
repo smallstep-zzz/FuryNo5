@@ -1,7 +1,7 @@
 import tempfile,unittest
 from pathlib import Path
-from tplmachine.io import write_json
-from tplmachine.research.repair_queue import build,dependency_report,contract_families
+from furyno5.io import write_json
+from furyno5.research.repair_queue import build,dependency_report,contract_families
 
 
 class RepairQueue(unittest.TestCase):

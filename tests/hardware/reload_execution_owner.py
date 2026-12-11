@@ -1,6 +1,6 @@
 """Fresh-process native plan acceptance; inputs/weights are small CPU fixtures.
 
-Only fxbX and the installed SDK are available to the loader. No TCLMachine or
+Only fxbX and the installed SDK are available to the loader. No FuryNo5 or
 compiler may participate in loading or repeated inference.
 """
 import importlib.abc
@@ -20,7 +20,7 @@ from furiosa.torch.profiler import Profiler
 
 class NoProducer(importlib.abc.MetaPathFinder):
     def find_spec(self,fullname,path=None,target=None):
-        if fullname.split('.')[0] in ('tplmachine','tclmachine'):
+        if fullname.split('.')[0] in ('furyno5','furyno5'):
             raise ImportError('producer is intentionally unavailable during load/run')
 
 

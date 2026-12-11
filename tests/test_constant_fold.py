@@ -35,7 +35,7 @@ class ConstantFold(unittest.TestCase):
 
     def test_folded_program_is_bitwise_equal_and_drops_rejected_ops(self):
         import torch
-        from tplmachine.constant_fold import fold_weight_constants
+        from furyno5.constant_fold import fold_weight_constants
         model = self.model().eval().requires_grad_(False)
         x = torch.randn(1, 8, 8, 3)
         exported = torch.export.export(model, (x,), strict=False)
@@ -51,7 +51,7 @@ class ConstantFold(unittest.TestCase):
 
     def test_large_folds_stay_in_the_graph(self):
         import torch
-        from tplmachine.constant_fold import fold_weight_constants
+        from furyno5.constant_fold import fold_weight_constants
         model = self.model().eval().requires_grad_(False)
         x = torch.randn(1, 8, 8, 3)
         program, report = fold_weight_constants(torch.export.export(model, (x,), strict=False), (x,), max_bytes=16)
@@ -61,8 +61,8 @@ class ConstantFold(unittest.TestCase):
     def test_capture_freezes_parameters_and_records_folds(self):
         import json
         import torch
-        from tplmachine.coarse_build import capture_data
-        from tplmachine.coarse_export import capture_stage
+        from furyno5.coarse_build import capture_data
+        from furyno5.coarse_export import capture_stage
         model = self.model()  # requires_grad left on, as a loaded model has it
         cases = {'a': (torch.randn(1, 8, 8, 3),), 'b': (torch.randn(1, 8, 8, 3),)}
         with tempfile.TemporaryDirectory() as temp:
@@ -79,7 +79,7 @@ class ConstantFold(unittest.TestCase):
 @unittest.skipUnless(sys.platform.startswith('linux'), 'reads /proc')
 class ProcessTreeGuard(unittest.TestCase):
     def test_child_in_its_own_session_counts_and_is_stopped(self):
-        from tplmachine.compile_job import MEMORY_EXCEEDED, run_compiler
+        from furyno5.compile_job import MEMORY_EXCEEDED, run_compiler
         # the child moves to a new session, as furiosa-tcc does, then holds ~200 MB
         child = ('import os,time; os.setsid(); b=bytearray(200*1024*1024); '
                  'b[::4096]=b"x"*len(b[::4096]); time.sleep(30)')
@@ -94,7 +94,7 @@ class ProcessTreeGuard(unittest.TestCase):
         self.assertEqual(leftover.strip(), '')
 
     def test_negative_limit_is_refused(self):
-        from tplmachine.compile_job import run_compiler
+        from furyno5.compile_job import run_compiler
         with self.assertRaises(ValueError):
             run_compiler(['true'], log=None, env={}, timeout=1, tree_memory_limit=-1)
 

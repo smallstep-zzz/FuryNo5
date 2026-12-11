@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from tplmachine.aten import Unsupported, lower_aten_node, plan_aten_call, plan_exported, write_plan
+from furyno5.aten import Unsupported, lower_aten_node, plan_aten_call, plan_exported, write_plan
 
 try:
     import torch
@@ -116,13 +116,13 @@ class AtenRuntimeTests(unittest.TestCase):
     def test_large_bound_state_rejected_before_copy_or_sdk_without_headroom(self):
         from types import SimpleNamespace
         from unittest.mock import Mock
-        from tplmachine.aten_runtime import optimize
+        from furyno5.aten_runtime import optimize
         weight = torch.empty(34 * 1024**2, dtype=torch.bfloat16, device='meta')
         exported = SimpleNamespace(state_dict={'weight': weight, 'tied_weight': weight},
                                    constants={}, module=Mock())
-        with patch('tplmachine.research.watchdog.memory_budget', return_value={
+        with patch('furyno5.research.watchdog.memory_budget', return_value={
                 'available_bytes': 100 * 1024**2, 'reserve_bytes': 20 * 1024**2}):
-            with patch('tplmachine.aten_runtime.deepcopy') as copy:
+            with patch('furyno5.aten_runtime.deepcopy') as copy:
                 with self.assertRaises(Unsupported) as caught:
                     optimize(exported)
                 self.assertEqual(caught.exception.code, 'MEMORY_BUDGET')
@@ -132,7 +132,7 @@ class AtenRuntimeTests(unittest.TestCase):
     def test_only_exact_export_metadata_guard_is_host_work(self):
         from types import SimpleNamespace
         from torch.export import _unlift
-        from tplmachine.aten_runtime import _is_export_guard
+        from furyno5.aten_runtime import _is_export_guard
         class Guard(torch.nn.Module):
             def forward(self, *args):
                 pass
@@ -150,7 +150,7 @@ class AtenRuntimeTests(unittest.TestCase):
             node.users = {'consumer': None}
             self.assertFalse(_is_export_guard(module, node))
     def test_cpu_reference_is_explicit_and_registration_lives(self):
-        from tplmachine.aten_runtime import register_prepared_mm
+        from furyno5.aten_runtime import register_prepared_mm
         args = self.mm_fixture()
         candidate = plan_aten_call('aten.mm.default', args)
         original = torch._C._dispatch_dump_table('aten::mm')
@@ -167,7 +167,7 @@ class AtenRuntimeTests(unittest.TestCase):
             op(args[0].requires_grad_(), args[1])
 
     def test_no_implicit_cpu_fallback(self):
-        from tplmachine.aten_runtime import register_prepared_mm
+        from furyno5.aten_runtime import register_prepared_mm
         args = self.mm_fixture()
         candidate = plan_aten_call('aten.mm.default', args)
         op = register_prepared_mm(candidate, lambda *_: self.fail('CPU reached NPU'), device='privateuseone:0')
@@ -175,7 +175,7 @@ class AtenRuntimeTests(unittest.TestCase):
             op(*args)
 
     def test_rewrite_deduplicates_and_releases_only_its_own_kernels(self):
-        from tplmachine.aten_runtime import optimize, register_prepared_mm, _REGISTRATIONS
+        from furyno5.aten_runtime import optimize, register_prepared_mm, _REGISTRATIONS
         args = self.mm_fixture()
         candidate = plan_aten_call('aten.mm.default', args)
         external = register_prepared_mm(candidate, lambda *_: None,
@@ -188,8 +188,8 @@ class AtenRuntimeTests(unittest.TestCase):
         def register(candidate, execute, **kwargs):
             return public_register(candidate, execute, device='privateuseone:0',
                                    allow_cpu_reference=kwargs['allow_cpu_reference'])
-        with patch('tplmachine.aten_runtime._prepare_mm', return_value=lambda *_: None) as prepare:
-            with patch('tplmachine.aten_runtime.register_prepared_mm', side_effect=register):
+        with patch('furyno5.aten_runtime._prepare_mm', return_value=lambda *_: None) as prepare:
+            with patch('furyno5.aten_runtime.register_prepared_mm', side_effect=register):
                 result = optimize(exported, allow_cpu_reference=True)
             prepare.assert_called_once()
             first, second = result(*args)
@@ -205,14 +205,14 @@ class AtenRuntimeTests(unittest.TestCase):
             result.close()
             self.assertNotIn(owned, _REGISTRATIONS)
             with self.assertRaises(RuntimeError):
-                torch._C._dispatch_find_schema_or_throw('tclmachine::' + owned, '')
+                torch._C._dispatch_find_schema_or_throw('furyno5::' + owned, '')
             with self.assertRaisesRegex(RuntimeError, 'closed'):
                 result(*args)
             torch.testing.assert_close(external(*args), torch.mm(*args))
 
     def test_fake_tensor_metadata_uses_no_compute(self):
         from torch._subclasses.fake_tensor import FakeTensorMode
-        from tplmachine.aten_runtime import register_prepared_mm
+        from furyno5.aten_runtime import register_prepared_mm
         args = self.mm_fixture()
         op = register_prepared_mm(plan_aten_call('aten.mm.default', args),
                                  lambda *_: self.fail('fake reached NPU'), device='privateuseone:0')
@@ -222,7 +222,7 @@ class AtenRuntimeTests(unittest.TestCase):
         self.assertEqual(output.dtype, torch.bfloat16)
 
     def test_biased_linear_rewrite_fused_rounding_and_frozen_state_transport(self):
-        from tplmachine.aten_runtime import optimize, register_prepared
+        from furyno5.aten_runtime import optimize, register_prepared
         model = torch.nn.Linear(1, 3, dtype=torch.bfloat16).eval().requires_grad_(False)
         model.weight.fill_(32.25)
         model.bias.fill_(-1040.)
@@ -232,20 +232,20 @@ class AtenRuntimeTests(unittest.TestCase):
         def register(candidate, execute, **kwargs):
             return public_register(candidate, execute, device='privateuseone:0',
                                    allow_cpu_reference=kwargs['allow_cpu_reference'])
-        with patch('tplmachine.aten_runtime._prepare_kernel', return_value=lambda *_: None) as prepare:
-            with patch('tplmachine.aten_runtime.register_prepared', side_effect=register):
+        with patch('furyno5.aten_runtime._prepare_kernel', return_value=lambda *_: None) as prepare:
+            with patch('furyno5.aten_runtime.register_prepared', side_effect=register):
                 with patch.object(torch.nn.Module, 'to', autospec=True, side_effect=lambda obj, *_: obj) as transport:
                     with optimize(exported, allow_cpu_reference=True) as result:
                         actual = result(*args)
                         self.assertTrue(torch.equal(actual, torch.full((2, 3), .0625, dtype=torch.bfloat16)))
-                        self.assertIn('tclmachine.linear_', result.report['nodes'][0]['prepared_target'])
+                        self.assertIn('furyno5.linear_', result.report['nodes'][0]['prepared_target'])
                         self.assertFalse(model.weight.requires_grad)
                         self.assertEqual(model.weight.device.type, 'cpu')
                         transport.assert_called_once()
             prepare.assert_called_once()
 
     def test_linear_no_implicit_cpu_and_batched_admission(self):
-        from tplmachine.aten_runtime import register_prepared, optimize
+        from furyno5.aten_runtime import register_prepared, optimize
         args = (torch.randn(2, 8, dtype=torch.bfloat16), torch.randn(6, 8, dtype=torch.bfloat16),
                 torch.randn(6, dtype=torch.bfloat16))
         op = register_prepared(plan_aten_call('aten.linear.default', args),
@@ -259,13 +259,13 @@ class AtenRuntimeTests(unittest.TestCase):
         exported = torch.export.export(Model(), batched, strict=False)
         def reference_register(candidate,execute,**kwargs):
             return register_prepared(candidate,execute,device='privateuseone:0')
-        with patch('tplmachine.aten_runtime._prepare_kernel') as prepare, patch('tplmachine.aten_runtime.register_prepared',side_effect=reference_register):
+        with patch('furyno5.aten_runtime._prepare_kernel') as prepare, patch('furyno5.aten_runtime.register_prepared',side_effect=reference_register):
             with optimize(exported) as ready:
                 self.assertEqual(ready.report['unique_prepared_contracts'],1)
             prepare.assert_called_once()
 
     def test_failed_preparation_releases_earlier_registrations(self):
-        from tplmachine.aten_runtime import optimize, register_prepared_mm, _REGISTRATIONS
+        from furyno5.aten_runtime import optimize, register_prepared_mm, _REGISTRATIONS
         class Model(torch.nn.Module):
             def forward(self, a, b, c):
                 return torch.mm(torch.mm(a, b), c)
@@ -275,19 +275,19 @@ class AtenRuntimeTests(unittest.TestCase):
         def register(candidate, execute, **kwargs):
             return public_register(candidate, execute, device='privateuseone:0')
         before = set(_REGISTRATIONS)
-        with patch('tplmachine.aten_runtime._prepare_mm', side_effect=[lambda *_: None, RuntimeError('compile failed')]):
-            with patch('tplmachine.aten_runtime.register_prepared_mm', side_effect=register):
+        with patch('furyno5.aten_runtime._prepare_mm', side_effect=[lambda *_: None, RuntimeError('compile failed')]):
+            with patch('furyno5.aten_runtime.register_prepared_mm', side_effect=register):
                 with self.assertRaisesRegex(RuntimeError, 'compile failed'):
                     optimize(exported)
         self.assertEqual(set(_REGISTRATIONS), before)
 
     def test_unsupported_graph_fails_before_sdk_preparation(self):
-        from tplmachine.aten_runtime import optimize
+        from furyno5.aten_runtime import optimize
         class Model(torch.nn.Module):
             def forward(self, a, b):
                 return torch.mm(a, b).relu()
         exported = torch.export.export(Model(), self.mm_fixture(), strict=False)
-        with patch('tplmachine.aten_runtime._prepare_mm') as prepare:
+        with patch('furyno5.aten_runtime._prepare_mm') as prepare:
             with self.assertRaises(Unsupported):
                 optimize(exported)
             prepare.assert_not_called()

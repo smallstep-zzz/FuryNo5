@@ -9,12 +9,12 @@ class ValueMaterialization(unittest.TestCase):
  def capture(self,fn,args):
   class Model(torch.nn.Module):
    def forward(self,*args):return fn(*args)
-  from tplmachine.graph_capture import capture_for_export
+  from furyno5.graph_capture import capture_for_export
   return capture_for_export(Model(),args)
  def boundaries(self,ep):
-  return [n for n in ep.graph.nodes if n.meta.get('tclmachine_layout_boundary')]
+  return [n for n in ep.graph.nodes if n.meta.get('furyno5_layout_boundary')]
  def test_permutation_and_expand_reuse_closed_layout_before_contraction(self):
-  from tplmachine.graph_layout import collect_layout
+  from furyno5.graph_layout import collect_layout
   cases=[(lambda x,w:x.t()@w,(torch.randn(8,4),torch.randn(8,6))),
          (lambda x,w:x.transpose(1,2).bmm(w),(torch.randn(2,8,4),torch.randn(2,8,6))),
          (lambda x,w:x.expand(2,4,8).bmm(w),(torch.randn(1,4,8),torch.randn(2,8,6)))]
@@ -24,7 +24,7 @@ class ValueMaterialization(unittest.TestCase):
    boundary=self.boundaries(ep)[0];layout=collect_layout(boundary.args[0])
    self.assertIs(layout['last'],boundary)
    self.assertEqual(layout['operations'][-1]['op'],'contiguous')
-   from tplmachine.graph_capture import materialize_value_inputs
+   from furyno5.graph_capture import materialize_value_inputs
    materialize_value_inputs(ep);self.assertEqual(len(self.boundaries(ep)),1)
  def test_escaping_or_stride_sensitive_views_are_not_changed(self):
   for fn,args in [(lambda x,w:(x.t(),x.t()@w),(torch.randn(8,4),torch.randn(8,6))),
@@ -34,7 +34,7 @@ class ValueMaterialization(unittest.TestCase):
    outputs=next(n for n in ep.graph.nodes if n.op=='output')
    for n in outputs.args[0]:
     if hasattr(n,'meta') and not n.meta['val'].is_contiguous():
-     self.assertNotIn('tclmachine_layout_boundary',n.meta)
+     self.assertNotIn('furyno5_layout_boundary',n.meta)
    torch.testing.assert_close(ep.module()(*args),fn(*args),rtol=0,atol=0)
  def test_channel_slice_into_convolution_gets_canonical_storage(self):
   # torch calls the second half of a channel split contiguous; the conv rule needs offset 0.
@@ -45,7 +45,7 @@ class ValueMaterialization(unittest.TestCase):
   conv=next(n for n in ep.graph.nodes if str(n.target)=='aten.conv2d.default')
   value=conv.args[0].meta['val']
   self.assertEqual((value.storage_offset(),tuple(value.stride())),(0,(144,36,6,1)))
-  self.assertIn('tclmachine_layout_boundary',conv.args[0].meta)
+  self.assertIn('furyno5_layout_boundary',conv.args[0].meta)
   torch.testing.assert_close(ep.module()(*args),fn(*args),rtol=0,atol=0)
  def test_inherited_pointwise_layout_is_recomputed(self):
   fn=lambda x,b:((x.transpose(1,2)+b)+b).contiguous()
@@ -74,7 +74,7 @@ class ValueMaterialization(unittest.TestCase):
   def observe(instance,node):calls.append(node.name);return original(instance,node)
   x=torch.randn(2,8,4)
   with patch.object(FakeTensorProp,'run_node',observe):
-   from tplmachine.graph_capture import capture_for_export
+   from furyno5.graph_capture import capture_for_export
    ep=capture_for_export(Model(),(x,))
   self.assertLess(len(calls),60)
   for a,b in zip(ep.module()(x),Model()(x)):torch.testing.assert_close(a,b,atol=0,rtol=0)
@@ -122,7 +122,7 @@ class ValueMaterialization(unittest.TestCase):
   args=(torch.randn(8,4),torch.randn(8,6));ep=self.capture(operation,args)
   packed=self.boundaries(ep)[0];source=packed.args[0];user=list(packed.users)[-1]
   user.replace_input_with(packed,source)
-  from tplmachine.graph_capture import materialize_value_inputs
+  from furyno5.graph_capture import materialize_value_inputs
   materialize_value_inputs(ep)
   self.assertEqual(self.boundaries(ep),[packed]);self.assertEqual(len(packed.users),2)
   torch.testing.assert_close(ep.module()(*args),operation(*args),rtol=0,atol=0)
@@ -132,7 +132,7 @@ class ValueMaterialization(unittest.TestCase):
   x=torch.randn(8,4);reference=torch.empty(1,dtype=x.dtype)
   ep=self.capture(operation,(x,reference));self.assertEqual(len(self.boundaries(ep)),0)
   source=next(n for n in ep.graph.nodes if str(n.target)=='aten.t.default')
-  self.assertEqual(source.meta['tclmachine_layout_skip_reason'],'aliasing_consumer')
+  self.assertEqual(source.meta['furyno5_layout_skip_reason'],'aliasing_consumer')
   alias,_=ep.module()(x,reference);alias.zero_()
   self.assertTrue(torch.equal(x[:,:2],torch.zeros_like(x[:,:2])))
  def test_value_frontier_cannot_change_a_later_escaping_layout(self):
@@ -142,7 +142,7 @@ class ValueMaterialization(unittest.TestCase):
   x=torch.randn(1,16,24);expected=operation(x);ep=self.capture(operation,(x,))
   self.assertEqual(len(self.boundaries(ep)),0)
   source=next(n for n in ep.graph.nodes if str(n.target)=='aten.transpose.int')
-  self.assertEqual(source.meta['tclmachine_layout_skip_reason'],'escaping_output_layout')
+  self.assertEqual(source.meta['furyno5_layout_skip_reason'],'escaping_output_layout')
   actual=ep.module()(x)
   self.assertEqual(actual.stride(),expected.stride())
   torch.testing.assert_close(actual,expected,atol=0,rtol=0)
@@ -154,7 +154,7 @@ class ValueMaterialization(unittest.TestCase):
   for fn in (escape,stride):
    ep=self.capture(fn,(torch.randn(8,4),));self.assertEqual(len(self.boundaries(ep)),0)
    source=next(n for n in ep.graph.nodes if str(n.target)=='aten.t.default')
-   self.assertIn(source.meta['tclmachine_layout_skip_reason'],('escaping_output','stride_sensitive_or_unknown_consumer'))
+   self.assertIn(source.meta['furyno5_layout_skip_reason'],('escaping_output','stride_sensitive_or_unknown_consumer'))
   class Bad(torch.nn.Module):
    def forward(self,x):
     y=x.t();return (y[:2]+1).contiguous(),(y[2:]+1).contiguous()
@@ -162,9 +162,9 @@ class ValueMaterialization(unittest.TestCase):
   source=next(n for n in ep.graph.nodes if str(n.target)=='aten.t.default')
   branch=next(n for n in source.users if str(n.target)=='aten.slice.Tensor')
   branch.meta['val']=torch.empty(branch.meta['val'].shape)
-  from tplmachine.graph_capture import materialize_value_inputs
+  from furyno5.graph_capture import materialize_value_inputs
   materialize_value_inputs(ep);self.assertEqual(len(self.boundaries(ep)),0)
-  self.assertEqual(source.meta['tclmachine_layout_skip_reason'],'layout_metadata')
+  self.assertEqual(source.meta['furyno5_layout_skip_reason'],'layout_metadata')
  def test_boolean_and_noncontiguous_external_inputs_stay_guarded(self):
   ep=self.capture(lambda x:x.expand(2,4)&True,(torch.ones(1,4,dtype=torch.bool),))
   self.assertEqual(len(self.boundaries(ep)),0)

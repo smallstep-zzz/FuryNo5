@@ -3,8 +3,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from tplmachine.cost_provider import CostEstimator
-from tplmachine.io import digest,file_digest,write_json
+from furyno5.cost_provider import CostEstimator
+from furyno5.io import digest,file_digest,write_json
 
 
 class CostProviderTests(unittest.TestCase):
@@ -38,7 +38,7 @@ class CostProviderTests(unittest.TestCase):
             self.assertEqual(result['model_version'],'v1')
             self.assertFalse(result['hardware_measured'])
             self.assertIsNone(provider.evaluate(source,shape=[1,128,128],dtype='float32')['estimated_cycles'])
-            from tplmachine.improvement import Workspace
+            from furyno5.improvement import Workspace
             work=Workspace(root/'data')
             try:
                 row=work.store.get(digest({'tcl_sha256':file_digest(source),'tool':provider.tool,'target':provider.target}))

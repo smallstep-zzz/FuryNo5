@@ -27,8 +27,8 @@ class RelocationTests(unittest.TestCase):
  def test_bulk_paths_preserve_campaign_and_report_location(self):
   import os
   from unittest.mock import patch
-  from tplmachine.research.collection_cache import ModelCache
-  from tplmachine.research.fixtures import store_tensor
+  from furyno5.research.collection_cache import ModelCache
+  from furyno5.research.fixtures import store_tensor
   import torch
   with tempfile.TemporaryDirectory() as d:
    root=Path(d).resolve();campaign=root/'durable';campaign.mkdir();cache=root/'bulk'

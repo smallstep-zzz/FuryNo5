@@ -28,12 +28,12 @@ def main():
  def save(phase):report['phase']=phase;(root/'summary.json').write_text(json.dumps(report,indent=2,default=str)+'\n')
  save('cpu_setup')
  import torch,furiosa.torch as ft
- from tplmachine.aten import plan_aten_call,Unsupported,plan_exported
- from tplmachine.aten_runtime import _runtime_supported
- from tplmachine.export import normalize_metadata_assertions
- from tplmachine.evidence import coverage
- from tplmachine.research.campaign_worker import cpu_routes
- from tplmachine.io import file_digest
+ from furyno5.aten import plan_aten_call,Unsupported,plan_exported
+ from furyno5.aten_runtime import _runtime_supported
+ from furyno5.export import normalize_metadata_assertions
+ from furyno5.evidence import coverage
+ from furyno5.research.campaign_worker import cpu_routes
+ from furyno5.io import file_digest
  torch.set_num_threads(1);torch.manual_seed(20261108)
  ft.config.set_cpu_fallback(False);ft.set_fusion(8);ft.set_mesh_kind(ft.MeshKind.Single())
  t=lambda *shape:torch.randn(*shape,dtype=torch.bfloat16)
@@ -105,7 +105,7 @@ def main():
   save('cpu_compile')
  if a.after_job:
   save('waiting_for_current_batch_completion')
-  from tplmachine.research.jobs import wait
+  from furyno5.research.jobs import wait
   report['predecessor']=wait(a.after_job)
  save('waiting_for_npu_lease')
  from fxbex.settings import lock_path,npu_lock
@@ -138,7 +138,7 @@ def main():
    good=good and all(r['status']=='correctly_rejected' for r in report['cases'] if 'expected_rejection' in r)
    report['integration']={'status':'not_run','reason':'candidate suite failed'}
    if good:
-    from tclmachine import optimize
+    from furyno5 import optimize
     model=torch.nn.Sequential(torch.nn.Linear(8,6),torch.nn.Linear(6,4)).bfloat16().eval().requires_grad_(False)
     x=t(3,8);expected=model(x)
     with optimize(model,example_inputs=(x,)) as model:

@@ -136,8 +136,8 @@ def prepare(root, size, package_helper):
     import importlib.util
     import torch
     import furiosa.tcl as tcl
-    from tplmachine.edf_export import _tensor
-    from tplmachine.tcl_compiler import compile_source
+    from furyno5.edf_export import _tensor
+    from furyno5.tcl_compiler import compile_source
     helper_spec = importlib.util.spec_from_file_location('value_package_helper', package_helper)
     helper = importlib.util.module_from_spec(helper_spec); helper_spec.loader.exec_module(helper)
     rows = []

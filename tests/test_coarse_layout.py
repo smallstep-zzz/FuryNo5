@@ -7,7 +7,7 @@ import unittest
 class MaterializeReshapeInputs(unittest.TestCase):
     def test_inserts_copy_only_after_transpose_and_keeps_values(self):
         import torch
-        from tplmachine.coarse_layout import materialize_reshape_inputs
+        from furyno5.coarse_layout import materialize_reshape_inputs
         class M(torch.nn.Module):
             def forward(self,x):
                 a=x.transpose(1,2).reshape(2,12)   # fed by transpose
@@ -26,7 +26,7 @@ class MaterializeReshapeInputs(unittest.TestCase):
     def test_view_after_transpose_flatten_is_materialized_and_keeps_values(self):
         # Attention output path: [B,S,H,D] -> transpose(1,2) -> flatten(2) merges H and D.
         import torch
-        from tplmachine.coarse_layout import materialize_reshape_inputs
+        from furyno5.coarse_layout import materialize_reshape_inputs
         class M(torch.nn.Module):
             def forward(self,x):
                 a=x.transpose(1,2).flatten(2)     # fed by transpose -> needs a copy
@@ -44,7 +44,7 @@ class MaterializeReshapeInputs(unittest.TestCase):
 
     def test_view_that_only_adds_size_one_dims_after_transpose_is_untouched(self):
         import torch
-        from tplmachine.coarse_layout import materialize_reshape_inputs
+        from furyno5.coarse_layout import materialize_reshape_inputs
         class M(torch.nn.Module):
             def forward(self,x):
                 a=x.transpose(1,2).reshape(2,4,3,1)   # only adds a size-1 dim: no merge

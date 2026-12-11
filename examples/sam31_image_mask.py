@@ -247,8 +247,8 @@ def image_inputs(model, frame, prompt):
 
 
 def main():
-    from tplmachine.execution_plan import export_model
-    from tplmachine.public_decompositions import fold_static_frequency_tables
+    from furyno5.execution_plan import export_model
+    from furyno5.public_decompositions import fold_static_frequency_tables
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, help='Pinned clean Meta SAM git checkout')
@@ -294,7 +294,7 @@ def main():
     if args.build:
         from fxbex.execution_fxb import read_execution_plan
         from safetensors.torch import save_file
-        from tplmachine.verified_build import write_plan_weights
+        from furyno5.verified_build import write_plan_weights
 
         weights = args.output.with_name(args.output.name + '.weights')
         write_plan_weights(read_execution_plan(args.output), model, weights)

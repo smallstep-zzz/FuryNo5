@@ -1,4 +1,4 @@
-"""Optional SDK adapter. Experiments call TCLMachine's unchanged safe primitives."""
+"""Optional SDK adapter. Experiments call FuryNo5's unchanged safe primitives."""
 import concurrent.futures as cf
 import fcntl
 import os
@@ -7,21 +7,21 @@ from pathlib import Path
 import time
 from dataclasses import asdict
 
-from tplmachine.io import digest, read_json, write_json, InputError
+from furyno5.io import digest, read_json, write_json, InputError
 
 
 def retained_action(row, check, retry=False, external=False):
-    from tplmachine.evidence import candidate_rejection
+    from furyno5.evidence import candidate_rejection
     if check['accepted']:return 'reuse'
     if not candidate_rejection(row,check):raise InputError('retained integrity/environment evidence is invalid: '+str(check['reasons']))
     return 'remeasure' if retry and not external else 'skip'
 
 
 def collect_query(query, plans, root, config=None):
-    from tplmachine.research.backend import scope
-    from tplmachine.research.collection_policy import POLICY
-    from tplmachine.research.watchdog import cpu_budget, memory_budget, compile_isolated, device_batch
-    from tplmachine.evidence import admit
+    from furyno5.research.backend import scope
+    from furyno5.research.collection_policy import POLICY
+    from furyno5.research.watchdog import cpu_budget, memory_budget, compile_isolated, device_batch
+    from furyno5.evidence import admit
     from fxbex.settings import lock_path
     config = config or {}; root = Path(root); root.mkdir(parents=True, exist_ok=True)
     policy = config.get('measurement_policy', dict(POLICY, protocol_version='resident-whole-L2-mean-v1-b30'))
@@ -29,7 +29,7 @@ def collect_query(query, plans, root, config=None):
     if (root/'expected_environment.json').exists() and read_json(root/'expected_environment.json')!=expected:
         raise InputError('environment changed; preserve old data and start a new dataset root')
     write_json(root/'expected_environment.json', expected)
-    cache_base = Path(os.environ.get('PLAYGROUND_COMPILER_CACHE_ROOT', str(Path.home()/'.cache/TCLMachine/optimization-playground/compiler_cache')))
+    cache_base = Path(os.environ.get('PLAYGROUND_COMPILER_CACHE_ROOT', str(Path.home()/'.cache/FuryNo5/optimization-playground/compiler_cache')))
     cache = cache_base/digest(expected); cache.mkdir(parents=True, exist_ok=True)
     os.environ['TPL_COMPILER_CACHE'] = str(cache)
     write_json(root/'cache_identity.json', {'compiler_environment':digest(expected),'directory':str(cache),
@@ -50,7 +50,7 @@ def collect_query(query, plans, root, config=None):
             if action=='reuse':good.append(row);continue
             if action=='skip':
                 failures.append({'candidate_id':key,'phase':'retained_admission','reasons':check['reasons']});continue
-            from tplmachine.research.l2_runtime import verify
+            from furyno5.research.l2_runtime import verify
             meta=read_json(path/'prepare.json')
             if not verify(meta):raise InputError('retained compiled artifact integrity failed')
             archive=root/'rejected_attempts'/(key+'__'+str(time.time_ns()))
@@ -100,7 +100,7 @@ def collect_query(query, plans, root, config=None):
 
 
 def pilot(root, retained=None, resume=False, retry_failed=False):
-    from tplmachine.research.l2_collect import make_query
+    from furyno5.research.l2_collect import make_query
     from .methods.egraph import propose
     root = Path(root); root.mkdir(parents=True, exist_ok=resume)
     if resume and (root/'summary.json').exists():
@@ -109,7 +109,7 @@ def pilot(root, retained=None, resume=False, retry_failed=False):
     if retained:
         imported = [read_json(p) for p in (Path(retained)/'prepared').glob('*/prepare.json')]
     # Qualify the whole adapter with one tiny real kernel before the full pilot.
-    from tplmachine.research.rules import SchedulePlan
+    from furyno5.research.rules import SchedulePlan
     smoke = make_query(root/'smoke', 'gated_mlp',
         {'rows':1,'hidden':16,'intermediate':32,'activation':'silu'}, 'bfloat16',
         {'kind':'boundary_case','repo':'local/playground-smoke'})

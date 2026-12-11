@@ -8,9 +8,9 @@ from dataclasses import asdict
 from itertools import product
 import time
 
-from tplmachine.io import InputError, digest
-from tplmachine.research.rules import SchedulePlan
-from tplmachine.research.features import extract
+from furyno5.io import InputError, digest
+from furyno5.research.rules import SchedulePlan
+from furyno5.research.features import extract
 
 
 class EGraph:
@@ -58,7 +58,7 @@ class EGraph:
 def propose(contract, *, limit=8, max_nodes=64, max_iterations=4, budget_ms=20):
     """Extract finite alternatives; preserve the unchanged baseline at index zero."""
     start = time.monotonic_ns()
-    from tplmachine.research.l2_rules import supports
+    from furyno5.research.l2_rules import supports
     ok, why = supports(contract)
     if not ok or contract['family'] != 'gated_mlp':
         raise InputError(why or 'e-graph supports gated MLP only')

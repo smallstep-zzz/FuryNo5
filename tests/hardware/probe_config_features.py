@@ -11,9 +11,9 @@ os.environ.setdefault('RAYON_NUM_THREADS','5')
 os.environ.setdefault('OMP_NUM_THREADS','2')
 import torch
 from furiosa.torch.profiler import Profiler
-from tplmachine.direct_runtime import prepare_model
-from tplmachine.research.npu_lease import npu_lease
-from tplmachine.evidence import coverage
+from furyno5.direct_runtime import prepare_model
+from furyno5.research.npu_lease import npu_lease
+from furyno5.evidence import coverage
 
 
 def main():

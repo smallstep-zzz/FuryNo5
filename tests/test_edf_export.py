@@ -11,7 +11,7 @@ try:
 except ImportError:
     torch = None
 
-from tplmachine.edf_export import EDFExportError, bind_exported, export_edf
+from furyno5.edf_export import EDFExportError, bind_exported, export_edf
 
 
 class EDFExportErrorTests(unittest.TestCase):
@@ -27,7 +27,7 @@ class EDFExportTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        env = patch.dict('os.environ', {'TCLMACHINE_ARTIFACT_ROOT': directory.name})
+        env = patch.dict('os.environ', {'FURYNO5_ARTIFACT_ROOT': directory.name})
         env.start()
         self.addCleanup(env.stop)
 
@@ -92,7 +92,7 @@ class EDFExportTests(unittest.TestCase):
         exported, args = self.fixture()
         compiler, loader = self.bridges()
         result = export_edf(exported, args, compiler=compiler, edf_loader=loader)
-        self.assertEqual(result.contract['artifact_owner'], 'TCLMachine')
+        self.assertEqual(result.contract['artifact_owner'], 'FuryNo5')
         path = Path(result.contract['edf_path'])
         self.assertEqual(path.read_bytes(), result.edf_bytes)
         contract = json.loads(Path(result.contract['contract_path']).read_text())

@@ -12,7 +12,7 @@ MIN_AVAILABLE = 6 << 30
 
 
 def partition_add(max_tactics):
-    from tplmachine.fp64_scan_integer import build_integer_prefix_chunk
+    from furyno5.fp64_scan_integer import build_integer_prefix_chunk
     from tests.hardware.tcl_stages import partition_tcl, validate_partition
 
     program = build_integer_prefix_chunk(
@@ -22,7 +22,7 @@ def partition_add(max_tactics):
 
 
 def prepare(out, max_tactics, workers, *, prefix_only=False, reclaim_inactive_file=False):
-    from tplmachine.fxb_export.execution_fxb import export_execution_plan
+    from furyno5.fxb_export.execution_fxb import export_execution_plan
     from tests.hardware.probe_prefix_scan_full import compile_glue, full_plan
     from tests.hardware.tcl_stage_runtime import build_plan, compile_remaining
     from tests.hardware.tcl_stages import write_stages
@@ -65,8 +65,8 @@ def run(out, fixture):
     from fxbx import GraphFXB
     from furiosa.torch.config import get_cpu_fallback
     from furiosa.torch.profiler import Profiler
-    from tplmachine.fp64_scan_integer import evaluate_integer_chunk
-    from tplmachine.verified_worker import trace_evidence
+    from furyno5.fp64_scan_integer import evaluate_integer_chunk
+    from furyno5.verified_worker import trace_evidence
     from tests.hardware.probe_prefix_scan_accuracy import exact_mask
 
     os.environ['FXBX_TRACE_STEPS'] = '1'

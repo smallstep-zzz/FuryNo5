@@ -4,8 +4,8 @@ import threading
 import time
 from pathlib import Path
 from unittest.mock import patch
-from tplmachine.research.pretrained26 import MODELS, STAGES, bind_host_controls, weight_selection
-from tplmachine.io import InputError
+from furyno5.research.pretrained26 import MODELS, STAGES, bind_host_controls, weight_selection
+from furyno5.io import InputError
 
 
 class FixedModelTests(unittest.TestCase):
@@ -31,7 +31,7 @@ class FixedModelTests(unittest.TestCase):
             from transformers import PretrainedConfig
         except ImportError:
             self.skipTest('optional torch/transformers unavailable')
-        from tplmachine.research.fullmodel import export_model
+        from furyno5.research.fullmodel import export_model
         class Tiny(torch.nn.Module):
             def __init__(self):
                 super().__init__();self.weight=torch.nn.Parameter(torch.tensor([2.]))
@@ -41,7 +41,7 @@ class FixedModelTests(unittest.TestCase):
         model=Tiny().eval();inputs={'x':torch.tensor([3.]),'use_cache':False}
         bound=bind_host_controls(model,inputs)
         self.assertTrue(torch.equal(bound(x=inputs['x']),model(**inputs)))
-        with tempfile.TemporaryDirectory() as temp, patch('tplmachine.research.storage.admit'):
+        with tempfile.TemporaryDirectory() as temp, patch('furyno5.research.storage.admit'):
             root=export_model(bound,{'x':inputs['x']},Path(temp)/'full',{'weights_origin':'test_only_initialized'})
             data=torch.load(root/'fixture.pt',weights_only=True)
             ep=torch.export.load(root/'model.pt2')
@@ -54,8 +54,8 @@ class FixedModelTests(unittest.TestCase):
             from transformers import PretrainedConfig
         except ImportError:
             self.skipTest('optional torch/transformers unavailable')
-        from tplmachine.research.model_rotation import extract
-        from tplmachine.io import read_json
+        from furyno5.research.model_rotation import extract
+        from furyno5.io import read_json
         class Tiny(torch.nn.Module):
             def __init__(self):
                 super().__init__();self.embedding=torch.nn.Embedding(8,4);self.linear=torch.nn.Linear(4,4)
@@ -68,16 +68,16 @@ class FixedModelTests(unittest.TestCase):
         item={'repo':'unit/initialized-test-only','loader':'text','structure':'encoder','split':'train',
               'input_lengths':[16,64,128],'cpu_threads':1,'weights_origin':'initialized_unit_test'}
         with tempfile.TemporaryDirectory() as temp, \
-             patch('tplmachine.research.model_rotation.admit'), \
+             patch('furyno5.research.model_rotation.admit'), \
              patch.dict('os.environ',{'TPL_BULK_DATA_ROOT':str(Path(temp)/'bulk')}):
             out=extract(item,temp,temp,model_override=Tiny(),input_builder=builder)
             self.assertEqual(set(calls),{16,64,128})
             self.assertTrue(read_json(out/'fixtures.json'))
 
     def test_two_cpu_models_finish_before_any_npu_measurement(self):
-        from tplmachine.research.pretrained26 import run
-        from tplmachine.research.collection_cache import ModelCache
-        from tplmachine.io import read_json,write_json,file_digest
+        from furyno5.research.pretrained26 import run
+        from furyno5.research.collection_cache import ModelCache
+        from furyno5.io import read_json,write_json,file_digest
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)/'next';root.mkdir()
             items=[{'repo':'unit/model'+str(i),'revision':'test','admission':'allowed',
@@ -113,14 +113,14 @@ class FixedModelTests(unittest.TestCase):
                 for target in config['model_roots'].values():write_json(Path(target)/'pretrained26-result.json',{'remaining':0})
                 return [],[]  # no fabricated NPU success or training labels
             with patch.dict('os.environ',{'TPL_BULK_DATA_ROOT':str(root/'bulk')}), \
-                 patch('tplmachine.research.pretrained26.plan',return_value={'models':items}), \
-                 patch('tplmachine.research.pretrained26.assets'), \
-                 patch('tplmachine.research.pretrained26.memory_budget',return_value={'available_bytes':2**40,'reserve_bytes':0}), \
-                 patch('tplmachine.research.pretrained26.observe',side_effect=prepare), \
-                 patch('tplmachine.research.prefetch.DownloadQueue',Queue), \
-                 patch('tplmachine.research.backend.scope',return_value={}), \
-                 patch('tplmachine.research.pipeline.candidate_jobs',side_effect=lambda w,*args:[{'candidate_id':w['query_id'],'plan':{}}]), \
-                 patch('tplmachine.research.pipeline.run_queries',side_effect=measure):
+                 patch('furyno5.research.pretrained26.plan',return_value={'models':items}), \
+                 patch('furyno5.research.pretrained26.assets'), \
+                 patch('furyno5.research.pretrained26.memory_budget',return_value={'available_bytes':2**40,'reserve_bytes':0}), \
+                 patch('furyno5.research.pretrained26.observe',side_effect=prepare), \
+                 patch('furyno5.research.prefetch.DownloadQueue',Queue), \
+                 patch('furyno5.research.backend.scope',return_value={}), \
+                 patch('furyno5.research.pipeline.candidate_jobs',side_effect=lambda w,*args:[{'candidate_id':w['query_id'],'plan':{}}]), \
+                 patch('furyno5.research.pipeline.run_queries',side_effect=measure):
                 self.assertEqual(run(root,Path(temp)/'prior'),0)
             self.assertEqual(state['peak'],2)
             self.assertEqual(state['npu_calls'],1)

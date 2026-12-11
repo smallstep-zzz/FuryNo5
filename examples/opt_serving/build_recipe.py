@@ -11,7 +11,7 @@ DEFAULT_REVISION = "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
 
 
 def build_recipe(output, model=DEFAULT_MODEL, revision=DEFAULT_REVISION):
-    from tplmachine.fxb_export.package import build
+    from furyno5.fxb_export.package import build
 
     manifest = {
         "model": {"name": model},

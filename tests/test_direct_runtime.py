@@ -14,22 +14,22 @@ except ImportError:
 @unittest.skipIf(torch is None,'optional PyTorch')
 class DirectRuntimeTests(unittest.TestCase):
  def test_public_entrypoint_forwards_preparation_options(self):
-  import tclmachine
-  with patch('tplmachine.direct_runtime.prepare_model') as prepare:
-   tclmachine.prepare_model_direct('model',(1,),artifact_root='out',defer_device=True,spatial_convolutions=True)
+  import furyno5
+  with patch('furyno5.direct_runtime.prepare_model') as prepare:
+   furyno5.prepare_model_direct('model',(1,),artifact_root='out',defer_device=True,spatial_convolutions=True)
    prepare.assert_called_once_with('model',(1,),artifact_root='out',device='furiosa:0',defer_device=True,spatial_convolutions=True,cast_all_activations=False)
  def test_bf16_uses_sdk_parameter_policy_without_downcasting_fp32_models(self):
-  from tplmachine.direct_runtime import prepare_model
+  from furyno5.direct_runtime import prepare_model
   try:import furiosa.torch as ft
   except ImportError:self.skipTest('optional Furiosa SDK')
   for dtype,expected in ((torch.bfloat16,True),(torch.float32,False)):
    model=torch.nn.Linear(4,3,bias=False).to(dtype).eval().requires_grad_(False)
-   with tempfile.TemporaryDirectory() as d,patch.object(ft.compiler,'compile',return_value=SimpleNamespace(serialize=lambda:b'fixture')),patch.object(ft.config,'set_cpu_fallback'),patch.object(ft,'set_fusion'),patch.object(ft,'set_mesh_kind'),patch('tplmachine.direct_runtime._sdk_versions',return_value={'sdk':'test'}):
+   with tempfile.TemporaryDirectory() as d,patch.object(ft.compiler,'compile',return_value=SimpleNamespace(serialize=lambda:b'fixture')),patch.object(ft.config,'set_cpu_fallback'),patch.object(ft,'set_fusion'),patch.object(ft,'set_mesh_kind'),patch('furyno5.direct_runtime._sdk_versions',return_value={'sdk':'test'}):
     with prepare_model(model,(torch.ones(16,4,dtype=dtype),),artifact_root=d,device='cpu',defer_device=True) as result:
      self.assertEqual(result.report['compiler_policy']['implicit_type_casting'],expected)
      self.assertFalse(result.report['compiler_policy']['implicit_type_casting_all_activation'])
  def test_inference_batch_norm_matches_public_reference(self):
-  from tplmachine.public_decompositions import inference_batch_norm
+  from furyno5.public_decompositions import inference_batch_norm
   torch.manual_seed(9)
   x=torch.randn(2,3,4,4);w=torch.randn(3);b=torch.randn(3)
   mean=torch.randn(3);variance=torch.rand(3)+.1
@@ -39,7 +39,7 @@ class DirectRuntimeTests(unittest.TestCase):
   self.assertEqual(unused1.numel()+unused2.numel(),0)
 
  def test_retention_changed_inputs_contract_and_close(self):
-  from tplmachine.direct_runtime import prepare_model
+  from furyno5.direct_runtime import prepare_model
   try:
    import furiosa.torch as ft
   except ImportError:
@@ -54,16 +54,16 @@ class DirectRuntimeTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d, \
        patch.object(ft,'Runnable',Program), \
        patch.object(ft.compiler,'compile',return_value=SimpleNamespace(serialize=lambda:b'test-runnable')), \
-       patch('tplmachine.direct_runtime._restore_runnable',return_value=SimpleNamespace(serialize=lambda:b'test-runnable')), \
+       patch('furyno5.direct_runtime._restore_runnable',return_value=SimpleNamespace(serialize=lambda:b'test-runnable')), \
        patch.object(ft.config,'set_cpu_fallback'), \
        patch.object(ft,'set_fusion'),patch.object(ft,'set_mesh_kind'), \
-       patch('tplmachine.direct_runtime._sdk_versions',return_value={'sdk':'test'}):
+       patch('furyno5.direct_runtime._sdk_versions',return_value={'sdk':'test'}):
    with prepare_model(model,args,artifact_root=d,device='cpu') as prepared:
     self.assertTrue(torch.equal(prepared(args[0])[0],args[0]))
     self.assertTrue(torch.equal(prepared(torch.zeros(2,4))[0],torch.zeros(2,4)))
     with self.assertRaises(ValueError):prepared(torch.ones(3,4))
     path=Path(prepared.report['artifact_path']);self.assertEqual(path.read_bytes(),b'test-runnable')
-    self.assertEqual(json.loads((path.parent/'contract.json').read_text())['artifact_owner'],'TCLMachine')
+    self.assertEqual(json.loads((path.parent/'contract.json').read_text())['artifact_owner'],'FuryNo5')
    with self.assertRaises(RuntimeError):prepared(args[0])
    with prepare_model(model,args,artifact_root=d,device='cpu',defer_device=True) as lazy:
     self.assertTrue(lazy.report['retained_artifact_reused']);self.assertFalse(lazy.report['compiler_called'])

@@ -53,7 +53,7 @@ canonical lease across both fresh loads and lets GraphFXB adopt that lease.
 prefix_scan_run() {
   "$PREFIX_SCAN_PY" - "$1" "$2" <<'PY'
 import os, runpy, sys
-from tplmachine.research.npu_lease import npu_lease
+from furyno5.research.npu_lease import npu_lease
 
 module, output = sys.argv[1:]
 with npu_lease() as admission:

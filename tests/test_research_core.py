@@ -1,9 +1,9 @@
 import unittest
-from tplmachine.semantics import gemm,reduction,TensorContract
-from tplmachine.stages import PipelineTask,simulate_pipeline
-from tplmachine.costmodel import fit_cost,predict
-from tplmachine.adaptive import choose,run
-from tplmachine.io import InputError
+from furyno5.semantics import gemm,reduction,TensorContract
+from furyno5.stages import PipelineTask,simulate_pipeline
+from furyno5.costmodel import fit_cost,predict
+from furyno5.adaptive import choose,run
+from furyno5.io import InputError
 
 import tempfile,json,hashlib
 from pathlib import Path
@@ -63,7 +63,7 @@ class Research(unittest.TestCase):
 
 class PhaseTests(unittest.TestCase):
  def test_dma_overlap_bandwidth_and_buffer_consumers(self):
-  from tplmachine.stages import simulate_phases
+  from furyno5.stages import simulate_phases
   ops=[{'id':'dma','duration':8,'resources':{'link':60}}, {'id':'compute','duration':8,'resources':{'engine':1}}]
   self.assertEqual(simulate_phases(ops,{'link':100,'engine':1})['makespan'],8)
   ops[1]['resources']={'link':60}
@@ -71,7 +71,7 @@ class PhaseTests(unittest.TestCase):
   ops=[{'id':'consume','duration':8,'resources':{'engine':1}}, {'id':'reuse-buffer','duration':2,'resources':{'link':1},'deps':['consume']}]
   self.assertEqual(simulate_phases(ops,{'engine':1,'link':1})['makespan'],10)
  def test_fitted_profile_is_used_in_simulator(self):
-  from tplmachine.costmodel import simulate_cost
+  from furyno5.costmodel import simulate_cost
   profile=fit_cost([record(i) for i in range(1,33)],{})['profile']
   predicted=simulate_cost(profile,[record(40)['features']])
   self.assertEqual(predicted['profile_version'],profile['version'])
@@ -79,19 +79,19 @@ class PhaseTests(unittest.TestCase):
 
 class LegalityTests(unittest.TestCase):
  def test_adapter_cannot_claim_unsupported_cache_placement(self):
-  from tplmachine.semantics import legal_mapping
+  from furyno5.semantics import legal_mapping
   f=gemm(4,4,4,reuse_b=True)
   self.assertFalse(legal_mapping(f,{'families':['gemm']})['legal'])
 
 class ActionAndNativeTests(unittest.TestCase):
  def test_action_counts_are_separate_from_unknown_prices(self):
-  from tplmachine.semantics import action_estimate
+  from furyno5.semantics import action_estimate
   f=reduction(2,8);self.assertIsNone(action_estimate(f,{})['cost'])
   p={k:1 for k in ('flops','logical_transfer_bytes','transfers','kernel_calls')}
   self.assertEqual(action_estimate(f,p)['cost'],sum(action_estimate(f,p)['actions'].values()))
  def test_pipeline_native_differential_when_toolchain_provided(self):
   import os
-  native=os.environ.get('TPLMACHINE_NATIVE')
+  native=os.environ.get('FURYNO5_NATIVE')
   if not native:self.skipTest('explicit trusted native scheduler executable not configured')
   tasks=[PipelineTask(str(i),10,2,'engine',pipeline_evidence='synthetic fixture',queue_capacity=3) for i in range(10)]
   self.assertEqual(simulate_pipeline(tasks,{'engine':1})['makespan'],simulate_pipeline(tasks,{'engine':1},native=native)['makespan'])

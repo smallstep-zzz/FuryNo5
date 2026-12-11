@@ -7,8 +7,8 @@ def run_cases(cases,out,*,repeats=5,compile_workers=4):
  from fxbx import GraphFXB
  from furiosa.torch.config import get_cpu_fallback
  from furiosa.torch.profiler import Profiler
- from tplmachine.execution_plan import export_model
- from tplmachine.evidence import execution_plan_coverage
+ from furyno5.execution_plan import export_model
+ from furyno5.evidence import execution_plan_coverage
  out=Path(out);out.mkdir(parents=True,exist_ok=False);os.environ['FXBX_TRACE_STEPS']='1'
  torch.set_num_threads(2);rows=[]
  for case in cases:

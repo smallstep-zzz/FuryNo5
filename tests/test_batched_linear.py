@@ -8,7 +8,7 @@ try:
 except ImportError:
     torch = None
 
-from tplmachine.research.batched_linear import build_batched_linear, compile_batched_linear
+from furyno5.research.batched_linear import build_batched_linear, compile_batched_linear
 
 
 def spec(shape):
@@ -65,14 +65,14 @@ class BatchedLinear(unittest.TestCase):
     def test_working_set_and_compute_budgets_precede_compilation(self):
         for shapes, message in (([(1, 1, 70_000_000), (1, 70_000_000)], 'working-set'),
                                 ([(1, 2048, 2048), (2048, 2048)], 'contraction')):
-            with self.subTest(shapes=shapes), patch('tplmachine.tcl_compiler.compile_source') as compiler:
+            with self.subTest(shapes=shapes), patch('furyno5.tcl_compiler.compile_source') as compiler:
                 with self.assertRaisesRegex(ValueError, message):
                     compile_batched_linear([spec(shape) for shape in shapes])
                 compiler.assert_not_called()
 
     def test_compiler_receives_ordered_original_abi_and_dense_output(self):
         sentinel = {'compilation': 'test-only'}
-        with patch('tplmachine.tcl_compiler.compile_source',
+        with patch('furyno5.tcl_compiler.compile_source',
                    return_value=SimpleNamespace(contract=sentinel)) as compiler:
             self.assertIs(compile_batched_linear(operands(), {}, artifact_root='/test/artifacts'), sentinel)
         source, contract = compiler.call_args.args

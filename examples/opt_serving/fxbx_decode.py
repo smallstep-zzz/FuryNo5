@@ -2,7 +2,7 @@
 
 Producer/consumer example contract (new metadata, not a vendor ABI):
 
-    from tplmachine.fxb_export.model_export import build_program
+    from furyno5.fxb_export.model_export import build_program
     build_program(
         {"prefill": prefill_entry, "decode": decode_entry}, "decoder.fxbx",
         source_metadata={"greedy_decode": {

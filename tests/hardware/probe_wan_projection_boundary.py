@@ -115,7 +115,7 @@ def sdk_config():
 
 
 def compile_stages(out, inputs, affine, report):
-    from tplmachine.export import normalize_metadata_assertions
+    from furyno5.export import normalize_metadata_assertions
 
     sdk = sdk_config()
     config = sdk.config.CompilerConfig(

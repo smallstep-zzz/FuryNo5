@@ -3,8 +3,8 @@ from collections import defaultdict
 import math
 from statistics import fmean
 from dataclasses import asdict
-from tplmachine.research.rules import SchedulePlan
-from tplmachine.io import InputError
+from furyno5.research.rules import SchedulePlan
+from furyno5.io import InputError
 
 
 _BASELINE=asdict(SchedulePlan())

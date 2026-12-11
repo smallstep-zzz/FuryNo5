@@ -1,7 +1,7 @@
 import unittest
 
-from tplmachine.merging.maxmerge import localize, plan_groups, window_signature
-from tplmachine.merging.plan import boundary, live_steps
+from furyno5.merging.maxmerge import localize, plan_groups, window_signature
+from furyno5.merging.plan import boundary, live_steps
 
 
 def plan_of(steps, params=('w',), outputs=('y',)):

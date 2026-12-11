@@ -34,13 +34,13 @@ def main():
         import furiosa.torch as sdk
         from safetensors.torch import load_file
         from torch.utils import _pytree
-        from tplmachine.coarse_partition import partition_exported
-        from tplmachine.public_decompositions import inference_decompositions
-        from tplmachine.spatial_convolution import lower_coarse_spatial_convolutions
-        from tplmachine.pooling_rules import lower_coarse_fp32_pools
-        from tplmachine.coarse_scalars import lower_coarse_scalar_muls
-        from tplmachine.export import normalize_metadata_assertions
-        from tplmachine.evidence import coverage
+        from furyno5.coarse_partition import partition_exported
+        from furyno5.public_decompositions import inference_decompositions
+        from furyno5.spatial_convolution import lower_coarse_spatial_convolutions
+        from furyno5.pooling_rules import lower_coarse_fp32_pools
+        from furyno5.coarse_scalars import lower_coarse_scalar_muls
+        from furyno5.export import normalize_metadata_assertions
+        from furyno5.evidence import coverage
         from fxbex.settings import npu_lock, delegate_npu_lock
         from furiosa.torch.profiler import Profiler
         torch.set_num_threads(2)

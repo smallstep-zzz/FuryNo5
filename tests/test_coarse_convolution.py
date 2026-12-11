@@ -1,9 +1,9 @@
 import unittest
 
-from tplmachine.coarse_convolution import emit_conv_chain
-from tplmachine.tcl_conv2d import (conv2d_geometry, coarse_output_channel_tiles,
+from furyno5.coarse_convolution import emit_conv_chain
+from furyno5.tcl_conv2d import (conv2d_geometry, coarse_output_channel_tiles,
                                   dyadic_channel_blocks, build_conv2d, _coarse_fp32_working_bytes)
-from tplmachine.tcl_layout import _strides
+from furyno5.tcl_layout import _strides
 
 
 def geometry(image, weight, stride=1, padding=0):

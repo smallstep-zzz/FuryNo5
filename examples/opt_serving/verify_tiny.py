@@ -17,7 +17,7 @@ def verify(root, evidence, report):
     from furiosa.torch.config import get_cpu_fallback
     from furiosa.torch.profiler import Profiler
     from fxbx import GraphFXB, SafeTensorWeights
-    from tplmachine.verified_worker import trace_evidence
+    from furyno5.verified_worker import trace_evidence
 
     torch.set_num_threads(1)
     os.environ["FXBX_TRACE_STEPS"] = "1"

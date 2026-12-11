@@ -21,7 +21,7 @@ jobs:
       - run: python -m pip install '.[fxb]' numpy pytest safetensors
       - run: python -m pip install torch==2.10.0 --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pytest -q tests --ignore=tests/fxb_export --ignore=tests/hardware
-      - run: python -m compileall -q tplmachine
+      - run: python -m compileall -q furyno5
   fxb-export:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -50,4 +50,4 @@ jobs:
       - run: rustup toolchain install 1.85.1 --profile minimal
       - run: cargo +1.85.1 test --offline --manifest-path native/Cargo.toml
       - run: cargo +1.85.1 build --offline --release --manifest-path native/Cargo.toml
-      - run: TPLMACHINE_NATIVE="$PWD/native/target/release/tplmachine-scheduler" python -m pytest -q tests --ignore=tests/fxb_export --ignore=tests/hardware
+      - run: FURYNO5_NATIVE="$PWD/native/target/release/furyno5-scheduler" python -m pytest -q tests --ignore=tests/fxb_export --ignore=tests/hardware

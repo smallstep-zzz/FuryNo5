@@ -1,7 +1,7 @@
 import unittest
 
-from tplmachine.pooling_rules import build_max_pool2d, max_pool2d_request, validate_max_pool2d
-from tplmachine.tcl_layout import _strides
+from furyno5.pooling_rules import build_max_pool2d, max_pool2d_request, validate_max_pool2d
+from furyno5.tcl_layout import _strides
 
 try:
     import torch

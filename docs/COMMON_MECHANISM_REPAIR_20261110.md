@@ -17,7 +17,7 @@ into candidate common mechanisms, with at most two representatives per family.
 The CLI prints counts, not the entire graph. Existing v1 ledgers remain readable.
 
 ```sh
-python -m tplmachine.research.repair_queue --campaign CAMPAIGN --out repair.json --limit 3
+python -m furyno5.research.repair_queue --campaign CAMPAIGN --out repair.json --limit 3
 ```
 
 The legacy `root_cause_count` JSON key remains for compatibility, but it counts
@@ -151,7 +151,7 @@ tensor fixtures and compile logs remain on the servers; weights and large logs
 are not committed. Research probes live under `tests/hardware/` and do not change
 normal operator admission simply by existing.
 
-Use `python -m tplmachine.research.jobs start JOB -- COMMAND`, then the durable
+Use `python -m furyno5.research.jobs start JOB -- COMMAND`, then the durable
 `jobs wait JOB` completion event for long compilation. Read its completion status;
 the wait process's exit status alone does not establish success. Never abort a
 CPU-active compiler just because a few minutes elapsed. No continuous LLM polling

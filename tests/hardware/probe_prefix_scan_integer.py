@@ -35,7 +35,7 @@ def values(width):
 
 def check_fp64_states(value):
     """Compare every private limb state with actual serial CPU binary64 bits."""
-    from tplmachine.fp64_scan_integer import integer_add_graph
+    from furyno5.fp64_scan_integer import integer_add_graph
     graph,outputs = integer_add_graph()
     rows = value.reshape(-1,value.shape[-1])
     words = rows.view(torch.int32).long()
@@ -63,7 +63,7 @@ def check_fp64_states(value):
 
 
 def cpu_proof(root,width):
-    from tplmachine.fp64_scan_integer import evaluate_integer_scan,integer_add_graph,build_integer_prefix_scan
+    from furyno5.fp64_scan_integer import evaluate_integer_scan,integer_add_graph,build_integer_prefix_scan
     rows = []
     for name,value in values(width):
         expected = torch.cumsum(value,-1)
@@ -95,8 +95,8 @@ def cpu_proof(root,width):
 
 
 def compile_candidate(root,width):
-    from tplmachine.fp64_scan_integer import build_integer_prefix_scan
-    from tplmachine.tcl_compiler import compile_source
+    from furyno5.fp64_scan_integer import build_integer_prefix_scan
+    from furyno5.tcl_compiler import compile_source
     from tests.hardware.probe_prefix_sum_candidate import package
     root.mkdir(parents=True,exist_ok=False)
     proof = cpu_proof(root,width)
@@ -122,8 +122,8 @@ def run_candidate(root,width):
     from fxbx import GraphFXB
     from furiosa.torch.config import set_cpu_fallback,get_cpu_fallback
     from furiosa.torch.profiler import Profiler
-    from tplmachine.evidence import execution_plan_coverage
-    from tplmachine.fp64_scan_integer import build_integer_prefix_scan
+    from furyno5.evidence import execution_plan_coverage
+    from furyno5.fp64_scan_integer import build_integer_prefix_scan
     from tests.hardware.probe_prefix_sum_candidate import package
     record = json.loads((root/'record.json').read_text())
     if record['graph_metadata'] != build_integer_prefix_scan(spec(width),{'dim':1}).dsl:

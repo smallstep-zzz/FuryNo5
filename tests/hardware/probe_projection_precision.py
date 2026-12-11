@@ -120,7 +120,7 @@ def device_probe(out, kind, inputs, affine, expected, report, *, strict_aot, loo
         return result
 
     if lookup_gelu:
-        from tplmachine.research.bf16_gelu_lookup import compile_bf16_gelu_lookup, load_bf16_gelu_lookup
+        from furyno5.research.bf16_gelu_lookup import compile_bf16_gelu_lookup, load_bf16_gelu_lookup
 
         assert torch.equal(gelu(affine), expected)
         patterns = torch.arange(65536, dtype=torch.int32).short().view(torch.bfloat16)

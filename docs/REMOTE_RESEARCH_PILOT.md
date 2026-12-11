@@ -8,9 +8,9 @@ predictor experiments, not model-weight training or whole-model acceptance tests
 
 Use the SDK-compatible Python interpreter (the pilot uses the isolated host venv
 `/root/.cache/tpl-campaign-host-env/bin/python`). Run from a frozen source snapshot.
-`python -m tplmachine.research.jobs start JOB -- COMMAND...` creates a detached
+`python -m furyno5.research.jobs start JOB -- COMMAND...` creates a detached
 supervisor and child session with file logs. A readiness pipe acknowledges startup.
-`python -m tplmachine.research.jobs wait JOB` waits for a Linux pidfd completion
+`python -m furyno5.research.jobs wait JOB` waits for a Linux pidfd completion
 event, not repeated status queries. `jobs stop JOB` validates supervisor identity
 before signalling. `result.json` is the completion receipt. Restarting collection
 reuses intact accepted evidence and retains exact failures instead of blind retries.

@@ -2,7 +2,7 @@
 import tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-from tplmachine.execution_plan import _compiler_source_identity
+from furyno5.execution_plan import _compiler_source_identity
 
 class SourceDependencies(unittest.TestCase):
  def tree(self,root):
@@ -28,7 +28,7 @@ class SourceDependencies(unittest.TestCase):
    (root/'compiler_identity.py').write_text('different compiler identity policy')
    self.assertNotEqual(before,_compiler_source_identity('pointwise',root))
    before=_compiler_source_identity('pointwise',root)
-   with patch.dict('tplmachine.execution_plan._SEMANTIC_COMPILERS',{'pointwise':('pointwise_rules','new_compile_function')}):
+   with patch.dict('furyno5.execution_plan._SEMANTIC_COMPILERS',{'pointwise':('pointwise_rules','new_compile_function')}):
     self.assertNotEqual(before,_compiler_source_identity('pointwise',root))
  def test_shared_slice_geometry_invalidates_read_and_write_kernels_only(self):
   with tempfile.TemporaryDirectory() as d:

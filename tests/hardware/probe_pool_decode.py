@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import furiosa.torch as sdk
 from fxbx import ExecutionFXB
-from tplmachine.execution_plan import export_model
+from furyno5.execution_plan import export_model
 
 # YOLO SPPF (5x5, stride 1, pad 2) at its real size and at another. The 3x3 stride-2 geometry is not covered: torch exports
 # it as the indices variant (aten.max_pool2d_with_indices), which does not reach this value-only rule.

@@ -30,7 +30,7 @@ DeiT와 ResNet-18 전체 FXB 빌드를 서버 5에 별도 작업으로 시작했
 서버에서 matching fxbX 소스를 `PYTHONPATH`에 지정한다. 사용자 출력이 조밀한 모델에는 기본 `output_layout='preserve'`를 사용한다.
 
 ```python
-from tclmachine import export_model
+from furyno5 import export_model
 
 report = export_model(
     model, example_inputs, "candidate.fxb",
@@ -39,6 +39,6 @@ report = export_model(
 )
 ```
 
-사전 검사 후에는 새 출력 경로에서 `preflight_only`를 빼고 기존 EDF 디렉터리를 `artifact_root`로 제공한다. 장시간 작업은 `python -m tplmachine.research.jobs start`로 맡기고 `jobs wait`로 종료를 받는다.
+사전 검사 후에는 새 출력 경로에서 `preflight_only`를 빼고 기존 EDF 디렉터리를 `artifact_root`로 제공한다. 장시간 작업은 `python -m furyno5.research.jobs start`로 맡기고 `jobs wait`로 종료를 받는다.
 
 서버 5 증거는 `/root/.cache/hf-librarian/vision-fxb-20261111-SRT9Ay/`와 `/root/fxbx_tclmachine_test/segformer-output-policy-20261111-01/`에 있다. 이 작업은 Qwen의 `cumsum`과 LFM2·Whisper의 수치 문제를 별도 항목으로 유지한다.

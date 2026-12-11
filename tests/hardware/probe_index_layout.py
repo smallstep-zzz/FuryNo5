@@ -4,7 +4,7 @@ from pathlib import Path
 import torch
 from fxbx import GraphFXB
 from furiosa.torch.profiler import Profiler
-from tplmachine.execution_plan import export_model
+from furyno5.execution_plan import export_model
 os.environ['FXBX_TRACE_STEPS']='1'
 class Slice(torch.nn.Module):
     def forward(self,x):return x[:,:16]

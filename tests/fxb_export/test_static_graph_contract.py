@@ -3,7 +3,7 @@ import copy
 import unittest
 
 from fxbex.graph_fxb import GraphFXBError
-from tplmachine.fxb_export.static_graph_contract import StaticGraphContractProvider
+from furyno5.fxb_export.static_graph_contract import StaticGraphContractProvider
 
 
 class StaticGraphContractTests(unittest.TestCase):

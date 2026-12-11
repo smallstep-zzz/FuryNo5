@@ -5,7 +5,7 @@ import tempfile
 import types
 import unittest
 from unittest.mock import patch
-from tplmachine.io import write_json
+from furyno5.io import write_json
 from optimization_playground.tests.test_egraph import contract
 from optimization_playground.official_mlp_estimates import run
 
@@ -30,7 +30,7 @@ class OfficialMlpEstimates(unittest.TestCase):
                 modules={'furiosa':furiosa,'furiosa.tcl':tcl,
                          'optimization_playground.official_mlp_kernels':kernels,
                          'fxbex':fxbex,'fxbex.settings':settings}
-                with patch.dict(sys.modules,modules),patch('tplmachine.cost_provider.CostEstimator',return_value=provider):
+                with patch.dict(sys.modules,modules),patch('furyno5.cost_provider.CostEstimator',return_value=provider):
                     result=run(retained,root/'report',root/'cache')
                 self.assertEqual(result['npu_calls'],0)
                 self.assertFalse(result['hardware_measured'])

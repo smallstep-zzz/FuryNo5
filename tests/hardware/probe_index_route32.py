@@ -189,7 +189,7 @@ def main():
         import furiosa.torch as sdk
         from furiosa.torch.profiler import Profiler
         from fxbex.settings import npu_lock, delegate_npu_lock
-        from tplmachine.evidence import coverage
+        from furyno5.evidence import coverage
 
         sdk.config.set_cpu_fallback(False)
         sdk.set_fusion(8)

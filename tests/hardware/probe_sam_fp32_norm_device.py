@@ -13,12 +13,12 @@ def run(root, fixture, rows):
     import furiosa.torch as sdk
     from furiosa.torch.profiler import Profiler
     from fxbex.settings import npu_lock
-    from tplmachine.sam_fp32_norm_reference import FMA_SITES, fp32_layer_norm_reference
+    from furyno5.sam_fp32_norm_reference import FMA_SITES, fp32_layer_norm_reference
 
     sdk.set_fusion(8)
     sdk.set_mesh_kind(sdk.MeshKind.Single())
     sdk.config.set_cpu_fallback(False)
-    from tplmachine.research.ordered_layer_norm import OrderedLayerNorm
+    from furyno5.research.ordered_layer_norm import OrderedLayerNorm
     d = torch.load(fixture, weights_only=True, map_location='cpu', mmap=True)
     width = d['weight'].numel()
     x = d['x'].reshape(-1, width)[:rows].contiguous()
@@ -62,7 +62,7 @@ if __name__ == '__main__':
     os.environ.setdefault('FURIOSA_TORCH_PROFILE', 'trace')
     torch.set_num_threads(3)
     if options.phase == 'prepare':
-        from tplmachine.research.ordered_layer_norm import prepare_ordered_layer_norm
+        from furyno5.research.ordered_layer_norm import prepare_ordered_layer_norm
         prepare_ordered_layer_norm(options.output, options.rows, options.width)
     else:
         run(options.output, options.fixture, options.rows)

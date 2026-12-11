@@ -5,7 +5,7 @@ The initial implementation was offline-only. Source 0.7.1 adds the verified
 [static graph bridge](STATIC_GRAPH_BRIDGE.md) on server5.
 
 ```python
-from tplmachine.fxb_export.model_export import build_model
+from furyno5.fxb_export.model_export import build_model
 
 report = build_model('/path/to/HF-model-assets', './model.fxb', concurrency=4)
 ```

@@ -1,9 +1,9 @@
 import unittest
 import torch
-from tplmachine.region_families import build,contract
-from tplmachine.research.region_race import fixture
-from tplmachine.research.l2_rules import compare
-from tplmachine.io import InputError
+from furyno5.region_families import build,contract
+from furyno5.research.region_race import fixture
+from furyno5.research.l2_rules import compare
+from furyno5.io import InputError
 class Families(unittest.TestCase):
  def test_public_variants_match_independent_rounding_oracle(self):
   for family,shape in [('residual_layer_norm',[3,16,16]),('residual_gated_mlp',[3,16,32]),('attention_qkv',[2,8,16])]:
@@ -21,7 +21,7 @@ class Families(unittest.TestCase):
   args=(torch.empty(1,6000,16,dtype=torch.bfloat16),torch.empty(1,16,6000,dtype=torch.bfloat16),torch.empty(1,6000,16,dtype=torch.bfloat16))
   with self.assertRaises(InputError):contract('attention_qkv',args)
  def test_residual_widening_preserves_bf16_add(self):
-  from tplmachine.region_families import residual_sum
+  from furyno5.region_families import residual_sum
   x=torch.tensor([32.25,1e-20,-16.,.5],dtype=torch.bfloat16);r=torch.tensor([-32.,1e-20,16.,1e-4],dtype=torch.bfloat16)
   self.assertTrue(torch.equal(residual_sum(x,r),x+r))
  def test_equal_infinities_cannot_pass_the_shared_oracle_gate(self):

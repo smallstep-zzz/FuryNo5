@@ -3,11 +3,11 @@ import unittest
 from dataclasses import asdict
 from pathlib import Path
 
-from tplmachine.aten import AtenCandidate, TensorSpec
-from tplmachine.contracts import Registry
-from tplmachine.io import InputError, digest
-from tplmachine.research.rules import SchedulePlan
-from tplmachine.research.tuning import aten_contract, registry_snapshot, retune_requests, shortlist, cost_hint
+from furyno5.aten import AtenCandidate, TensorSpec
+from furyno5.contracts import Registry
+from furyno5.io import InputError, digest
+from furyno5.research.rules import SchedulePlan
+from furyno5.research.tuning import aten_contract, registry_snapshot, retune_requests, shortlist, cost_hint
 
 
 class SemanticTuning(unittest.TestCase):
@@ -54,7 +54,7 @@ class SemanticTuning(unittest.TestCase):
         with self.assertRaises(InputError): shortlist(plans, 3, estimates, 'env')
 
     def test_serving_rejects_search_before_creating_workspace(self):
-        from tplmachine.research.pipeline import run_queries
+        from furyno5.research.pipeline import run_queries
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'forbidden'
             with self.assertRaises(InputError): run_queries([], path, {'mode': 'serving'})
@@ -82,7 +82,7 @@ class SemanticTuning(unittest.TestCase):
         with self.assertRaises(InputError): shortlist([SchedulePlan()], 0, {}, 'env')
 
     def test_pipeline_writes_bounded_shortlist_and_keeps_reproduction(self):
-        from tplmachine.research.pipeline import candidate_jobs
+        from furyno5.research.pipeline import candidate_jobs
         contract = {'family': 'linear', 'attributes': {'bias': False, 'out_features': 8},
                     'inputs': [{'shape': [2, 8], 'dtype': 'bfloat16', 'stride': [8, 1]}],
                     'outputs': [{'shape': [2, 8], 'dtype': 'bfloat16', 'stride': [8, 1]}]}

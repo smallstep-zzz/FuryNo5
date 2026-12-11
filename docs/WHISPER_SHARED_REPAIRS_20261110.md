@@ -37,7 +37,7 @@ Reproduction files: `tests/hardware/probe_static_layout_lookup.py` and
 server5 below `/root/fxbx_tclmachine_test/`. Full-model work runs durably in
 `whisper-native-qualification-job`, with4 compile workers and5 Rayon threads
 per worker, then producer-free numerical/NPU/repeat/reset acceptance. Use
-`python -m tplmachine.research.jobs wait JOB` for completion; no compile deadline
+`python -m furyno5.research.jobs wait JOB` for completion; no compile deadline
 is imposed. The fresh-process replay alone has a1800-second failure budget.
 
 Full-model success is reported only after its result/summary is available.

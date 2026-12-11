@@ -69,7 +69,7 @@ def main():
         assert torch.equal(a.isnan(), b.isnan())
         valid = ~a.isnan()
         assert torch.equal(a[valid].view(torch.int32), b[valid].view(torch.int32))
-    assert not any(n == 'tplmachine' or n.startswith('tplmachine.') for n in sys.modules)
+    assert not any(n == 'furyno5' or n.startswith('furyno5.') for n in sys.modules)
     report.update(status='passed', finite_outputs_bitwise_equal=True, consumer_compiler_calls=0,
                   producer_imports=[])
     (args.output/'result.json').write_text(json.dumps(report, indent=2)+'\n')

@@ -20,7 +20,7 @@ def main():
     import furiosa.torch as ft
     from furiosa.torch.profiler import Profiler
     from fxbx import ExecutionFXB
-    from tplmachine.execution_plan import export_model
+    from furyno5.execution_plan import export_model
 
     shapes = {'attention': ((1,6,145,145),(1,6,145,64)),
               'projection': ((677,384),(384,32)),

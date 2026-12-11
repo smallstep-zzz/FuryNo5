@@ -1,7 +1,7 @@
 """Bounded mechanical triage: group repeated failures, retain only small examples."""
 from collections import Counter
 from pathlib import Path
-from tplmachine.io import read_json, write_json
+from furyno5.io import read_json, write_json
 
 
 def signature(text):

@@ -6,7 +6,7 @@ try:
 except ImportError:
     torch = None
 
-from tplmachine.proposal_selection import (
+from furyno5.proposal_selection import (
     build_proposal_index_plan, collect_proposal_indices, compile_proposal_index_plan,
 )
 
@@ -72,8 +72,8 @@ class ProposalPlanTests(unittest.TestCase):
     def test_compilation_receipt_records_ordering_and_abi(self):
         receipt = {'edf_path': 'artifact.edf', 'edf_sha256': 'x', 'abi': {},
                    'expected_num_fusion': 8, 'compatibility': {}, 'compiler_identity': {}}
-        with patch('tplmachine.proposal_selection._proposal_source', return_value='tcl source'):
-            with patch('tplmachine.tcl_compiler.compile_source', return_value=Mock(contract=receipt)) as compiler:
+        with patch('furyno5.proposal_selection._proposal_source', return_value='tcl source'):
+            with patch('furyno5.tcl_compiler.compile_source', return_value=Mock(contract=receipt)) as compiler:
                 plan = compile_proposal_index_plan([score_spec(8, 5)], {'k': 2})
         self.assertEqual(compiler.call_args.args[1]['outputs'], [
             {'name': 'y', 'shape': [1, 2], 'dtype': 'int32', 'stride': [2, 1]}])

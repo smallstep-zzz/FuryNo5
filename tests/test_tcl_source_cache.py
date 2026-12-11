@@ -11,8 +11,8 @@ from types import ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from tplmachine.edf_export import EDFExport, EDFExportError
-from tplmachine.tcl_compiler import compile_source
+from furyno5.edf_export import EDFExport, EDFExportError
+from furyno5.tcl_compiler import compile_source
 
 
 class TclSourceCache(unittest.TestCase):
@@ -33,15 +33,15 @@ class TclSourceCache(unittest.TestCase):
         sdk.set_fusion = Mock();sdk.set_mesh_kind = Mock();sdk.MeshKind = SimpleNamespace(Single=lambda:'single')
         self.stack = ExitStack();self.addCleanup(self.stack.close)
         # These tests supply a mock CLI, including mutable version responses.
-        self.stack.enter_context(patch('tplmachine.compiler_identity.shutil.which', return_value=None))
+        self.stack.enter_context(patch('furyno5.compiler_identity.shutil.which', return_value=None))
         self.stack.enter_context(patch.dict(sys.modules, {'furiosa':parent,'furiosa.torch':sdk}))
-        self.version = self.stack.enter_context(patch('tplmachine.tcl_compiler.version', return_value='sdk-test'))
-        self.compiler_version = self.stack.enter_context(patch('tplmachine.tcl_compiler.subprocess.check_output',
+        self.version = self.stack.enter_context(patch('furyno5.tcl_compiler.version', return_value='sdk-test'))
+        self.compiler_version = self.stack.enter_context(patch('furyno5.tcl_compiler.subprocess.check_output',
             return_value='tcc 2026.4 (wrapper), furiosa-compiler 2026.4.0 (compiler-revision)'))
         def compile(command, **kwargs):
             Path(command[command.index('--output')+1]).write_bytes(self.raw)
             return 0
-        self.compiler = self.stack.enter_context(patch('tplmachine.compile_job.run_compiler', side_effect=compile))
+        self.compiler = self.stack.enter_context(patch('furyno5.compile_job.run_compiler', side_effect=compile))
 
     def build(self, source=None, base=None, **kwargs):
         return compile_source(self.source if source is None else source,
@@ -78,7 +78,7 @@ class TclSourceCache(unittest.TestCase):
         self.build();self.assertEqual(self.compiler.call_count, 2)
         self.compiler_version.return_value = 'tcc 2026.4 (changed-wrapper), furiosa-compiler 2026.4.0 (compiler-revision)'
         self.build();self.assertEqual(self.compiler.call_count, 3)
-        with patch('tplmachine.tcl_compiler._FLAGS', ('--target-npu','renegade-8pe','--no-compiler-cache','--new-flag')):
+        with patch('furyno5.tcl_compiler._FLAGS', ('--target-npu','renegade-8pe','--no-compiler-cache','--new-flag')):
             self.build()
         self.assertEqual(self.compiler.call_count, 4)
 
@@ -140,10 +140,10 @@ class TclSourceCache(unittest.TestCase):
 
     def test_seed_lookup_is_bounded_by_records_and_total_metadata_bytes(self):
         self.build();shutil.rmtree(self.root/'tcl-source-index')
-        with patch('tplmachine.tcl_compiler._MAX_SEED_RECORDS', 0):self.build()
+        with patch('furyno5.tcl_compiler._MAX_SEED_RECORDS', 0):self.build()
         self.assertEqual(self.compiler.call_count, 2)
         shutil.rmtree(self.root/'tcl-source-index')
-        with patch('tplmachine.tcl_compiler._MAX_METADATA', 1):self.build()
+        with patch('furyno5.tcl_compiler._MAX_METADATA', 1):self.build()
         self.assertEqual(self.compiler.call_count, 3)
 
     def test_concurrent_identical_requests_compile_once(self):

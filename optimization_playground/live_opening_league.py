@@ -12,8 +12,8 @@ from pathlib import Path
 import statistics
 import time
 
-from tplmachine.io import read_json,write_json,digest,InputError,file_digest
-from tplmachine.research.rules import SchedulePlan
+from furyno5.io import read_json,write_json,digest,InputError,file_digest
+from furyno5.research.rules import SchedulePlan
 
 
 def bracket_upper(values):
@@ -63,8 +63,8 @@ class MlpNpuBackend:
     """Fully bound public SDK adapter; no CPU inference replacement."""
     def __init__(self,metas,rows,environment):
         compatible(metas)
-        from tplmachine.torch_backend import setup
-        from tplmachine.research.selection import select_measured_plan
+        from furyno5.torch_backend import setup
+        from furyno5.research.selection import select_measured_plan
         self.torch,self.ft=setup();self.environment=environment
         self.metas={m['candidate_id']:m for m in metas};self.decisions={}
         for candidate,meta in self.metas.items():
@@ -77,9 +77,9 @@ class MlpNpuBackend:
         if not plans or not plans[0] or any(len(p)!=len(plans[0]) for p in plans):
             raise InputError('compositions must have the same positive depth')
         if any(c not in self.metas for p in plans for c in p):raise InputError('unsealed candidate in composition')
-        from tplmachine.research.fixtures import load_fixture
-        from tplmachine.research.l2_rules import runtime_args,oracle
-        from tplmachine.research.selected_runtime import prepare_selected
+        from furyno5.research.fixtures import load_fixture
+        from furyno5.research.l2_rules import runtime_args,oracle
+        from furyno5.research.selected_runtime import prepare_selected
         args=tuple(load_fixture(self.workload['fixture'])['args'])
         packed_args={candidate:runtime_args(self.contract,SchedulePlan(**self.metas[candidate]['plan']),args)
                      for candidate in {c for plan in plans for c in plan}}
@@ -104,7 +104,7 @@ class MlpNpuBackend:
         return x
 
     def audit(self,plan,root):
-        from tplmachine.research.l2_rules import compare
+        from furyno5.research.l2_rules import compare
         root=Path(root);root.mkdir(parents=True,exist_ok=False)
         attempts=[]
         for attempt in range(3):
@@ -135,7 +135,7 @@ class MlpNpuBackend:
 def execute(retained,models,output):
     from .methods import extraction,learned,nearest
     from .data import features
-    from tplmachine.research.backend import scope
+    from furyno5.research.backend import scope
     from fxbex.settings import npu_lock
     root=Path(output);root.mkdir(parents=True,exist_ok=False);retained=Path(retained)
     metas=[read_json(p) for p in (retained/'prepared').glob('*/prepare.json')]

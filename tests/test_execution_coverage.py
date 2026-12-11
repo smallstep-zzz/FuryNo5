@@ -1,5 +1,5 @@
 import unittest
-from tplmachine.evidence import execution_plan_coverage
+from furyno5.evidence import execution_plan_coverage
 class ExecutionCoverage(unittest.TestCase):
  def plan(self):
   return {'kernels':{'c':{'execution_kind':'static_value_preparation','abi':{'inputs':[]}},'k':{'abi':{'inputs':['x']}}},

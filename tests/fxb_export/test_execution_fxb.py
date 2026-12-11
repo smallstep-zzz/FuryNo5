@@ -4,7 +4,7 @@ import copy,hashlib,json,sys,tempfile,types,unittest,zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from tplmachine.fxb_export.execution_fxb import export_execution_plan
+from furyno5.fxb_export.execution_fxb import export_execution_plan
 from fxbex.execution_fxb import (ExecutionFXB,ExecutionPlanError,
                                   read_execution_plan,validate_execution_plan,_check_value_range)
 from fxbex.native_fxb import PRODUCER_MEMBER

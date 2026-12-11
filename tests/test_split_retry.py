@@ -5,9 +5,9 @@ from unittest import mock
 
 import torch
 
-from tplmachine import execution_plan
-from tplmachine.edf_export import EDFExportError
-from tplmachine.split_retry import has_split_rule, lower_large_bf16_linears, split_failed_nodes, _bounds
+from furyno5 import execution_plan
+from furyno5.edf_export import EDFExportError
+from furyno5.split_retry import has_split_rule, lower_large_bf16_linears, split_failed_nodes, _bounds
 
 
 def exported(module, *inputs, decompose=True):
@@ -87,7 +87,7 @@ class SplitNodes(unittest.TestCase):
                 x = torch.arange(token_count * 32).reshape(1, token_count, 32).remainder(7).bfloat16()
                 ep = torch.export.export(layer, (x,), strict=False)
                 original_name, = named(ep, op)
-                with mock.patch('tplmachine.split_retry.BF16_COMPILE_PRODUCTS', limit):
+                with mock.patch('furyno5.split_retry.BF16_COMPILE_PRODUCTS', limit):
                     record, = lower_large_bf16_linears(ep)
                 self.assertEqual(record['axis'], axis)
                 self.assertEqual(record['node'], original_name)
@@ -153,7 +153,7 @@ class SplitNodes(unittest.TestCase):
 
     def test_conv_over_value_budget_is_a_split_rejection_and_halves_fit(self):
         from math import prod
-        from tplmachine.value_kernels import compile_value
+        from furyno5.value_kernels import compile_value
         spec = lambda shape: {'shape': shape, 'dtype': 'bfloat16', 'stride': [prod(shape[i + 1:]) for i in range(len(shape))]}
         attrs = {'stride': [1, 1], 'padding': [0, 0], 'dilation': [1, 1], 'groups': 1}
         specs = [spec([1, 2560, 18, 18]), spec([1280, 2560, 3, 3]), spec([1280])]  # SDXL up-block conv
@@ -176,7 +176,7 @@ class SplitNodes(unittest.TestCase):
                          sorted(f'{p}__rows_{a}_{b}' for p in ('weight', 'bias')
                                 for a, b in ((0, 24), (24, 48), (48, 72), (72, 96))))
         torch.testing.assert_close(ep.state_dict['weight__rows_24_48'], conv.weight[24:48], rtol=0, atol=0)
-        from tplmachine.checkpoint_binding import model_values
+        from furyno5.checkpoint_binding import model_values
         self.assertIn('weight__rows_24_48', model_values(ep))  # what checkpoint binding reads
         torch.testing.assert_close(ep.module()(x), conv(x), rtol=0, atol=0)
 

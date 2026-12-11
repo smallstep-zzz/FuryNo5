@@ -12,12 +12,12 @@ def targets(exported):
 @unittest.skipIf(torch is None, 'optional PyTorch')
 class SemanticOps(unittest.TestCase):
     def test_unknown_preserve_name_is_rejected(self):
-        from tplmachine.semantic_ops import resolve
+        from furyno5.semantic_ops import resolve
         with self.assertRaisesRegex(ValueError, 'Unknown preserve op'):
             resolve(['aten.not_an_op.default'])
 
     def test_preserved_ops_survive_the_inference_table(self):
-        from tplmachine.public_decompositions import inference_decompositions
+        from furyno5.public_decompositions import inference_decompositions
 
         class Block(torch.nn.Module):
             def __init__(self):
@@ -39,8 +39,8 @@ class SemanticOps(unittest.TestCase):
         torch.testing.assert_close(kept.module()(*args), exported.module()(*args))
 
     def test_model_written_fp32_rms_norm_becomes_one_equal_op(self):
-        from tplmachine.semantic_ops import recover_rms_norm
-        from tplmachine.public_decompositions import inference_decompositions
+        from furyno5.semantic_ops import recover_rms_norm
+        from furyno5.public_decompositions import inference_decompositions
 
         class RMSNorm(torch.nn.Module):  # Llama/Qwen form
             def __init__(self):
@@ -64,7 +64,7 @@ class SemanticOps(unittest.TestCase):
         self.assertIn('aten.rms_norm.default', targets(kept))
 
     def test_rms_norm_on_a_different_tensor_is_not_recovered(self):
-        from tplmachine.semantic_ops import recover_rms_norm
+        from furyno5.semantic_ops import recover_rms_norm
 
         class T5Style(torch.nn.Module):  # statistics in FP32, scale applied to the BF16 input
             def forward(self, x):

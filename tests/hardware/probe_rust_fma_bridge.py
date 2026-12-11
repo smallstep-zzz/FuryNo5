@@ -34,8 +34,8 @@ def traits(root,crate):
 
 def prepare(root,crate):
     import furiosa.tcl as tcl
-    from tplmachine.tcl_compiler import compile_source
-    from tplmachine.fxb_export.execution_fxb import export_execution_plan
+    from furyno5.tcl_compiler import compile_source
+    from furyno5.fxb_export.execution_fxb import export_execution_plan
     root.mkdir(parents=True,exist_ok=False)
     started=time.monotonic()
     fma=tcl.visa.from_rust(crate_root=crate,device_function='fma_two_dynamic')
@@ -76,7 +76,7 @@ def run(root,crate):
     import furiosa.torch.config as config
     from furiosa.torch.profiler import Profiler
     from fxbx import GraphFXB
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
     torch.set_num_threads(2)
     a=torch.tensor([1+2**-23,1.,2.,-2.,0.,3.,-3.,1-2**-12]*256)
     b=torch.tensor([1-2**-23,1.,3.,4.,0.,5.,-5.,1+2**-12]*256)

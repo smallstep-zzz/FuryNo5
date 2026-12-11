@@ -28,4 +28,4 @@ python -m unittest optimization_playground.tests.test_egraph
 ```
 
 Use the Playground's data conversion → group-held-out training → replay comparison
-workflow to test new strategies. A proposal never automatically changes TCLMachine.
+workflow to test new strategies. A proposal never automatically changes FuryNo5.

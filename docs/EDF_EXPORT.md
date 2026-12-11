@@ -1,13 +1,13 @@
 # Offline exported graph to EDF provider
 
-`tplmachine.edf_export` supplies one model-independent, bounded compiler boundary
+`furyno5.edf_export` supplies one model-independent, bounded compiler boundary
 for static exported models that the installed official SDK supports. It does not
 select a model family, fake an official manifest, load an NPU device, run numerical
 experiments, install dependencies, or publish a package.
 
 ```python
 import torch
-from tplmachine.edf_export import export_edf
+from furyno5.edf_export import export_edf
 
 exported = torch.export.export(model, example_inputs, strict=False)
 result = export_edf(exported, example_inputs, config=compiler_config)
@@ -74,14 +74,14 @@ establish installed-SDK compilation, numerical correctness or NPU execution.
 ## Durable EDF ownership (2026-11-09)
 
 Successful `export_edf` now retains the verified EDF and its contract automatically
-under `~/.local/share/tclmachine/artifacts/edf/<contract-hash>/`. Set
-`TCLMACHINE_ARTIFACT_ROOT` or the API's `artifact_root` for a deployment-owned
+under `~/.local/share/furyno5/artifacts/edf/<contract-hash>/`. Set
+`FURYNO5_ARTIFACT_ROOT` or the API's `artifact_root` for a deployment-owned
 persistent volume. This is FuryNo5's artifact repository, independent of the
 SDK compiler cache. Keep that volume in backups; removing SDK cache must not remove
 these artifacts. Compilation remains cache-disabled by default.
 
 `result.contract` includes `edf_path`, `contract_path`, `artifact_id` and
-`artifact_owner=TCLMachine`. fxbX consumes that path directly. Explicit `.write()`
+`artifact_owner=FuryNo5`. fxbX consumes that path directly. Explicit `.write()`
 is still available for an additional caller-owned export. Hash identity includes
 source graph, bindings, compiler configuration, versions and EDF bytes. Publication
 is staged atomically, existing conflicting content fails, and repeated identical

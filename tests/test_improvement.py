@@ -6,10 +6,10 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
-from tplmachine.io import InputError, read_json
-from tplmachine.improvement import Workspace, collect
-from tplmachine.official_tools import parse_cycles, edf_csv
-from tplmachine.research.improvement_model import contracts
+from furyno5.io import InputError, read_json
+from furyno5.improvement import Workspace, collect
+from furyno5.official_tools import parse_cycles, edf_csv
+from furyno5.research.improvement_model import contracts
 
 
 class ImprovementTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class ImprovementTests(unittest.TestCase):
         for text in ('0', '-1', 'nan', 'cycles:12', 'warning2\n12', '12.4', str(2**64)):
             with self.assertRaises(InputError):
                 parse_cycles(text)
-        from tplmachine.evidence import admit
+        from furyno5.evidence import admit
         self.assertIn('not_hardware', admit({'source':'compiler_estimate'}, {})['reasons'])
 
     def test_shared_source_evaluated_once_across_roles_and_rerun(self):
@@ -111,22 +111,22 @@ class ImprovementTests(unittest.TestCase):
         with self.assertRaises(InputError):contracts(dict(config,num_experts=64),'moe',[1])
 
     def test_runtime_load_only_consumes_sealed_plan(self):
-        import tclmachine
+        import furyno5
         decision={'schema':'tplmachine.measured-plan-selection.v1'}
-        with patch('tplmachine.research.selected_runtime.prepare_selected',return_value='prepared') as prepare:
-            self.assertEqual(tclmachine.load_plan(decision,{'b':2},{'c':3}), 'prepared')
+        with patch('furyno5.research.selected_runtime.prepare_selected',return_value='prepared') as prepare:
+            self.assertEqual(furyno5.load_plan(decision,{'b':2},{'c':3}), 'prepared')
         prepare.assert_called_once_with(decision,{'b':2},{'c':3})
         with self.assertRaises(InputError):
-            tclmachine.load_plan({'schema':'tclmachine.compiler-surrogate.v1'}, {}, {})
+            furyno5.load_plan({'schema':'tclmachine.compiler-surrogate.v1'}, {}, {})
 
     def test_generation_error_is_durable_not_a_kernel_repair(self):
-        from tplmachine.research.improvement_model import run
+        from furyno5.research.improvement_model import run
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
-            with patch('tplmachine.research.improvement_model.generate',side_effect=InputError('extractor gap')):
+            with patch('furyno5.research.improvement_model.generate',side_effect=InputError('extractor gap')):
                 with self.assertRaises(InputError):run(root/'config.json','new-model',root/'data',root/'report',rows=[1])
             self.assertEqual(read_json(root/'report/failure.json')['stage'],'workload_generation')
-            self.assertEqual(read_json(root/'report/issues.json')['groups'][0]['owner'],'TCLMachine')
+            self.assertEqual(read_json(root/'report/issues.json')['groups'][0]['owner'],'FuryNo5')
 
 
 if __name__ == '__main__':

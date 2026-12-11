@@ -6,8 +6,8 @@ from zipfile import ZipFile
 import pytest
 
 from fxbex.execution_fxb import read_execution_plan
-from tplmachine.fxb_export.execution_fxb import export_execution_plan
-from tplmachine.kernel_replacement import kernel_specs, replace_kernel
+from furyno5.fxb_export.execution_fxb import export_execution_plan
+from furyno5.kernel_replacement import kernel_specs, replace_kernel
 
 
 @pytest.fixture

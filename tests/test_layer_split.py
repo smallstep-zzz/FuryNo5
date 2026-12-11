@@ -5,12 +5,12 @@ import unittest
 @unittest.skipUnless(find_spec('torch'), 'requires PyTorch')
 class LayerSplitTests(unittest.TestCase):
     def capture(self, module, inputs):
-        from tplmachine.graph_capture import capture_for_export
+        from furyno5.graph_capture import capture_for_export
         return capture_for_export(module.eval(), inputs)
 
     def test_fused_projection_becomes_one_linear_per_piece(self):
         import torch
-        from tplmachine.layer_split import owning_layers, split_layers
+        from furyno5.layer_split import owning_layers, split_layers
 
         class Block(torch.nn.Module):
             def __init__(self):
@@ -41,7 +41,7 @@ class LayerSplitTests(unittest.TestCase):
 
     def test_attention_splits_into_head_groups_per_level(self):
         import torch
-        from tplmachine.layer_split import owning_layers, split_layers
+        from furyno5.layer_split import owning_layers, split_layers
 
         class Attend(torch.nn.Module):
             def forward(self, q, k, v):
@@ -60,7 +60,7 @@ class LayerSplitTests(unittest.TestCase):
 
     def test_concat_read_by_a_linear_is_tiled_along_tokens(self):
         import torch
-        from tplmachine.layer_split import owning_layers, split_layers
+        from furyno5.layer_split import owning_layers, split_layers
 
         class Out(torch.nn.Module):
             def __init__(self):
@@ -82,7 +82,7 @@ class LayerSplitTests(unittest.TestCase):
 
     def test_single_head_attention_is_not_a_split_candidate(self):
         import torch
-        from tplmachine.layer_split import owning_layers, split_layers
+        from furyno5.layer_split import owning_layers, split_layers
 
         class Attend(torch.nn.Module):
             def forward(self, q, k, v):
@@ -110,7 +110,7 @@ class LayerSplitTests(unittest.TestCase):
 
     def test_admitted_layers_and_other_readers_stay_whole(self):
         import torch
-        from tplmachine.layer_split import split_layers
+        from furyno5.layer_split import split_layers
 
         class Whole(torch.nn.Module):
             def __init__(self):

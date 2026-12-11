@@ -6,8 +6,8 @@ import unittest
 class BoundedPointwiseTests(unittest.TestCase):
     def test_large_binary_pointwise_uses_4096_aligned_slabs(self):
         import torch
-        from tplmachine.bounded_pointwise import lower_large_pointwise
-        from tplmachine.graph_capture import capture_for_export
+        from furyno5.bounded_pointwise import lower_large_pointwise
+        from furyno5.graph_capture import capture_for_export
 
         class Mul(torch.nn.Module):
             def forward(self, a, b):

@@ -1,10 +1,10 @@
 import unittest
 
-from tplmachine.prefix_scan import build_int32_prefix_scan, build_prefix_scan
+from furyno5.prefix_scan import build_int32_prefix_scan, build_prefix_scan
 
 
 def spec(shape=(1, 16, 1, 64)):
-    from tplmachine.tcl_layout import _strides
+    from furyno5.tcl_layout import _strides
     return {'shape': list(shape), 'stride': list(_strides(shape)), 'dtype': 'float32'}
 
 
@@ -68,7 +68,7 @@ class PrefixScanTests(unittest.TestCase):
 
     def test_i32_limb_dag_matches_all_special_value_oracles_without_overflow(self):
         import torch
-        from tplmachine.fp64_scan_integer import evaluate_integer_scan
+        from furyno5.fp64_scan_integer import evaluate_integer_scan
         from tests.hardware.probe_prefix_scan_accuracy import oracle_cases, exact_mask
         for name,value in oracle_cases():
             with self.subTest(case=name):
@@ -76,7 +76,7 @@ class PrefixScanTests(unittest.TestCase):
 
     def test_i32_limb_dag_matches_thousands_of_generated_finite_streams(self):
         import torch
-        from tplmachine.fp64_scan_integer import evaluate_integer_scan
+        from furyno5.fp64_scan_integer import evaluate_integer_scan
         from tests.hardware.probe_prefix_scan_accuracy import exact_mask
         gen = torch.Generator().manual_seed(19073)
         raw = torch.randint(-(1 << 31),1 << 31,(2048,64),generator=gen,dtype=torch.int64)
@@ -87,7 +87,7 @@ class PrefixScanTests(unittest.TestCase):
 
     def test_i32_limb_dag_rounds_then_cancels_constructed_53bit_states(self):
         import torch
-        from tplmachine.fp64_scan_integer import evaluate_integer_scan
+        from furyno5.fp64_scan_integer import evaluate_integer_scan
         from tests.hardware.probe_prefix_scan_accuracy import adversarial_finite_streams, exact_mask
         value = adversarial_finite_streams()
         self.assertTrue(torch.isfinite(value).all())
@@ -95,7 +95,7 @@ class PrefixScanTests(unittest.TestCase):
 
     def test_chunk4_state_abi_preserves_full_axis_precision_and_special_state(self):
         import torch
-        from tplmachine.fp64_scan_integer import evaluate_integer_chunk
+        from furyno5.fp64_scan_integer import evaluate_integer_chunk
         from tests.hardware.probe_prefix_scan_accuracy import oracle_cases, exact_mask
         for name,value in oracle_cases():
             state,parts = None,[]
@@ -108,7 +108,7 @@ class PrefixScanTests(unittest.TestCase):
                 self.assertTrue(exact_mask(torch.cat(parts,-1),torch.cumsum(value,-1)).all())
 
     def test_i32_limb_factory_has_no_floating_arithmetic_or_runtime_i64(self):
-        from tplmachine.fp64_scan_integer import build_integer_prefix_scan
+        from furyno5.fp64_scan_integer import build_integer_prefix_scan
         program = build_integer_prefix_scan(spec((16,4)),{'dim':1})
         self.assertFalse(program.qualified)
         self.assertIn('bits: [R, C]/i32 = transmute(packed)',program.dsl)
@@ -121,7 +121,7 @@ class PrefixScanTests(unittest.TestCase):
         with self.assertRaises(ValueError):build_integer_prefix_scan(spec((16,64)),{'dim':1})
 
     def test_stateful_factory_has_explicit_private_i32_state_and_two_outputs(self):
-        from tplmachine.fp64_scan_integer import build_integer_prefix_chunk
+        from furyno5.fp64_scan_integer import build_integer_prefix_chunk
         program = build_integer_prefix_chunk(spec((1,16,1,4)),{'dim':3})
         self.assertEqual(program.state_shape,(5,16))
         self.assertFalse(program.qualified)
@@ -140,7 +140,7 @@ class PrefixScanTests(unittest.TestCase):
 
     def test_packed_add_keeps_every_condition_on_a_materialized_input(self):
         import re
-        from tplmachine.fp64_scan_integer import build_packed_integer_add
+        from furyno5.fp64_scan_integer import build_packed_integer_add
         program = build_packed_integer_add(16)
         reads,conditions = set(),0
         for line in program.dsl.splitlines():

@@ -25,9 +25,9 @@ def _spec(tensor):
 
 def inventory(plan, requests, max_ops=4):
     """Map retained plan steps into the same matcher used by live planning."""
-    from tplmachine.aten_region_selection import select_regions
-    from tplmachine.execution_plan import _closed_region
-    from tplmachine.tcl_region import eligible_group
+    from furyno5.aten_region_selection import select_regions
+    from furyno5.execution_plan import _closed_region
+    from furyno5.tcl_region import eligible_group
 
     counts, candidates = Counter(), defaultdict(lambda: {'count': 0, 'examples': {}})
     tensors = plan['tensors']

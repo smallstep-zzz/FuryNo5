@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
-from tplmachine.io import write_json
+from furyno5.io import write_json
 
 
 def main():
@@ -17,7 +17,7 @@ def main():
     try:
         previous=None
         if a.after:
-            from tplmachine.research.jobs import wait
+            from furyno5.research.jobs import wait
             write_json(root/'phase.json',{'phase':'waiting_predecessor','job':a.after})
             previous=wait(a.after)
         commands=[('dataset',['prepare','--input',a.input,'--output',a.data]),

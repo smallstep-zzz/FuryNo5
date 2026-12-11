@@ -75,7 +75,7 @@ Checkpoints were already cached: no HF download or in-use cache deletion occurre
 Use the CPU-only isolated cohort before another full compile:
 
 ```bash
-python -m tplmachine.research.preflight \
+python -m furyno5.research.preflight \
   --factory /trusted/path/fixtures.py:fixture \
   --cases minilm lfm2 whisper --out /new/output/directory
 ```
@@ -91,7 +91,7 @@ creation. It never certifies runtime success.
 For feature acceptance use `tests/hardware/run_checked_families.py --out NEW`.
 It waits for external NPU owners by process-exit event, runs bounded groups and
 retains failures independently; the existing consumer owns the canonical NPU
-lock. Durable `tplmachine.research.jobs` supplies completion waiting. Run only
+lock. Durable `furyno5.research.jobs` supplies completion waiting. Run only
 on a server currently authorized for NPU use.
 
 Next work is common index/predicate representation and noncontiguous/higher-rank

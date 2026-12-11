@@ -75,7 +75,7 @@ def main():
         return
 
     from safetensors.torch import save_file
-    from tplmachine.fxb_export.model_export import build_program
+    from furyno5.fxb_export.model_export import build_program
 
     directory = args.out.absolute()
     directory.mkdir(parents=True, exist_ok=False)

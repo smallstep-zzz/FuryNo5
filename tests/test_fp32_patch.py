@@ -1,7 +1,7 @@
 import unittest
 import torch
 import torch.nn.functional as F
-from tplmachine.research.fp32_patch import FP32Patch
+from furyno5.research.fp32_patch import FP32Patch
 
 
 class FP32PatchTests(unittest.TestCase):

@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from tplmachine.io import write_json,digest
-from tplmachine.research.collection_cache import ModelCache,cleanup_finished_caches
+from furyno5.io import write_json,digest
+from furyno5.research.collection_cache import ModelCache,cleanup_finished_caches
 
 
 class CacheWatermarkTests(unittest.TestCase):
@@ -13,7 +13,7 @@ class CacheWatermarkTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             c=ModelCache(tmp);done=Path(tmp)/'complete.json'
             write_json(done,{'status':'processed','remaining_candidates':0})
-            with patch('tplmachine.research.collection_cache.shutil.disk_usage',return_value=SimpleNamespace(total=100,used=89,free=11)), \
+            with patch('furyno5.research.collection_cache.shutil.disk_usage',return_value=SimpleNamespace(total=100,used=89,free=11)), \
                  patch.object(c,'_cleanup') as remove:
                 self.assertFalse(c.cleanup_completed(done))
                 remove.assert_not_called()
@@ -33,7 +33,7 @@ class CacheWatermarkTests(unittest.TestCase):
                 for folder in cache.hub.glob('models--*'):shutil.rmtree(folder)
                 used[0]=89
             with caches[0].lock(), \
-                 patch('tplmachine.research.collection_cache.shutil.disk_usage',side_effect=disk), \
+                 patch('furyno5.research.collection_cache.shutil.disk_usage',side_effect=disk), \
                  patch.object(ModelCache,'_cleanup',remove):
                 result=cleanup_finished_caches(root,items)
             self.assertEqual(result['deleted_models'],['unit/finished'])

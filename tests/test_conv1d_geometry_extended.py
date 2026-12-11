@@ -1,7 +1,7 @@
 import unittest
 
-from tplmachine.tcl_conv1d import build_conv1d, depthwise_conv1d_geometry
-from tplmachine.value_kernels import conv1d_geometry
+from furyno5.tcl_conv1d import build_conv1d, depthwise_conv1d_geometry
+from furyno5.value_kernels import conv1d_geometry
 
 
 def specs(channels=4, length=8, kernel=3, bias=False):

@@ -1,13 +1,13 @@
 # Optimization Playground
 
 Separate experiments for choosing optimization strategies. This folder is **not
-part of the TCLMachine wheel, runtime, serving path, or default collection policy**.
-TCLMachine never imports it. Experiments may call its existing read-only helpers
+part of the FuryNo5 wheel, runtime, serving path, or default collection policy**.
+FuryNo5 never imports it. Experiments may call its existing read-only helpers
 and safe SDK adapters, without registering a strategy or monkey-patching its code.
 
 ## Frontier Lab — adopted as an opt-in research path
 
-The validated implementation now lives in `tplmachine.research.adaptive_race`,
+The validated implementation now lives in `furyno5.research.adaptive_race`,
 `fault_domains`, `adaptive_lab` and `adaptive_sdk`. These four Playground entry
 points remain compatibility shims. Other Playground strategies remain separate.
 See [adoption and validation](../docs/ADAPTIVE_OPTIMIZATION.md).
@@ -34,7 +34,7 @@ Add a strategy as a new module, then explicitly add it to `experiment.METHODS`.
 For a trainable strategy also add its finite parameter grid in `train`; declare
 parent-model wiring there for a composed strategy. This is a trusted code registry,
 not automatic loading of arbitrary modules from model data.
-Do not edit the TCLMachine compiler/runtime to try a strategy. New model families
+Do not edit the FuryNo5 compiler/runtime to try a strategy. New model families
 need an explicit data/feature adapter and numerical checks; this pilot covers
 stateless BF16 gated MLPs only.
 
@@ -83,7 +83,7 @@ Training here means fitting the optimization ranker, not changing model weights.
 
 ## Optional actual NPU pilot
 
-`collect.py` is the isolated hardware adapter. It reuses unchanged TCLMachine
+`collect.py` is the isolated hardware adapter. It reuses unchanged FuryNo5
 compile/watchdog/evidence primitives. Compiler caches are isolated by SDK/environment; shared global caches are not
 deleted. CPU preparation uses independent bounded
 processes; all compile futures drain before performance windows. One canonical
@@ -115,7 +115,7 @@ bash /root/TPLMachine/optimization_playground/run_pilot.sh \
 ```
 
 For SSH disconnect safety launch this script through existing
-`python -m tplmachine.research.jobs start JOB bash optimization_playground/run_pilot.sh ...`.
+`python -m furyno5.research.jobs start JOB bash optimization_playground/run_pilot.sh ...`.
 Return after readiness; completion uses the supervisor's pidfd event/receipt,
 not an LLM polling loop. `DATA_DIR/measurements/progress.json` shows the current
 query; the four report JSON files identify completed phases. To stop collection,
@@ -224,7 +224,7 @@ NPU inference speed; replay cannot establish a hardware improvement.
 python -m optimization_playground.official_mlp_estimates \
   --retained /path/to/admitted/measurements \
   --output /path/to/fresh-estimate-report \
-  --cache ~/.cache/TCLMachine/opening-official-estimates
+  --cache ~/.cache/FuryNo5/opening-official-estimates
 ```
 
 Uses public `furiosa.tcl.specialize_kernel` and the existing cached

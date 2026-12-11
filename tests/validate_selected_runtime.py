@@ -11,19 +11,19 @@ from pathlib import Path
 import time
 import traceback
 
-from tplmachine.io import read_json, write_json, file_digest, InputError
+from furyno5.io import read_json, write_json, file_digest, InputError
 
 
 def validate(root, prepared_run=None, semantic_policy=False, comparison=None):
-    from tplmachine.torch_backend import setup
-    from tplmachine.research.collection_policy import POLICY, statistics_for
-    from tplmachine.research.l2_collect import make_query
-    from tplmachine.research.pipeline import run_queries
-    from tplmachine.research.rules import SchedulePlan
-    from tplmachine.research.fixtures import load_fixture
-    from tplmachine.research.l2_rules import runtime_args, oracle, compare
-    from tplmachine.research.selection import select_measured_plan
-    from tplmachine.research.selected_runtime import prepare_selected
+    from furyno5.torch_backend import setup
+    from furyno5.research.collection_policy import POLICY, statistics_for
+    from furyno5.research.l2_collect import make_query
+    from furyno5.research.pipeline import run_queries
+    from furyno5.research.rules import SchedulePlan
+    from furyno5.research.fixtures import load_fixture
+    from furyno5.research.l2_rules import runtime_args, oracle, compare
+    from furyno5.research.selection import select_measured_plan
+    from furyno5.research.selected_runtime import prepare_selected
     from fxbex.settings import npu_lock
 
     torch, ft = setup()
@@ -73,9 +73,9 @@ def validate(root, prepared_run=None, semantic_policy=False, comparison=None):
     choice_rows = [r for r in good if not comparison or r['candidate_id'] in comparison['candidate_ids']]
     decision = select_measured_plan(choice_metas, choice_rows, expected, baseline_id=baseline['candidate_id'])
     if semantic_policy:
-        from tplmachine.contracts import Registry
-        from tplmachine.io import digest
-        from tplmachine.research.tuning import registry_snapshot, retune_requests, shortlist
+        from furyno5.contracts import Registry
+        from furyno5.io import digest
+        from furyno5.research.tuning import registry_snapshot, retune_requests, shortlist
         registry = Registry(root / 'implementations.json')
         region = query['contract']  # Whole typed MLP, not three separate matmuls.
         before = registry_snapshot(registry, [region], expected, expected)

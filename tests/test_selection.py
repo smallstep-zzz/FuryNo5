@@ -3,8 +3,8 @@ from copy import deepcopy
 import unittest
 from unittest.mock import patch
 
-from tplmachine.io import InputError, digest
-from tplmachine.research.selection import select_measured_plan, verify_binding
+from furyno5.io import InputError, digest
+from furyno5.research.selection import select_measured_plan, verify_binding
 
 
 class MeasuredSelection(unittest.TestCase):
@@ -25,11 +25,11 @@ class MeasuredSelection(unittest.TestCase):
                    'contract': {'statistic': 'arithmetic_mean_of_equal_repeat_blocks'},
                    'observed_environment': self.environment, 'numerical_passed': True}
             self.metas.append(meta); self.rows.append(row)
-        self.admission = patch('tplmachine.research.selection.admit', side_effect=lambda row, env: {
+        self.admission = patch('furyno5.research.selection.admit', side_effect=lambda row, env: {
             'accepted': row.get('numerical_passed') is True and row.get('observed_environment') == env,
             'reasons': ([] if row.get('numerical_passed') is True else ['correctness_or_completion'])
                        + ([] if row.get('observed_environment') == env else ['environment_mismatch'])})
-        self.integrity = patch('tplmachine.research.selection.verify', return_value=True)
+        self.integrity = patch('furyno5.research.selection.verify', return_value=True)
         self.admission.start(); self.integrity.start()
         self.addCleanup(self.admission.stop); self.addCleanup(self.integrity.stop)
 
@@ -89,7 +89,7 @@ class MeasuredSelection(unittest.TestCase):
             meta = dict(self.metas[1], **{field: value})
             with self.subTest(field=field), self.assertRaises(InputError):
                 verify_binding(decision, meta, self.environment)
-        with patch('tplmachine.research.selection.verify', return_value=False):
+        with patch('furyno5.research.selection.verify', return_value=False):
             with self.assertRaises(InputError): verify_binding(decision, self.metas[1], self.environment)
             with self.assertRaises(InputError): self.select()
 

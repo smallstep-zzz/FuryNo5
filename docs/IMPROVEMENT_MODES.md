@@ -1,7 +1,7 @@
 # Improvement and runtime modes
 
 These are explicit entry points, not an environment switch that silently changes
-an application. Existing `tplmachine`/`tclmachine.optimize` callers keep their
+an application. Existing `furyno5`/`furyno5.optimize` callers keep their
 behaviour. Importing the public package does not launch collection or training.
 
 | Owner/mode | Work | Prohibited automatic action |
@@ -14,12 +14,12 @@ behaviour. Importing the public package does not launch collection or training.
 ## Tool-first improvement
 
 ```bash
-python -m tclmachine improve --config /path/to/model/config.json \
-  --model org/model --data-root ~/.cache/TCLMachine/improvement \
+python -m furyno5 improve --config /path/to/model/config.json \
+  --model org/model --data-root ~/.cache/FuryNo5/improvement \
   --workers 4 --train-surrogate -o reports/improvement/NEW
 
-python -m tclmachine improvement-report \
-  --data-root ~/.cache/TCLMachine/improvement -o reports/improvement/REPORT
+python -m furyno5 improvement-report \
+  --data-root ~/.cache/FuryNo5/improvement -o reports/improvement/REPORT
 ```
 
 The initial typed generator handles transformer linear shapes inferred from
@@ -40,7 +40,7 @@ are intentionally independent. `no compilable tactic` from the estimator is an
 estimator gap, **not evidence that EDF compilation or NPU execution is unsupported**.
 
 Raw TCL/evaluator logs, SQLite and raw profile copies live in the data root. The
-default is `~/.cache/TCLMachine/improvement`. New work stops at90% filesystem usage,
+default is `~/.cache/FuryNo5/improvement`. New work stops at90% filesystem usage,
 the2GiB reserve, or the logical data ceiling (1000GB under the home cache;100GB
 elsewhere); no still-needed cache is deleted. Report directories and trained model
 proposals remain durable outside the cache. Training payloads/binaries are ignored
@@ -87,7 +87,7 @@ issue. Even a better proxy proposal does not activate a production model.
 ### Official-first cost API with learned fallback
 
 ```python
-from tclmachine import CostEstimator
+from furyno5 import CostEstimator
 
 cost = CostEstimator().evaluate("kernel.tc", shape=[1, 1024, 1024],
                                 operator="aten.mm.default", dtype="bfloat16")
@@ -106,8 +106,8 @@ It is a cycle estimate, not measured NPU time or proof of correct execution.
 in the database, and predicted values never become training labels. A better
 compiler surrogate may be registered for cost fallback, while deployment/runtime
 acceptance still requires the unchanged hardware evidence gates. Durable priors
-live under `~/.local/share/tclmachine/compiler-priors`, configurable with
-`TCLMACHINE_PRIOR_REGISTRY`; training artifacts never belong in the bulk-data cache.
+live under `~/.local/share/furyno5/compiler-priors`, configurable with
+`FURYNO5_PRIOR_REGISTRY`; training artifacts never belong in the bulk-data cache.
 
 More repeated observations are not more independent workloads. One architecture
 with four shape groups cannot establish multi-architecture generalization. Prefer
@@ -117,9 +117,9 @@ add independently varied contracts before spending more training time.
 ## Runtime: consume a frozen accepted choice
 
 ```python
-import tclmachine
+import furyno5
 
-with tclmachine.load_plan("decision.json", "prepare.json", "environment.json") as model:
+with furyno5.load_plan("decision.json", "prepare.json", "environment.json") as model:
     y = model(*prepared_npu_tensors)
 ```
 
@@ -144,7 +144,7 @@ surrogate-generalization problems stay with **FuryNo5**. Import structured
 worker failures without an LLM:
 
 ```bash
-python -m tclmachine improvement-report --data-root ~/.cache/TCLMachine/improvement \
+python -m furyno5 improvement-report --data-root ~/.cache/FuryNo5/improvement \
   --failures small-failures.json -o reports/improvement/FAILURES
 ```
 
@@ -153,7 +153,7 @@ Each input needs `stage`, `message`, `context` and `sample_key`; retain `operato
 `tclmachine.repair-packet.v1` is an owner-routed **handoff**, not an agent launch.
 FuryNo5 does not invoke Codex SDK or change TCL on its own. FHA should load one
 packet, reproduce it, match existing rules, and request only that kernel's missing
-implementation. See FHA's `references/tclmachine-feedback.md` for the bounded flow.
+implementation. See FHA's `references/furyno5-feedback.md` for the bounded flow.
 
 ## Direct checks and unattended multi-model campaigns
 
@@ -197,10 +197,10 @@ ordinary `improve` does not. Read the compact
 
 ## Official graph decomposition before new TCL
 
-`from tclmachine import inference_decompositions` returns the installed PyTorch
+`from furyno5 import inference_decompositions` returns the installed PyTorch
 standard inference decompositions plus the validated flatten/index_select embedding
 lookup. Use it explicitly with `ExportedProgram.run_decompositions(...)` and the
-public Furiosa compiler. It does not silently change `tclmachine.optimize`, install
+public Furiosa compiler. It does not silently change `furyno5.optimize`, install
 an ATen override or claim all graphs are supported. FHA owns model-specific input
 packing and numerical/trace/independent-package acceptance. The common rules live
 in FuryNo5 rather than being copied for every model.

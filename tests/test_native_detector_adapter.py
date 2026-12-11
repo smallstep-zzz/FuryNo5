@@ -1,7 +1,7 @@
 from pathlib import Path
 import tempfile
 import unittest
-from tplmachine.fxb_export.native_detector_adapter import Adapter
+from furyno5.fxb_export.native_detector_adapter import Adapter
 
 
 class DetectorInputTests(unittest.TestCase):

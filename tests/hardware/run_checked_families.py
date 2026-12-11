@@ -4,7 +4,7 @@ from pathlib import Path
 
 def main():
  p=argparse.ArgumentParser();p.add_argument('--out',type=Path,required=True);p.add_argument('--groups',nargs='+',choices=['elementary','reduction','layernorm','conv'],default=['elementary','reduction','layernorm','conv']);p.add_argument('--elementary-ops',nargs='+');a=p.parse_args();a.out.mkdir(parents=True,exist_ok=False)
- from tplmachine.research.npu_lease import external_owners
+ from furyno5.research.npu_lease import external_owners
  # Official services can bypass our lock; wait for their process-exit event.
  for pid in external_owners():
   (a.out/'progress.json').write_text(json.dumps({'phase':'waiting_external_owner','pid':pid}))

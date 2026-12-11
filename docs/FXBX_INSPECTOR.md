@@ -19,7 +19,7 @@ FHA·Codex는 먼저 `/api/context?since=REV`로 화면 변경만 읽습니다.
 기존 공식 trace도 SDK/NPU 없이 같은 분석기로 요약할 수 있습니다.
 
 ```sh
-python -m tplmachine.inspector.profiling trace.json --output hotspots.json
+python -m furyno5.inspector.profiling trace.json --output hotspots.json
 ```
 
 개선은 관측 근거 → 고정 수치 검사 → 새 프로세스의 실제 NPU 검증 → 첫 호출을
@@ -34,8 +34,8 @@ FuryFast는 FXBX의 실행 계획, EDF가 대체한 원본 ATen 구간, 텐서 �
 여러 서버를 선택·추가하고, 사용자가 지적한 부분을 고정하여 FHA의 정확한 조회 여부를 확인하는 방법은 [서버와 협업 API](FXBX_INSPECTOR_COLLABORATION.md)를 참고합니다. 사용자 컴퓨터에서는 `FuryNo5 inspect-hub`를 실행합니다. 등록된 3·5·9·19·25번 서버를 SSH로 연결하며 인증파일은 로컬에 보관합니다.
 
 ```bash
-FuryNo5 inspect-web --root /path/to/models --tcl-root /path/to/tclmachine/artifacts --port 8877
-# 설치하지 않은 소스에서는 python -m tplmachine inspect-web ...
+FuryNo5 inspect-web --root /path/to/models --tcl-root /path/to/furyno5/artifacts --port 8877
+# 설치하지 않은 소스에서는 python -m furyno5 inspect-web ...
 ```
 
 기본 주소는 `http://127.0.0.1:8877`입니다. `--root`와 `--tcl-root`는 여러 번 지정할 수 있습니다. 패키지 목록은 지정된 루트 안에서만 읽고, 모델 코드·가중치·EDF는 단순 조회 시 실행하지 않습니다. 검사 화면의 무결성 지문은 메타데이터 지문입니다. 실제 실행 전 전체 패키지 검증은 fxbX가 담당합니다.
@@ -131,14 +131,14 @@ CPU fallback을 비활성화합니다. SMI 점유율은 NPU 계산 증명이 아
 
 ```bash
 curl -s http://127.0.0.1:8877/api/context.txt
-python -m tplmachine.inspector.agent context
-python -m tplmachine.inspector.agent context --since PREVIOUS_REV
-python -m tplmachine.inspector.agent detail --kind tcl --rev CURRENT_REV --offset 0 --limit 40
-python -m tplmachine.inspector.agent models
-python -m tplmachine.inspector.agent model --model MODEL_ID
-python -m tplmachine.inspector.agent select --model MODEL_ID --component model --entry forward --step 23
-python -m tplmachine.inspector.agent benchmark --model MODEL_ID --component model --entry forward --repeats 10
-python -m tplmachine.inspector.agent job --job JOB_ID
+python -m furyno5.inspector.agent context
+python -m furyno5.inspector.agent context --since PREVIOUS_REV
+python -m furyno5.inspector.agent detail --kind tcl --rev CURRENT_REV --offset 0 --limit 40
+python -m furyno5.inspector.agent models
+python -m furyno5.inspector.agent model --model MODEL_ID
+python -m furyno5.inspector.agent select --model MODEL_ID --component model --entry forward --step 23
+python -m furyno5.inspector.agent benchmark --model MODEL_ID --component model --entry forward --repeats 10
+python -m furyno5.inspector.agent job --job JOB_ID
 ```
 
 `GET /api/context` 또는 `/api/context.txt`는 마지막 선택의 **짧은 의미 요약**, `?session=ID`는 해당 브라우저/agent 세션의 요약입니다. 기본 요약은 `inspector.ctx.v2`, 최대 1.4KB UTF-8 JSON이며 모델·아티팩트 지문, 컴포넌트/진입점/탭, 선택 구간, 호출·EDF 수, 핵심 실측과 원본/TCL 보존 상태를 담습니다. 원본 노드·TCL 전문·전체 그래프·raw trace는 기본으로 보내지 않습니다. 바이트 수는 모델별 실제 토큰 수와 다릅니다.

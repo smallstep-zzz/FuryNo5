@@ -10,7 +10,7 @@
 | FuryNo5가 만든 자체 토큰 생성 계획 실험 | `python fxbx_decode.py …` | fxbX가 이름 붙은 prefill/decode를 단계별로 호출. 이 경로는 공식 vLLM 스케줄러와 독립적 |
 | SDK에 등록된 모델로 공식 native FXB 서빙 | 예: `furiosa-llm serve Qwen/Qwen3-8B-FP8 --fxb ./model.fxb` | 해당 모델·SDK용 공식 FXB를 별도 Furiosa-LLM 런타임에서 로드 |
 
-공식 Opt 플러그인은 HF 체크포인트 설정과 가중치 이름으로 컴파일된 구현을 고른다. 공식 native FXB, FuryNo5 자체 실행계획, 이 예제의 서빙 설정은 각각 로더가 다르다. [.fxb를 지정하는 Furiosa-LLM 공식 문서](https://developer.furiosa.ai/v2026.4.0/en/furiosa_llm/fxb.html) · [Opt 엔진 선택 코드](https://github.com/furiosa-ai/furiosa-opt-models/blob/c982976100d18d7a9641d5a8c22b89cec4544049/crates/furiosa-opt-engine/src/load.rs) · [FuryNo5 빌드 분기](https://github.com/smallstep-zzz/FuryNo5/blob/d7d43e5/tplmachine/fxb_export/model_export.py)
+공식 Opt 플러그인은 HF 체크포인트 설정과 가중치 이름으로 컴파일된 구현을 고른다. 공식 native FXB, FuryNo5 자체 실행계획, 이 예제의 서빙 설정은 각각 로더가 다르다. [.fxb를 지정하는 Furiosa-LLM 공식 문서](https://developer.furiosa.ai/v2026.4.0/en/furiosa_llm/fxb.html) · [Opt 엔진 선택 코드](https://github.com/furiosa-ai/furiosa-opt-models/blob/c982976100d18d7a9641d5a8c22b89cec4544049/crates/furiosa-opt-engine/src/load.rs) · [FuryNo5 빌드 분기](https://github.com/smallstep-zzz/FuryNo5/blob/d7d43e5/furyno5/fxb_export/model_export.py)
 
 ## 패키지로 공식 서버 시작하기
 

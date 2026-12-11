@@ -9,9 +9,9 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-from tplmachine.io import InputError, read_json, write_json
-from tplmachine.research import campaign_worker as worker
-from tplmachine.research.improvement_model import contracts
+from furyno5.io import InputError, read_json, write_json
+from furyno5.research import campaign_worker as worker
+from furyno5.research.improvement_model import contracts
 
 
 class CampaignWorkerTests(unittest.TestCase):
@@ -57,7 +57,7 @@ class CampaignWorkerTests(unittest.TestCase):
         self.assertEqual({t['role']:t['shape'] for t in tasks},{'qkv':[1,768,2304],'up':[1,768,3072],'down':[1,3072,768],'o':[1,768,768]})
 
     def test_tiny_ve_is_confined_to_observed_finite_corpus_dimensions(self):
-        from tplmachine.research.improvement_model import tiny_ve_supported
+        from furyno5.research.improvement_model import tiny_ve_supported
         for shape in ((1,8,32),(32,8,8),(4,16,16)):self.assertTrue(tiny_ve_supported(shape))
         for shape in ((33,8,8),(1,768,3072),(1,32,32),(0,8,4)):self.assertFalse(tiny_ve_supported(shape))
 
@@ -83,9 +83,9 @@ class CampaignWorkerTests(unittest.TestCase):
 
     def test_collect_keeps_cpu_summary_on_probe_compile_error(self):
         task = {'shape': [1, 4, 8], 'source': 'example.tc'}
-        with patch('tplmachine.research.improvement_model.run', return_value={'estimated': 3}) as improve, \
-             patch('tplmachine.research.improvement_model.generate', return_value=[task]), \
-             patch('tplmachine.research.watchdog.observe', return_value={'returncode': 1, 'log_tail': 'no tactic'}) as observe:
+        with patch('furyno5.research.improvement_model.run', return_value={'estimated': 3}) as improve, \
+             patch('furyno5.research.improvement_model.generate', return_value=[task]), \
+             patch('furyno5.research.watchdog.observe', return_value={'returncode': 1, 'log_tail': 'no tactic'}) as observe:
             result = worker.run_phase(self.args('collect', config='config.json', model='example', workers=4))
         self.assertEqual(result['stage'], 'compile')
         self.assertEqual(result['collection']['estimated'], 3)
@@ -99,7 +99,7 @@ class CampaignWorkerTests(unittest.TestCase):
         self.assertEqual(read_json(self.root / 'collect/result.json')['status'], 'failed')
 
     def test_collect_extractor_failure_owned_by_reusable_workload_rule(self):
-        with patch('tplmachine.research.improvement_model.run', side_effect=InputError('extractor gap')):
+        with patch('furyno5.research.improvement_model.run', side_effect=InputError('extractor gap')):
             result = worker.run_phase(self.args('collect', config='config.json', model='x', workers=4))
         self.assertEqual(result['stage'], 'workload_generation')
         self.assertEqual(result['stage_timings'][0]['stage'],'workload_generation')
@@ -114,9 +114,9 @@ class CampaignWorkerTests(unittest.TestCase):
         def compile_probe(command, log, **kwargs):
             Path(command[command.index('--output') + 1]).write_bytes(b'EDF')
             return {'returncode': 0, 'wall_s': .5}
-        with patch('tplmachine.research.improvement_model.run', return_value={'estimated': 3}), \
-             patch('tplmachine.research.improvement_model.generate', return_value=tasks), \
-             patch('tplmachine.research.watchdog.observe', side_effect=compile_probe):
+        with patch('furyno5.research.improvement_model.run', return_value={'estimated': 3}), \
+             patch('furyno5.research.improvement_model.generate', return_value=tasks), \
+             patch('furyno5.research.watchdog.observe', side_effect=compile_probe):
             result = worker.run_phase(self.args('collect', config=str(config), model='example', workers=4))
         self.assertEqual(result['status'], 'passed')
         manifest = read_json(result['prepared_probe'])
@@ -128,7 +128,7 @@ class CampaignWorkerTests(unittest.TestCase):
         first = {'key': 'same', 'contexts': [{'model': 'a', 'shape': [1, 2, 3]}]}
         second = {'key': 'same', 'contexts': [{'model': 'b', 'shape': [1, 2, 3]}]}
         write_json(a, [first]); write_json(b, [first, second]); write_json(indexes, [str(a), str(b)])
-        with patch('tplmachine.improvement.fit_tool_surrogate', return_value={
+        with patch('furyno5.improvement.fit_tool_surrogate', return_value={
                 'status': 'retain_constant', 'validation_mean_abs_log_error': .25}) as fit:
             result = worker.run_phase(self.args('train', indexes=str(indexes)))
         self.assertEqual(result['model_count'], 2)
@@ -140,12 +140,12 @@ class CampaignWorkerTests(unittest.TestCase):
         self.assertEqual(Path(fit.call_args.args[1]), (self.root / 'train').resolve())
 
     def test_train_reads_sharded_indexes_without_treating_manifest_as_rows(self):
-        from tplmachine.io import write_sample_index
+        from furyno5.io import write_sample_index
         index=self.root/'sharded.json';paths=self.root/'indexes.json'
         rows=[{'key':str(i),'contexts':[{'model':'a','shape':[1,2,3]}]} for i in range(5)]
         write_sample_index(index,rows,shard_bytes=400);write_json(paths,[str(index)])
         self.assertIsInstance(read_json(index),dict)
-        with patch('tplmachine.improvement.fit_tool_surrogate',return_value={'status':'retain_constant'}):
+        with patch('furyno5.improvement.fit_tool_surrogate',return_value={'status':'retain_constant'}):
             result=worker.run_phase(self.args('train',indexes=str(paths)))
         self.assertEqual(result['sample_count'],5)
 
@@ -163,11 +163,11 @@ class CampaignWorkerTests(unittest.TestCase):
         result = worker.run_phase(self.args('record', audit=str(path)))
         self.assertFalse(result['stored'])
         self.assertEqual(result['audit_status'], 'failed')
-        self.assertEqual(result['owner_domain'], 'TCLMachine-rule')
+        self.assertEqual(result['owner_domain'], 'FuryNo5-rule')
         with sqlite3.connect(self.root / 'data/improvement.sqlite') as db:
             row = json.loads(db.execute('select record from issues').fetchone()[0])
         self.assertEqual(row['stage'], 'trace_evidence')
-        self.assertEqual(row['owner_domain'], 'TCLMachine-rule')
+        self.assertEqual(row['owner_domain'], 'FuryNo5-rule')
 
     def test_record_cpu_route_rejected_even_with_valid_hashes(self):
         path = self.audit(); trace = self.root / 'trace.json'
@@ -201,7 +201,7 @@ class CampaignWorkerTests(unittest.TestCase):
         self.check_execute_timing(None, rows=3)
 
     def check_execute_timing(self, inherited_fd, rows=1):
-        import tplmachine.research.l2_rules # retain module identity across mocked sys.modules scopes
+        import furyno5.research.l2_rules # retain module identity across mocked sys.modules scopes
         prepared = self.prepared()
         manifest = read_json(prepared)
         manifest['task']['shape'][0] = rows
@@ -238,11 +238,11 @@ class CampaignWorkerTests(unittest.TestCase):
         modules = {'torch': torch, 'furiosa': furiosa, 'furiosa.torch': ft,
                    'furiosa.torch.profiler': profiler, 'fxbex': types.ModuleType('fxbex'),
                    'fxbex.settings': settings}
-        with patch('tplmachine.research.npu_lease.npu_lease', npu_lock), patch.dict('sys.modules', modules), patch.dict(os.environ, clear=True), \
-             patch('tplmachine.research.watchdog.memory_budget', return_value={
+        with patch('furyno5.research.npu_lease.npu_lease', npu_lock), patch.dict('sys.modules', modules), patch.dict(os.environ, clear=True), \
+             patch('furyno5.research.watchdog.memory_budget', return_value={
                  'available_bytes': 10**12, 'reserve_bytes': 1024}), \
-             patch('tplmachine.research.l2_rules.compare', return_value={'passed': True}), \
-             patch('tplmachine.research.campaign_worker.time.monotonic', side_effect=monotonic):
+             patch('furyno5.research.l2_rules.compare', return_value={'passed': True}), \
+             patch('furyno5.research.campaign_worker.time.monotonic', side_effect=monotonic):
             if inherited_fd is not None:
                 os.environ['FXBEX_NPU_LOCK_FD'] = inherited_fd
             result = worker.run_phase(self.args('execute', prepared=str(prepared)))

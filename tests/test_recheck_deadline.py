@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from tplmachine.io import write_json
-from tplmachine.research.session_recheck import recheck
+from furyno5.io import write_json
+from furyno5.research.session_recheck import recheck
 
 
 class RecheckDeadlineTests(unittest.TestCase):
@@ -24,8 +24,8 @@ class RecheckDeadlineTests(unittest.TestCase):
                                  'candidate_id':candidate,'source_path':str(original/'source'),
                                  'expected_environment':{}})
             with patch('fxbex.settings.lock_path',return_value=root/'npu.lock'), \
-                 patch('tplmachine.research.session_recheck.admit'), \
-                 patch('tplmachine.research.session_recheck.device_batch',return_value={'records':[]}) as device, \
+                 patch('furyno5.research.session_recheck.admit'), \
+                 patch('furyno5.research.session_recheck.device_batch',return_value={'records':[]}) as device, \
                  patch.dict('os.environ',{'TPL_BULK_DATA_ROOT':str(root/'bulk')}):
                 recheck(root,'test',accepted,{'deadline_unix':None,'measurement_policy':{}},lambda:False)
                 self.assertEqual(device.call_count,2)

@@ -93,5 +93,5 @@ Small retained files: [SUMMARY.json](SUMMARY.json), [CANDIDATE_RESULTS.json](CAN
 Raw traces/compiled artifacts stay remote. See [design and limits](../../BOUNDED_EGRAPH.md).
 
 Relocation note: the code now lives in `optimization_playground/`, outside the
-TCLMachine package. The core e-graph hook was removed; the historical measurements
+FuryNo5 package. The core e-graph hook was removed; the historical measurements
 and adoption decision above are unchanged.

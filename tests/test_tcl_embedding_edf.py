@@ -15,7 +15,7 @@ except ImportError:
 @unittest.skipIf(torch is None, 'optional Torch and Furiosa TCL SDK')
 class EmbeddingEDF(unittest.TestCase):
     def export(self, model, ids):
-        from tplmachine.tcl_edf import export_single_aten
+        from furyno5.tcl_edf import export_single_aten
         program = torch.export.export(model, (ids,), strict=False)
 
         def compile(command, **kwargs):
@@ -28,7 +28,7 @@ class EmbeddingEDF(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch(
                 'subprocess.check_output', return_value=
                 'tcc v2026.4.0 (runtime), furiosa-compiler 2026.4.0 (compiler)'), patch(
-                'tplmachine.compile_job.run_compiler', side_effect=compile):
+                'furyno5.compile_job.run_compiler', side_effect=compile):
             return export_single_aten(program, (ids,), artifact_root=directory,
                                       edf_loader=loader).contract
 
@@ -56,13 +56,13 @@ class EmbeddingEDF(unittest.TestCase):
             self.assertEqual(contract['outputs'][0]['shape'], list(shape) + [8])
 
     def test_int64_and_fp16_fail_before_compiler(self):
-        from tplmachine.tcl_edf import export_single_aten
+        from furyno5.tcl_edf import export_single_aten
         for weight_dtype, index_dtype in ((torch.bfloat16, torch.int64),
                                            (torch.float16, torch.int32)):
             model = torch.nn.Embedding(16, 8).to(weight_dtype).eval().requires_grad_(False)
             ids = torch.tensor([0, 15], dtype=index_dtype)
             program = torch.export.export(model, (ids,), strict=False)
-            with patch('tplmachine.compile_job.run_compiler') as compiler:
+            with patch('furyno5.compile_job.run_compiler') as compiler:
                 with self.assertRaisesRegex(ValueError, 'no implicit cast'):
                     export_single_aten(program, (ids,))
                 compiler.assert_not_called()

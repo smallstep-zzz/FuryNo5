@@ -52,8 +52,8 @@ def main():
         import torch
         import torch.nn.functional as functional
         from safetensors.torch import load_file
-        from tplmachine.coarse_convolution import emit_conv_chain
-        from tplmachine.tcl_conv2d import conv2d_geometry
+        from furyno5.coarse_convolution import emit_conv_chain
+        from furyno5.tcl_conv2d import conv2d_geometry
 
         torch.set_num_threads(2)
         values = load_file(str(args.fixture), device='cpu')
@@ -104,7 +104,7 @@ def main():
         import furiosa.torch as sdk
         from furiosa.torch.profiler import Profiler
         from fxbex.settings import npu_lock, delegate_npu_lock
-        from tplmachine.evidence import coverage
+        from furyno5.evidence import coverage
 
         sdk.config.set_cpu_fallback(False)
         sdk.set_fusion(8)

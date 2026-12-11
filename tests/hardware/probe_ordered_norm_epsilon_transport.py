@@ -16,9 +16,9 @@ class TwoEpsilons(torch.nn.Module):
 
 
 def main():
-    from tplmachine.execution_plan import export_model
-    from tplmachine.evidence import execution_plan_coverage
-    from tplmachine.research.npu_lease import external_owners
+    from furyno5.execution_plan import export_model
+    from furyno5.evidence import execution_plan_coverage
+    from furyno5.research.npu_lease import external_owners
     from fxbex.settings import npu_lock, delegate_npu_lock
     from fxbx import GraphFXB
     import furiosa.torch as sdk

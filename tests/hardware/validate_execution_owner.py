@@ -3,7 +3,7 @@ import os,json,time
 from pathlib import Path
 os.environ.setdefault('RAYON_NUM_THREADS','5');os.environ['FXBX_TRACE_STEPS']='1'
 import torch
-import tclmachine
+import furyno5
 from fxbx import GraphFXB
 from furiosa.torch.profiler import Profiler
 from unittest.mock import patch
@@ -30,7 +30,7 @@ def main():
     for name,model,args,options in cases:
         model=model.bfloat16().eval().requires_grad_(False)
         try:
-            result=tclmachine.export_model(model,args,root/(name+'.fxb'),compile_workers=4,**options)
+            result=furyno5.export_model(model,args,root/(name+'.fxb'),compile_workers=4,**options)
             prepared.append((name,model,args,options,result))
         except Exception as e:
             (root/(name+'-failure.json')).write_text(json.dumps({'status':'compile_failed','error':str(e)}));raise

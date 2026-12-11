@@ -3,9 +3,9 @@ from unittest.mock import patch
 
 import torch
 
-from tplmachine.graph_capture import capture_for_export
-from tplmachine.public_decompositions import checked_int32_token_ids
-from tplmachine.row_gather import (
+from furyno5.graph_capture import capture_for_export
+from furyno5.public_decompositions import checked_int32_token_ids
+from furyno5.row_gather import (
     advanced_index_request, build_row_gather, checked_index_spec, compile_row_gather, element_gather_request, index_select_request,
     row_gather_index_range, row_gather_request,
 )
@@ -124,7 +124,7 @@ class RowGatherTest(unittest.TestCase):
         self.assertEqual(program.shape, (1, 3, 384))
         self.assertEqual(program.output_stride, (1152, 384, 1))
         self.assertIn('gather(packed_table, packed_indices, V)', program.dsl)
-        with patch('tplmachine.tcl_compiler.compile_source') as compile_source:
+        with patch('furyno5.tcl_compiler.compile_source') as compile_source:
             compile_row_gather([table, indices], {})
         args, _ = compile_source.call_args
         self.assertEqual(args[0], program.dsl)

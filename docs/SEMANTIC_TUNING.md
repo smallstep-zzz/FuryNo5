@@ -49,7 +49,7 @@ website TCL syntax is not copied into older installed code.
    Train compiler-cost surrogates only on official observations, hardware predictors
    only on accepted hardware labels. Never train on a predictor's own output.
 
-**Serving**: `tclmachine.load_plan` / `research.selected_runtime.prepare_selected`
+**Serving**: `furyno5.load_plan` / `research.selected_runtime.prepare_selected`
 loads a sealed decision once and checks its environment/artifacts and input ABI.
 Its call path has no search, compilation or training. Changed inputs require a
 new offline decision; do not silently fall back to CPU. `run_queries(...,
@@ -59,7 +59,7 @@ not mean training the original deep-learning model's weights.
 ## Mechanical APIs
 
 ```python
-from tplmachine.research.tuning import (
+from furyno5.research.tuning import (
     aten_contract, registry_snapshot, retune_requests, cost_hint,
 )
 
@@ -92,9 +92,9 @@ guarded adapter and the same execution acceptance gates.
 
 ```python
 from dataclasses import asdict
-from tplmachine.io import digest
-from tplmachine.research.backend import scope
-from tplmachine.research.rules import propose
+from furyno5.io import digest
+from furyno5.research.backend import scope
+from furyno5.research.rules import propose
 
 expected = scope(protocol)
 # For each exact generated candidate source, use existing CostEstimator.evaluate.

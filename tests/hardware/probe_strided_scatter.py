@@ -15,14 +15,14 @@ CASES = {'start0': (0, 32, 3), 'start1': (1, 33, 3),
 
 
 def spec(shape, dtype):
-    from tplmachine.tcl_layout import _strides
+    from furyno5.tcl_layout import _strides
     return {'shape': list(shape), 'stride': list(_strides(shape)), 'dtype': dtype}
 
 
 def prepare(root, name, dtype):
-    from tplmachine.functional_updates import compile_functional_update
-    from tplmachine.static_slices import normalize_slice
-    from tplmachine.fxb_export.execution_fxb import export_execution_plan
+    from furyno5.functional_updates import compile_functional_update
+    from furyno5.static_slices import normalize_slice
+    from furyno5.fxb_export.execution_fxb import export_execution_plan
     directory = root/(name+'_'+dtype)
     directory.mkdir(parents=True, exist_ok=False)
     start, end, step = CASES[name]
@@ -66,7 +66,7 @@ def run(root, name, dtype):
     import furiosa.torch.config as config
     from furiosa.torch.profiler import Profiler
     from fxbx import GraphFXB
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
     directory = root/(name+'_'+dtype)
     row = json.loads((directory/'prepared.json').read_text())
     base, source = [values(shape, dtype, i*3) for i, shape in enumerate(row['input_shapes'])]

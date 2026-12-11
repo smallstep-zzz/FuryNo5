@@ -6,9 +6,9 @@ import random
 import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from tplmachine.io import write_json, digest
-from tplmachine.ir import Program, Profile
-from tplmachine.simulate import simulate
+from furyno5.io import write_json, digest
+from furyno5.ir import Program, Profile
+from furyno5.simulate import simulate
 
 
 def main():

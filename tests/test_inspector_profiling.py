@@ -1,6 +1,6 @@
 import unittest
 
-from tplmachine.inspector.profiling import device_profile
+from furyno5.inspector.profiling import device_profile
 
 
 def task(start, duration, cluster=0, uid='one'):

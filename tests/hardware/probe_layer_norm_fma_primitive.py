@@ -13,9 +13,9 @@ os.environ.setdefault('RAYON_NUM_THREADS','2')
 
 
 def prepare(root,candidate):
-    from tplmachine.fxb_export.execution_fxb import export_execution_plan
-    from tplmachine.accurate_layer_norm import precision_probe_source
-    from tplmachine.tcl_compiler import compile_source
+    from furyno5.fxb_export.execution_fxb import export_execution_plan
+    from furyno5.accurate_layer_norm import precision_probe_source
+    from furyno5.tcl_compiler import compile_source
     directory=root/candidate
     directory.mkdir(parents=True,exist_ok=False)
     specs=[{'name':f'p{i}','shape':[32],'stride':[1],'dtype':'float32','kind':'user_input','user_index':i} for i in range(3)]
@@ -59,7 +59,7 @@ def run(root,candidate):
     import furiosa.torch.config as config
     from furiosa.torch.profiler import Profiler
     from fxbx import GraphFXB
-    from tplmachine.evidence import execution_plan_coverage
+    from furyno5.evidence import execution_plan_coverage
     directory=root/candidate
     row=json.loads((directory/'prepared.json').read_text())
     variants=cases()

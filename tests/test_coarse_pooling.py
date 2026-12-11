@@ -1,8 +1,8 @@
 import os
 import unittest
 
-from tplmachine.pooling_rules import build_coarse_fp32_pool, validate_max_pool2d
-from tplmachine.tcl_layout import _strides
+from furyno5.pooling_rules import build_coarse_fp32_pool, validate_max_pool2d
+from furyno5.tcl_layout import _strides
 
 
 def spec(shape=(1, 128, 20, 20), dtype='float32'):

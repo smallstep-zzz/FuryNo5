@@ -77,8 +77,8 @@ sign on rounded zeros and handles logarithm subnormals before calling the VE.
 Run the small checks in the SDK environment with the compatible fxbX consumer.
 
 ```bash
-python -m tplmachine.research.core_aten probe --out /new/core-aten
-python -m tplmachine.research.core_aten probe --output-layout contiguous --out /new/core-aten-contiguous
+python -m furyno5.research.core_aten probe --out /new/core-aten
+python -m furyno5.research.core_aten probe --output-layout contiguous --out /new/core-aten-contiguous
 python tests/hardware/probe_core_aten_families.py --family layout --out /new/layout
 python tests/hardware/probe_core_aten_extended.py --family lookup --out /new/lookup
 python tests/hardware/probe_core_aten_extended.py --family logic --dtype bool --out /new/logic-bool

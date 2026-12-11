@@ -1,12 +1,12 @@
 # Existing collection → fixed 26-model validation
 
-This is data collection and evaluation, not weight fine-tuning or automatic predictor replacement. The 26 IDs and P1/P2/P3 order are literal in `tplmachine/research/pretrained26.py`. They are not replacements for, or the remaining part of, the original 65-model collection.
+This is data collection and evaluation, not weight fine-tuning or automatic predictor replacement. The 26 IDs and P1/P2/P3 order are literal in `furyno5/research/pretrained26.py`. They are not replacements for, or the remaining part of, the original 65-model collection.
 
 ## Automatic transition
 
-`tplmachine.research.completion_handoff` checks once every 300 seconds on the server. It requires all admitted predecessor models to have `complete.json` with `status=processed` and `remaining_candidates=0`, a final `queue_exhausted` receipt, no STOP, and an unlocked predecessor campaign lock. A crash, missing result, partial campaign, resource safe stop or expired deadline cannot trigger the next stage. A locked one-shot dispatch record prevents duplicate launch.
+`furyno5.research.completion_handoff` checks once every 300 seconds on the server. It requires all admitted predecessor models to have `complete.json` with `status=processed` and `remaining_candidates=0`, a final `queue_exhausted` receipt, no STOP, and an unlocked predecessor campaign lock. A crash, missing result, partial campaign, resource safe stop or expired deadline cannot trigger the next stage. A locked one-shot dispatch record prevents duplicate launch.
 
-Both the checker and successor use `tplmachine.research.jobs`, so they survive SSH disconnection. The checker writes a small `handoff.json`; Codex does not poll it. Stop the checker with its own `STOP.json`; stop the successor with its campaign `STOP.json`. Stop checks in long child processes run every five minutes. Keep per-test timeouts and resource guards.
+Both the checker and successor use `furyno5.research.jobs`, so they survive SSH disconnection. The checker writes a small `handoff.json`; Codex does not poll it. Stop the checker with its own `STOP.json`; stop the successor with its campaign `STOP.json`. Stop checks in long child processes run every five minutes. Keep per-test timeouts and resource guards.
 
 ## Successor execution
 

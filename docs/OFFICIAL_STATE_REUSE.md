@@ -30,7 +30,7 @@ Decisions:
 
 ```python
 from fxbx import GraphFXB
-from tplmachine.fxb_export.model_export import build_program
+from furyno5.fxb_export.model_export import build_program
 # wrappers must share the same parameter objects and external target names
 def entry(module, inputs):
     return dict(model=module, example_inputs=inputs,
@@ -72,7 +72,7 @@ its handles. No model-specific dispatch was added.
 
 Artifacts/raw traces remain under `/root/fxbx_tclmachine_test/official-cache-reuse/`
 and `/root/fxbx_tclmachine_test/borrowed-state-program-v2/`. Job completion uses
-`python -m tplmachine.research.jobs wait JOB`; disconnect does not stop workers.
+`python -m furyno5.research.jobs wait JOB`; disconnect does not stop workers.
 The official probe intentionally is not repeated just to reformat its report.
 
 ## Remaining gates

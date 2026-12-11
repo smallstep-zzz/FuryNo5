@@ -11,7 +11,7 @@ EDF·ABI 확인 → 실행 계획/패키징 → 독립 소비자 실행**.
 ## 시작: 한 장의 수정 카드
 
 ```bash
-python -m tplmachine.repair route compile --kind fp32_contraction
+python -m furyno5.repair route compile --kind fp32_contraction
 ```
 
 반환된 파일·함수와 이 문서의 해당 절만 읽습니다. SDK 없이도 조회할 수 있습니다.
@@ -71,7 +71,7 @@ alias·상수의 실제 users와 바인딩 순서를 함께 봅니다. 미사용
 `.plan/compile-status.json`에서 failed key 하나를 고르고 다음으로 재현합니다.
 
 ```bash
-python -m tplmachine.compile_recipe model.fxbx.plan/compile-requests.json \
+python -m furyno5.compile_recipe model.fxbx.plan/compile-requests.json \
   --key FAILED_KEY --output one-kernel.json
 ```
 
@@ -160,7 +160,7 @@ mock 테스트를 compile_abi/npu로 제출하지 않습니다.
 FuryNo5 checkout에서, FuryNo5가 설치된 Python과 FHA 도구로 실행합니다:
 
 ```bash
-python /path/to/Furiosa-Hug-Anything/tools/tclmachine_improve.py validate repair-plan.json \
+python /path/to/Furiosa-Hug-Anything/tools/furyno5_improve.py validate repair-plan.json \
   --repair-plan --case-root /path/to/repair-cases/cache-incomplete-index --timeout 900
 ```
 

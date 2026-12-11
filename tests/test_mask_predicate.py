@@ -6,8 +6,8 @@ try:
 except ImportError:
     torch = None
 
-from tplmachine.edf_export import _tensor
-from tplmachine.mask_predicate import build_mask_predicate, collect_mask_predicates, materialize_cross_comparisons
+from furyno5.edf_export import _tensor
+from furyno5.mask_predicate import build_mask_predicate, collect_mask_predicates, materialize_cross_comparisons
 
 
 @unittest.skipIf(torch is None, 'optional PyTorch')
@@ -30,8 +30,8 @@ class MaskPredicate(unittest.TestCase):
         torch.testing.assert_close(ep.module()(*args), model(*args), atol=0, rtol=0)
 
     def test_literal_mask_can_broadcast_combined_with_runtime_predicate(self):
-        from tplmachine.edf_export import bind_exported
-        from tplmachine.static_values import collect_static_values
+        from furyno5.edf_export import bind_exported
+        from furyno5.static_values import collect_static_values
 
         class Mask(torch.nn.Module):
             def forward(self, x):

@@ -15,7 +15,7 @@
   M,K,N=[1,1024,1024] when official unavailability was **simulated**. An available
   official123-cycle fixture passed through unchanged. This smoke does not claim
   a real compiler failure or a new hardware measurement.
-- Local and actual SDK environment:37 affected TCLMachine tests passed;
+- Local and actual SDK environment:37 affected FuryNo5 tests passed;
   hf-librarian8 tests and FHA6 tests passed. Skill validation passed.
 
 ## Policy and ownership

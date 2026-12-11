@@ -7,7 +7,7 @@ def main():
  p=argparse.ArgumentParser();p.add_argument('--out',required=True);p.add_argument('--after-job');p.add_argument('models',nargs='+');a=p.parse_args()
  root=Path(a.out);root.mkdir(parents=True,exist_ok=False)
  if a.after_job:
-  from tplmachine.research.jobs import wait
+  from furyno5.research.jobs import wait
   wait(a.after_job)
  started=time.monotonic();rows=[]
  with Librarian(Catalog(),max_concurrent=2) as library:

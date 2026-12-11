@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from tplmachine.fragmentation_review import review_fragmentation
+from furyno5.fragmentation_review import review_fragmentation
 
 
 class FragmentationReviewTests(unittest.TestCase):

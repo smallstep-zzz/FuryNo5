@@ -84,7 +84,7 @@ cache가 약65~67GB를 차지했습니다. 파일을 삭제하지 않는 제한�
 `POSIX_FADV_DONTNEED`를 시험했지만 **해당 cgroup의 여유 공간이 늘었다고 확인하지
 못했습니다**. 전역 drop_caches·cgroup 한도 변경·다른 서비스 종료는 하지 않았습니다.
 
-`tplmachine.coarse_partition.partition_exported`는 공식 FX `split_module`을 이용해
+`furyno5.coarse_partition.partition_exported`는 공식 FX `split_module`을 이용해
 원래 ATen 그래프를 **2~4개 큰 단위**로 나눕니다. 원본 state를 공유하며, CPU에서
 원본 출력과 bitwise 동등성을 먼저 확인합니다. 루트는 모듈 호출과 tuple/list 추출만
 허용하고 루트 Tensor 연산·mutation·관찰된 indices 등의 새 계산은 우회하지 않습니다.

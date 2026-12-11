@@ -3,10 +3,10 @@
 Stages6–7 add an opt-in improvement queue, not a serving replacement.
 
 ```bash
-python -m tplmachine.research.portfolio enqueue --root QUEUE --shape 1 128 256
-python -m tplmachine.research.portfolio discover --root QUEUE --wave COMPLETED_WAVE
-python -m tplmachine.research.portfolio drain --root QUEUE --limit 1
-python -m tplmachine.research.portfolio status --root QUEUE
+python -m furyno5.research.portfolio enqueue --root QUEUE --shape 1 128 256
+python -m furyno5.research.portfolio discover --root QUEUE --wave COMPLETED_WAVE
+python -m furyno5.research.portfolio drain --root QUEUE --limit 1
+python -m furyno5.research.portfolio status --root QUEUE
 ```
 
 The currently executable family is a closed synthetic two-block BF16 SiLU gated

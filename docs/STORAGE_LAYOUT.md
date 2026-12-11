@@ -75,14 +75,14 @@ cd /root/TPLMachine/current
 RUN_ROOT=/root/.cache/tplmachine-collections/rebuilt-$(date +%Y%m%d-%H%M%S)
 mkdir -p "$RUN_ROOT"
 cp /root/TPLMachine/reproduction/collections/expanded-20261107-v2/collection_manifest.json "$RUN_ROOT/"
-/root/.cache/tpl-campaign-host-env/bin/python -m tplmachine.research.jobs start \
+/root/.cache/tpl-campaign-host-env/bin/python -m furyno5.research.jobs start \
   "$RUN_ROOT/jobs/collection" -- \
-  /root/.cache/tpl-campaign-host-env/bin/python -m tplmachine.research.diverse_collection \
+  /root/.cache/tpl-campaign-host-env/bin/python -m furyno5.research.diverse_collection \
   run "$RUN_ROOT" --deadline "$(python3 -c 'import time; print(time.time()+12*3600)')"
 ```
 
 The established metadata area is retained separately from the disposable
-`TCLMachine` payload root. The pinned manifest supplies exact repositories,
+`FuryNo5` payload root. The pinned manifest supplies exact repositories,
 revisions and sampling policy. The generator downloads, extracts, exports,
 compiles, validates, measures and stores fresh data. The owned HF cache is cleared
 via `hf cache` after each model. For catalog-only L2 research, follow the retained
@@ -128,7 +128,7 @@ Cache repair regression: the original directory-move assumption broke shared blo
 
 ## No campaign end time
 
-Use `python -m tplmachine.research.diverse_collection run CAMPAIGN --no-deadline` to remove the overall wall-clock cutoff. JSON receipts record `deadline_unix: null`; no Infinity value is serialized. Manual STOP, finite candidate queue/count, per-model windows, individual process timeouts, storage caps and memory/device safety remain active. Prefetch supports a null deadline and still bounds each download attempt to 900 seconds.
+Use `python -m furyno5.research.diverse_collection run CAMPAIGN --no-deadline` to remove the overall wall-clock cutoff. JSON receipts record `deadline_unix: null`; no Infinity value is serialized. Manual STOP, finite candidate queue/count, per-model windows, individual process timeouts, storage caps and memory/device safety remain active. Prefetch supports a null deadline and still bounds each download attempt to 900 seconds.
 
 ## Reclaim-aware host memory admission
 

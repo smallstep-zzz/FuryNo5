@@ -2,8 +2,8 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from tplmachine.contracts import Registry,resolve_or_request,GAP_FIELDS
-from tplmachine.io import InputError
+from furyno5.contracts import Registry,resolve_or_request,GAP_FIELDS
+from furyno5.io import InputError
 
 class Contracts(unittest.TestCase):
  def test_gap_registration_and_resume_without_model_name_keys(self):
@@ -22,7 +22,7 @@ class Contracts(unittest.TestCase):
 
 class ModelIdentity(unittest.TestCase):
  def test_registry_state_does_not_change_model_resume_identity(self):
-  from tplmachine.contracts import ModelSpec
+  from furyno5.contracts import ModelSpec
   node={'id':'op','contract':{'kind':'sum'},'registered_implementations':[]}
   model=ModelSpec([node],source='generated',revision='same-source')
   before=model.identity;node['registered_implementations']=['sum-v1']

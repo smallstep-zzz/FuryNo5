@@ -45,8 +45,8 @@ def main():
     from fxbx import ExecutionFXB
     from furiosa.torch.config import get_cpu_fallback
     from furiosa.torch.profiler import Profiler
-    from tplmachine.evidence import execution_plan_coverage
-    from tplmachine.execution_plan import export_model
+    from furyno5.evidence import execution_plan_coverage
+    from furyno5.execution_plan import export_model
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixtures', type=Path)
