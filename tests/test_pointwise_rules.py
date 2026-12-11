@@ -198,6 +198,15 @@ class CastRules(unittest.TestCase):
         for target in (torch.bfloat16,torch.float32):
             self.assertEqual(high.to(target).tolist(),[float(2**31),float(2**40),float(2**60),float(2**63),-float(2**63)])
 
+    def test_int8_weight_cast_builds_for_both_float_targets(self):
+        q=torch.tensor([-128,-127,-1,0,1,126,127],dtype=torch.int8)
+        for target in (torch.bfloat16,torch.float32):
+            with self.subTest(target=target):
+                program=build_pointwise('cast',[_tensor(q,'x')],{'dtype':str(target).removeprefix('torch.')})
+                self.assertEqual(program.shape,tuple(q.shape))
+                self.assertEqual(program.dtype,str(target).removeprefix('torch.'))
+                self.assertEqual(program.dsl.count('ve.exec'),1)
+
     def test_cast_overloads_share_one_semantic_family(self):
         from tplmachine.pointwise_rules import TARGETS,pointwise_request
         class M(torch.nn.Module):
