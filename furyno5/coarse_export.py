@@ -31,6 +31,7 @@ def capture_stage(model, cases, output, *, threads=2, ports=None, fold_constants
     """
     import torch
     from contextlib import nullcontext
+    from .constant_preflight import check_constants
     from .split_plan import applied_split_plan, sink_mask_row_slices, tag_split_chunks
     from safetensors.torch import save_file
     if len(cases) != 2 or not all(isinstance(name, str) for name in cases):
@@ -48,6 +49,7 @@ def capture_stage(model, cases, output, *, threads=2, ports=None, fold_constants
         split_hits = {}
         with applied_split_plan(split_plan, split_hits) if split_plan is not None else nullcontext():
             exported = torch.export.export(model, first, strict=False)
+        check_constants(exported)   # fail before serialization with the constant's name and remedy
         sunk = sink_mask_row_slices(exported) if split_plan is not None else 0
         folded = None
         if fold_constants:
@@ -154,7 +156,12 @@ def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, p
     output.mkdir(parents=True, exist_ok=False)
     capture_stage(model, cases, output/'captured', threads=threads, ports=ports, fold_constants=fold_constants,
                   split_plan=split_plan)
-    flags = [flag for on, flag in ((official_sdk, '--official-sdk'),
+    # Capture is written to disk; the compile runs in worker processes that read it back. Drop this
+    # process's copy of the weights (and the export's mmap pages) so the parent does not hold them too.
+    import gc
+    model.to('meta')
+    gc.collect()
+    flags =[flag for on, flag in ((official_sdk, '--official-sdk'),
                                    (bf16_parameter_casts, '--bf16-parameter-casts'),
                                    (materialize_state, '--materialize-state')) if on]
     from .coarse_build import default_memory_limit
