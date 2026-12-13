@@ -184,3 +184,26 @@ CPU 단위 검사는 스레드/실패 분류3개, state2개, sampling2개, RoPE5
 RF-DETR 지원의 증거가 아닙니다. RF FP32 전체 후보는 아직 컴파일/packing
 경계에서 막혀 있으며, Julia RoPE 옵션도 실제 projection 거부를 해결하지
 못했습니다. 완성된 모델이나 성능 개선으로 보고하지 않습니다.
+
+## Compile modes (EDF count)
+
+`build_whole(compile_mode=...)`, or `compile_mode` in the split plan FuryFast serves:
+
+| mode | starts from |
+|---|---|
+| `whole` (default) | one EDF |
+| `split_lossless` | at most 15 EDFs |
+| `split_saving` | at most 25 EDFs |
+
+Split modes balance weight bytes over the coarsest module boundaries (no unit under 300 MiB of weights,
+a chosen value) and compile one unit per process. The plan is made from shapes: it does not predict that a
+unit compiles. A unit over the memory limit is bisected, so the count can pass the mode's number
+(`over_edf_limit` in `result.json`).
+
+A layer (the pieces of a split layer, an attention with its projections) stays in one EDF, and a
+matmul-elementwise-matmul run is cut only when there is no other place. When such a unit alone is over the
+limit, `build_whole` first splits its linears into three column pieces and builds again (the first try is
+kept as `*-before-layer-split`); still over, it stops with `user_choice_required` and a question. Only
+`part_layers=True` lets a layer's parts go to different EDFs.
+
+Run time of split builds against a whole build has not been measured.

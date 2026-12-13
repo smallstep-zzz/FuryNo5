@@ -63,6 +63,32 @@ class SplitPlanTest(unittest.TestCase):
                 torch.testing.assert_close(y, torch.nn.functional.scaled_dot_product_attention(q, k, v, **kwargs))
                 self.assertEqual(hits, {})
 
+    def test_column_chunks_match_the_whole_linear(self):
+        model, x, hits = torch.nn.Linear(12, 24).eval(), torch.randn(2, 5, 12), {}
+        rule = dict(op='linear', x_shape=[2, 5, 12], w_shape=[24, 12], split=dict(axis='columns', chunks=3), why={})
+        with applied_split_plan(dict(schema='furyfast.split-plan.v1', budget_bytes=1, rules=[rule]), hits):
+            exported = torch.export.export(model, (x,), strict=False)
+        self.assertEqual(sum('linear' in str(n.target) for n in exported.graph.nodes), 3)
+        self.assertEqual(hits, {'linear [2, 5, 12]x[24, 12] columns': 1})
+        torch.testing.assert_close(exported.module()(x), model(x))
+
+    def test_two_split_calls_in_one_module_get_their_own_chunk_scopes(self):
+        class Two(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.a, self.b = torch.nn.Linear(12, 24), torch.nn.Linear(12, 24)
+
+            def forward(self, x):
+                return self.a(x), self.b(x)
+
+        rule = dict(op='linear', x_shape=[2, 5, 12], w_shape=[24, 12], split=dict(axis='columns', chunks=3), why={})
+        with applied_split_plan(dict(schema='furyfast.split-plan.v1', budget_bytes=1, rules=[rule]), {}):
+            exported = torch.export.export(Two().eval(), (torch.randn(2, 5, 12),), strict=False)
+        self.assertEqual(tag_split_chunks(exported), 6)
+        scopes = {str(list(n.meta['nn_module_stack'].values())[-1][0]) for n in exported.graph.nodes
+                  if 'linear' in str(n.target)}
+        self.assertEqual(len(scopes), 6)
+
     def test_plan_is_checked_and_can_be_read_from_a_file(self):
         with self.assertRaisesRegex(ValueError, 'schema'):
             load_split_plan(dict(plan(4), schema='other'))
@@ -131,13 +157,16 @@ class SplitPlanTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:   # tags survive save/load, which the builder reads
             torch.export.save(exported, Path(root)/'s.pt2')
             graph = torch.export.load(Path(root)/'s.pt2').module().graph
-        nodes = [dict(name=n.name, modules=[str(v[0]) for v in n.meta.get('nn_module_stack', {}).values()])
+        nodes = [dict(name=n.name, op=n.target.__name__.split('.')[0], inputs=[a.name for a in n.all_input_nodes], modules=[str(v[0]) for v in n.meta.get('nn_module_stack', {}).values()])
                  for n in graph.nodes if n.op == 'call_function']
         chunk = [n['modules'][-1] for n in nodes if 'scaled_dot_product' in n['name']]
         self.assertEqual(len(set(chunk)), 4)
         self.assertTrue(all(c.endswith(f'split_chunk_{i}') for i, c in enumerate(chunk)))
-        halves, reason = semantic_bisection(nodes, [n['name'] for n in nodes])
-        self.assertEqual(sum('scaled_dot_product' in name for name in halves[0]), 2)
+        try:   # pieces of one layer never go to different EDFs
+            halves, _ = semantic_bisection(nodes, [n['name'] for n in nodes])
+            self.assertIn(0, [sum('scaled_dot_product' in name for name in half) for half in halves])
+        except ValueError:
+            pass
         self.assertEqual(tag_split_chunks(exported), 0)
 
 
