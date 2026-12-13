@@ -58,6 +58,11 @@ def capture_stage(model, cases, output, *, threads=2, ports=None, fold_constants
         tagged = tag_split_chunks(exported) if split_plan is not None else 0
         torch.export.save(exported, output/'stage.pt2')
         module = exported.module()
+        # The parent controller splits by node name; writing the list here means it never reloads stage.pt2 (weights).
+        nodes = [dict(name=node.name,
+                      modules=[str(item[0]) for item in node.meta.get('nn_module_stack', {}).values()])
+                 for node in module.graph.nodes if node.op in ('call_function', 'call_method')]
+        (output/'nodes.json').write_text(json.dumps(nodes))
         tensors, arity = {}, {}
         with torch.no_grad():
             for name in names:
@@ -171,8 +176,9 @@ def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, p
         thread_schedule=list(thread_schedule), unit_per_process=unit_per_process, split_budget=split_budget,
         fold_constants=fold_constants, threads=threads, official_sdk=official_sdk,
         bf16_parameter_casts=bf16_parameter_casts, materialize_state=materialize_state, ports=ports))
+    nodes = json.loads((output/'captured'/'nodes.json').read_text())
     return run_adaptive(output/'captured', output/'build',
                         [sys.executable, '-m', 'furyno5.coarse_build', *flags],
-                        split_budget=split_budget, runner=runner,
+                        nodes=nodes, split_budget=split_budget, runner=runner,
                         process_memory_limit=process_memory_limit, thread_schedule=thread_schedule,
                         unit_per_process=unit_per_process, **options)
