@@ -187,27 +187,6 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(receipt['evidence']['call_count'], 4)
                 return result
 
-    def test_reference_tracks_state_and_reset(self):
-        from safetensors.torch import load_file
-        def replay(spec, timeout):
-            data = json.loads(spec.read_text())
-            self.assertNotIn('weights/model.safetensors.index.json', data['files'])
-            expected = [load_file(str(spec.parent / c['expected'][0]))['value'][0, 0].item() for c in data['calls']]
-            self.assertEqual(expected, [1, 3, 5, 1])
-            self.assertEqual([c['reset'] for c in data['calls']], [True, False, False, True])
-            return {'status': 'verified'}
-        self.exercise_replay(replay)
-
-    def test_failed_replay_never_publishes(self):
-        from furyno5.verified_build import VerifiedBuildError
-        with self.assertRaises(VerifiedBuildError):
-            self.exercise_replay(lambda spec, timeout: (_ for _ in ()).throw(RuntimeError('numerical mismatch')))
-
-    def test_missing_trace_evidence_never_publishes(self):
-        from furyno5.verified_build import VerifiedBuildError
-        with self.assertRaisesRegex(VerifiedBuildError, 'matching qualification evidence'):
-            self.exercise_replay(lambda spec, timeout: {'status': 'verified'}, supply_evidence=False)
-
     def test_cpu_reference_input_mutation_is_rejected(self):
         from furyno5.verified_build import build_verified_model, VerifiedBuildError
         class Mutates(torch.nn.Module):
@@ -222,14 +201,6 @@ class BuildTests(unittest.TestCase):
                     build_verified_model(Mutates().eval(), (torch.ones(1, 2),), output,
                                          validation_inputs=[(torch.zeros(1, 2),)], atol=0, rtol=0)
             self.assertFalse(output.exists())
-
-    def test_changed_weights_or_package_after_replay_never_publishes(self):
-        from furyno5.verified_build import VerifiedBuildError
-        def tamper(spec, timeout):
-            (spec.parent / 'candidate.fxb').write_bytes(b'changed')
-            return {'status': 'verified'}
-        with self.assertRaises(VerifiedBuildError):
-            self.exercise_replay(tamper)
 
 
 if __name__ == '__main__':

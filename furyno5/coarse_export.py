@@ -161,7 +161,7 @@ def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, p
     import gc
     model.to('meta')
     gc.collect()
-    flags =[flag for on, flag in ((official_sdk, '--official-sdk'),
+    flags = [flag for on, flag in ((official_sdk, '--official-sdk'),
                                    (bf16_parameter_casts, '--bf16-parameter-casts'),
                                    (materialize_state, '--materialize-state')) if on]
     from .coarse_build import default_memory_limit
