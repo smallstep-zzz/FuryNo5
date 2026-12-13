@@ -144,7 +144,8 @@ def restore_weights(model, captured):
 def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, ports=None,
                 official_sdk=True, bf16_parameter_casts=None, materialize_state=False,
                 threads=2, runner=None, process_memory_limit=0, fold_constants=False,
-                thread_schedule=(), unit_per_process=False, split_plan=None, furyfast=None, compile_mode=None, part_layers=None):
+                thread_schedule=(), unit_per_process=False, split_plan=None, furyfast=None, compile_mode=None, part_layers=None,
+                keep_going=True):
     """Capture ``model`` under ``output/captured`` and run the adaptive whole→bisect build.
 
     ``bf16_parameter_casts=None`` enables the existing BF16 casting policy when every
@@ -158,6 +159,8 @@ def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, p
     ``thread_schedule`` retries a memory-guarded attempt with fewer compiler threads before
     splitting (see ``run_adaptive``). ``unit_per_process`` compiles each unit in a new process.
     ``split_plan`` applies a FuryFast split plan at capture (see ``capture_stage``).
+    ``keep_going`` (default on): a region the compiler rejects does not stop the attempt; independent regions still
+    compile and are reused, and only the rejected ones are split or reported (``partial_repair_required``).
     ``furyfast`` (a FuryFast settings snapshot, e.g. its ``GET /api/snapshot``) is stored with the
     builder options and environment in ``output/porting_settings.json`` for reproducing the port.
 
@@ -197,7 +200,8 @@ def build_whole(model, cases, output, *, split_budget=None, memory_limit=None, p
     gc.collect()
     flags = [flag for on, flag in ((official_sdk, '--official-sdk'),
                                    (bf16_parameter_casts, '--bf16-parameter-casts'),
-                                   (materialize_state, '--materialize-state')) if on]
+                                   (materialize_state, '--materialize-state'),
+                                   (keep_going, '--keep-going')) if on]
     from .coarse_build import default_memory_limit
     options = {'memory_limit': default_memory_limit() if memory_limit is None else memory_limit}
     write_porting_settings(output, cases=cases, split_plan=split_plan, furyfast=furyfast, build=dict(

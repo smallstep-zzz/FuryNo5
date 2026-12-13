@@ -196,6 +196,33 @@ class AdaptiveControl(unittest.TestCase):
             self.assertIsNone(calls[0][1]['timeout']);self.assertEqual(calls[0][1]['split_seconds'],0)
             with self.assertRaises(FileExistsError):run_adaptive(capture,output,['builder'],nodes=nodes,runner=compiler)
 
+    def test_keep_going_splits_rejected_regions_and_reports_the_unrepairable_one(self):
+        # Attempt 1 whole -> rejected, split in two. Attempt 2: block0 is one atomic module, so it cannot be split
+        # (unrepaired) while block1 compiles. The run must stop as partial_repair_required, not at the first failure.
+        nodes=blocks([4,4]);names=[n['name'] for n in nodes];attempts=[]
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);capture=root/'capture';capture.mkdir();(capture/'stage.pt2').write_bytes(b'graph')
+            (capture/'contract.json').write_text(json.dumps({'stage.pt2_sha256':hashlib.sha256(b'graph').hexdigest()}))
+            def compiler(argv,**kwargs):
+                out=Path(argv[argv.index('--output')+1]);out.mkdir()
+                count=int(argv[argv.index('--parts')+1])
+                regions=[names] if count==1 else json.loads(Path(argv[argv.index('--regions')+1]).read_text())
+                attempts.append(count)
+                mapping={f'u{i}':r for i,r in enumerate(regions)}
+                rejected={'u0'} if count==1 or count==2 else set()
+                units={n:({'status':'compiler_rejected'} if n in rejected else {'status':'compiled_not_executed'}) for n in mapping}
+                (out/'result.json').write_text(json.dumps({'status':'partial_compilation_failed','units':units}))
+                (out/'stage.partial.json').write_text(json.dumps({'source_regions':mapping,'units':{}}))
+                return 1
+            output=root/'out'
+            self.assertEqual(run_adaptive(capture,output,['builder'],nodes=nodes,runner=compiler),1)
+            self.assertEqual(attempts,[1,2])
+            result=json.loads((output/'result.json').read_text())
+            self.assertEqual(result['status'],'partial_repair_required')
+            self.assertEqual(len(result['unrepaired']),1)
+            self.assertFalse(result['optimization_complete'])
+            self.assertEqual(result['npu_execution'],'not_run')
+
     def test_cli_omitted_parts_starts_adaptive_instead_of_fixed_four(self):
         path=Path(__file__).parent/'hardware/build_coarse_bundle.py'
         spec=importlib.util.spec_from_file_location('adaptive_builder_cli',path);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)

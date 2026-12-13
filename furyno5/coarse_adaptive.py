@@ -419,6 +419,40 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
             previous = bundle  # same partition and thread count, next unit in a new process
             save('continuing_in_new_process')
             continue
+        if report.get('status') == 'partial_compilation_failed' and not memory_guard:
+            # keep-going attempt: every rejected region is handled, independent ones were compiled in this attempt.
+            rejected = [manifest['source_regions'][name] for name in manifest.get('source_regions', {})
+                        if report.get('units', {}).get(name, {}).get('status') == 'compiler_rejected']
+            if not rejected:
+                save('repair_required', reason='partial report without rejected regions', failed_report=record['report'])
+                return 1
+            progressed = False
+            for failed in rejected:
+                leaf = next(leaf for leaf in leaves if leaf['node_ids'] == failed)
+                try:
+                    children, reason = semantic_bisection(nodes, failed)
+                except ValueError as error:
+                    leaf.update(status='unrepaired', stop_reason='no_valid_semantic_graph_split', boundary_evidence=str(error),
+                                evidence=record['report'])
+                    continue
+                if split_budget is not None and len(regions)-len(initial_regions or [names]) >= split_budget:
+                    save('repair_budget_exhausted', unrepaired=[l['id'] for l in leaves if l.get('status') == 'unrepaired'])
+                    return 1
+                index = leaves.index(leaf)
+                leaf.update(status='compiler_rejected', evidence=record['report'], split_reason=reason,
+                            children=[dict(id=leaf['id']+str(i), node_ids=child, status='pending')
+                                      for i, child in enumerate(children)])
+                regions = replace_failed(regions, failed, children)
+                leaves[index:index+1] = leaf['children']
+                progressed = True
+            if not progressed:
+                # Nothing left to split: keep the independent successes in the bundle, report the rest.
+                save('partial_repair_required', unrepaired=[l['id'] for l in leaves if l.get('status') == 'unrepaired'])
+                return 1
+            try_index = 0
+            previous = bundle
+            save('repartitioning_failed_leaves', unrepaired=[l['id'] for l in leaves if l.get('status') == 'unrepaired'])
+            continue
         try:
             failed = failed_region(report, manifest, memory_guard=memory_guard)
         except ValueError as error:
