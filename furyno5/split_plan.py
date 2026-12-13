@@ -9,6 +9,8 @@ the compiler schedules ``chunks`` small pieces instead of one large one:
   with its own rows of the mask (softmax runs per query row).
 - ``linear`` / ``matmul`` (axis ``rows``): each chunk of the left operand's rows (dim -2) is
   multiplied by the whole weight / right operand.
+- ``linear`` (axis ``columns``): each chunk of output features uses its rows of the weight and bias.
+  The compiler is much slower when both widths have a factor of 3 (3072); three 1024 pieces avoid it.
 - ``einsum`` (axis ``rows``, two operands, explicit output): chunks of the output's second-to-last
   index (or the nearest one before it) that only one operand carries, sliced from that operand.
 - ``conv2d`` (axis ``rows``): chunks of output rows; the input is zero-padded in height once and each
@@ -79,10 +81,16 @@ def load_split_plan(plan):
         (left_name, right_name), axis = OPS[op]
         split = rule['split']
         chunks = split.get('chunks')
-        if split.get('axis') != axis or type(chunks) is not int or chunks < 1:
+        columns = op == 'linear' and split.get('axis') == 'columns'
+        if split.get('axis') != axis and not columns or type(chunks) is not int or chunks < 1:
             raise ValueError(f'unsupported split {split} for {op}')
         left, right = tuple(rule[left_name]), tuple(rule[right_name])
         extra = tuple(_frozen(rule[n]) for n in EXTRA.get(op, ()))
+        if columns:
+            if len(right) != 2 or right[0] % chunks:
+                raise ValueError(f'linear columns of {list(right)} do not divide into {chunks} chunks')
+            rules[('linear_columns', left, right)] = chunks
+            continue
         rows = _split_rows(op, left, right, extra) if all(type(n) is int and n > 0 for n in left + right) else None
         if not rows or rows % chunks:
             raise ValueError(f'{op} rows of {list(left)} do not divide into {chunks} chunks')
@@ -121,6 +129,12 @@ def applied_split_plan(plan, hits):
         return torch.cat(parts, dim=-2)
 
     def linear(x, w, b=None):
+        cuts = rules.get(('linear_columns', tuple(x.shape), tuple(w.shape)))
+        if cuts and cuts > 1:
+            n = w.shape[0] // cuts
+            _hit(hits, 'linear', x, w, 'columns')
+            return torch.cat([originals['linear'](x, w[i*n:(i+1)*n], None if b is None else b[i*n:(i+1)*n])
+                              for i in range(cuts)], dim=-1)
         chunks = rules.get(('linear', tuple(x.shape), tuple(w.shape)))
         if not chunks or chunks == 1:
             return originals['linear'](x, w, b)
@@ -181,20 +195,21 @@ CHUNK = 'split_chunk_'
 
 
 def tag_split_chunks(exported):
-    """Give each row chunk its own module scope so the builder can cut between chunks.
+    """Give each chunk its own module scope so the builder can tell the pieces of one layer apart and keep them together.
 
-    A split call becomes ``cat([op(rows_0), ..., op(rows_n)])`` inside one module, which has no
-    module boundary below it; when that module alone is too big to compile, bisection stops. Every
-    node that feeds exactly one chunk (and the chunk itself) gets the call's module stack plus
-    ``<module>.split_chunk_<i>``; shared nodes keep theirs. Returns the number of chunks tagged."""
+    A split call becomes ``cat([op(rows_0), ..., op(rows_n)])`` inside one module. Every node that feeds
+    exactly one chunk (and the chunk itself) gets the call's module stack plus ``<module>.split_chunk_<i>``;
+    shared nodes keep theirs. The builder never cuts between them (``coarse_adaptive.inside_split_layer``). Returns the number of chunks tagged."""
     import torch
-    tagged = 0
+    from .memory_partition import is_dense, op_name
+    tagged = calls = 0
     for cat in list(exported.graph.nodes):
         if cat.target is not torch.ops.aten.cat.default or not isinstance(cat.args[0], (list, tuple)):
             continue
         roots = cat.args[0]
         if len(roots) < 2 or not all(isinstance(r, torch.fx.Node) and r.op == 'call_function' for r in roots) \
-                or len({r.target for r in roots}) != 1:
+                or len({r.target for r in roots}) != 1 \
+                or not is_dense(op_name(roots[0].target)):   # a model's own cat (text+image tokens) is not a split
             continue
         stack = dict(roots[0].meta.get('nn_module_stack') or {})
         if stack and str(list(stack.values())[-1][0]).rsplit('.', 1)[-1].startswith(CHUNK):
@@ -210,9 +225,11 @@ def tag_split_chunks(exported):
                 owners.setdefault(node, set()).add(i)
                 todo.extend(node.all_input_nodes)
         base = str(list(stack.values())[-1][0]) if stack else ''
+        calls += 1   # several split calls in one module must not share a chunk scope, or no cut exists between them
         for node, owner in owners.items():
             if len(owner) == 1 and node.op == 'call_function':
-                path = f'{base}.{CHUNK}{next(iter(owner))}' if base else f'{CHUNK}{next(iter(owner))}'
+                name = f'split_call_{calls}.{CHUNK}{next(iter(owner))}'
+                path = f'{base}.{name}' if base else name
                 node.meta['nn_module_stack'] = dict(stack, **{path: (path, 'furyno5.SplitChunk')})
         tagged += len(roots)
     return tagged
