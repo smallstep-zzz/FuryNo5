@@ -421,20 +421,26 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
             continue
         if report.get('status') == 'partial_compilation_failed' and not memory_guard:
             # keep-going attempt: every rejected region is handled, independent ones were compiled in this attempt.
-            rejected = [manifest['source_regions'][name] for name in manifest.get('source_regions', {})
+            rejected = [(manifest['source_regions'][name], report['units'][name])
+                        for name in manifest.get('source_regions', {})
                         if report.get('units', {}).get(name, {}).get('status') == 'compiler_rejected']
             if not rejected:
                 save('repair_required', reason='partial report without rejected regions', failed_report=record['report'])
                 return 1
-            progressed = False
-            for failed in rejected:
+            progressed, ask = False, []
+            for failed, row in rejected:
                 leaf = next(leaf for leaf in leaves if leaf['node_ids'] == failed)
                 try:
                     children, reason = semantic_bisection(nodes, failed)
                 except ValueError as error:
-                    leaf.update(status='unrepaired', stop_reason='no_valid_semantic_graph_split', boundary_evidence=str(error),
-                                evidence=record['report'])
-                    continue
+                    out_of_memory = 'memory explosion' in str(row.get('error') or report.get('error'))
+                    parted = part_layer(nodes, failed) if out_of_memory else None
+                    if not (parted and part_layers):
+                        leaf.update(status='unrepaired', boundary_evidence=str(error), evidence=record['report'],
+                                    stop_reason='layer_over_memory' if parted else 'no_valid_semantic_graph_split')
+                        ask += failed if parted else []
+                        continue
+                    children, reason = parted
                 if split_budget is not None and len(regions)-len(initial_regions or [names]) >= split_budget:
                     save('repair_budget_exhausted', unrepaired=[l['id'] for l in leaves if l.get('status') == 'unrepaired'])
                     return 1
@@ -447,7 +453,12 @@ def run_adaptive(captured, output, command, *, split_budget=None, memory_limit=7
                 progressed = True
             if not progressed:
                 # Nothing left to split: keep the independent successes in the bundle, report the rest.
-                save('partial_repair_required', unrepaired=[l['id'] for l in leaves if l.get('status') == 'unrepaired'])
+                unrepaired = [l['id'] for l in leaves if l.get('status') == 'unrepaired']
+                if ask:   # asked last, so the other rejected regions have been split as far as they go
+                    save('user_choice_required', question=PART_QUESTION % (process_memory_limit/2**30),
+                         failed_nodes=ask, unrepaired=unrepaired)
+                else:
+                    save('partial_repair_required', unrepaired=unrepaired)
                 return 1
             try_index = 0
             previous = bundle

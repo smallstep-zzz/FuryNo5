@@ -87,6 +87,34 @@ class CompileModesTest(unittest.TestCase):
             tree = json.loads((root/'go'/'history.json').read_text())['tree']
             self.assertEqual(tree['split_reason']['parted'], 'attention')
 
+    def test_keep_going_splits_the_other_regions_before_asking_to_part_a_layer(self):
+        def node(name, op, module, *inputs):
+            return dict(name=name, op=op, inputs=list(inputs), modules=['b', module], out_bytes=8)
+
+        layer = [node('q', 'linear', 'q'), node('k', 'linear', 'k'), node('v', 'linear', 'v'),
+                 node('s', 'scaled_dot_product_attention', 's', 'q', 'k', 'v'), node('o', 'linear', 'o', 's')]
+        rest = [node(n, 'linear', n) for n in ('a', 'c', 'd', 'e')]
+        initial = [[n['name'] for n in layer], [n['name'] for n in rest]]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp); capture = root/'capture'; capture.mkdir(); (capture/'stage.pt2').write_bytes(b'graph')
+            (capture/'contract.json').write_text(json.dumps({'stage.pt2_sha256': hashlib.sha256(b'graph').hexdigest()}))
+
+            def compiler(argv, **kwargs):
+                out = Path(argv[argv.index('--output')+1]); out.mkdir()
+                regions = json.loads(Path(argv[argv.index('--regions')+1]).read_text())
+                mapping = {f'u{i}': r for i, r in enumerate(regions)}
+                units = {k: {'status': 'compiler_rejected', 'error': 'memory explosion'} if r in initial
+                         else {'status': 'compiled_not_executed'} for k, r in mapping.items()}
+                (out/'result.json').write_text(json.dumps(dict(status='partial_compilation_failed', units=units)))
+                (out/'stage.partial.json').write_text(json.dumps({'source_regions': mapping}))
+                return 1
+
+            self.assertEqual(run_adaptive(capture, root/'out', ['builder'], nodes=layer+rest, runner=compiler,
+                                          initial_regions=initial), 1)
+            asked = json.loads((root/'out'/'result.json').read_text())
+            self.assertEqual((asked['status'], asked['failed_nodes'], asked['region_count']),
+                             ('user_choice_required', initial[0], 3))
+
     def test_layers_are_split_before_the_build_gives_up_on_one_edf(self):
         import torch
         import torch.nn.functional as F
